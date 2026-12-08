@@ -229,6 +229,9 @@ namespace TwelveChimes.EditorTools
             cc.stepOffset = 0.3f;
             cc.slopeLimit = 50f;
             cc.skinWidth = 0.04f;
+            // 0, not Unity's default 0.001: at very high frame rates (vsync off) each frame's
+            // small fall is under 0.001, Unity skips it, and Momiq never counts as grounded.
+            cc.minMoveDistance = 0f;
 
             var visual = new GameObject("Visual") { layer = LayerMomiq }.transform;
             visual.SetParent(go.transform, false);
