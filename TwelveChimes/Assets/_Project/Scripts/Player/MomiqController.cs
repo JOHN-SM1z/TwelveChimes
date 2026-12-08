@@ -1,0 +1,367 @@
+using System;
+using UnityEngine;
+
+namespace TwelveChimes.Player
+{
+    public enum MomiqState { Grounded, Airborne, Hanging, Climbing }
+
+    /// <summary>
+    /// Moves Momiq: walk, run, jump, grab, hang, shimmy, climb up, and freeze.
+    /// Frozen is a flag on top of the state (not a fifth state), so "frozen while hanging"
+    /// is simply Hanging + IsFrozen, which is exactly what the grip rules need.
+    /// </summary>
+    [RequireComponent(typeof(CharacterController))]
+    [RequireComponent(typeof(MomiqInput))]
+    public class MomiqController : MonoBehaviour
+    {
+        [Tooltip("Drag Settings/MomiqTuning here. All feel numbers live in that asset.")]
+        [SerializeField] private MomiqTuning tuning;
+        [Tooltip("Camera that movement is relative to. Empty = the Main Camera.")]
+        [SerializeField] private Transform cameraTransform;
+        [Tooltip("Draw the grab checks and current hold in the Scene view.")]
+        [SerializeField] private bool drawGizmos = true;
+
+        private CharacterController controller;
+        private MomiqInput input;
+
+        private Vector3 velocity;
+        private float lastGroundedTime = float.NegativeInfinity;
+        private float lastJumpPressedTime = float.NegativeInfinity;
+        private float grabCooldownUntil;
+
+        private float freezeHeldTime;
+        private float freezeReleasedTime;
+
+        private GrabHold hold;
+        private float holdT;
+
+        private Vector3 climbStart, climbEnd;
+        private float climbStartTime;
+
+        private bool movedThisFrame;
+
+        public MomiqState State { get; private set; } = MomiqState.Airborne;
+        public bool IsFrozen { get; private set; }
+        /// <summary>True when a watcher should see Momiq as moving this frame.</summary>
+        public bool IsMoving { get; private set; }
+        /// <summary>The GripSystem turns this off after a grip-out fall until grip refills.</summary>
+        public bool GrabAllowed { get; set; } = true;
+        public GrabHold CurrentHold => State == MomiqState.Hanging ? hold : null;
+        /// <summary>Tag of whatever Momiq is standing on ("Branch", "Bauble"...), or null.</summary>
+        public string GroundTag { get; private set; }
+
+        public event Action<MomiqState> StateChanged;
+        public event Action<bool> FrozenChanged;
+
+        private void Awake()
+        {
+            controller = GetComponent<CharacterController>();
+            input = GetComponent<MomiqInput>();
+            if (tuning == null)
+            {
+                Debug.LogError("MomiqController: the Tuning field is empty. Drag Settings/MomiqTuning into it.", this);
+                enabled = false;
+            }
+        }
+
+        private void Start()
+        {
+            if (cameraTransform == null && Camera.main != null) cameraTransform = Camera.main.transform;
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+
+            movedThisFrame = false;
+            UpdateFreeze();
+            if (input.JumpPressed) lastJumpPressedTime = Time.time;
+
+            switch (State)
+            {
+                case MomiqState.Grounded:
+                case MomiqState.Airborne: UpdateFreeMovement(dt); break;
+                case MomiqState.Hanging: UpdateHanging(dt); break;
+                case MomiqState.Climbing: UpdateClimbing(); break;
+            }
+
+            Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
+            IsMoving = movedThisFrame || State == MomiqState.Climbing
+                       || (State != MomiqState.Hanging && !IsFrozen && flat.magnitude > tuning.movingSpeedThreshold);
+        }
+
+        // ---------------- Freeze ----------------
+
+        private void UpdateFreeze()
+        {
+            // You can't freeze halfway through pulling yourself onto a branch.
+            bool wants = input.FreezeHeld && State != MomiqState.Climbing;
+
+            if (wants) { freezeHeldTime += Time.deltaTime; freezeReleasedTime = 0f; }
+            else { freezeReleasedTime += Time.deltaTime; freezeHeldTime = 0f; }
+
+            bool frozen = IsFrozen;
+            if (!IsFrozen && wants && freezeHeldTime >= tuning.freezeEnterTime) frozen = true;
+            else if (IsFrozen && !wants && (freezeReleasedTime >= tuning.unfreezeDelay || State == MomiqState.Climbing)) frozen = false;
+
+            if (frozen == IsFrozen) return;
+            IsFrozen = frozen;
+            FrozenChanged?.Invoke(IsFrozen);
+        }
+
+        // ---------------- Ground and air ----------------
+
+        private void UpdateFreeMovement(float dt)
+        {
+            bool grounded = State == MomiqState.Grounded;
+            if (grounded) lastGroundedTime = Time.time;
+
+            Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
+
+            if (IsFrozen)
+            {
+                // A frozen ornament is stiff: it stops dead on the ground, and in the air
+                // it just falls with whatever momentum it had, with no steering.
+                if (grounded) horizontal = Vector3.zero;
+            }
+            else
+            {
+                Vector3 wish = CameraRelative(input.Move);
+                float speed = input.RunHeld ? tuning.runSpeed : tuning.walkSpeed;
+                Vector3 target = wish * speed;
+                float rate = target.sqrMagnitude > 0.0001f ? tuning.acceleration : tuning.deceleration;
+                if (!grounded) rate *= tuning.airControl;
+                horizontal = Vector3.MoveTowards(horizontal, target, rate * dt);
+
+                if (wish.sqrMagnitude > 0.0001f)
+                {
+                    Quaternion face = Quaternion.LookRotation(wish, Vector3.up);
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, face, tuning.turnSpeed * dt);
+                }
+
+                bool jumpBuffered = Time.time - lastJumpPressedTime <= tuning.jumpBuffer;
+                bool canCoyoteJump = Time.time - lastGroundedTime <= tuning.coyoteTime;
+                if (jumpBuffered && canCoyoteJump && velocity.y <= 0.01f)
+                {
+                    velocity.y = Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight);
+                    lastJumpPressedTime = float.NegativeInfinity;
+                    lastGroundedTime = float.NegativeInfinity;
+                    grounded = false;
+                    movedThisFrame = true;
+                }
+            }
+
+            if (grounded && velocity.y < 0f) velocity.y = -tuning.groundStickSpeed;
+            else
+            {
+                float g = tuning.gravity * (velocity.y < 0f ? tuning.fallGravityMultiplier : 1f);
+                velocity.y = Mathf.Max(velocity.y + g * dt, -tuning.maxFallSpeed);
+            }
+
+            velocity.x = horizontal.x;
+            velocity.z = horizontal.z;
+
+            GroundTag = null;
+            CollisionFlags flags = controller.Move(velocity * dt);
+            bool nowGrounded = (flags & CollisionFlags.Below) != 0;
+            if ((flags & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f; // bonk head, start falling
+
+            SetState(nowGrounded ? MomiqState.Grounded : MomiqState.Airborne);
+
+            if (!IsFrozen && GrabAllowed && Time.time >= grabCooldownUntil)
+            {
+                // Press Grab to grab; or keep it held while falling past a branch to catch it.
+                bool tryGrab = input.GrabPressed || (State == MomiqState.Airborne && input.GrabHeld);
+                if (tryGrab) TryGrab();
+            }
+        }
+
+        private void OnControllerColliderHit(ControllerColliderHit hit)
+        {
+            if (hit.normal.y > 0.5f) GroundTag = hit.collider.tag;
+        }
+
+        private Vector3 CameraRelative(Vector2 stick)
+        {
+            Transform cam = cameraTransform != null ? cameraTransform : transform;
+            Vector3 forward = Vector3.ProjectOnPlane(cam.forward, Vector3.up).normalized;
+            Vector3 right = Vector3.ProjectOnPlane(cam.right, Vector3.up).normalized;
+            Vector3 wish = forward * stick.y + right * stick.x;
+            return wish.sqrMagnitude > 1f ? wish.normalized : wish;
+        }
+
+        // ---------------- Grab ----------------
+
+        private bool TryGrab()
+        {
+            Vector3 feet = transform.position;
+            Vector3 hand = feet + Vector3.up * tuning.handHeight;
+            Vector3 head = feet + Vector3.up * tuning.headHeight;
+            Vector3 center = feet + controller.center;
+
+            // Two checks: forward for branches in front, upward for branches overhead
+            // (jumping up under a branch is the most common move, a forward-only check misses it).
+            bool fwdHit = Physics.SphereCast(hand, tuning.grabRadius, transform.forward, out RaycastHit fwd,
+                tuning.grabForwardDistance, tuning.climbableLayers, QueryTriggerInteraction.Ignore);
+            bool upHit = Physics.SphereCast(head, tuning.grabRadius, Vector3.up, out RaycastHit up,
+                tuning.grabUpDistance, tuning.climbableLayers, QueryTriggerInteraction.Ignore);
+
+            RaycastHit first = default, second = default;
+            int count = 0;
+            if (fwdHit && upHit)
+            {
+                bool fwdCloser = fwd.distance <= up.distance;
+                first = fwdCloser ? fwd : up;
+                second = fwdCloser ? up : fwd;
+                count = 2;
+            }
+            else if (fwdHit) { first = fwd; count = 1; }
+            else if (upHit) { first = up; count = 1; }
+
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit h = i == 0 ? first : second;
+                if (Vector3.Dot(h.normal, Vector3.up) < tuning.grabMinNormalUp) continue; // underside facing down at us
+                if (!GrabHold.TryCreate(h.collider, h.point, center, tuning, out GrabHold candidate)) continue;
+
+                float t = candidate.ClosestT(hand);
+                Vector3 p = candidate.PointAt(t);
+                float height = p.y - feet.y;
+                float sideways = Vector3.ProjectOnPlane(p - feet, Vector3.up).magnitude;
+                if (height < tuning.grabMinHeight || height > tuning.grabMaxHeight) continue;
+                if (sideways > tuning.grabMaxHorizontal) continue;
+
+                EnterHang(candidate, t);
+                return true;
+            }
+            return false;
+        }
+
+        private void EnterHang(GrabHold newHold, float t)
+        {
+            hold = newHold;
+            holdT = t;
+            velocity = Vector3.zero;
+            // While hanging or climbing, the hold places Momiq directly; the CharacterController
+            // would otherwise push him out of the branch he is holding.
+            controller.enabled = false;
+            SnapToHold();
+            SetState(MomiqState.Hanging);
+        }
+
+        // ---------------- Hanging ----------------
+
+        private void UpdateHanging(float dt)
+        {
+            if (hold == null || !hold.IsValid) { Drop(); return; }
+
+            if (!IsFrozen)
+            {
+                Vector2 stick = input.Move;
+                Vector3 facing = -hold.Outward;
+                Vector3 right = Vector3.Cross(Vector3.up, facing);
+
+                if (stick.y > tuning.hangStickThreshold || input.JumpPressed) { StartClimbUp(); return; }
+                if (stick.y < -tuning.hangStickThreshold || input.GrabPressed) { Drop(); return; }
+
+                float length = hold.Length;
+                if (length > 0.01f && Mathf.Abs(stick.x) > 0.1f)
+                {
+                    float alongLine = Vector3.Dot(right, hold.Direction); // +1 if pushing right moves toward B
+                    float before = holdT;
+                    holdT = Mathf.Clamp01(holdT + stick.x * alongLine * tuning.shimmySpeed * dt / length);
+                    movedThisFrame = !Mathf.Approximately(before, holdT);
+                }
+            }
+
+            SnapToHold(); // also follows a branch that bends or swings
+        }
+
+        private void SnapToHold()
+        {
+            transform.position = hold.HangFeetPosition(holdT, tuning);
+            transform.rotation = Quaternion.LookRotation(-hold.Outward, Vector3.up);
+        }
+
+        /// <summary>Let go of the hold. Used by the drop input and by GripSystem when grip runs out.</summary>
+        public void Drop()
+        {
+            if (State != MomiqState.Hanging && State != MomiqState.Climbing) return;
+            hold = null;
+            velocity = Vector3.zero;
+            controller.enabled = true;
+            grabCooldownUntil = Time.time + tuning.grabCooldownAfterDrop;
+            SetState(MomiqState.Airborne);
+        }
+
+        // ---------------- Climbing up ----------------
+
+        private void StartClimbUp()
+        {
+            climbStart = transform.position;
+            climbEnd = hold.StandFeetPosition(holdT);
+            climbStartTime = Time.time;
+            SetState(MomiqState.Climbing);
+        }
+
+        private void UpdateClimbing()
+        {
+            float p = Mathf.Clamp01((Time.time - climbStartTime) / Mathf.Max(tuning.climbUpDuration, 0.01f));
+            float rise = tuning.climbRiseFraction;
+
+            // Rise first, then move onto the top, so Momiq doesn't drag through the branch.
+            Vector3 corner = new Vector3(climbStart.x, climbEnd.y, climbStart.z);
+            transform.position = p < rise
+                ? Vector3.Lerp(climbStart, corner, Mathf.SmoothStep(0f, 1f, p / rise))
+                : Vector3.Lerp(corner, climbEnd, Mathf.SmoothStep(0f, 1f, (p - rise) / (1f - rise)));
+
+            if (p < 1f) return;
+            hold = null;
+            velocity = Vector3.zero;
+            controller.enabled = true;
+            SetState(MomiqState.Grounded);
+        }
+
+        // ---------------- Shared ----------------
+
+        /// <summary>Instantly moves Momiq (used by checkpoints/respawn). Position is his feet.</summary>
+        public void Teleport(Vector3 feetPosition, Quaternion rotation)
+        {
+            hold = null;
+            velocity = Vector3.zero;
+            controller.enabled = false;
+            transform.SetPositionAndRotation(feetPosition, rotation);
+            controller.enabled = true;
+            SetState(MomiqState.Airborne);
+        }
+
+        private void SetState(MomiqState next)
+        {
+            if (next == State) return;
+            State = next;
+            StateChanged?.Invoke(State);
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (!drawGizmos || tuning == null) return;
+            Vector3 feet = transform.position;
+            Vector3 hand = feet + Vector3.up * tuning.handHeight;
+            Vector3 head = feet + Vector3.up * tuning.headHeight;
+
+            Gizmos.color = Color.cyan;
+            Gizmos.DrawWireSphere(hand + transform.forward * tuning.grabForwardDistance, tuning.grabRadius);
+            Gizmos.DrawLine(hand, hand + transform.forward * tuning.grabForwardDistance);
+            Gizmos.DrawWireSphere(head + Vector3.up * tuning.grabUpDistance, tuning.grabRadius);
+            Gizmos.DrawLine(head, head + Vector3.up * tuning.grabUpDistance);
+
+            if (hold != null && hold.IsValid)
+            {
+                Gizmos.color = Color.magenta;
+                Gizmos.DrawLine(hold.A, hold.B);
+                Gizmos.DrawSphere(hold.PointAt(holdT), 0.1f);
+            }
+        }
+    }
+}

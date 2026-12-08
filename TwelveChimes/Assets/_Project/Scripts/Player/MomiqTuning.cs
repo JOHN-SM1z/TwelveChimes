@@ -1,0 +1,105 @@
+using UnityEngine;
+
+namespace TwelveChimes.Player
+{
+    /// <summary>
+    /// Every number that shapes how Momiq feels. Lives in an asset so John can tune feel
+    /// in the Inspector (even during Play mode) without touching code.
+    /// Defaults come from CLAUDE.md and SPEC_ADDENDUM.md (C1).
+    /// </summary>
+    [CreateAssetMenu(fileName = "MomiqTuning", menuName = "Twelve Chimes/Momiq Tuning")]
+    public class MomiqTuning : ScriptableObject
+    {
+        [Header("Ground movement")]
+        [Tooltip("Walking speed in units per second.")]
+        public float walkSpeed = 4f;
+        [Tooltip("Running speed (Run held) in units per second.")]
+        public float runSpeed = 6.5f;
+        [Tooltip("How fast Momiq speeds up (units/s²). Higher = snappier.")]
+        public float acceleration = 30f;
+        [Tooltip("How fast Momiq slows down when you let go (units/s²).")]
+        public float deceleration = 40f;
+        [Tooltip("Fraction of ground control you keep in the air (0 = none, 1 = full).")]
+        [Range(0f, 1f)] public float airControl = 0.6f;
+        [Tooltip("How fast Momiq turns to face where he walks (degrees per second).")]
+        public float turnSpeed = 720f;
+        [Tooltip("Below this horizontal speed Momiq counts as standing still (for watchers).")]
+        public float movingSpeedThreshold = 0.2f;
+
+        [Header("Jump and gravity")]
+        [Tooltip("Height of a full jump in units.")]
+        public float jumpHeight = 2.2f;
+        [Tooltip("Gravity in units/s². Must be negative.")]
+        public float gravity = -25f;
+        [Tooltip("Extra gravity while falling. Above 1 makes jumps feel less floaty.")]
+        public float fallGravityMultiplier = 1.4f;
+        [Tooltip("Fastest Momiq can fall (units/s).")]
+        public float maxFallSpeed = 30f;
+        [Tooltip("You can still jump this long (s) after walking off an edge.")]
+        public float coyoteTime = 0.12f;
+        [Tooltip("A jump pressed this long (s) before landing still happens.")]
+        public float jumpBuffer = 0.12f;
+        [Tooltip("Small downward speed while grounded, keeps Momiq glued to slopes.")]
+        public float groundStickSpeed = 2f;
+
+        [Header("Grab")]
+        [Tooltip("Layers Momiq can grab (set to Climbable).")]
+        public LayerMask climbableLayers = 1 << 8;
+        [Tooltip("Height of Momiq's hands above his feet when reaching forward.")]
+        public float handHeight = 1.4f;
+        [Tooltip("Height of Momiq's head above his feet (origin of the upward grab check).")]
+        public float headHeight = 1.7f;
+        [Tooltip("Radius of both grab checks.")]
+        public float grabRadius = 0.35f;
+        [Tooltip("How far the forward grab check reaches.")]
+        public float grabForwardDistance = 0.8f;
+        [Tooltip("How far the upward grab check reaches (for branches overhead).")]
+        public float grabUpDistance = 0.6f;
+        [Tooltip("Ignore surfaces whose normal points down at Momiq more than this (dot with up).")]
+        public float grabMinNormalUp = -0.5f;
+        [Tooltip("Lowest a hold may be, measured from Momiq's feet.")]
+        public float grabMinHeight = 0.8f;
+        [Tooltip("Highest a hold may be, measured from Momiq's feet.")]
+        public float grabMaxHeight = 2.8f;
+        [Tooltip("Farthest a hold may be sideways from Momiq's centre.")]
+        public float grabMaxHorizontal = 1.8f;
+        [Tooltip("Capsules steeper than this (|dot with up|) are not grabbable, e.g. the trunk.")]
+        [Range(0f, 1f)] public float maxGrabbableSlope = 0.6f;
+        [Tooltip("After dropping from a hold, grabbing is blocked for this long (s).")]
+        public float grabCooldownAfterDrop = 0.3f;
+
+        [Header("Hanging")]
+        [Tooltip("Shimmy speed along a branch or ledge (units/s).")]
+        public float shimmySpeed = 1.5f;
+        [Tooltip("How far Momiq's feet hang below the hold point.")]
+        public float hangDrop = 1.9f;
+        [Tooltip("Gap between a branch's surface and Momiq's centre while hanging.")]
+        public float hangSideGap = 0.25f;
+        [Tooltip("Gap between a box face and Momiq's centre while hanging on its edge.")]
+        public float ledgeSideOffset = 0.45f;
+        [Tooltip("Shimmy stops this far before a branch tip or box corner.")]
+        public float holdEndMargin = 0.5f;
+        [Tooltip("How far onto a box top Momiq steps after climbing a ledge.")]
+        public float ledgeClimbInset = 0.6f;
+        [Tooltip("Stick push (0–1) needed to climb up or drop while hanging.")]
+        [Range(0.1f, 1f)] public float hangStickThreshold = 0.5f;
+
+        [Header("Climbing up")]
+        [Tooltip("Time (s) of the climb from hanging onto the top of a branch.")]
+        public float climbUpDuration = 0.45f;
+        [Tooltip("Part of the climb (0–1) spent rising before moving onto the top.")]
+        [Range(0.1f, 0.9f)] public float climbRiseFraction = 0.6f;
+
+        [Header("Freeze")]
+        [Tooltip("Freeze must be held this long (s) before Momiq is frozen.")]
+        public float freezeEnterTime = 0.08f;
+        [Tooltip("After letting go of Freeze, Momiq stays frozen this long (s).")]
+        public float unfreezeDelay = 0.1f;
+        [Tooltip("Brightness multiplier on Momiq's colour while frozen.")]
+        [Range(0.3f, 1f)] public float frozenBrightness = 0.85f;
+        [Tooltip("Smallest scale of the frozen 'breath' pulse (1 = no pulse).")]
+        [Range(0.8f, 1f)] public float frozenPulseScale = 0.98f;
+        [Tooltip("Frozen pulse speed in pulses per second.")]
+        public float frozenPulseHz = 1f;
+    }
+}

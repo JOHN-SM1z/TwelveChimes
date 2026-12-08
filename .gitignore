@@ -1,0 +1,36 @@
+# Unity generated folders (rebuilt automatically, never commit)
+TwelveChimes/[Ll]ibrary/
+TwelveChimes/[Tt]emp/
+TwelveChimes/[Oo]bj/
+TwelveChimes/[Bb]uild/
+TwelveChimes/[Bb]uilds/
+TwelveChimes/[Ll]ogs/
+TwelveChimes/[Uu]ser[Ss]ettings/
+TwelveChimes/[Mm]emoryCaptures/
+TwelveChimes/[Rr]ecordings/
+
+# IDE / solution files Unity regenerates
+TwelveChimes/.vscode/
+TwelveChimes/.vs/
+TwelveChimes/.idea/
+TwelveChimes/*.csproj
+TwelveChimes/*.sln
+TwelveChimes/*.slnx
+TwelveChimes/*.unityproj
+TwelveChimes/*.pidb
+TwelveChimes/*.booproj
+TwelveChimes/*.svd
+TwelveChimes/*.pdb
+TwelveChimes/*.mdb
+TwelveChimes/*.opendb
+TwelveChimes/*.VC.db
+
+# Crash reports and build leftovers
+TwelveChimes/sysinfo.txt
+TwelveChimes/crashlytics-build.properties
+*.apk
+*.aab
+*.unitypackage
+
+# macOS
+.DS_Store
