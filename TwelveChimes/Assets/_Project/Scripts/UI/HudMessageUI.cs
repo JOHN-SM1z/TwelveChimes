@@ -1,0 +1,76 @@
+using TwelveChimes.Core;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TwelveChimes.UI
+{
+    /// <summary>
+    /// Short messages at the bottom of the screen ("Checkpoint", "Grandma saw you", "You
+    /// reached the star!"), so playtesters understand what just happened without being told.
+    /// </summary>
+    public class HudMessageUI : MonoBehaviour
+    {
+        [Tooltip("The Text that shows the message.")]
+        [SerializeField] private Text text;
+        [Tooltip("How long a message stays (s).")]
+        [SerializeField] private float showTime = 2.5f;
+        [Tooltip("Fade-out time at the end (s).")]
+        [SerializeField] private float fadeTime = 0.5f;
+        [Tooltip("Messages. {0} in Caught is replaced by the watcher's name.")]
+        [SerializeField] private string caughtMessage = "{0} saw you move. Back to the last checkpoint.";
+        [SerializeField] private string checkpointMessage = "Checkpoint";
+        [SerializeField] private string gripEmptyMessage = "Grip lost!";
+        [SerializeField] private string goalMessage = "You touched the star!";
+
+        private float shownAt = float.NegativeInfinity;
+        private bool sticky;
+
+        private void Awake()
+        {
+            if (text == null) { Debug.LogError("HudMessageUI: fill in Text.", this); enabled = false; return; }
+            text.text = string.Empty;
+        }
+
+        private void OnEnable()
+        {
+            GameEvents.OnCaught += HandleCaught;
+            GameEvents.OnCheckpoint += HandleCheckpoint;
+            GameEvents.OnGripEmpty += HandleGripEmpty;
+            GameEvents.OnGoalReached += HandleGoal;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnCaught -= HandleCaught;
+            GameEvents.OnCheckpoint -= HandleCheckpoint;
+            GameEvents.OnGripEmpty -= HandleGripEmpty;
+            GameEvents.OnGoalReached -= HandleGoal;
+        }
+
+        private void HandleCaught(Component watcher)
+        {
+            var w = watcher as Watchers.Watcher;
+            Show(string.Format(caughtMessage, w != null ? w.DisplayName : "Someone"));
+        }
+
+        private void HandleCheckpoint(Component _) => Show(checkpointMessage);
+        private void HandleGripEmpty() => Show(gripEmptyMessage);
+        private void HandleGoal() { Show(goalMessage); sticky = true; }
+
+        private void Show(string message)
+        {
+            if (sticky) return;
+            text.text = message;
+            shownAt = Time.time;
+        }
+
+        private void Update()
+        {
+            float age = Time.time - shownAt;
+            float alpha = sticky ? 1f : Mathf.Clamp01((showTime - age) / Mathf.Max(fadeTime, 0.01f));
+            Color c = text.color;
+            c.a = alpha;
+            text.color = c;
+        }
+    }
+}

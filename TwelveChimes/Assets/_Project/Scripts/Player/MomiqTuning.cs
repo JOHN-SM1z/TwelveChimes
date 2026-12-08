@@ -90,6 +90,24 @@ namespace TwelveChimes.Player
         [Tooltip("Part of the climb (0–1) spent rising before moving onto the top.")]
         [Range(0.1f, 0.9f)] public float climbRiseFraction = 0.6f;
 
+        [Header("Grip")]
+        [Tooltip("Full grip.")]
+        public float gripMax = 100f;
+        [Tooltip("Grip lost per second while hanging.")]
+        public float gripDrainHanging = 8f;
+        [Tooltip("Grip lost per second while hanging AND frozen. The core tension: hiding still costs grip.")]
+        public float gripDrainHangingFrozen = 12f;
+        [Tooltip("Grip regained per second while standing on solid footing.")]
+        public float gripRefillStanding = 25f;
+        [Tooltip("Grip spent each time Momiq pulls himself up onto a branch.")]
+        public float gripClimbUpCost = 5f;
+        [Tooltip("Below this grip the ring warns (flashes and pulses).")]
+        public float gripLowWarning = 30f;
+        [Tooltip("After grip runs out, Momiq can't grab again until grip is back to this.")]
+        public float gripRegrabMinimum = 20f;
+        [Tooltip("When grip runs out, if nothing is below within this distance, respawn instead of falling forever.")]
+        public float gripSafetyNetDistance = 40f;
+
         [Header("Freeze")]
         [Tooltip("Freeze must be held this long (s) before Momiq is frozen.")]
         public float freezeEnterTime = 0.08f;

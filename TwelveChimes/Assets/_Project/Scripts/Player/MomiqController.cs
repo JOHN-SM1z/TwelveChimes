@@ -195,14 +195,29 @@ namespace TwelveChimes.Player
 
         private bool TryGrab()
         {
-            Vector3 feet = transform.position;
+            if (!FindGrab(transform.position, transform.forward, controller.center, tuning, out GrabHold candidate, out float t))
+                return false;
+            EnterHang(candidate, t);
+            return true;
+        }
+
+        /// <summary>
+        /// The grab rules in one place: could Momiq, with feet at <paramref name="feet"/> and
+        /// facing <paramref name="forward"/>, grab something right now? Public and static so
+        /// the editor's branch-reach checker tests level layouts with exactly the game's rules.
+        /// </summary>
+        public static bool FindGrab(Vector3 feet, Vector3 forward, Vector3 controllerCenter, MomiqTuning tuning,
+            out GrabHold hold, out float holdT)
+        {
+            hold = null;
+            holdT = 0f;
             Vector3 hand = feet + Vector3.up * tuning.handHeight;
             Vector3 head = feet + Vector3.up * tuning.headHeight;
-            Vector3 center = feet + controller.center;
+            Vector3 center = feet + controllerCenter;
 
             // Two checks: forward for branches in front, upward for branches overhead
             // (jumping up under a branch is the most common move, a forward-only check misses it).
-            bool fwdHit = Physics.SphereCast(hand, tuning.grabRadius, transform.forward, out RaycastHit fwd,
+            bool fwdHit = Physics.SphereCast(hand, tuning.grabRadius, forward, out RaycastHit fwd,
                 tuning.grabForwardDistance, tuning.climbableLayers, QueryTriggerInteraction.Ignore);
             bool upHit = Physics.SphereCast(head, tuning.grabRadius, Vector3.up, out RaycastHit up,
                 tuning.grabUpDistance, tuning.climbableLayers, QueryTriggerInteraction.Ignore);
@@ -222,7 +237,11 @@ namespace TwelveChimes.Player
             for (int i = 0; i < count; i++)
             {
                 RaycastHit h = i == 0 ? first : second;
-                if (Vector3.Dot(h.normal, Vector3.up) < tuning.grabMinNormalUp) continue; // underside facing down at us
+                // Skip flat undersides facing down at us (the bottom of a box or shelf). Round
+                // branches are exempt: they are held by their spine, and the upward check
+                // always hits a branch overhead on its underside.
+                bool roundHold = h.collider is CapsuleCollider;
+                if (!roundHold && Vector3.Dot(h.normal, Vector3.up) < tuning.grabMinNormalUp) continue;
                 if (!GrabHold.TryCreate(h.collider, h.point, center, tuning, out GrabHold candidate)) continue;
 
                 float t = candidate.ClosestT(hand);
@@ -232,7 +251,8 @@ namespace TwelveChimes.Player
                 if (height < tuning.grabMinHeight || height > tuning.grabMaxHeight) continue;
                 if (sideways > tuning.grabMaxHorizontal) continue;
 
-                EnterHang(candidate, t);
+                hold = candidate;
+                holdT = t;
                 return true;
             }
             return false;

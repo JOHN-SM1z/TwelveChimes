@@ -1,0 +1,101 @@
+using System.Collections.Generic;
+using TwelveChimes.Watchers;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TwelveChimes.UI
+{
+    /// <summary>
+    /// One eye icon per watcher. Closed eye = calm; open grey = noticing; open yellow and
+    /// pulsing = suspicious; red and big = caught. Shape, size and pulse change as well as
+    /// colour, so it reads without colour vision.
+    /// </summary>
+    public class SuspicionUI : MonoBehaviour
+    {
+        [Tooltip("A hidden template icon (Image with a child Image named 'Fill' and a child Text named 'Label').")]
+        [SerializeField] private RectTransform iconTemplate;
+        [Tooltip("Sprite for an open eye.")]
+        [SerializeField] private Sprite eyeOpen;
+        [Tooltip("Sprite for a closed eye.")]
+        [SerializeField] private Sprite eyeClosed;
+        [Tooltip("Colours: calm/noticing, suspicious, caught.")]
+        [SerializeField] private Color noticingColor = new Color(0.85f, 0.85f, 0.85f);
+        [SerializeField] private Color suspiciousColor = new Color(1f, 0.85f, 0.1f);
+        [SerializeField] private Color caughtColor = new Color(1f, 0.2f, 0.15f);
+        [Tooltip("Suspicion (0–100) below which the eye counts as closed.")]
+        [SerializeField] private float openThreshold = 1f;
+        [Tooltip("Pulse speed (per second) and extra size while suspicious.")]
+        [SerializeField] private float pulseHz = 2.5f;
+        [SerializeField] private float pulseScale = 0.2f;
+
+        private class Icon
+        {
+            public Watcher watcher;
+            public RectTransform root;
+            public Image eye;
+            public Image fill;
+        }
+
+        private readonly List<Icon> icons = new List<Icon>();
+
+        private void Awake()
+        {
+            if (iconTemplate == null || eyeOpen == null || eyeClosed == null)
+            {
+                Debug.LogError("SuspicionUI: fill in Icon Template, Eye Open and Eye Closed.", this);
+                enabled = false;
+                return;
+            }
+            iconTemplate.gameObject.SetActive(false);
+        }
+
+        private void Start()
+        {
+            foreach (Watcher w in Watcher.All) AddIcon(w);
+        }
+
+        private void AddIcon(Watcher w)
+        {
+            RectTransform root = Instantiate(iconTemplate, iconTemplate.parent);
+            root.gameObject.SetActive(true);
+            root.name = "Eye_" + w.DisplayName;
+            var icon = new Icon
+            {
+                watcher = w,
+                root = root,
+                eye = root.GetComponent<Image>(),
+                fill = root.Find("Fill")?.GetComponent<Image>()
+            };
+            Text label = root.Find("Label")?.GetComponent<Text>();
+            if (label != null) label.text = w.DisplayName;
+            icons.Add(icon);
+        }
+
+        private void Update()
+        {
+            for (int i = icons.Count - 1; i >= 0; i--)
+            {
+                Icon icon = icons[i];
+                if (icon.watcher == null) { Destroy(icon.root.gameObject); icons.RemoveAt(i); continue; }
+
+                float s = icon.watcher.Suspicion;
+                WatcherAlert alert = icon.watcher.Alert;
+                bool open = s >= openThreshold;
+
+                icon.eye.sprite = open ? eyeOpen : eyeClosed;
+                icon.eye.color = alert == WatcherAlert.Caught ? caughtColor
+                               : alert == WatcherAlert.Suspicious ? suspiciousColor : noticingColor;
+                if (icon.fill != null)
+                {
+                    icon.fill.fillAmount = icon.watcher.Suspicion01;
+                    icon.fill.color = icon.eye.color;
+                }
+
+                float scale = 1f;
+                if (alert == WatcherAlert.Suspicious) scale += pulseScale * (0.5f + 0.5f * Mathf.Sin(Time.time * pulseHz * Mathf.PI * 2f));
+                else if (alert == WatcherAlert.Caught) scale += pulseScale * 2f;
+                icon.root.localScale = Vector3.one * scale;
+            }
+        }
+    }
+}

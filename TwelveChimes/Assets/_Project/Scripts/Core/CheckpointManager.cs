@@ -1,0 +1,113 @@
+using System.Collections;
+using TwelveChimes.Player;
+using TwelveChimes.Watchers;
+using UnityEngine;
+
+namespace TwelveChimes.Core
+{
+    /// <summary>
+    /// Remembers Momiq's best checkpoint and puts him back there when he is caught
+    /// (in the story: a human picks up the "fallen" ornament and puts it back) or falls off.
+    /// </summary>
+    public class CheckpointManager : MonoBehaviour
+    {
+        public static CheckpointManager Instance { get; private set; }
+
+        [Tooltip("Momiq's controller.")]
+        [SerializeField] private MomiqController momiq;
+        [Tooltip("Momiq's grip system (reset to full on respawn).")]
+        [SerializeField] private GripSystem grip;
+        [Tooltip("Where the climb starts (usually Order 0 on the floor).")]
+        [SerializeField] private Checkpoint startCheckpoint;
+        [Tooltip("A full-screen black image's CanvasGroup used to fade out and in. Optional.")]
+        [SerializeField] private CanvasGroup fadeOverlay;
+        [Tooltip("Fade to black / back time (s).")]
+        [SerializeField] private float fadeTime = 0.4f;
+        [Tooltip("If Momiq ever drops below this height, respawn him (falling out of the world).")]
+        [SerializeField] private float killHeight = -30f;
+
+        private bool respawning;
+
+        public Checkpoint Current { get; private set; }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogError("CheckpointManager: there are two in the scene. Keep one.", this);
+                enabled = false;
+                return;
+            }
+            Instance = this;
+            if (momiq == null || grip == null)
+                Debug.LogError("CheckpointManager: fill in Momiq and Grip.", this);
+        }
+
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+
+        private void OnEnable()
+        {
+            GameEvents.OnCaught += HandleCaught;
+            GameEvents.OnFellOff += HandleFellOff;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnCaught -= HandleCaught;
+            GameEvents.OnFellOff -= HandleFellOff;
+        }
+
+        private void Start()
+        {
+            Current = startCheckpoint;
+            if (fadeOverlay != null) fadeOverlay.alpha = 0f;
+        }
+
+        private void Update()
+        {
+            if (!respawning && momiq != null && momiq.transform.position.y < killHeight) StartRespawn();
+        }
+
+        public void Reach(Checkpoint checkpoint)
+        {
+            if (Current != null && checkpoint.Order <= Current.Order) return;
+            Current = checkpoint;
+            GameEvents.RaiseCheckpoint(checkpoint);
+        }
+
+        private void HandleCaught(Component watcher) => StartRespawn();
+        private void HandleFellOff() => StartRespawn();
+
+        private void StartRespawn()
+        {
+            if (respawning || Current == null) return;
+            StartCoroutine(Respawn());
+        }
+
+        private IEnumerator Respawn()
+        {
+            respawning = true;
+            yield return Fade(0f, 1f);
+
+            Transform spawn = Current.SpawnPoint;
+            momiq.Teleport(spawn.position, spawn.rotation);
+            grip.ResetGrip();
+            Watcher.ResetAll();
+            GameEvents.RaiseRespawned();
+
+            yield return Fade(1f, 0f);
+            respawning = false;
+        }
+
+        private IEnumerator Fade(float from, float to)
+        {
+            if (fadeOverlay == null || fadeTime <= 0f) yield break;
+            for (float t = 0f; t < fadeTime; t += Time.deltaTime)
+            {
+                fadeOverlay.alpha = Mathf.Lerp(from, to, t / fadeTime);
+                yield return null;
+            }
+            fadeOverlay.alpha = to;
+        }
+    }
+}

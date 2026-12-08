@@ -1,0 +1,590 @@
+using System.Collections.Generic;
+using System.IO;
+using TwelveChimes.Core;
+using TwelveChimes.DebugTools;
+using TwelveChimes.Player;
+using TwelveChimes.UI;
+using TwelveChimes.Watchers;
+using Unity.Cinemachine;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.SceneManagement;
+using UnityEngine.UI;
+
+namespace TwelveChimes.EditorTools
+{
+    /// <summary>
+    /// Builds the whole Phase 1 grey box in one click: layers, tags, tuning assets, UI sprites,
+    /// the Stage1_UnderTree scene (room, tree, gifts, Grandma, Momiq, camera, HUD, checkpoints,
+    /// star) and the Momiq prefab. Re-running it rebuilds the scene from scratch, so hand edits
+    /// to the scene are lost; tuning assets are kept (only created if missing).
+    /// Menu: Tools > Twelve Chimes > Build Stage 1 Grey Box.
+    /// </summary>
+    public static class Stage1GreyboxBuilder
+    {
+        private const string Root = "Assets/_Project";
+        private const string ScenePath = Root + "/Scenes/Stage1_UnderTree.unity";
+        private const string SettingsDir = Root + "/Settings";
+        private const string MaterialsDir = Root + "/Art/Materials";
+        private const string UiArtDir = Root + "/Art/UI";
+        private const string PrefabPath = Root + "/Prefabs/Momiq.prefab";
+        private const string ControlsPath = SettingsDir + "/MomiqControls.inputactions";
+
+        private const int LayerClimbable = 8, LayerWatcher = 9, LayerMomiq = 10, LayerObstacle = 11;
+        private const int LayerIgnoreRaycast = 2;
+        private static readonly (int index, string name)[] Layers =
+            { (LayerClimbable, "Climbable"), (LayerWatcher, "Watcher"), (LayerMomiq, "Momiq"), (LayerObstacle, "Obstacle") };
+        private static readonly string[] Tags = { "Branch", "Bauble", "Checkpoint", "Goal" };
+
+        // ---- Grey-box layout (world units, room at 60x scale) ----
+        private const float TrunkRadius = 1.8f, TrunkHeight = 120f;
+        private const int BranchCount = 20;
+        private const float BranchRadius = 0.5f;
+        private const float FirstBranchHeight = 13.2f, BranchStep = 2.8f;   // vertical gap 2.8 (spec: 2.5–3.5)
+        private const float FirstBranchAngle = 33f;                          // degrees from +X toward +Z
+        // Spiral turn per branch. Kept small (~15°) so each branch overlaps the one below
+        // sideways: at 35° the next branch is out of reach everywhere except right at the
+        // trunk. Run Tools > Twelve Chimes > Check Branch Reach after changing these.
+        private static readonly float[] AngleSteps = { 14f, 16f, 15f, 17f, 13f };
+        private const float FirstBranchLength = 14f, BranchLengthShrink = 0.3f;
+        private static readonly Vector3 MomiqStart = new Vector3(20f, 0f, -15f);
+
+        [MenuItem("Tools/Twelve Chimes/Build Stage 1 Grey Box")]
+        private static void BuildFromMenu()
+        {
+            if (File.Exists(ScenePath) && !EditorUtility.DisplayDialog("Build Stage 1 Grey Box",
+                    "Stage1_UnderTree already exists. Rebuild it from scratch? Changes you made in that scene will be lost (tuning assets are kept).",
+                    "Rebuild", "Cancel"))
+                return;
+            if (!EditorSceneManager.SaveCurrentModifiedScenesIfUserWantsTo()) return;
+            Debug.Log(Build(true));
+        }
+
+        /// <summary>Builds everything. Returns a one-line summary. Safe to call from scripts.</summary>
+        public static string Build(bool overwrite)
+        {
+            if (File.Exists(ScenePath) && !overwrite) return "Scene exists; pass overwrite=true to rebuild.";
+            if (EditorApplication.isPlaying) return "Stop Play mode first.";
+
+            EnsureFolders();
+            EnsureLayersAndTags();
+            // Open the new scene FIRST: switching scenes unloads assets that nothing in the
+            // open scene uses, which would turn references loaded earlier into "missing".
+            Scene scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
+
+            var momiqTuning = LoadOrCreate<MomiqTuning>(SettingsDir + "/MomiqTuning.asset");
+            var watcherTuning = LoadOrCreate<WatcherTuning>(SettingsDir + "/WatcherTuning.asset");
+            var grandmaTuning = LoadOrCreate<GrandmaTuning>(SettingsDir + "/GrandmaTuning.asset");
+            var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
+            if (controls == null) return "Missing " + ControlsPath;
+
+            var mats = new Dictionary<string, Material>
+            {
+                ["Floor"] = Mat("GB_Floor", new Color(0.55f, 0.42f, 0.30f)),
+                ["Trunk"] = Mat("GB_Trunk", new Color(0.32f, 0.24f, 0.16f)),
+                ["Branch"] = Mat("GB_Branch", new Color(0.22f, 0.48f, 0.27f)),
+                ["GiftA"] = Mat("GB_GiftRed", new Color(0.75f, 0.18f, 0.16f)),
+                ["GiftB"] = Mat("GB_GiftBlue", new Color(0.18f, 0.32f, 0.72f)),
+                ["GiftC"] = Mat("GB_GiftGold", new Color(0.85f, 0.68f, 0.20f)),
+                ["Chair"] = Mat("GB_Chair", new Color(0.45f, 0.20f, 0.18f)),
+                ["Grandma"] = Mat("GB_Grandma", new Color(0.50f, 0.42f, 0.62f)),
+                ["Momiq"] = Mat("GB_Momiq", new Color(0.96f, 0.95f, 0.90f)),
+                ["Nose"] = Mat("GB_MomiqNose", new Color(0.85f, 0.25f, 0.20f)),
+                ["Star"] = Mat("GB_Star", new Color(1f, 0.85f, 0.2f)),
+            };
+
+            Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
+            Sprite eyeOpen = MakeSprite("UI_EyeOpen", 128, 64, EyeOpenAlpha);
+            Sprite eyeClosed = MakeSprite("UI_EyeClosed", 128, 64, EyeClosedAlpha);
+            Sprite white = MakeSprite("UI_White", 8, 8, (x, y) => 1f);
+
+            // ---- Light ----
+            var light = new GameObject("Directional Light").AddComponent<Light>();
+            light.type = LightType.Directional;
+            light.shadows = LightShadows.Soft;
+            light.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+
+            // ---- Room ----
+            var room = new GameObject("Room").transform;
+            Prim(PrimitiveType.Cube, "Floor", room, new Vector3(0f, -0.5f, 0f), Quaternion.identity,
+                new Vector3(300f, 1f, 360f), LayerObstacle, mats["Floor"]);
+
+            // ---- Tree ----
+            var tree = new GameObject("Tree").transform;
+            var trunk = Prim(PrimitiveType.Cylinder, "Trunk", tree, new Vector3(0f, TrunkHeight / 2f, 0f), Quaternion.identity,
+                new Vector3(TrunkRadius * 2f, TrunkHeight / 2f, TrunkRadius * 2f), LayerObstacle, mats["Trunk"]);
+
+            var branches = new List<(Vector3 dir, float y, float length)>();
+            float angle = FirstBranchAngle;
+            for (int i = 0; i < BranchCount; i++)
+            {
+                if (i > 0) angle += AngleSteps[(i - 1) % AngleSteps.Length];
+                float rad = angle * Mathf.Deg2Rad;
+                var dir = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                float y = FirstBranchHeight + i * BranchStep;
+                float length = FirstBranchLength - i * BranchLengthShrink;
+                Vector3 center = new Vector3(0f, y, 0f) + dir * (TrunkRadius + length / 2f);
+                Prim(PrimitiveType.Capsule, $"Branch_{i:00}", tree, center, Quaternion.FromToRotation(Vector3.up, dir),
+                    new Vector3(BranchRadius * 2f, length / 2f, BranchRadius * 2f), LayerClimbable, mats["Branch"], "Branch");
+                branches.Add((dir, y, length));
+            }
+
+            // ---- Gifts: the stairs from the floor up to the first branch (tops at 3.5, 7, 10.5) ----
+            var gifts = new GameObject("Gifts").transform;
+            Prim(PrimitiveType.Cube, "Gift_Small", gifts, new Vector3(14f, 1.75f, -6f), Quaternion.identity,
+                new Vector3(5f, 3.5f, 5f), LayerClimbable, mats["GiftA"]);
+            Prim(PrimitiveType.Cube, "Gift_Medium", gifts, new Vector3(14f, 3.5f, 1f), Quaternion.identity,
+                new Vector3(6f, 7f, 6f), LayerClimbable, mats["GiftB"]);
+            var largeGift = Prim(PrimitiveType.Cube, "Gift_Large", gifts, new Vector3(13f, 5.25f, 8.5f), Quaternion.identity,
+                new Vector3(6f, 10.5f, 6f), LayerClimbable, mats["GiftC"]);
+
+            // ---- Checkpoints ----
+            var cps = new GameObject("Checkpoints").transform;
+            var startCp = MakeCheckpoint("CP0_Start", cps, MomiqStart, 0);
+            MakeCheckpoint("CP1_LargeGift", cps, largeGift.transform.position + Vector3.up * 5.25f, 1);
+            const int cp2Branch = 9;
+            MakeCheckpoint("CP2_Branch09", cps, BranchTop(branches[cp2Branch], 5f), 2);
+
+            // ---- Star (placeholder goal) on top of the last branch ----
+            var last = branches[BranchCount - 1];
+            var star = Prim(PrimitiveType.Sphere, "Star", tree, BranchTop(last, 4f) + Vector3.up * 1.2f, Quaternion.identity,
+                Vector3.one * 3f, LayerIgnoreRaycast, mats["Star"], "Goal");
+            star.GetComponent<SphereCollider>().isTrigger = true;
+            star.AddComponent<Goal>();
+
+            // ---- Momiq ----
+            GameObject momiqGo = BuildMomiq(momiqTuning, controls, mats["Momiq"], mats["Nose"]);
+            var momiq = momiqGo.GetComponent<MomiqController>();
+            var grip = momiqGo.GetComponent<GripSystem>();
+
+            // ---- Grandma ----
+            BuildGrandma(watcherTuning, grandmaTuning, momiq, trunk.transform, mats["Chair"], mats["Grandma"]);
+
+            // ---- Camera ----
+            var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
+            var cam = camGo.AddComponent<Camera>();
+            cam.nearClipPlane = 0.05f;
+            cam.farClipPlane = 1500f;
+            camGo.AddComponent<AudioListener>();
+            camGo.AddComponent<CinemachineBrain>();
+            camGo.transform.position = MomiqStart + new Vector3(0f, 3f, -7f);
+            SetRef(momiq, "cameraTransform", camGo.transform);
+
+            var vcamGo = new GameObject("Momiq Camera");
+            var vcam = vcamGo.AddComponent<CinemachineCamera>();
+            vcam.Target.TrackingTarget = momiqGo.transform;
+            var orbital = vcamGo.AddComponent<CinemachineOrbitalFollow>();
+            orbital.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
+            orbital.Radius = 7f;
+            var composer = vcamGo.AddComponent<CinemachineRotationComposer>();
+            composer.TargetOffset = new Vector3(0f, 1.2f, 0f);
+            vcamGo.AddComponent<CinemachineInputAxisController>(); // its Reset adds the default mouse/right-stick look bindings
+            // Pull the camera in front of branches/trunk/furniture so Momiq stays visible.
+            var deoccluder = vcamGo.AddComponent<CinemachineDeoccluder>();
+            deoccluder.CollideAgainst = (1 << LayerClimbable) | (1 << LayerObstacle);
+            deoccluder.AvoidObstacles.Enabled = true;
+            deoccluder.AvoidObstacles.CameraRadius = 0.2f;
+
+            // ---- HUD ----
+            CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white);
+
+            // ---- Systems ----
+            var systems = new GameObject("Systems");
+            var manager = systems.AddComponent<CheckpointManager>();
+            SetRef(manager, "momiq", momiq);
+            SetRef(manager, "grip", grip);
+            SetRef(manager, "startCheckpoint", startCp);
+            SetRef(manager, "fadeOverlay", fade);
+            var overlay = systems.AddComponent<DebugOverlay>();
+            SetRef(overlay, "momiq", momiq);
+            SetRef(overlay, "grip", grip);
+
+            // ---- Save ----
+            PrefabUtility.SaveAsPrefabAssetAndConnect(momiqGo, PrefabPath, InteractionMode.AutomatedAction);
+            EditorSceneManager.SaveScene(scene, ScenePath);
+            AddSceneToBuildSettings();
+            AssetDatabase.SaveAssets();
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 3 checkpoints, star, Grandma, Momiq.";
+        }
+
+        // ================= Scene pieces =================
+
+        private static GameObject BuildMomiq(MomiqTuning tuning, InputActionAsset controls, Material body, Material nose)
+        {
+            var go = new GameObject("Momiq") { layer = LayerMomiq };
+            go.transform.position = MomiqStart;
+            go.transform.rotation = Quaternion.LookRotation(new Vector3(-1f, 0f, 1f)); // face the gifts
+
+            var cc = go.AddComponent<CharacterController>();
+            cc.height = 1.8f;
+            cc.radius = 0.4f;
+            cc.center = new Vector3(0f, 0.9f, 0f);
+            cc.stepOffset = 0.3f;
+            cc.slopeLimit = 50f;
+            cc.skinWidth = 0.04f;
+
+            var visual = new GameObject("Visual") { layer = LayerMomiq }.transform;
+            visual.SetParent(go.transform, false);
+            var bodyGo = Prim(PrimitiveType.Capsule, "Body", visual, Vector3.zero, Quaternion.identity, new Vector3(0.8f, 0.9f, 0.8f), LayerMomiq, body);
+            bodyGo.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            Object.DestroyImmediate(bodyGo.GetComponent<Collider>());
+            var noseGo = Prim(PrimitiveType.Cube, "Nose", visual, Vector3.zero, Quaternion.identity, new Vector3(0.2f, 0.2f, 0.3f), LayerMomiq, nose);
+            noseGo.transform.localPosition = new Vector3(0f, 1.4f, 0.4f);
+            Object.DestroyImmediate(noseGo.GetComponent<Collider>());
+
+            var input = go.AddComponent<MomiqInput>();
+            SetRef(input, "controls", controls);
+            var controller = go.AddComponent<MomiqController>();
+            SetRef(controller, "tuning", tuning);
+            var freeze = go.AddComponent<MomiqFreezeVisual>();
+            SetRef(freeze, "controller", controller);
+            SetRef(freeze, "tuning", tuning);
+            SetRef(freeze, "visualRoot", visual);
+            var so = new SerializedObject(freeze);
+            var list = so.FindProperty("renderers");
+            list.arraySize = 2;
+            list.GetArrayElementAtIndex(0).objectReferenceValue = bodyGo.GetComponent<Renderer>();
+            list.GetArrayElementAtIndex(1).objectReferenceValue = noseGo.GetComponent<Renderer>();
+            so.ApplyModifiedPropertiesWithoutUndo();
+            var grip = go.AddComponent<GripSystem>();
+            SetRef(grip, "tuning", tuning);
+            return go;
+        }
+
+        private static void BuildGrandma(WatcherTuning watcherTuning, GrandmaTuning grandmaTuning, MomiqController momiq,
+            Transform trunk, Material chairMat, Material bodyMat)
+        {
+            // Armchair ~150 u from the trunk, facing the tree (+Z).
+            var chair = new GameObject("Armchair").transform;
+            Prim(PrimitiveType.Cube, "Seat", chair, new Vector3(0f, 12f, -152f), Quaternion.identity, new Vector3(50f, 24f, 45f), LayerObstacle, chairMat);
+            Prim(PrimitiveType.Cube, "Back", chair, new Vector3(0f, 45f, -172f), Quaternion.identity, new Vector3(50f, 66f, 8f), LayerObstacle, chairMat);
+            Prim(PrimitiveType.Cube, "Arm_L", chair, new Vector3(-22f, 32f, -152f), Quaternion.identity, new Vector3(6f, 16f, 45f), LayerObstacle, chairMat);
+            Prim(PrimitiveType.Cube, "Arm_R", chair, new Vector3(22f, 32f, -152f), Quaternion.identity, new Vector3(6f, 16f, 45f), LayerObstacle, chairMat);
+
+            var grandma = new GameObject("Grandma") { layer = LayerWatcher };
+            grandma.transform.position = new Vector3(0f, 24f, -150f);
+            Prim(PrimitiveType.Capsule, "Body", grandma.transform, new Vector3(0f, 46f, -152f), Quaternion.identity,
+                new Vector3(22f, 22f, 18f), LayerWatcher, bodyMat);
+
+            // Head pivots; Eyes is its child so it turns with her gaze. Seated eye height ~69 u.
+            var head = new GameObject("Head") { layer = LayerWatcher }.transform;
+            head.SetParent(grandma.transform, false);
+            head.position = new Vector3(0f, 72f, -146f);
+            var headMesh = Prim(PrimitiveType.Sphere, "HeadMesh", head, head.position, Quaternion.identity, Vector3.one * 16f, LayerWatcher, bodyMat);
+            Object.DestroyImmediate(headMesh.GetComponent<Collider>());
+            var eyes = new GameObject("Eyes").transform;
+            eyes.SetParent(head, false);
+            eyes.localPosition = new Vector3(0f, -3f, 6f);
+
+            // Lap target almost straight below the eyes, so the knitting cone points at her lap
+            // and does not reach the tree.
+            var lap = new GameObject("LapTarget").transform;
+            lap.SetParent(grandma.transform, false);
+            lap.position = new Vector3(0f, 30f, -139f);
+
+            var audio = head.gameObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f;
+
+            var watcher = grandma.AddComponent<Watcher>();
+            SetRef(watcher, "tuning", watcherTuning);
+            SetRef(watcher, "eyes", eyes);
+            SetRef(watcher, "target", momiq);
+            var behaviour = grandma.AddComponent<GrandmaBehaviour>();
+            SetRef(behaviour, "tuning", grandmaTuning);
+            SetRef(behaviour, "head", head);
+            SetRef(behaviour, "lapTarget", lap);
+            SetRef(behaviour, "treeTarget", trunk);
+            SetRef(behaviour, "momiq", momiq);
+            SetRef(behaviour, "clickSource", audio);
+        }
+
+        private static CanvasGroup BuildHud(MomiqController momiq, GripSystem grip, Sprite ring, Sprite eyeOpen, Sprite eyeClosed, Sprite white)
+        {
+            var canvasGo = new GameObject("HUD", typeof(RectTransform));
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+            // Grip ring (follows Momiq on screen).
+            var ringRt = UiNode("GripRing", canvasGo.transform, new Vector2(80f, 80f));
+            ringRt.anchorMin = ringRt.anchorMax = Vector2.zero;
+            var ringGroup = ringRt.gameObject.AddComponent<CanvasGroup>();
+            ringGroup.alpha = 0f;
+            ringGroup.blocksRaycasts = false;
+            var back = UiNode("Back", ringRt, Vector2.zero).gameObject.AddComponent<Image>();
+            Stretch(back.rectTransform);
+            back.sprite = ring;
+            back.color = new Color(0f, 0f, 0f, 0.45f);
+            back.raycastTarget = false;
+            var fill = UiNode("Fill", ringRt, Vector2.zero).gameObject.AddComponent<Image>();
+            Stretch(fill.rectTransform);
+            fill.sprite = ring;
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Radial360;
+            fill.fillOrigin = (int)Image.Origin360.Top;
+            fill.raycastTarget = false;
+            var ringUi = ringRt.gameObject.AddComponent<GripRingUI>();
+            SetRef(ringUi, "grip", grip);
+            SetRef(ringUi, "momiq", momiq);
+            SetRef(ringUi, "fill", fill);
+            SetRef(ringUi, "group", ringGroup);
+
+            // Suspicion eyes, top centre.
+            var bar = UiNode("SuspicionBar", canvasGo.transform, new Vector2(600f, 130f));
+            bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 1f);
+            bar.pivot = new Vector2(0.5f, 1f);
+            bar.anchoredPosition = new Vector2(0f, -20f);
+            var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.spacing = 30f;
+            layout.childControlWidth = layout.childControlHeight = false;
+            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            var template = UiNode("EyeTemplate", bar, new Vector2(112f, 56f));
+            var eyeImg = template.gameObject.AddComponent<Image>();
+            eyeImg.sprite = eyeClosed;
+            eyeImg.raycastTarget = false;
+            var meter = UiNode("Fill", template, new Vector2(112f, 8f)).gameObject.AddComponent<Image>();
+            meter.rectTransform.anchorMin = meter.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            meter.rectTransform.anchoredPosition = new Vector2(0f, -10f);
+            meter.sprite = white;
+            meter.type = Image.Type.Filled;
+            meter.fillMethod = Image.FillMethod.Horizontal;
+            meter.fillAmount = 0f;
+            meter.raycastTarget = false;
+            var label = UiNode("Label", template, new Vector2(200f, 30f)).gameObject.AddComponent<Text>();
+            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            label.rectTransform.anchoredPosition = new Vector2(0f, -32f);
+            label.font = font;
+            label.fontSize = 22;
+            label.alignment = TextAnchor.MiddleCenter;
+            label.color = Color.white;
+            label.raycastTarget = false;
+            label.gameObject.AddComponent<Outline>();
+            var suspicion = bar.gameObject.AddComponent<SuspicionUI>();
+            SetRef(suspicion, "iconTemplate", template);
+            SetRef(suspicion, "eyeOpen", eyeOpen);
+            SetRef(suspicion, "eyeClosed", eyeClosed);
+
+            // Message line, bottom centre.
+            var msg = UiNode("Message", canvasGo.transform, new Vector2(1400f, 80f)).gameObject.AddComponent<Text>();
+            msg.rectTransform.anchorMin = msg.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            msg.rectTransform.anchoredPosition = new Vector2(0f, 120f);
+            msg.font = font;
+            msg.fontSize = 40;
+            msg.alignment = TextAnchor.MiddleCenter;
+            msg.color = Color.white;
+            msg.raycastTarget = false;
+            msg.gameObject.AddComponent<Outline>();
+            var hud = msg.gameObject.AddComponent<HudMessageUI>();
+            SetRef(hud, "text", msg);
+
+            // Black fade for respawns (drawn last = on top).
+            var fadeImg = UiNode("Fade", canvasGo.transform, Vector2.zero).gameObject.AddComponent<Image>();
+            Stretch(fadeImg.rectTransform);
+            fadeImg.color = Color.black;
+            fadeImg.raycastTarget = false;
+            var fade = fadeImg.gameObject.AddComponent<CanvasGroup>();
+            fade.alpha = 0f;
+            fade.blocksRaycasts = false;
+            return fade;
+        }
+
+        private static Checkpoint MakeCheckpoint(string name, Transform parent, Vector3 floorPoint, int order)
+        {
+            var go = new GameObject(name) { layer = LayerIgnoreRaycast, tag = "Checkpoint" };
+            go.transform.SetParent(parent, false);
+            go.transform.position = floorPoint;
+            var box = go.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.size = new Vector3(4f, 3f, 4f);
+            box.center = new Vector3(0f, 1.5f, 0f);
+            var spawn = new GameObject("SpawnPoint").transform;
+            spawn.SetParent(go.transform, false);
+            spawn.localPosition = new Vector3(0f, 0.05f, 0f);
+            var cp = go.AddComponent<Checkpoint>();
+            SetInt(cp, "order", order);
+            SetRef(cp, "spawnPoint", spawn);
+            return cp;
+        }
+
+        /// <summary>Point on top of a branch, <paramref name="distanceFromTrunk"/> out along it.</summary>
+        private static Vector3 BranchTop((Vector3 dir, float y, float length) b, float distanceFromTrunk) =>
+            new Vector3(0f, b.y + BranchRadius, 0f) + b.dir * (TrunkRadius + distanceFromTrunk);
+
+        // ================= Helpers =================
+
+        private static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 position, Quaternion rotation,
+            Vector3 scale, int layer, Material mat, string tag = null)
+        {
+            var go = GameObject.CreatePrimitive(type);
+            go.name = name;
+            go.layer = layer;
+            if (tag != null) go.tag = tag;
+            go.transform.SetParent(parent, false);
+            go.transform.SetPositionAndRotation(position, rotation);
+            go.transform.localScale = scale;
+            go.GetComponent<Renderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        private static RectTransform UiNode(string name, Transform parent, Vector2 size)
+        {
+            var go = new GameObject(name, typeof(RectTransform)) { layer = 5 };
+            var rt = (RectTransform)go.transform;
+            rt.SetParent(parent, false);
+            rt.sizeDelta = size;
+            return rt;
+        }
+
+        private static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = rt.offsetMax = Vector2.zero;
+        }
+
+        private static void SetRef(Object target, string field, Object value)
+        {
+            var so = new SerializedObject(target);
+            var p = so.FindProperty(field);
+            if (p == null) throw new System.ArgumentException($"{target.GetType().Name} has no field '{field}'");
+            p.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetInt(Object target, string field, int value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).intValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void EnsureFolders()
+        {
+            foreach (var dir in new[] { Root + "/Scenes", SettingsDir, Root + "/Art", MaterialsDir, UiArtDir, Root + "/Prefabs" })
+            {
+                if (AssetDatabase.IsValidFolder(dir)) continue;
+                AssetDatabase.CreateFolder(Path.GetDirectoryName(dir).Replace('\\', '/'), Path.GetFileName(dir));
+            }
+        }
+
+        private static void EnsureLayersAndTags()
+        {
+            var tagManager = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]);
+            var layers = tagManager.FindProperty("layers");
+            foreach (var (index, name) in Layers)
+            {
+                var p = layers.GetArrayElementAtIndex(index);
+                if (string.IsNullOrEmpty(p.stringValue)) p.stringValue = name;
+                else if (p.stringValue != name)
+                    Debug.LogWarning($"Layer {index} is '{p.stringValue}', expected '{name}'. Left unchanged; fix it in Tags and Layers.");
+            }
+            var tags = tagManager.FindProperty("tags");
+            foreach (string tag in Tags)
+            {
+                bool found = false;
+                for (int i = 0; i < tags.arraySize; i++) if (tags.GetArrayElementAtIndex(i).stringValue == tag) found = true;
+                if (found) continue;
+                tags.InsertArrayElementAtIndex(tags.arraySize);
+                tags.GetArrayElementAtIndex(tags.arraySize - 1).stringValue = tag;
+            }
+            tagManager.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        {
+            var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+            if (asset != null) return asset;
+            asset = ScriptableObject.CreateInstance<T>();
+            AssetDatabase.CreateAsset(asset, path);
+            return asset;
+        }
+
+        private static Material Mat(string name, Color color)
+        {
+            string path = $"{MaterialsDir}/{name}.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (mat == null)
+            {
+                mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+                AssetDatabase.CreateAsset(mat, path);
+            }
+            mat.SetColor("_BaseColor", color);
+            EditorUtility.SetDirty(mat);
+            return mat;
+        }
+
+        private static Sprite MakeSprite(string name, int width, int height, System.Func<float, float, float> alpha)
+        {
+            string path = $"{UiArtDir}/{name}.png";
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false);
+            var pixels = new Color32[width * height];
+            for (int y = 0; y < height; y++)
+            for (int x = 0; x < width; x++)
+            {
+                // Coordinates centred on the image, in pixels.
+                float a = Mathf.Clamp01(alpha(x + 0.5f - width / 2f, y + 0.5f - height / 2f));
+                pixels[y * width + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+            }
+            tex.SetPixels32(pixels);
+            File.WriteAllBytes(path, tex.EncodeToPNG());
+            Object.DestroyImmediate(tex);
+            AssetDatabase.ImportAsset(path);
+            var importer = (TextureImporter)AssetImporter.GetAtPath(path);
+            importer.textureType = TextureImporterType.Sprite;
+            importer.spriteImportMode = SpriteImportMode.Single;
+            importer.alphaIsTransparency = true;
+            importer.mipmapEnabled = false;
+            importer.SaveAndReimport();
+            return AssetDatabase.LoadAssetAtPath<Sprite>(path);
+        }
+
+        // Signed-distance style shapes; "edge" turns a distance into soft 1-pixel antialiasing.
+        private static float Edge(float distanceInside) => Mathf.Clamp01(distanceInside + 0.5f);
+
+        private static float RingAlpha(float x, float y)
+        {
+            float r = Mathf.Sqrt(x * x + y * y);
+            return Mathf.Min(Edge(62f - r), Edge(r - 46f));
+        }
+
+        private static float AlmondHalfHeight(float x) => 26f * Mathf.Max(0f, 1f - (x / 60f) * (x / 60f));
+
+        private static float EyeOpenAlpha(float x, float y)
+        {
+            float h = AlmondHalfHeight(x);
+            float outline = Mathf.Min(Edge(h - Mathf.Abs(y)), Edge(Mathf.Abs(y) - (h - 6f)));
+            float pupil = Edge(14f - Mathf.Sqrt(x * x + y * y));
+            return Mathf.Max(outline, pupil);
+        }
+
+        private static float EyeClosedAlpha(float x, float y)
+        {
+            if (Mathf.Abs(x) > 58f) return 0f;
+            float lid = -AlmondHalfHeight(x) * 0.45f;            // a sagging line: ‿
+            float line = Edge(3.5f - Mathf.Abs(y - lid));
+            float lashes = 0f;
+            foreach (float lx in new[] { -30f, 0f, 30f })
+            {
+                float ly = -AlmondHalfHeight(lx) * 0.45f;
+                if (y < ly && y > ly - 14f) lashes = Mathf.Max(lashes, Edge(2.5f - Mathf.Abs(x - lx * 1.15f - (y - ly) * lx / 60f)));
+            }
+            return Mathf.Max(line, lashes);
+        }
+
+        private static void AddSceneToBuildSettings()
+        {
+            var scenes = new List<EditorBuildSettingsScene>(EditorBuildSettings.scenes);
+            scenes.RemoveAll(s => s.path == ScenePath);
+            scenes.Insert(0, new EditorBuildSettingsScene(ScenePath, true));
+            EditorBuildSettings.scenes = scenes.ToArray();
+        }
+    }
+}

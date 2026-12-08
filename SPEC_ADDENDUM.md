@@ -203,14 +203,16 @@ time leaves a fair window.
 | Object | Size (u) | Real size | Layer / Tag |
 |---|---|---|---|
 | Floor | 300 × 360 plane | 5 × 6 m room | Obstacle (+ refills grip) |
-| Trunk | cylinder Ø 3.6, height 120 | 6 cm trunk | Climbable |
-| Branches | capsule radius **0.5**, length 8–14, 20 pcs, spiral every ~35°, vertical gap 2.5–3.5 | | Climbable / "Branch" |
-| Gift boxes | 3 cubes: 6, 11, 16 u tall | 10–27 cm gifts | Climbable / Obstacle |
+| Trunk | cylinder Ø 3.6, height 120 | 6 cm trunk | Obstacle (blocks sight; too steep to grab anyway) |
+| Branches | capsule radius **0.5**, length 8–14, 20 pcs, spiral every **~15°** (13–17°), vertical gap 2.5–3.5 | | Climbable / "Branch" |
+| Gift boxes | 3 cubes: tops at 3.5, 7, 10.5 u (a stair up to the first branch at 13.2) | 6–18 cm gifts | Climbable |
 | Armchair + Grandma | capsule 25 × 100 seated, eyes at 69 u, 150 u from trunk | | Watcher |
 | Checkpoints | 2 trigger boxes 4 × 3 × 4 (order 1 at ~20 u, order 2 at ~40 u) | | "Checkpoint" |
 | Goal star | sphere Ø 3 at the top of the built section (~60 u) | | trigger |
 | Camera | Cinemachine 3: CinemachineCamera + Orbital Follow (radius 7, target offset y 1.2) + Rotation Composer + Deoccluder (ignore Momiq layer) | | |
 | Main camera clip | near 0.05, far 1500 | | |
+
+**Why ~15° and not 35° (changed Dec 8, 2026 after play-testing):** Momiq can grab a branch at most ~1.65 u to the side (0.8 cast + 0.35 sphere + 0.5 branch radius). Standing at distance R from the trunk centre, the next branch is about R·sin(turn) to the side. At 35° that is only reachable within ~2.9 u of the trunk centre, and the trunk itself (radius 1.8) covers most of that. At 15° it is reachable out to ~6 u. `Tools > Twelve Chimes > Check Branch Reach` measures this on the real colliders.
 
 Branch radius 0.5 is thicker than reality (~0.3 u). That is on purpose, so Momiq (radius 0.4)
 can walk along it. If his feet jitter on the round top, add a thin invisible box (1.0 wide, 0.1 tall)

@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0393ddba63f70491ca211e1574b12418, type: 3}
+  m_Name: MomiqTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Player.MomiqTuning
+  walkSpeed: 4
+  runSpeed: 6.5
+  acceleration: 30
+  deceleration: 40
+  airControl: 0.6
+  turnSpeed: 720
+  movingSpeedThreshold: 0.2
+  jumpHeight: 2.2
+  gravity: -25
+  fallGravityMultiplier: 1.4
+  maxFallSpeed: 30
+  coyoteTime: 0.12
+  jumpBuffer: 0.12
+  groundStickSpeed: 2
+  climbableLayers:
+    serializedVersion: 2
+    m_Bits: 256
+  handHeight: 1.4
+  headHeight: 1.7
+  grabRadius: 0.35
+  grabForwardDistance: 0.8
+  grabUpDistance: 0.6
+  grabMinNormalUp: -0.5
+  grabMinHeight: 0.8
+  grabMaxHeight: 2.8
+  grabMaxHorizontal: 1.8
+  maxGrabbableSlope: 0.6
+  grabCooldownAfterDrop: 0.3
+  shimmySpeed: 1.5
+  hangDrop: 1.9
+  hangSideGap: 0.25
+  ledgeSideOffset: 0.45
+  holdEndMargin: 0.5
+  ledgeClimbInset: 0.6
+  hangStickThreshold: 0.5
+  climbUpDuration: 0.45
+  climbRiseFraction: 0.6
+  gripMax: 100
+  gripDrainHanging: 8
+  gripDrainHangingFrozen: 12
+  gripRefillStanding: 25
+  gripClimbUpCost: 5
+  gripLowWarning: 30
+  gripRegrabMinimum: 20
+  gripSafetyNetDistance: 40
+  freezeEnterTime: 0.08
+  unfreezeDelay: 0.1
+  frozenBrightness: 0.85
+  frozenPulseScale: 0.98
+  frozenPulseHz: 1

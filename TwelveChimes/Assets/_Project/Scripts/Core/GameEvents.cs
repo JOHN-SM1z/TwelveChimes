@@ -1,0 +1,45 @@
+using System;
+using UnityEngine;
+
+namespace TwelveChimes.Core
+{
+    /// <summary>
+    /// Game-wide events. Systems shout here instead of holding references to each other,
+    /// so a watcher never needs to know the checkpoint system exists (and vice versa).
+    /// </summary>
+    public static class GameEvents
+    {
+        /// <summary>A watcher's suspicion reached 100. The argument is the watcher.</summary>
+        public static event Action<Component> OnCaught;
+        /// <summary>A new, higher checkpoint was reached. The argument is the checkpoint.</summary>
+        public static event Action<Component> OnCheckpoint;
+        /// <summary>Momiq's grip ran out and he let go.</summary>
+        public static event Action OnGripEmpty;
+        /// <summary>Momiq fell somewhere with nothing to land on; he should respawn.</summary>
+        public static event Action OnFellOff;
+        /// <summary>Momiq touched the star.</summary>
+        public static event Action OnGoalReached;
+        /// <summary>Momiq was put back at a checkpoint (after being caught or falling off).</summary>
+        public static event Action OnRespawned;
+
+        public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
+        public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
+        public static void RaiseGripEmpty() => OnGripEmpty?.Invoke();
+        public static void RaiseFellOff() => OnFellOff?.Invoke();
+        public static void RaiseGoalReached() => OnGoalReached?.Invoke();
+        public static void RaiseRespawned() => OnRespawned?.Invoke();
+
+        // Static events survive between Play sessions when "Reload Domain" is off in
+        // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetForPlaySession()
+        {
+            OnCaught = null;
+            OnCheckpoint = null;
+            OnGripEmpty = null;
+            OnFellOff = null;
+            OnGoalReached = null;
+            OnRespawned = null;
+        }
+    }
+}

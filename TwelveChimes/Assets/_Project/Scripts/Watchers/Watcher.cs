@@ -1,0 +1,168 @@
+using System.Collections.Generic;
+using TwelveChimes.Core;
+using TwelveChimes.Player;
+using UnityEngine;
+
+namespace TwelveChimes.Watchers
+{
+    public enum WatcherAlert { Calm, Suspicious, Caught }
+
+    /// <summary>
+    /// A human who can notice Momiq. Every Check Interval it asks: is Momiq in range, inside
+    /// my view cone, and not hidden behind something? If so and he is moving, suspicion rises.
+    /// At 100 he is caught. Where the person looks is decided by a behaviour script
+    /// (e.g. GrandmaBehaviour) that turns the Eyes transform.
+    /// </summary>
+    public class Watcher : MonoBehaviour
+    {
+        private const float MaxSuspicion = 100f;
+        private static readonly List<Watcher> all = new List<Watcher>();
+        public static IReadOnlyList<Watcher> All => all;
+
+        [Tooltip("Name shown in the UI and debug overlay.")]
+        [SerializeField] private string displayName = "Grandma";
+        [Tooltip("Drag Settings/WatcherTuning here.")]
+        [SerializeField] private WatcherTuning tuning;
+        [Tooltip("Where the person sees from. Its blue (forward) arrow is where they look.")]
+        [SerializeField] private Transform eyes;
+        [Tooltip("Momiq. Empty = found automatically.")]
+        [SerializeField] private MomiqController target;
+
+        // Three points on Momiq (feet, chest, head), so half-hidden means half as noticeable.
+        private static readonly float[] SamplePointHeights = { 0.2f, 0.9f, 1.6f };
+
+        private float nextCheckTime;
+        private float lastSeenTime = float.NegativeInfinity;
+        private float graceUntil;
+
+        public string DisplayName => displayName;
+        public float Suspicion { get; private set; }
+        public float Suspicion01 => Suspicion / MaxSuspicion;
+        /// <summary>Fraction of Momiq visible at the last check (0, 1/3, 2/3, 1).</summary>
+        public float Visibility { get; private set; }
+        public WatcherAlert Alert => Suspicion >= MaxSuspicion ? WatcherAlert.Caught
+            : Suspicion >= tuning.suspiciousThreshold ? WatcherAlert.Suspicious : WatcherAlert.Calm;
+
+        private void Awake()
+        {
+            if (tuning == null || eyes == null)
+            {
+                Debug.LogError($"Watcher '{name}': fill in Tuning and Eyes.", this);
+                enabled = false;
+            }
+        }
+
+        private void OnEnable() => all.Add(this);
+        private void OnDisable() => all.Remove(this);
+
+        private void Start()
+        {
+            if (target == null) target = FindAnyObjectByType<MomiqController>();
+            // Spread watchers over frames so they don't all raycast at once.
+            nextCheckTime = Time.time + Random.Range(0f, tuning.checkInterval);
+        }
+
+        private void Update()
+        {
+            if (target == null || Time.time < nextCheckTime) return;
+            float interval = tuning.checkInterval;
+            nextCheckTime = Time.time + interval;
+            Tick(interval);
+        }
+
+        private void Tick(float dt)
+        {
+            Visibility = 0f;
+            float rate = 0f;
+
+            if (TryGetViewFactors(out float distanceMult, out float edgeMult, out float visibility))
+            {
+                Visibility = visibility;
+                if (visibility > 0f && !target.IsFrozen)
+                {
+                    float stillness = target.IsMoving ? 1f : tuning.stillUnfrozenMultiplier;
+                    rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness * tuning.lightMultiplier;
+                }
+            }
+
+            if (rate > 0f && Time.time >= graceUntil)
+            {
+                lastSeenTime = Time.time;
+                Suspicion = Mathf.Min(MaxSuspicion, Suspicion + rate * dt);
+                if (Suspicion >= MaxSuspicion) GameEvents.RaiseCaught(this);
+            }
+            else if (Time.time - lastSeenTime >= tuning.decayDelay)
+            {
+                Suspicion = Mathf.Max(0f, Suspicion - tuning.decayRate * dt);
+            }
+        }
+
+        private bool TryGetViewFactors(out float distanceMult, out float edgeMult, out float visibility)
+        {
+            distanceMult = edgeMult = visibility = 0f;
+            Vector3 eye = eyes.position;
+            Vector3 chest = target.transform.position + Vector3.up * SamplePointHeights[1];
+            Vector3 toTarget = chest - eye;
+            float distance = toTarget.magnitude;
+            if (distance > tuning.viewDistance) return false;
+
+            float halfFov = tuning.fovDegrees * 0.5f;
+            float angle = Vector3.Angle(eyes.forward, toTarget);
+            if (angle > halfFov) return false;
+
+            edgeMult = angle > halfFov - tuning.coneEdgeDegrees ? tuning.edgeMultiplier : 1f;
+            distanceMult = distance < tuning.closeDistance ? tuning.closeMultiplier
+                         : distance > tuning.farDistance ? tuning.farMultiplier : 1f;
+
+            // Line of sight: a point counts as seen if nothing on the blocking layers is in the way.
+            // (Rays don't aim at Momiq's own collider: it is switched off while he hangs.)
+            int seen = 0;
+            foreach (float h in SamplePointHeights)
+            {
+                Vector3 p = target.transform.position + Vector3.up * h;
+                Vector3 d = p - eye;
+                float len = d.magnitude;
+                if (!Physics.Raycast(eye, d / len, len - 0.05f, tuning.blockingLayers, QueryTriggerInteraction.Ignore)) seen++;
+            }
+            visibility = seen / (float)SamplePointHeights.Length;
+            return true;
+        }
+
+        /// <summary>Back to calm, and no suspicion for a short grace period. Used after a respawn.</summary>
+        public void ResetSuspicion()
+        {
+            Suspicion = 0f;
+            graceUntil = Time.time + tuning.graceAfterRespawn;
+        }
+
+        public static void ResetAll()
+        {
+            foreach (Watcher w in all) w.ResetSuspicion();
+        }
+
+        private void OnDrawGizmos()
+        {
+            if (eyes == null || tuning == null) return;
+            Gizmos.color = !Application.isPlaying ? Color.green
+                : Alert == WatcherAlert.Caught ? Color.red
+                : Alert == WatcherAlert.Suspicious ? Color.yellow : Color.green;
+
+            Vector3 o = eyes.position;
+            float half = tuning.fovDegrees * 0.5f;
+            float r = tuning.viewDistance;
+            const int Rays = 12;
+            Vector3 prev = Vector3.zero;
+            for (int i = 0; i <= Rays; i++)
+            {
+                // A ring of rays around the cone's edge, plus the centre line.
+                Quaternion around = Quaternion.AngleAxis(360f * i / Rays, eyes.forward);
+                Vector3 dir = around * (Quaternion.AngleAxis(half, eyes.up) * eyes.forward);
+                Vector3 end = o + dir * r;
+                if (i % 3 == 0) Gizmos.DrawLine(o, end);
+                if (i > 0) Gizmos.DrawLine(prev, end);
+                prev = end;
+            }
+            Gizmos.DrawLine(o, o + eyes.forward * r);
+        }
+    }
+}

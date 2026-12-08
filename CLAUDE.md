@@ -49,7 +49,8 @@ Build ONLY these, in this order:
    - Walk 4 u/s, run 6.5 u/s, jump height 2.2, gravity -25.
    - Grab: two SphereCasts on Climbable layer, radius 0.35: forward from hand height (1.4 u),
      distance 0.8, AND upward from head (1.7 u), distance 0.6 (for branches overhead).
-     Use the closest hit; ignore surfaces whose normal faces down at Momiq (dot(normal, up) < -0.5).
+     Use the closest hit; ignore FLAT surfaces whose normal faces down at Momiq (dot(normal, up) < -0.5).
+     Round branches are exempt (held by their spine; the up cast always hits their underside).
    - Hanging: holds position; can shimmy left/right 1.5 u/s and climb up onto top of branch.
    - Freeze: HOLD Freeze button. No movement while frozen. Visual hint (small tint/scale pulse).
 2. Scripts/Player/GripSystem.cs
