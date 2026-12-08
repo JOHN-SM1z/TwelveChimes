@@ -200,6 +200,11 @@ namespace TwelveChimes.EditorTools
             var overlay = systems.AddComponent<DebugOverlay>();
             SetRef(overlay, "momiq", momiq);
             SetRef(overlay, "grip", grip);
+            var cheats = systems.AddComponent<DebugCheats>();
+            SetRef(cheats, "overlay", overlay);
+            var logger = systems.AddComponent<PlaytestLogger>();
+            SetRef(logger, "momiq", momiq);
+            SetRef(logger, "grip", grip);
 
             // ---- Save ----
             PrefabUtility.SaveAsPrefabAssetAndConnect(momiqGo, PrefabPath, InteractionMode.AutomatedAction);

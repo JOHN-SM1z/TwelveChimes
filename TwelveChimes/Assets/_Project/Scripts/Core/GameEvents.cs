@@ -21,6 +21,8 @@ namespace TwelveChimes.Core
         public static event Action OnGoalReached;
         /// <summary>Momiq was put back at a checkpoint (after being caught or falling off).</summary>
         public static event Action OnRespawned;
+        /// <summary>A debug key was used (skip, god mode...). Logged so playtest numbers stay honest.</summary>
+        public static event Action<string> OnDebugAction;
 
         public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
         public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
@@ -28,6 +30,7 @@ namespace TwelveChimes.Core
         public static void RaiseFellOff() => OnFellOff?.Invoke();
         public static void RaiseGoalReached() => OnGoalReached?.Invoke();
         public static void RaiseRespawned() => OnRespawned?.Invoke();
+        public static void RaiseDebugAction(string what) => OnDebugAction?.Invoke(what);
 
         // Static events survive between Play sessions when "Reload Domain" is off in
         // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
@@ -40,6 +43,7 @@ namespace TwelveChimes.Core
             OnFellOff = null;
             OnGoalReached = null;
             OnRespawned = null;
+            OnDebugAction = null;
         }
     }
 }

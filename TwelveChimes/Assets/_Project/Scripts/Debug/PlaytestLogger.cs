@@ -1,0 +1,277 @@
+using System;
+using System.Globalization;
+using System.IO;
+using System.Text;
+using TwelveChimes.Core;
+using TwelveChimes.Player;
+using TwelveChimes.Watchers;
+using UnityEngine;
+
+namespace TwelveChimes.DebugTools
+{
+    /// <summary>
+    /// Writes one CSV per play session (every catch, grip loss, checkpoint, freeze...) plus a
+    /// short summary, so each playtest gives hard numbers instead of guesses. The summary is
+    /// rewritten after every event, so it survives a crash or force-quit.
+    /// Files: Application.persistentDataPath/Playtests/ (F1 then F5 opens the folder).
+    /// </summary>
+    public class PlaytestLogger : MonoBehaviour
+    {
+        public static PlaytestLogger Instance { get; private set; }
+
+        [Tooltip("Momiq's controller.")]
+        [SerializeField] private MomiqController momiq;
+        [Tooltip("Momiq's grip system.")]
+        [SerializeField] private GripSystem grip;
+        [Tooltip("Also log when playing in the Editor (files start with 'editor_' so you can tell them apart).")]
+        [SerializeField] private bool logInEditor = true;
+        [Tooltip("Write Momiq's position every this many seconds, to see where players spend their time. 0 = off.")]
+        [SerializeField] private float sampleInterval = 5f;
+        [Tooltip("A freeze this soon after Grandma starts looking still counts as 'reacted just in time' (s).")]
+        [SerializeField] private float lateFreezeWindow = 0.5f;
+
+        private const string FolderName = "Playtests";
+        private const string Header = "time_s,event,detail,x,y,z,state,grip,suspicion,grandma_phase";
+
+        private StreamWriter csv;
+        private string summaryPath;
+        private float sessionStart;
+        private float nextSample;
+        private float freezeStartedAt;
+        private GrandmaBehaviour grandma;
+        private readonly Stats stats = new Stats();
+
+        public string FolderPath => Path.Combine(Application.persistentDataPath, FolderName);
+        public string FilePath { get; private set; }
+
+        /// <summary>Running totals for the summary file.</summary>
+        private class Stats
+        {
+            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses;
+            public int freezes, freezesInWarning, freezesJustAfterLook, freezesLateInLook, freezesWhileKnitting;
+            public float firstWarningFreeze = -1f, timeToCp1 = -1f, timeToCp2 = -1f, timeToGoal = -1f, maxHeight;
+            public int catchesBeforeFirstWarningFreeze;
+            public int bestCheckpoint;
+        }
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this) { enabled = false; return; }
+            Instance = this;
+        }
+
+        private void OnEnable()
+        {
+            if (Application.isEditor && !logInEditor) { enabled = false; return; }
+            if (momiq == null || grip == null) { Debug.LogError("PlaytestLogger: fill in Momiq and Grip.", this); enabled = false; return; }
+            if (!OpenFiles()) { enabled = false; return; }
+
+            GameEvents.OnCaught += HandleCaught;
+            GameEvents.OnGripEmpty += HandleGripEmpty;
+            GameEvents.OnFellOff += HandleFellOff;
+            GameEvents.OnCheckpoint += HandleCheckpoint;
+            GameEvents.OnGoalReached += HandleGoal;
+            GameEvents.OnRespawned += HandleRespawned;
+            GameEvents.OnDebugAction += HandleDebug;
+            momiq.FrozenChanged += HandleFrozen;
+            momiq.StateChanged += HandleState;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnCaught -= HandleCaught;
+            GameEvents.OnGripEmpty -= HandleGripEmpty;
+            GameEvents.OnFellOff -= HandleFellOff;
+            GameEvents.OnCheckpoint -= HandleCheckpoint;
+            GameEvents.OnGoalReached -= HandleGoal;
+            GameEvents.OnRespawned -= HandleRespawned;
+            GameEvents.OnDebugAction -= HandleDebug;
+            if (momiq != null)
+            {
+                momiq.FrozenChanged -= HandleFrozen;
+                momiq.StateChanged -= HandleState;
+            }
+            CloseFiles();
+        }
+
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+
+        private void Start()
+        {
+            grandma = FindAnyObjectByType<GrandmaBehaviour>();
+            if (csv != null) Write("session_start", $"{Application.version} {Application.platform} {DateTime.Now:yyyy-MM-dd HH:mm}");
+        }
+
+        private void Update()
+        {
+            if (csv == null) return;
+            stats.maxHeight = Mathf.Max(stats.maxHeight, momiq.transform.position.y);
+            if (sampleInterval > 0f && Time.time >= nextSample)
+            {
+                nextSample = Time.time + sampleInterval;
+                Write("sample", "");
+            }
+        }
+
+        // ---------------- Event handlers ----------------
+
+        private void HandleCaught(Component watcher)
+        {
+            stats.catches++;
+            if (stats.firstWarningFreeze < 0f) stats.catchesBeforeFirstWarningFreeze++;
+            Write("caught", (watcher as Watcher)?.DisplayName ?? watcher.name);
+        }
+
+        private void HandleGripEmpty() { stats.gripEmpties++; Write("grip_empty", ""); }
+        private void HandleFellOff() { stats.fallsOff++; Write("fell_off", ""); }
+        private void HandleRespawned() { stats.respawns++; Write("respawned", ""); }
+        private void HandleDebug(string what) { stats.debugUses++; Write("debug", what); }
+
+        private void HandleCheckpoint(Component checkpoint)
+        {
+            var cp = checkpoint as Checkpoint;
+            int order = cp != null ? cp.Order : 0;
+            stats.bestCheckpoint = Mathf.Max(stats.bestCheckpoint, order);
+            if (order == 1 && stats.timeToCp1 < 0f) stats.timeToCp1 = Now;
+            if (order == 2 && stats.timeToCp2 < 0f) stats.timeToCp2 = Now;
+            Write("checkpoint", $"{checkpoint.name} order {order}");
+        }
+
+        private void HandleGoal()
+        {
+            if (stats.timeToGoal < 0f) stats.timeToGoal = Now;
+            Write("goal", "");
+        }
+
+        private void HandleState(MomiqState state)
+        {
+            if (state != MomiqState.Hanging) return;
+            stats.hangs++;
+            Write("hang_start", momiq.CurrentHold?.Collider != null ? momiq.CurrentHold.Collider.name : "");
+        }
+
+        // A freeze is sorted by what Grandma was doing when it started. Freezing in the
+        // warning (clicks stopped, she has not looked yet) is the sign a player has learned
+        // the tell; freezing well into her look means they reacted to seeing her turn.
+        private void HandleFrozen(bool frozen)
+        {
+            if (!frozen)
+            {
+                Write("freeze_end", (Now - freezeStartedAt).ToString("0.00", CultureInfo.InvariantCulture) + " s");
+                return;
+            }
+            freezeStartedAt = Now;
+            stats.freezes++;
+            string kind = "no_grandma";
+            if (grandma != null)
+            {
+                switch (grandma.Phase)
+                {
+                    case GrandmaPhase.GlanceWarning:
+                        kind = "in_warning";
+                        stats.freezesInWarning++;
+                        if (stats.firstWarningFreeze < 0f) stats.firstWarningFreeze = Now;
+                        break;
+                    case GrandmaPhase.Looking when grandma.PhaseElapsed <= lateFreezeWindow:
+                        kind = "just_after_look";
+                        stats.freezesJustAfterLook++;
+                        break;
+                    case GrandmaPhase.Looking:
+                        kind = "late_in_look";
+                        stats.freezesLateInLook++;
+                        break;
+                    default:
+                        kind = "while_knitting";
+                        stats.freezesWhileKnitting++;
+                        break;
+                }
+            }
+            Write("freeze_start", kind);
+        }
+
+        // ---------------- Files ----------------
+
+        private float Now => Time.time - sessionStart;
+
+        private bool OpenFiles()
+        {
+            try
+            {
+                Directory.CreateDirectory(FolderPath);
+                string stamp = DateTime.Now.ToString("yyyy-MM-dd_HH-mm-ss", CultureInfo.InvariantCulture);
+                string prefix = Application.isEditor ? "editor" : "play";
+                FilePath = Path.Combine(FolderPath, $"{prefix}_{stamp}.csv");
+                summaryPath = Path.Combine(FolderPath, $"{prefix}_{stamp}_summary.txt");
+                csv = new StreamWriter(FilePath, false, new UTF8Encoding(false)) { AutoFlush = true };
+                csv.WriteLine(Header);
+                sessionStart = Time.time;
+                return true;
+            }
+            catch (Exception e)
+            {
+                // Logging must never stop a playtest; say why and carry on without it.
+                Debug.LogWarning($"PlaytestLogger: could not create log files in {FolderPath}: {e.Message}", this);
+                csv = null;
+                return false;
+            }
+        }
+
+        private void CloseFiles()
+        {
+            if (csv == null) return;
+            Write("session_end", "");
+            csv.Dispose();
+            csv = null;
+        }
+
+        private void Write(string evt, string detail)
+        {
+            if (csv == null) return;
+            Vector3 p = momiq.transform.position;
+            float suspicion = 0f;
+            foreach (Watcher w in Watcher.All) suspicion = Mathf.Max(suspicion, w.Suspicion);
+            var ci = CultureInfo.InvariantCulture;
+            csv.WriteLine(string.Join(",",
+                Now.ToString("0.00", ci), evt, Csv(detail),
+                p.x.ToString("0.0", ci), p.y.ToString("0.0", ci), p.z.ToString("0.0", ci),
+                momiq.State + (momiq.IsFrozen ? "+frozen" : ""),
+                grip.Grip.ToString("0", ci), suspicion.ToString("0", ci),
+                grandma != null ? grandma.Phase.ToString() : ""));
+            if (evt != "sample") WriteSummary();
+        }
+
+        private static string Csv(string s) => s.Contains(",") || s.Contains("\"") ? "\"" + s.Replace("\"", "\"\"") + "\"" : s;
+
+        private void WriteSummary()
+        {
+            string T(float t) => t < 0f ? "not reached" : $"{Mathf.FloorToInt(t / 60f)}:{Mathf.FloorToInt(t % 60f):00} (m:ss)";
+            var sb = new StringBuilder();
+            sb.AppendLine("Twelve Chimes playtest summary");
+            sb.AppendLine($"Log file:               {Path.GetFileName(FilePath)}");
+            sb.AppendLine($"Session length:         {T(Now)}");
+            sb.AppendLine($"Best checkpoint:        {stats.bestCheckpoint}");
+            sb.AppendLine($"Highest point reached:  {stats.maxHeight:0.0} u (star is at ~68)");
+            sb.AppendLine($"Time to checkpoint 1:   {T(stats.timeToCp1)}");
+            sb.AppendLine($"Time to checkpoint 2:   {T(stats.timeToCp2)}");
+            sb.AppendLine($"Time to the star:       {T(stats.timeToGoal)}");
+            sb.AppendLine();
+            sb.AppendLine($"Caught by Grandma:      {stats.catches}");
+            sb.AppendLine($"Grip ran out:           {stats.gripEmpties}");
+            sb.AppendLine($"Fell off (safety net):  {stats.fallsOff}");
+            sb.AppendLine($"Branch grabs:           {stats.hangs}");
+            sb.AppendLine();
+            sb.AppendLine($"Freezes:                {stats.freezes}");
+            sb.AppendLine($"  in the warning (clicks stopped, before she looked): {stats.freezesInWarning}");
+            sb.AppendLine($"  just after she looked (first {lateFreezeWindow:0.0} s):           {stats.freezesJustAfterLook}");
+            sb.AppendLine($"  late in her look (probably caught moving):         {stats.freezesLateInLook}");
+            sb.AppendLine($"  while she was knitting (not needed):               {stats.freezesWhileKnitting}");
+            sb.AppendLine($"First freeze in the warning: {T(stats.firstWarningFreeze)}, after {stats.catchesBeforeFirstWarningFreeze} catch(es)");
+            sb.AppendLine();
+            sb.AppendLine(stats.debugUses > 0
+                ? $"DEBUG KEYS USED {stats.debugUses} time(s): times and counts after that are not a fair run."
+                : "Debug keys not used.");
+            try { File.WriteAllText(summaryPath, sb.ToString()); }
+            catch (Exception e) { Debug.LogWarning($"PlaytestLogger: could not write summary: {e.Message}", this); }
+        }
+    }
+}

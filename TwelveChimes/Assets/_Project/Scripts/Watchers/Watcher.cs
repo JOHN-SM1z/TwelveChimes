@@ -19,6 +19,12 @@ namespace TwelveChimes.Watchers
         private static readonly List<Watcher> all = new List<Watcher>();
         public static IReadOnlyList<Watcher> All => all;
 
+        /// <summary>Debug (F3): when true, no watcher gains suspicion. Never on in normal play.</summary>
+        public static bool Blind { get; set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => Blind = false;
+
         [Tooltip("Name shown in the UI and debug overlay.")]
         [SerializeField] private string displayName = "Grandma";
         [Tooltip("Drag Settings/WatcherTuning here.")]
@@ -34,6 +40,7 @@ namespace TwelveChimes.Watchers
         private float nextCheckTime;
         private float lastSeenTime = float.NegativeInfinity;
         private float graceUntil;
+        private bool caughtRaised; // raise Caught once per catch, not every tick until the respawn
 
         public string DisplayName => displayName;
         public float Suspicion { get; private set; }
@@ -78,7 +85,7 @@ namespace TwelveChimes.Watchers
             if (TryGetViewFactors(out float distanceMult, out float edgeMult, out float visibility))
             {
                 Visibility = visibility;
-                if (visibility > 0f && !target.IsFrozen)
+                if (visibility > 0f && !target.IsFrozen && !Blind)
                 {
                     float stillness = target.IsMoving ? 1f : tuning.stillUnfrozenMultiplier;
                     rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness * tuning.lightMultiplier;
@@ -89,11 +96,16 @@ namespace TwelveChimes.Watchers
             {
                 lastSeenTime = Time.time;
                 Suspicion = Mathf.Min(MaxSuspicion, Suspicion + rate * dt);
-                if (Suspicion >= MaxSuspicion) GameEvents.RaiseCaught(this);
+                if (Suspicion >= MaxSuspicion && !caughtRaised)
+                {
+                    caughtRaised = true;
+                    GameEvents.RaiseCaught(this);
+                }
             }
             else if (Time.time - lastSeenTime >= tuning.decayDelay)
             {
                 Suspicion = Mathf.Max(0f, Suspicion - tuning.decayRate * dt);
+                if (Suspicion < MaxSuspicion) caughtRaised = false;
             }
         }
 
@@ -132,6 +144,7 @@ namespace TwelveChimes.Watchers
         public void ResetSuspicion()
         {
             Suspicion = 0f;
+            caughtRaised = false;
             graceUntil = Time.time + tuning.graceAfterRespawn;
         }
 

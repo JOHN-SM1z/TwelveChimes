@@ -25,6 +25,7 @@ namespace TwelveChimes.DebugTools
         [Range(0.01f, 1f)] [SerializeField] private float fpsSmoothing = 0.1f;
 
         private bool visible;
+        public bool IsVisible => visible;
         private float smoothedDelta;
         private GUIStyle style;
         private readonly StringBuilder sb = new StringBuilder();
@@ -63,7 +64,15 @@ namespace TwelveChimes.DebugTools
                 sb.AppendLine();
             }
 
-            GUI.Box(new Rect(10, 10, 620, 40 + 26 * (6 + Watcher.All.Count)), sb.ToString(), style);
+            sb.AppendLine();
+            sb.AppendLine($"F2 next checkpoint   F3 Grandma blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +
+                          $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs");
+            if (PlaytestLogger.Instance != null && PlaytestLogger.Instance.FilePath != null)
+                sb.AppendLine($"Log: {System.IO.Path.GetFileName(PlaytestLogger.Instance.FilePath)}");
+
+            var content = new GUIContent(sb.ToString());
+            const float width = 640f;
+            GUI.Box(new Rect(10, 10, width, style.CalcHeight(content, width) + 10f), content, style);
         }
     }
 }

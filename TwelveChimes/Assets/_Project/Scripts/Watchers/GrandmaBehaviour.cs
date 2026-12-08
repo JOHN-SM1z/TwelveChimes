@@ -40,6 +40,7 @@ namespace TwelveChimes.Watchers
 
         public GrandmaPhase Phase => phase;
         public float PhaseTimeLeft => Mathf.Max(0f, phaseStart + phaseDuration - Time.time);
+        public float PhaseElapsed => Time.time - phaseStart;
 
         private void Awake()
         {

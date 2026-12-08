@@ -75,6 +75,22 @@ namespace TwelveChimes.Core
             GameEvents.RaiseCheckpoint(checkpoint);
         }
 
+        /// <summary>
+        /// Debug (F2): make the next checkpoint up the current one and move Momiq there.
+        /// Returns false if there is no higher checkpoint.
+        /// </summary>
+        public bool SkipToNextCheckpoint()
+        {
+            if (respawning) return false;
+            Checkpoint next = null;
+            foreach (Checkpoint cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
+                if ((Current == null || cp.Order > Current.Order) && (next == null || cp.Order < next.Order)) next = cp;
+            if (next == null) return false;
+            Reach(next);
+            StartRespawn();
+            return true;
+        }
+
         private void HandleCaught(Component watcher) => StartRespawn();
         private void HandleFellOff() => StartRespawn();
 
