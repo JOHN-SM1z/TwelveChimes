@@ -18,7 +18,7 @@ MonoBehaviour:
   clickJitter: 0.15
   clickVolume: 0.8
   glanceWarning: 0.6
-  warningLift: 0.25
+  warningLift: 0.1
   lookMin: 2
   lookMax: 5
   lookHeightJitter: 10

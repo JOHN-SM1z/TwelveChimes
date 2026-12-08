@@ -286,11 +286,12 @@ namespace TwelveChimes.EditorTools
             eyes.SetParent(head, false);
             eyes.localPosition = new Vector3(0f, -3f, 6f);
 
-            // Lap target almost straight below the eyes, so the knitting cone points at her lap
-            // and does not reach the tree.
+            // Lap target almost straight below the eyes (gaze ~88° down), so her 110° knitting cone
+            // stays off the start area, the gifts and the tree. At ~80° its top edge reached
+            // Momiq's start point, so he could be seen while the needles were still clicking.
             var lap = new GameObject("LapTarget").transform;
             lap.SetParent(grandma.transform, false);
-            lap.position = new Vector3(0f, 30f, -139f);
+            lap.position = new Vector3(0f, 30f, -145f);
 
             var audio = head.gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;

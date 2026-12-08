@@ -41,6 +41,12 @@ namespace TwelveChimes.DebugTools
         private GrandmaBehaviour grandma;
         private readonly Stats stats = new Stats();
 
+        // Last known values, so the final session_end row can still be written when Unity destroys
+        // Momiq before this logger while the scene closes (destruction order is not guaranteed).
+        private Vector3 lastPosition;
+        private string lastState = "";
+        private float lastGrip;
+
         public string FolderPath => Path.Combine(Application.persistentDataPath, FolderName);
         public string FilePath { get; private set; }
 
@@ -191,7 +197,9 @@ namespace TwelveChimes.DebugTools
 
         // ---------------- Files ----------------
 
-        private float Now => Time.time - sessionStart;
+        // Time.time reads 0 while the Editor leaves Play mode; never let the log's clock go backwards.
+        private float lastNow;
+        private float Now => lastNow = Mathf.Max(lastNow, Time.time - sessionStart);
 
         private bool OpenFiles()
         {
@@ -227,15 +235,21 @@ namespace TwelveChimes.DebugTools
         private void Write(string evt, string detail)
         {
             if (csv == null) return;
-            Vector3 p = momiq.transform.position;
+            if (momiq != null)
+            {
+                lastPosition = momiq.transform.position;
+                lastState = momiq.State + (momiq.IsFrozen ? "+frozen" : "");
+            }
+            if (grip != null) lastGrip = grip.Grip;
+            Vector3 p = lastPosition;
             float suspicion = 0f;
             foreach (Watcher w in Watcher.All) suspicion = Mathf.Max(suspicion, w.Suspicion);
             var ci = CultureInfo.InvariantCulture;
             csv.WriteLine(string.Join(",",
                 Now.ToString("0.00", ci), evt, Csv(detail),
                 p.x.ToString("0.0", ci), p.y.ToString("0.0", ci), p.z.ToString("0.0", ci),
-                momiq.State + (momiq.IsFrozen ? "+frozen" : ""),
-                grip.Grip.ToString("0", ci), suspicion.ToString("0", ci),
+                lastState,
+                lastGrip.ToString("0", ci), suspicion.ToString("0", ci),
                 grandma != null ? grandma.Phase.ToString() : ""));
             if (evt != "sample") WriteSummary();
         }

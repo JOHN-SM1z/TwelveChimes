@@ -21,8 +21,9 @@ namespace TwelveChimes.Watchers
         [Header("Glance warning (the tell: clicks stop)")]
         [Tooltip("Time (s) between the clicks stopping and her eyes reaching the tree. THIS is the player's cue to freeze.")]
         public float glanceWarning = 0.6f;
-        [Tooltip("How far (0–1) her head lifts toward the tree during the warning. Her view cone stays off the tree.")]
-        [Range(0f, 0.6f)] public float warningLift = 0.25f;
+        [Tooltip("How far (0–1) her head lifts toward the tree during the warning. Above ~0.1 her wide " +
+                 "view cone already reaches the gifts and lower branches before she really looks.")]
+        [Range(0f, 0.6f)] public float warningLift = 0.1f;
 
         [Header("Looking at the tree (danger)")]
         [Tooltip("Shortest look (s).")]
