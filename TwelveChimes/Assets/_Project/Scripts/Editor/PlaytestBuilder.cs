@@ -10,6 +10,8 @@ namespace TwelveChimes.EditorTools
     /// <summary>
     /// One-click playtest builds of Stage 1, into TwelveChimes/Builds/Playtest_&lt;date&gt;/.
     /// Menu: Tools > Twelve Chimes > Build Playtest > Mac / Windows.
+    /// Phase 2 preview builds go to Builds/Phase2_&lt;date&gt;/ with version 0.2.0, so they never
+    /// mix with the Phase 1 playtest build and their logs say which build they came from.
     /// Release builds (no "Development Build" label); the F1 overlay and playtest log still work.
     /// </summary>
     public static class PlaytestBuilder
@@ -22,6 +24,15 @@ namespace TwelveChimes.EditorTools
 
         [MenuItem("Tools/Twelve Chimes/Build Playtest/Windows")]
         private static void BuildWindowsFromMenu() => ShowResult(BuildTarget.StandaloneWindows64);
+
+        private const string Phase2Folder = "Phase2", Phase2Version = "0.2.0";
+
+        [MenuItem("Tools/Twelve Chimes/Build Phase 2 Preview/Mac")]
+        private static void BuildPhase2MacFromMenu() => ShowResult(BuildTarget.StandaloneOSX, Phase2Folder, Phase2Version);
+
+        /// <summary>For scripts: the Phase 2 preview for Mac.</summary>
+        public static string BuildPhase2Mac(out bool ok, out string outputPath) =>
+            Build(BuildTarget.StandaloneOSX, out ok, out outputPath, Phase2Folder, Phase2Version);
 
         /// <summary>Command line: Unity -batchmode -quit -projectPath ... -executeMethod TwelveChimes.EditorTools.PlaytestBuilder.BatchBuildMac</summary>
         public static void BatchBuildMac() => BatchBuild(BuildTarget.StandaloneOSX);
@@ -36,15 +47,15 @@ namespace TwelveChimes.EditorTools
             EditorApplication.Exit(ok ? 0 : 1);
         }
 
-        private static void ShowResult(BuildTarget target)
+        private static void ShowResult(BuildTarget target, string folder = "Playtest", string version = null)
         {
-            string message = Build(target, out bool ok, out string path);
+            string message = Build(target, out bool ok, out string path, folder, version);
             Debug.Log(message);
             EditorUtility.DisplayDialog("Playtest build", message, "OK");
             if (ok) EditorUtility.RevealInFinder(path);
         }
 
-        public static string Build(BuildTarget target, out bool ok, out string outputPath)
+        public static string Build(BuildTarget target, out bool ok, out string outputPath, string folder = "Playtest", string version = null)
         {
             ok = false;
             outputPath = null;
@@ -59,7 +70,7 @@ namespace TwelveChimes.EditorTools
                     : "Windows Build Support (Mono) is not installed. Unity Hub > Installs > ⚙ next to 6000.3 > Add modules > Windows Build Support (Mono).";
 
             string root = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Builds",
-                $"Playtest_{DateTime.Now:yyyy-MM-dd}", platform));
+                $"{folder}_{DateTime.Now:yyyy-MM-dd}", platform));
             outputPath = Path.Combine(root, mac ? AppName + ".app" : AppName + ".exe");
 
             // Universal (Apple silicon + Intel) so testers with older Intel Macs can play too.
@@ -73,10 +84,16 @@ namespace TwelveChimes.EditorTools
                 locationPathName = outputPath,
                 options = BuildOptions.None,
             };
-            BuildSummary summary = BuildPipeline.BuildPlayer(options).summary;
+            // The version shows in the playtest log. Set only for this build, then put back,
+            // so the project's own version number doesn't change.
+            string oldVersion = PlayerSettings.bundleVersion;
+            if (version != null) PlayerSettings.bundleVersion = version;
+            BuildSummary summary;
+            try { summary = BuildPipeline.BuildPlayer(options).summary; }
+            finally { PlayerSettings.bundleVersion = oldVersion; }
             ok = summary.result == BuildResult.Succeeded;
             return ok
-                ? $"{platform} playtest build ready: {outputPath} ({summary.totalSize / (1024f * 1024f):0} MB, {summary.totalTime.TotalSeconds:0} s)."
+                ? $"{platform} {folder} build ready: {outputPath} ({summary.totalSize / (1024f * 1024f):0} MB, {summary.totalTime.TotalSeconds:0} s)."
                 : $"{platform} build {summary.result} with {summary.totalErrors} error(s). See the Console.";
         }
     }
