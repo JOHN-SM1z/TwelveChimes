@@ -22,9 +22,12 @@ namespace TwelveChimes.UI
         [SerializeField] private string gripEmptyMessage = "Grip lost!";
         [SerializeField] private string goalMessage = "You touched the star!";
         [SerializeField] private string needleMessage = "Ouch! Needles.";
+        [Tooltip("{0} = the time, {1} = the stage title.")]
+        [SerializeField] private string stageMessage = "{0}  ·  {1}";
 
         private float shownAt = float.NegativeInfinity;
         private bool sticky;
+        private int stageShownFrame = -1; // a new stage starts on a checkpoint: its message beats "Checkpoint"
 
         private void Awake()
         {
@@ -39,6 +42,7 @@ namespace TwelveChimes.UI
             GameEvents.OnGripEmpty += HandleGripEmpty;
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnNeedlePrick += HandleNeedle;
+            GameEvents.OnStageChanged += HandleStage;
         }
 
         private void OnDisable()
@@ -48,6 +52,7 @@ namespace TwelveChimes.UI
             GameEvents.OnGripEmpty -= HandleGripEmpty;
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnNeedlePrick -= HandleNeedle;
+            GameEvents.OnStageChanged -= HandleStage;
         }
 
         private void HandleCaught(Component watcher)
@@ -56,10 +61,20 @@ namespace TwelveChimes.UI
             Show(string.Format(caughtMessage, w != null ? w.DisplayName : "Someone"));
         }
 
-        private void HandleCheckpoint(Component _) => Show(checkpointMessage);
+        private void HandleCheckpoint(Component _)
+        {
+            if (Time.frameCount != stageShownFrame) Show(checkpointMessage);
+        }
         private void HandleGripEmpty() => Show(gripEmptyMessage);
         private void HandleGoal() { Show(goalMessage); sticky = true; }
         private void HandleNeedle(Component _) => Show(needleMessage);
+
+        private void HandleStage(Component clock)
+        {
+            if (!(clock is StageClock c) || c.Current == null) return;
+            Show(string.Format(stageMessage, c.TimeText, c.Current.title));
+            stageShownFrame = Time.frameCount;
+        }
 
         private void Show(string message)
         {

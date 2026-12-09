@@ -170,8 +170,11 @@ namespace TwelveChimes.EditorTools
             var cps = new GameObject("Checkpoints").transform;
             var startCp = MakeCheckpoint("CP0_Start", cps, MomiqStart, 0);
             MakeCheckpoint("CP1_LargeGift", cps, largeGift.transform.position + Vector3.up * 5.25f, 1);
-            const int cp2Branch = 9;
-            MakeCheckpoint("CP2_Branch09", cps, BranchTop(branches[cp2Branch], 5f), 2);
+            // First branch: reaching it starts Stage 2 (8 PM). Halfway between where he climbs on
+            // (over the gold gift) and where he can jump to Branch_01, so every route crosses it.
+            MakeCheckpoint("CP2_Branch00", cps, BranchTop(branches[0], 8f), 2);
+            const int cp3Branch = 9;
+            MakeCheckpoint("CP3_Branch09", cps, BranchTop(branches[cp3Branch], 5f), 3);
 
             // ---- Star (placeholder goal) on top of the last branch ----
             var last = branches[BranchCount - 1];
@@ -190,8 +193,9 @@ namespace TwelveChimes.EditorTools
 
             // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
             BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
-            BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"]);
+            GameObject mom = BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"]);
             BakeRoomNavMesh(room.gameObject);
+            mom.SetActive(false); // the StageClock switches her on at 8 PM
 
             // ---- Camera ----
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -219,7 +223,7 @@ namespace TwelveChimes.EditorTools
             deoccluder.AvoidObstacles.CameraRadius = 0.2f;
 
             // ---- HUD ----
-            CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white);
+            CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white, out Text clockText);
 
             // ---- Systems ----
             var systems = new GameObject("Systems");
@@ -233,6 +237,9 @@ namespace TwelveChimes.EditorTools
             SetRef(overlay, "grip", grip);
             var cheats = systems.AddComponent<DebugCheats>();
             SetRef(cheats, "overlay", overlay);
+            var clock = systems.AddComponent<StageClock>();
+            SetRef(clock, "clockText", clockText);
+            SetStages(clock, ("Under the tree", 19, 0, null), ("Lower branches", 20, 2, mom));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -242,7 +249,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 3 checkpoints, star, Grandma, Mom, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 4 checkpoints, star, Grandma, Mom, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -378,7 +385,7 @@ namespace TwelveChimes.EditorTools
             }
         }
 
-        private static void BuildMom(WatcherTuning watcherTuning, MomTuning momTuning, MomiqController momiq, Transform trunk, Material bodyMat)
+        private static GameObject BuildMom(WatcherTuning watcherTuning, MomTuning momTuning, MomiqController momiq, Transform trunk, Material bodyMat)
         {
             var points = new GameObject("MomPoints").transform;
             var kitchen = new GameObject("KitchenSpot").transform;
@@ -434,6 +441,7 @@ namespace TwelveChimes.EditorTools
             SetRef(behaviour, "treeTarget", trunk);
             SetRef(behaviour, "momiq", momiq);
             SetRef(behaviour, "stepSource", audio);
+            return mom;
         }
 
         // Walkable floor for Mom: everything on the Obstacle layer (floors, walls, furniture, trunk),
@@ -458,7 +466,8 @@ namespace TwelveChimes.EditorTools
             AssetDatabase.CreateAsset(surface.navMeshData, assetPath);
         }
 
-        private static CanvasGroup BuildHud(MomiqController momiq, GripSystem grip, Sprite ring, Sprite eyeOpen, Sprite eyeClosed, Sprite white)
+        private static CanvasGroup BuildHud(MomiqController momiq, GripSystem grip, Sprite ring, Sprite eyeOpen, Sprite eyeClosed, Sprite white,
+            out Text clockText)
         {
             var canvasGo = new GameObject("HUD", typeof(RectTransform));
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -528,6 +537,17 @@ namespace TwelveChimes.EditorTools
             SetRef(suspicion, "iconTemplate", template);
             SetRef(suspicion, "eyeOpen", eyeOpen);
             SetRef(suspicion, "eyeClosed", eyeClosed);
+
+            // Evening clock, top left.
+            clockText = UiNode("Clock", canvasGo.transform, new Vector2(320f, 70f)).gameObject.AddComponent<Text>();
+            clockText.rectTransform.anchorMin = clockText.rectTransform.anchorMax = clockText.rectTransform.pivot = new Vector2(0f, 1f);
+            clockText.rectTransform.anchoredPosition = new Vector2(40f, -30f);
+            clockText.font = font;
+            clockText.fontSize = 44;
+            clockText.alignment = TextAnchor.UpperLeft;
+            clockText.color = Color.white;
+            clockText.raycastTarget = false;
+            clockText.gameObject.AddComponent<Outline>();
 
             // Message line, bottom centre.
             var msg = UiNode("Message", canvasGo.transform, new Vector2(1400f, 80f)).gameObject.AddComponent<Text>();
@@ -613,6 +633,26 @@ namespace TwelveChimes.EditorTools
             var p = so.FindProperty(field);
             if (p == null) throw new System.ArgumentException($"{target.GetType().Name} has no field '{field}'");
             p.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Fills StageClock.stages: (title, hour, first checkpoint order, who to switch on).
+        private static void SetStages(StageClock clock, params (string title, int hour, int fromOrder, GameObject switchOn)[] list)
+        {
+            var so = new SerializedObject(clock);
+            var arr = so.FindProperty("stages");
+            arr.arraySize = list.Length;
+            for (int i = 0; i < list.Length; i++)
+            {
+                var e = arr.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("title").stringValue = list[i].title;
+                e.FindPropertyRelative("hour").intValue = list[i].hour;
+                e.FindPropertyRelative("minute").intValue = 0;
+                e.FindPropertyRelative("fromCheckpointOrder").intValue = list[i].fromOrder;
+                var on = e.FindPropertyRelative("switchOn");
+                on.arraySize = list[i].switchOn != null ? 1 : 0;
+                if (list[i].switchOn != null) on.GetArrayElementAtIndex(0).objectReferenceValue = list[i].switchOn;
+            }
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

@@ -41,6 +41,7 @@ namespace TwelveChimes.DebugTools
         private float nextSample;
         private float freezeStartedAt;
         private GrandmaBehaviour grandma;
+        private int checkpointCount; // highest checkpoint Order in the scene, for the summary
         private readonly Stats stats = new Stats();
 
         // Last known values, so the final session_end row can still be written when Unity destroys
@@ -57,7 +58,9 @@ namespace TwelveChimes.DebugTools
         {
             public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks;
             public int freezes, freezesInWarning, freezesJustAfterLook, freezesLateInLook, freezesWhileKnitting;
-            public float firstWarningFreeze = -1f, timeToCp1 = -1f, timeToCp2 = -1f, timeToGoal = -1f, maxHeight;
+            public float firstWarningFreeze = -1f, timeToGoal = -1f, maxHeight;
+            public readonly SortedDictionary<int, float> timeToCheckpoint = new SortedDictionary<int, float>();
+            public readonly List<string> stages = new List<string>();
             public int catchesBeforeFirstWarningFreeze;
             public int bestCheckpoint;
             public readonly Dictionary<string, int> catchesBy = new Dictionary<string, int>();
@@ -74,11 +77,14 @@ namespace TwelveChimes.DebugTools
             if (Application.isEditor && !logInEditor) { enabled = false; return; }
             if (momiq == null || grip == null) { Debug.LogError("PlaytestLogger: fill in Momiq and Grip.", this); enabled = false; return; }
             if (!OpenFiles()) { enabled = false; return; }
+            checkpointCount = 0;
+            foreach (var cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None)) checkpointCount = Mathf.Max(checkpointCount, cp.Order);
 
             GameEvents.OnCaught += HandleCaught;
             GameEvents.OnGripEmpty += HandleGripEmpty;
             GameEvents.OnFellOff += HandleFellOff;
             GameEvents.OnCheckpoint += HandleCheckpoint;
+            GameEvents.OnStageChanged += HandleStage;
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnDebugAction += HandleDebug;
@@ -93,6 +99,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnGripEmpty -= HandleGripEmpty;
             GameEvents.OnFellOff -= HandleFellOff;
             GameEvents.OnCheckpoint -= HandleCheckpoint;
+            GameEvents.OnStageChanged -= HandleStage;
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnDebugAction -= HandleDebug;
@@ -146,9 +153,16 @@ namespace TwelveChimes.DebugTools
             var cp = checkpoint as Checkpoint;
             int order = cp != null ? cp.Order : 0;
             stats.bestCheckpoint = Mathf.Max(stats.bestCheckpoint, order);
-            if (order == 1 && stats.timeToCp1 < 0f) stats.timeToCp1 = Now;
-            if (order == 2 && stats.timeToCp2 < 0f) stats.timeToCp2 = Now;
+            if (!stats.timeToCheckpoint.ContainsKey(order)) stats.timeToCheckpoint[order] = Now;
             Write("checkpoint", $"{checkpoint.name} order {order}");
+        }
+
+        private void HandleStage(Component clock)
+        {
+            var c = clock as StageClock;
+            string what = c != null && c.Current != null ? $"{c.TimeText} {c.Current.title}" : clock.name;
+            stats.stages.Add($"{what} at {Now:0} s");
+            Write("stage", what);
         }
 
         private void HandleGoal()
@@ -273,8 +287,9 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Session length:         {T(Now)}");
             sb.AppendLine($"Best checkpoint:        {stats.bestCheckpoint}");
             sb.AppendLine($"Highest point reached:  {stats.maxHeight:0.0} u (star is at ~68)");
-            sb.AppendLine($"Time to checkpoint 1:   {T(stats.timeToCp1)}");
-            sb.AppendLine($"Time to checkpoint 2:   {T(stats.timeToCp2)}");
+            for (int order = 1; order <= checkpointCount; order++)
+                sb.AppendLine($"Time to checkpoint {order}:   {T(stats.timeToCheckpoint.TryGetValue(order, out float reached) ? reached : -1f)}");
+            sb.AppendLine($"Stages started:         {(stats.stages.Count > 0 ? string.Join(", ", stats.stages) : "only the first")}");
             sb.AppendLine($"Time to the star:       {T(stats.timeToGoal)}");
             sb.AppendLine();
             string byWho = string.Join(", ", stats.catchesBy.Select(kv => $"{kv.Key} {kv.Value}"));

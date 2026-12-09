@@ -25,6 +25,8 @@ namespace TwelveChimes.Core
         public static event Action<string> OnDebugAction;
         /// <summary>Momiq touched needle tips at a branch end. The argument is the tip.</summary>
         public static event Action<Component> OnNeedlePrick;
+        /// <summary>A new stage (hour of the evening) started. The argument is the StageClock.</summary>
+        public static event Action<Component> OnStageChanged;
 
         public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
         public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
@@ -34,6 +36,7 @@ namespace TwelveChimes.Core
         public static void RaiseRespawned() => OnRespawned?.Invoke();
         public static void RaiseDebugAction(string what) => OnDebugAction?.Invoke(what);
         public static void RaiseNeedlePrick(Component tip) => OnNeedlePrick?.Invoke(tip);
+        public static void RaiseStageChanged(Component clock) => OnStageChanged?.Invoke(clock);
 
         // Static events survive between Play sessions when "Reload Domain" is off in
         // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
@@ -48,6 +51,7 @@ namespace TwelveChimes.Core
             OnRespawned = null;
             OnDebugAction = null;
             OnNeedlePrick = null;
+            OnStageChanged = null;
         }
     }
 }

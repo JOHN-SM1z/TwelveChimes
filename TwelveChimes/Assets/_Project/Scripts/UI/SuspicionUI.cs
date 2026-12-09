@@ -49,9 +49,15 @@ namespace TwelveChimes.UI
             iconTemplate.gameObject.SetActive(false);
         }
 
-        private void Start()
+        // Watchers can arrive later (Mom comes in at 8 PM), so icons are matched up every frame.
+        private void AddMissingIcons()
         {
-            foreach (Watcher w in Watcher.All) AddIcon(w);
+            foreach (Watcher w in Watcher.All)
+            {
+                bool has = false;
+                foreach (Icon icon in icons) if (icon.watcher == w) { has = true; break; }
+                if (!has) AddIcon(w);
+            }
         }
 
         private void AddIcon(Watcher w)
@@ -73,10 +79,14 @@ namespace TwelveChimes.UI
 
         private void Update()
         {
+            AddMissingIcons();
             for (int i = icons.Count - 1; i >= 0; i--)
             {
                 Icon icon = icons[i];
                 if (icon.watcher == null) { Destroy(icon.root.gameObject); icons.RemoveAt(i); continue; }
+                bool present = icon.watcher.isActiveAndEnabled;
+                if (icon.root.gameObject.activeSelf != present) icon.root.gameObject.SetActive(present);
+                if (!present) continue;
 
                 float s = icon.watcher.Suspicion;
                 WatcherAlert alert = icon.watcher.Alert;
