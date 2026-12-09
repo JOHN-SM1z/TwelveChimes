@@ -93,7 +93,7 @@ Build ONLY these, in this order:
 Stop after Phase 1 and report: what works, what was tested, what is not verified.
 Do NOT start art, story, cat, lights, saves, Steam, localization in Phase 1.
 
-## PHASE 2 — Stage 2 "Lower branches" mechanics, still grey box (current phase, from Dec 9, 2026)
+## PHASE 2 — Stage 2 "Lower branches" mechanics, still grey box (DONE Dec 9, 2026; preview build in TwelveChimes/Builds/Phase2_2026-12-09/)
 John chose to start Phase 2 before the Jan 31 playtest. The playtest still runs on the
 Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the core comes first.
 Still NO art, lights, Steam or localization: art waits for the gate result.
@@ -120,6 +120,57 @@ Build ONLY these, in this order, one at a time:
    (placeholder capsule, no chase yet; full cat AI is Phase 3).
 
 After each item: tell John how to test it in Play mode and what he should see, then commit.
+
+## PHASE 3 — Stage 3 "Glass belt" (9 PM) and the real cat, still grey box (APPROVED Dec 10, 2026)
+STATUS: approved by John on Dec 10, 2026. Item 0 (Phase 2 feedback) can start any time.
+Items 1–8 start only after the Jan 31 gate (SPEC_ADDENDUM C8) has passed.
+If the gate fails, fixing the Phase 1 core comes first.
+Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
+plan A or B) is due after the gate; items marked [DECISION] depend on it.
+From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);
+watching = family, guests, running kids; story beat = Mom's secret phone message.
+Build ONLY these, in this order, one at a time:
+
+0. First, Phase 2 feedback: John plays Builds/Phase2_2026-12-09 and lists what felt wrong
+   (Mom's tell, Kosmonavt's length, needle tips, bending). Fix those before item 1.
+1. Extend the tree for Stage 3 (builder): branches from the current top (~66 u) up to ~90 u,
+   same gap rules (2.5–3.5 u, 4.0 max), needle tips on all, Check Branch Reach passes.
+   New checkpoint at the start of the section (starts 9 PM) + one in the middle. StageClock gets
+   "Glass belt", hour 21. The placeholder star moves to the new top. Mosh then wakes at 9 PM
+   (CatTuning Wake At Stage 2, Wake On Goal off).
+2. Scripts/World/BaubleSwing.cs + Settings/BaubleTuning.asset: big glass baubles (radius 2 u)
+   hang on 2–4 u strings between branches. Grab the cap to hang; the bauble swings as a damped
+   pendulum (no physics simulation), max 35°. Shimmy keys pump the swing, Jump lets go and keeps
+   the swing's speed, so a swing reaches gaps a jump cannot. Hanging on a bauble drains grip like a
+   branch. Baubles block human sight (cover). Check Branch Reach learns bauble routes.
+3. Mirror view [DECISION: plan A cuts it]: holding a button while next to a glass bauble shows a
+   small reflected view of the room behind Momiq (render texture, low resolution, only while held).
+4. Guests: the doorbell at 9 PM, 1 guest walks in and sits at the table (NavMesh, reuses Watcher.cs).
+   Plan A: only 1 guest is seen, the others are voices from the kitchen. Tell: the table chatter
+   goes quiet 0.6 s before the guest turns to look at the tree (like Grandma's clicks).
+   Mom's 9 PM routine: carries dishes more often, and once stops at the table to read her phone
+   and smile (the story beat; a safe window, she looks down).
+5. Running kid (Laylo or a guest's child): runs loops around the tree and the table, fast
+   (~150 u/s), eyes at ~69 u, short glances (0.5–1 s) from close range. Tell: running feet get
+   closer, then a giggle 0.4 s before a glance. Own WatcherTuning asset (closer = faster suspicion).
+6. Mosh, real cat AI (Scripts/Watchers/CatBehaviour.cs grows into a state machine):
+   Awake -> Wandering (floor, gifts, armchair) -> Curious (heard Momiq move nearby) -> Stalking
+   (crouched, slow) -> Pounce. Unlike humans he sees a FROZEN Momiq within ~40 u. A pounce swats
+   Momiq off his branch (a fall to the branch below, not a catch). In Phase 3 he reaches only up to
+   ~30 u from the floor; climbing the tree is the Stage 5 chase. Tell: tail flicks, then a wiggle
+   before the pounce.
+7. Candy distraction: candy ornaments Momiq can knock down (Grab next to one). Mosh runs to where
+   it lands, but the noise makes every human in the room look at the tree at once.
+8. Yaltiroq, the second talking ornament (a shiny new plastic ball who thinks the star legend is a
+   fairy tale), hanging in the glass belt. Reuses TalkingOrnament. SaveSystem v2 also remembers
+   which ornaments were heard, so they don't repeat after a reload.
+
+After each item: tell John how to test it in Play mode and what he should see, then commit.
+At the end of Phase 3: profile with 5 watchers (target 60 FPS at 1080p on GTX 1060 class),
+make a Phase 3 preview build (Tools > Twelve Chimes > Build ... Preview), and report what works,
+what was tested, and what is not verified.
+Not in Phase 3: memory ornaments, the 10 PM lights, menus and assist options, story scenes,
+the cat chase up the tree, splitting the scene into Room + per-stage scenes.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
