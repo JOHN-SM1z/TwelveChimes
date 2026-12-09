@@ -47,11 +47,8 @@ namespace TwelveChimes.UI
             SetAlpha(alpha);
         }
 
-        private void SetAlpha(float a)
-        {
-            Color c = text.color;
-            c.a = a;
-            text.color = c;
-        }
+        // Fade the whole drawn line, not text.color: the speaker's <color> tag sets its own
+        // alpha, so fading text.color left the name ("Kosmonavt:") on screen after the line.
+        private void SetAlpha(float a) => text.canvasRenderer.SetAlpha(a);
     }
 }
