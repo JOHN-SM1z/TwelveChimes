@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Text;
 using TwelveChimes.Core;
 using TwelveChimes.Player;
@@ -58,6 +60,7 @@ namespace TwelveChimes.DebugTools
             public float firstWarningFreeze = -1f, timeToCp1 = -1f, timeToCp2 = -1f, timeToGoal = -1f, maxHeight;
             public int catchesBeforeFirstWarningFreeze;
             public int bestCheckpoint;
+            public readonly Dictionary<string, int> catchesBy = new Dictionary<string, int>();
         }
 
         private void Awake()
@@ -127,7 +130,9 @@ namespace TwelveChimes.DebugTools
         {
             stats.catches++;
             if (stats.firstWarningFreeze < 0f) stats.catchesBeforeFirstWarningFreeze++;
-            Write("caught", (watcher as Watcher)?.DisplayName ?? watcher.name);
+            string who = (watcher as Watcher)?.DisplayName ?? watcher.name;
+            stats.catchesBy[who] = stats.catchesBy.TryGetValue(who, out int n) ? n + 1 : 1;
+            Write("caught", who);
         }
 
         private void HandleGripEmpty() { stats.gripEmpties++; Write("grip_empty", ""); }
@@ -272,7 +277,8 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Time to checkpoint 2:   {T(stats.timeToCp2)}");
             sb.AppendLine($"Time to the star:       {T(stats.timeToGoal)}");
             sb.AppendLine();
-            sb.AppendLine($"Caught by Grandma:      {stats.catches}");
+            string byWho = string.Join(", ", stats.catchesBy.Select(kv => $"{kv.Key} {kv.Value}"));
+            sb.AppendLine($"Caught:                 {stats.catches}{(stats.catches > 0 ? $" ({byWho})" : "")}");
             sb.AppendLine($"Grip ran out:           {stats.gripEmpties}");
             sb.AppendLine($"Fell off (safety net):  {stats.fallsOff}");
             sb.AppendLine($"Needle pricks:          {stats.needlePricks}");

@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50a14f7b527d74eb2a8ab386b27baa14, type: 3}
+  m_Name: MomTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Watchers.MomTuning
+  walkSpeed: 60
+  walkHeadDown: 10
+  startDelay: 3
+  kitchenMin: 5
+  kitchenMax: 10
+  tableMin: 2
+  tableMax: 4
+  stepsPerSecond: 2
+  footstepVolumeNear: 1
+  footstepVolumeFar: 0.08
+  nearDistance: 90
+  farDistance: 230
+  glanceChance: 0.5
+  glanceFrom: 0.3
+  glanceTo: 0.7
+  glanceWarning: 0.6
+  warningTurn: 0.15
+  lookMin: 1.5
+  lookMax: 3
+  lookHeightJitter: 10
+  lookTurnSharpness: 8
+  returnTime: 0.5

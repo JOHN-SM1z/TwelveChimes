@@ -61,11 +61,13 @@ namespace TwelveChimes.DebugTools
                 sb.Append($"{w.DisplayName}: suspicion {w.Suspicion:0}  seen {w.Visibility * 100f:0}%  {w.Alert}");
                 var g = w.GetComponent<GrandmaBehaviour>();
                 if (g != null) sb.Append($"  | {g.Phase} {g.PhaseTimeLeft:0.0}s");
+                var mom = w.GetComponent<MomBehaviour>();
+                if (mom != null) sb.Append($"  | {mom.Phase}{(mom.Phase == MomPhase.Walking ? "" : $" {mom.PhaseTimeLeft:0.0}s")}  steps {mom.FootstepVolume * 100f:0}%");
                 sb.AppendLine();
             }
 
             sb.AppendLine();
-            sb.AppendLine($"F2 next checkpoint   F3 Grandma blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +
+            sb.AppendLine($"F2 next checkpoint   F3 watchers blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +
                           $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs");
             if (PlaytestLogger.Instance != null && PlaytestLogger.Instance.FilePath != null)
                 sb.AppendLine($"Log: {System.IO.Path.GetFileName(PlaytestLogger.Instance.FilePath)}");

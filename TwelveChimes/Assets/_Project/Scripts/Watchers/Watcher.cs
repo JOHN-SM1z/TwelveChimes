@@ -43,6 +43,11 @@ namespace TwelveChimes.Watchers
         private bool caughtRaised; // raise Caught once per catch, not every tick until the respawn
 
         public string DisplayName => displayName;
+        /// <summary>
+        /// False while the person is busy and not watching (Mom walking, at the table, in the kitchen).
+        /// Set by the behaviour script. Grandma doesn't need it: her knitting gaze points at her lap.
+        /// </summary>
+        public bool Attentive { get; set; } = true;
         public float Suspicion { get; private set; }
         public float Suspicion01 => Suspicion / MaxSuspicion;
         /// <summary>Fraction of Momiq visible at the last check (0, 1/3, 2/3, 1).</summary>
@@ -112,6 +117,7 @@ namespace TwelveChimes.Watchers
         private bool TryGetViewFactors(out float distanceMult, out float edgeMult, out float visibility)
         {
             distanceMult = edgeMult = visibility = 0f;
+            if (!Attentive) return false;
             Vector3 eye = eyes.position;
             Vector3 chest = target.transform.position + Vector3.up * SamplePointHeights[1];
             Vector3 toTarget = chest - eye;
@@ -157,6 +163,7 @@ namespace TwelveChimes.Watchers
         {
             if (eyes == null || tuning == null) return;
             Gizmos.color = !Application.isPlaying ? Color.green
+                : !Attentive ? Color.gray
                 : Alert == WatcherAlert.Caught ? Color.red
                 : Alert == WatcherAlert.Suspicious ? Color.yellow : Color.green;
 

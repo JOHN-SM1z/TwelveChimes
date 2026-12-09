@@ -8,7 +8,7 @@ namespace TwelveChimes.DebugTools
     /// <summary>
     /// Debug keys for testing and for rescuing a stuck playtester. They only work while the
     /// F1 overlay is open, so a tester can't trigger them by accident.
-    /// F2 next checkpoint · F3 Grandma blind on/off · F4 half speed on/off · F5 open the log folder.
+    /// F2 next checkpoint · F3 watchers blind on/off · F4 half speed on/off · F5 open the log folder.
     /// Every use is written to the playtest log.
     /// </summary>
     public class DebugCheats : MonoBehaviour

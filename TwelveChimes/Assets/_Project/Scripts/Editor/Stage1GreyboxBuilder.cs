@@ -6,10 +6,12 @@ using TwelveChimes.Player;
 using TwelveChimes.UI;
 using TwelveChimes.Watchers;
 using TwelveChimes.World;
+using Unity.AI.Navigation;
 using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
@@ -78,6 +80,7 @@ namespace TwelveChimes.EditorTools
             var momiqTuning = LoadOrCreate<MomiqTuning>(SettingsDir + "/MomiqTuning.asset");
             var watcherTuning = LoadOrCreate<WatcherTuning>(SettingsDir + "/WatcherTuning.asset");
             var grandmaTuning = LoadOrCreate<GrandmaTuning>(SettingsDir + "/GrandmaTuning.asset");
+            var momTuning = LoadOrCreate<MomTuning>(SettingsDir + "/MomTuning.asset");
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null) return "Missing " + ControlsPath;
@@ -96,6 +99,9 @@ namespace TwelveChimes.EditorTools
                 ["Nose"] = Mat("GB_MomiqNose", new Color(0.85f, 0.25f, 0.20f)),
                 ["Star"] = Mat("GB_Star", new Color(1f, 0.85f, 0.2f)),
                 ["Needles"] = Mat("GB_NeedleTip", new Color(0.85f, 0.15f, 0.12f)),
+                ["Wall"] = Mat("GB_Wall", new Color(0.80f, 0.76f, 0.68f)),
+                ["Table"] = Mat("GB_Table", new Color(0.42f, 0.28f, 0.16f)),
+                ["Mom"] = Mat("GB_Mom", new Color(0.25f, 0.55f, 0.60f)),
             };
 
             Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
@@ -182,6 +188,11 @@ namespace TwelveChimes.EditorTools
             // ---- Grandma ----
             BuildGrandma(watcherTuning, grandmaTuning, momiq, trunk.transform, mats["Chair"], mats["Grandma"]);
 
+            // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
+            BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
+            BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"]);
+            BakeRoomNavMesh(room.gameObject);
+
             // ---- Camera ----
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
             var cam = camGo.AddComponent<Camera>();
@@ -231,7 +242,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 3 checkpoints, star, Grandma, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 3 checkpoints, star, Grandma, Mom, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -328,6 +339,123 @@ namespace TwelveChimes.EditorTools
             SetRef(behaviour, "treeTarget", trunk);
             SetRef(behaviour, "momiq", momiq);
             SetRef(behaviour, "clickSource", audio);
+        }
+
+        // Room layout for Mom (60x scale, the tree at the origin, Grandma's chair to the south):
+        // the kitchen is east, through a door in the east wall; the dining table is north-west.
+        // Her walk passes ~85 u north of the trunk, so the tree hides Momiq from one of the
+        // two women at a time.
+        private const float WallX = 150f, WallThickness = 6f, WallHeight = 160f;
+        private const float DoorZ = 100f, DoorWidth = 60f, DoorHeight = 126f;
+        private static readonly Vector3 KitchenSpot = new Vector3(220f, 0f, 60f); // hidden from the tree by the wall
+        private static readonly Vector3 TableCenter = new Vector3(-75f, 0f, 120f);
+        private static readonly Vector3 TableSize = new Vector3(90f, 45f, 54f);    // 1.5 × 0.75 × 0.9 m
+        private const float MomRadius = 15f, MomHeight = 99f, MomEyeHeight = 91f;   // 1.65 m tall
+
+        private static void BuildKitchenAndTable(Transform room, Material floorMat, Material wallMat, Material tableMat)
+        {
+            float doorMin = DoorZ - DoorWidth / 2f, doorMax = DoorZ + DoorWidth / 2f;
+            const float roomMinZ = -180f, roomMaxZ = 180f;
+            float wx = WallX + WallThickness / 2f;
+            Prim(PrimitiveType.Cube, "EastWall_South", room, new Vector3(wx, WallHeight / 2f, (roomMinZ + doorMin) / 2f), Quaternion.identity,
+                new Vector3(WallThickness, WallHeight, doorMin - roomMinZ), LayerObstacle, wallMat);
+            Prim(PrimitiveType.Cube, "EastWall_North", room, new Vector3(wx, WallHeight / 2f, (doorMax + roomMaxZ) / 2f), Quaternion.identity,
+                new Vector3(WallThickness, WallHeight, roomMaxZ - doorMax), LayerObstacle, wallMat);
+            Prim(PrimitiveType.Cube, "KitchenDoor_Top", room, new Vector3(wx, (DoorHeight + WallHeight) / 2f, DoorZ), Quaternion.identity,
+                new Vector3(WallThickness, WallHeight - DoorHeight, DoorWidth), LayerObstacle, wallMat);
+            Prim(PrimitiveType.Cube, "KitchenFloor", room, new Vector3(WallX + 60f, -0.5f, 110f), Quaternion.identity,
+                new Vector3(120f, 1f, 160f), LayerObstacle, floorMat);
+
+            var table = new GameObject("DiningTable").transform;
+            table.SetParent(room, false);
+            Prim(PrimitiveType.Cube, "Top", table, TableCenter + Vector3.up * (TableSize.y - 2f), Quaternion.identity,
+                new Vector3(TableSize.x, 4f, TableSize.z), LayerObstacle, tableMat);
+            for (int i = 0; i < 4; i++)
+            {
+                float lx = (i % 2 == 0 ? -1f : 1f) * (TableSize.x / 2f - 4f), lz = (i < 2 ? -1f : 1f) * (TableSize.z / 2f - 4f);
+                Prim(PrimitiveType.Cube, $"Leg_{i}", table, TableCenter + new Vector3(lx, (TableSize.y - 4f) / 2f, lz), Quaternion.identity,
+                    new Vector3(4f, TableSize.y - 4f, 4f), LayerObstacle, tableMat);
+            }
+        }
+
+        private static void BuildMom(WatcherTuning watcherTuning, MomTuning momTuning, MomiqController momiq, Transform trunk, Material bodyMat)
+        {
+            var points = new GameObject("MomPoints").transform;
+            var kitchen = new GameObject("KitchenSpot").transform;
+            kitchen.SetParent(points, false);
+            kitchen.position = KitchenSpot;
+            var tableSpot = new GameObject("TableSpot").transform;     // her side of the table, facing it
+            tableSpot.SetParent(points, false);
+            tableSpot.position = TableCenter + new Vector3(0f, 0f, -(TableSize.z / 2f + MomRadius));
+            var tableLook = new GameObject("TableLookTarget").transform;
+            tableLook.SetParent(points, false);
+            tableLook.position = TableCenter + new Vector3(0f, TableSize.y, -TableSize.z / 4f);
+
+            var mom = new GameObject("Mom") { layer = LayerWatcher };
+            mom.transform.SetPositionAndRotation(KitchenSpot, Quaternion.LookRotation(Vector3.right)); // facing away from the room
+            // No colliders: nothing needs to bump into her, and she must not block anyone's sight.
+            var body = Prim(PrimitiveType.Capsule, "Body", mom.transform, KitchenSpot + Vector3.up * 42f, mom.transform.rotation,
+                new Vector3(MomRadius * 2f, 40f, MomRadius * 1.5f), LayerWatcher, bodyMat);
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+
+            var head = new GameObject("Head") { layer = LayerWatcher }.transform;
+            head.SetParent(mom.transform, false);
+            head.localPosition = new Vector3(0f, MomEyeHeight - 1f, 0f);
+            var headMesh = Prim(PrimitiveType.Sphere, "HeadMesh", head, head.position, mom.transform.rotation, Vector3.one * 16f, LayerWatcher, bodyMat);
+            Object.DestroyImmediate(headMesh.GetComponent<Collider>());
+            var eyes = new GameObject("Eyes").transform;
+            eyes.SetParent(head, false);
+            eyes.localPosition = new Vector3(0f, 1f, 7f);
+
+            var agent = mom.AddComponent<NavMeshAgent>();
+            agent.radius = MomRadius;
+            agent.height = MomHeight;
+            agent.speed = momTuning.walkSpeed;
+            agent.angularSpeed = 540f;
+            agent.acceleration = 400f;      // she starts and stops like a person, not a car
+            agent.stoppingDistance = 2f;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance; // she is the only walker
+
+            var audio = mom.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f; // volume is set from her distance to the tree, so the tell is the same wherever the camera is
+
+            var watcher = mom.AddComponent<Watcher>();
+            SetString(watcher, "displayName", "Mom");
+            SetRef(watcher, "tuning", watcherTuning);
+            SetRef(watcher, "eyes", eyes);
+            SetRef(watcher, "target", momiq);
+            var behaviour = mom.AddComponent<MomBehaviour>();
+            SetRef(behaviour, "tuning", momTuning);
+            SetRef(behaviour, "head", head);
+            SetRef(behaviour, "kitchenSpot", kitchen);
+            SetRef(behaviour, "tableSpot", tableSpot);
+            SetRef(behaviour, "tableLookTarget", tableLook);
+            SetRef(behaviour, "treeTarget", trunk);
+            SetRef(behaviour, "momiq", momiq);
+            SetRef(behaviour, "stepSource", audio);
+        }
+
+        // Walkable floor for Mom: everything on the Obstacle layer (floors, walls, furniture, trunk),
+        // baked for the Humanoid agent type. Branches and gifts are left out on purpose.
+        // Saved next to the scene, like the NavMesh Surface's own Bake button does.
+        private static void BakeRoomNavMesh(GameObject room)
+        {
+            var surface = room.AddComponent<NavMeshSurface>();
+            surface.agentTypeID = NavMesh.GetSettingsByIndex(0).agentTypeID;
+            surface.collectObjects = CollectObjects.All;
+            surface.layerMask = 1 << LayerObstacle;
+            surface.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
+            surface.overrideVoxelSize = true;
+            surface.voxelSize = 0.5f;       // the room is huge at 60x; finer voxels only slow the bake
+            Physics.SyncTransforms();
+            surface.BuildNavMesh();
+
+            string folder = Path.ChangeExtension(ScenePath, null);
+            if (!AssetDatabase.IsValidFolder(folder)) AssetDatabase.CreateFolder(Path.GetDirectoryName(ScenePath), Path.GetFileName(folder));
+            string assetPath = folder + "/NavMesh-Room.asset";
+            AssetDatabase.DeleteAsset(assetPath);
+            AssetDatabase.CreateAsset(surface.navMeshData, assetPath);
         }
 
         private static CanvasGroup BuildHud(MomiqController momiq, GripSystem grip, Sprite ring, Sprite eyeOpen, Sprite eyeClosed, Sprite white)
@@ -485,6 +613,13 @@ namespace TwelveChimes.EditorTools
             var p = so.FindProperty(field);
             if (p == null) throw new System.ArgumentException($"{target.GetType().Name} has no field '{field}'");
             p.objectReferenceValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetString(Object target, string field, string value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).stringValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
