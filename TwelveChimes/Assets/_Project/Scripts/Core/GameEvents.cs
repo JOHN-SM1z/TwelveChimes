@@ -23,6 +23,8 @@ namespace TwelveChimes.Core
         public static event Action OnRespawned;
         /// <summary>A debug key was used (skip, god mode...). Logged so playtest numbers stay honest.</summary>
         public static event Action<string> OnDebugAction;
+        /// <summary>Momiq touched needle tips at a branch end. The argument is the tip.</summary>
+        public static event Action<Component> OnNeedlePrick;
 
         public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
         public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
@@ -31,6 +33,7 @@ namespace TwelveChimes.Core
         public static void RaiseGoalReached() => OnGoalReached?.Invoke();
         public static void RaiseRespawned() => OnRespawned?.Invoke();
         public static void RaiseDebugAction(string what) => OnDebugAction?.Invoke(what);
+        public static void RaiseNeedlePrick(Component tip) => OnNeedlePrick?.Invoke(tip);
 
         // Static events survive between Play sessions when "Reload Domain" is off in
         // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
@@ -44,6 +47,7 @@ namespace TwelveChimes.Core
             OnGoalReached = null;
             OnRespawned = null;
             OnDebugAction = null;
+            OnNeedlePrick = null;
         }
     }
 }

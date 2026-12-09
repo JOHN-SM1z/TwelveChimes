@@ -11,7 +11,7 @@ namespace TwelveChimes.EditorTools
     /// Level-design check for the open scene: from the top of each branch, can Momiq jump and
     /// grab the next branch up? Uses the game's own grab rules (MomiqController.FindGrab) on
     /// the real colliders, at every point along the branch (lowered by how far the branch bends
-    /// with him standing there), every facing and every height of a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
+    /// with him standing there, and skipping spots in needle tips), every facing and every height of a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
     /// Menu: Tools > Twelve Chimes > Check Branch Reach.
     /// </summary>
     public static class BranchReachChecker
@@ -57,6 +57,7 @@ namespace TwelveChimes.EditorTools
             if (branches.Count < 2) return "Fewer than 2 objects tagged Branch in the open scene.";
 
             float jumpHeight = tuning.jumpHeight;
+            needles = Object.FindObjectsByType<TwelveChimes.World.NeedleTip>(FindObjectsSortMode.None);
             var sb = new StringBuilder();
             int bad = 0;
             for (int i = 0; i < branches.Count - 1; i++)
@@ -97,6 +98,7 @@ namespace TwelveChimes.EditorTools
                 Vector3 feet = Vector3.Lerp(a, b, d / length) + Vector3.up * topLift;
                 feet.y -= d * Mathf.Sin(maxBend * (d / length) * Mathf.Deg2Rad);
                 if (!CanStand(feet, tuning, from)) continue;
+                if (InNeedles(feet)) continue; // a route that only works through needles doesn't count
                 if (!CanReach(feet, next, tuning, jumpHeight)) continue;
                 okSamples++;
                 if (firstOk < 0f) firstOk = d;
@@ -104,6 +106,12 @@ namespace TwelveChimes.EditorTools
             }
             return okSamples * SampleStep;
         }
+
+        private static TwelveChimes.World.NeedleTip[] needles = new TwelveChimes.World.NeedleTip[0];
+
+        // Would standing or hanging here get him pricked by any branch's needle tips?
+        private static bool InNeedles(Vector3 feet, Vector3? hands = null) =>
+            needles.Any(n => n.Touches(feet, hands));
 
         // Momiq's standing capsule must not be inside the next branch or the trunk.
         private static bool CanStand(Vector3 feet, MomiqTuning tuning, Collider standingOn)
@@ -123,8 +131,8 @@ namespace TwelveChimes.EditorTools
             {
                 float ang = f * Mathf.PI * 2f / Facings;
                 var forward = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                if (MomiqController.FindGrab(feet + Vector3.up * h, forward, ccCenter, tuning, out GrabHold hold, out _)
-                    && hold.Collider == next)
+                if (MomiqController.FindGrab(feet + Vector3.up * h, forward, ccCenter, tuning, out GrabHold hold, out float t)
+                    && hold.Collider == next && !InNeedles(hold.HangFeetPosition(t, tuning), hold.PointAt(t)))
                     return true;
             }
             return false;

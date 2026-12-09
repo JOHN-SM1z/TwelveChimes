@@ -21,6 +21,7 @@ namespace TwelveChimes.UI
         [SerializeField] private string checkpointMessage = "Checkpoint";
         [SerializeField] private string gripEmptyMessage = "Grip lost!";
         [SerializeField] private string goalMessage = "You touched the star!";
+        [SerializeField] private string needleMessage = "Ouch! Needles.";
 
         private float shownAt = float.NegativeInfinity;
         private bool sticky;
@@ -37,6 +38,7 @@ namespace TwelveChimes.UI
             GameEvents.OnCheckpoint += HandleCheckpoint;
             GameEvents.OnGripEmpty += HandleGripEmpty;
             GameEvents.OnGoalReached += HandleGoal;
+            GameEvents.OnNeedlePrick += HandleNeedle;
         }
 
         private void OnDisable()
@@ -45,6 +47,7 @@ namespace TwelveChimes.UI
             GameEvents.OnCheckpoint -= HandleCheckpoint;
             GameEvents.OnGripEmpty -= HandleGripEmpty;
             GameEvents.OnGoalReached -= HandleGoal;
+            GameEvents.OnNeedlePrick -= HandleNeedle;
         }
 
         private void HandleCaught(Component watcher)
@@ -56,6 +59,7 @@ namespace TwelveChimes.UI
         private void HandleCheckpoint(Component _) => Show(checkpointMessage);
         private void HandleGripEmpty() => Show(gripEmptyMessage);
         private void HandleGoal() { Show(goalMessage); sticky = true; }
+        private void HandleNeedle(Component _) => Show(needleMessage);
 
         private void Show(string message)
         {

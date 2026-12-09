@@ -40,6 +40,8 @@ namespace TwelveChimes.Player
         private Transform platform;
         private Vector3 platformLocalFeet;
 
+        private float knockedUntil = float.NegativeInfinity; // no steering while being pushed back
+
         private Vector3 climbStart, climbEnd;
         private float climbStartTime;
 
@@ -127,7 +129,11 @@ namespace TwelveChimes.Player
 
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
 
-            if (IsFrozen)
+            if (Time.time < knockedUntil)
+            {
+                movedThisFrame = true; // being flung about is movement a watcher can see
+            }
+            else if (IsFrozen)
             {
                 // A frozen ornament is stiff: it stops dead on the ground, and in the air
                 // it just falls with whatever momentum it had, with no steering.
@@ -323,6 +329,42 @@ namespace TwelveChimes.Player
         {
             transform.position = hold.HangFeetPosition(holdT, tuning);
             transform.rotation = Quaternion.LookRotation(-hold.Outward, Vector3.up);
+        }
+
+        /// <summary>Where his hands are on the branch while hanging (his feet position otherwise).</summary>
+        public Vector3 HandPosition => State == MomiqState.Hanging && hold != null ? hold.PointAt(holdT) : transform.position;
+
+        /// <summary>
+        /// Pushed by a hazard (needle tips). On his feet or in the air: a small hop in direction
+        /// <paramref name="push"/>, with no steering for <paramref name="duration"/> s. Hanging: he slides
+        /// <paramref name="hangSlide"/> u along the branch that way instead, still holding on.
+        /// </summary>
+        public void KnockBack(Vector3 push, float speed, float hop, float duration, float hangSlide)
+        {
+            push = Vector3.ProjectOnPlane(push, Vector3.up);
+            if (push.sqrMagnitude < 1e-6f) push = -transform.forward;
+            push.Normalize();
+
+            switch (State)
+            {
+                case MomiqState.Hanging:
+                    float step = hangSlide / Mathf.Max(hold.Length, 0.01f);
+                    float up = Mathf.Clamp01(holdT + step), down = Mathf.Clamp01(holdT - step);
+                    Vector3 here = hold.PointAt(holdT);
+                    holdT = Vector3.Dot(hold.PointAt(up) - here, push) >= Vector3.Dot(hold.PointAt(down) - here, push) ? up : down;
+                    SnapToHold();
+                    movedThisFrame = true;
+                    break;
+
+                case MomiqState.Grounded:
+                case MomiqState.Airborne:
+                    velocity = push * speed + Vector3.up * Mathf.Max(velocity.y, hop);
+                    knockedUntil = Time.time + duration;
+                    SetState(MomiqState.Airborne);
+                    movedThisFrame = true;
+                    break;
+                // Climbing: the climb-up move finishes first; the grip cost still applies.
+            }
         }
 
         /// <summary>Let go of the hold. Used by the drop input and by GripSystem when grip runs out.</summary>

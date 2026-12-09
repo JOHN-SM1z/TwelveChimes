@@ -18,3 +18,11 @@ MonoBehaviour:
   damping: 0.35
   landingKick: 15
   contactGrace: 0.15
+  needleLength: 1.6
+  needleThickness: 0.2
+  needleGripCost: 30
+  needleKnockSpeed: 5
+  needleKnockHop: 3
+  needleKnockTime: 0.3
+  needleHangSlide: 1.5
+  needleCooldown: 1

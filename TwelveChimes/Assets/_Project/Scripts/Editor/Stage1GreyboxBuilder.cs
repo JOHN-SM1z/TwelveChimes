@@ -95,6 +95,7 @@ namespace TwelveChimes.EditorTools
                 ["Momiq"] = Mat("GB_Momiq", new Color(0.96f, 0.95f, 0.90f)),
                 ["Nose"] = Mat("GB_MomiqNose", new Color(0.85f, 0.25f, 0.20f)),
                 ["Star"] = Mat("GB_Star", new Color(1f, 0.85f, 0.2f)),
+                ["Needles"] = Mat("GB_NeedleTip", new Color(0.85f, 0.15f, 0.12f)),
             };
 
             Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
@@ -135,6 +136,18 @@ namespace TwelveChimes.EditorTools
                 body.isKinematic = true;
                 body.useGravity = false;
                 SetRef(branch.AddComponent<BranchBend>(), "tuning", branchTuning);
+                // Sharp tips at the end (costs grip, pushes back). The red ball only marks them;
+                // it is a child, so it bends with the branch, and has no collider.
+                // Not on the first branch: its tip hangs right over the gold gift, the only way
+                // up, so the first climb of the game would go through needles.
+                if (i == 0) { branches.Add((dir, y, length)); continue; }
+                var needles = branch.AddComponent<NeedleTip>();
+                var needleMark = Prim(PrimitiveType.Capsule, "Needles", branch.transform, center, Quaternion.identity,
+                    Vector3.one, 0, mats["Needles"]);
+                Object.DestroyImmediate(needleMark.GetComponent<Collider>());
+                SetRef(needles, "tuning", branchTuning);
+                SetRef(needles, "marker", needleMark.transform);
+                needles.FitMarker();
                 branches.Add((dir, y, length));
             }
 

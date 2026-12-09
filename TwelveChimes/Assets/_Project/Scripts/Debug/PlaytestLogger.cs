@@ -53,7 +53,7 @@ namespace TwelveChimes.DebugTools
         /// <summary>Running totals for the summary file.</summary>
         private class Stats
         {
-            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses;
+            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks;
             public int freezes, freezesInWarning, freezesJustAfterLook, freezesLateInLook, freezesWhileKnitting;
             public float firstWarningFreeze = -1f, timeToCp1 = -1f, timeToCp2 = -1f, timeToGoal = -1f, maxHeight;
             public int catchesBeforeFirstWarningFreeze;
@@ -79,6 +79,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnDebugAction += HandleDebug;
+            GameEvents.OnNeedlePrick += HandleNeedle;
             momiq.FrozenChanged += HandleFrozen;
             momiq.StateChanged += HandleState;
         }
@@ -92,6 +93,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnDebugAction -= HandleDebug;
+            GameEvents.OnNeedlePrick -= HandleNeedle;
             if (momiq != null)
             {
                 momiq.FrozenChanged -= HandleFrozen;
@@ -132,6 +134,7 @@ namespace TwelveChimes.DebugTools
         private void HandleFellOff() { stats.fallsOff++; Write("fell_off", ""); }
         private void HandleRespawned() { stats.respawns++; Write("respawned", ""); }
         private void HandleDebug(string what) { stats.debugUses++; Write("debug", what); }
+        private void HandleNeedle(Component tip) { stats.needlePricks++; Write("needle_prick", tip != null ? tip.name : ""); }
 
         private void HandleCheckpoint(Component checkpoint)
         {
@@ -272,6 +275,7 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Caught by Grandma:      {stats.catches}");
             sb.AppendLine($"Grip ran out:           {stats.gripEmpties}");
             sb.AppendLine($"Fell off (safety net):  {stats.fallsOff}");
+            sb.AppendLine($"Needle pricks:          {stats.needlePricks}");
             sb.AppendLine($"Branch grabs:           {stats.hangs}");
             sb.AppendLine();
             sb.AppendLine($"Freezes:                {stats.freezes}");

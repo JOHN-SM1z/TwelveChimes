@@ -80,6 +80,14 @@ namespace TwelveChimes.Player
                 GameEvents.RaiseFellOff();
         }
 
+        /// <summary>Take grip away at once (needle tips). If he is hanging and it hits 0, he lets go.</summary>
+        public void LoseGrip(float amount)
+        {
+            Grip = Mathf.Max(0f, Grip - amount);
+            if (Grip <= 0f && controller.State == MomiqState.Hanging) RunOutOfGrip();
+            Report();
+        }
+
         /// <summary>Full grip and grabbing allowed again. Used on respawn.</summary>
         public void ResetGrip()
         {
