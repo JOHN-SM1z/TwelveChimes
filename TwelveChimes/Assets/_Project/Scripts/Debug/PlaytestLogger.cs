@@ -90,6 +90,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnSaveLoaded += HandleSaveLoaded;
             GameEvents.OnDialogueStarted += HandleDialogueStarted;
             GameEvents.OnDialogueFinished += HandleDialogueFinished;
+            GameEvents.OnCatWoke += HandleCatWoke;
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnDebugAction += HandleDebug;
@@ -108,6 +109,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnSaveLoaded -= HandleSaveLoaded;
             GameEvents.OnDialogueStarted -= HandleDialogueStarted;
             GameEvents.OnDialogueFinished -= HandleDialogueFinished;
+            GameEvents.OnCatWoke -= HandleCatWoke;
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnDebugAction -= HandleDebug;
@@ -179,6 +181,8 @@ namespace TwelveChimes.DebugTools
             stats.dialoguesHeard.Add(ornament.name);
             Write("dialogue_end", ornament.name);
         }
+
+        private void HandleCatWoke(Component cat) => Write("cat_woke", "");
 
         private void HandleStage(Component clock)
         {

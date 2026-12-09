@@ -80,6 +80,7 @@ namespace TwelveChimes.EditorTools
             var momiqTuning = LoadOrCreate<MomiqTuning>(SettingsDir + "/MomiqTuning.asset");
             var watcherTuning = LoadOrCreate<WatcherTuning>(SettingsDir + "/WatcherTuning.asset");
             var grandmaTuning = LoadOrCreate<GrandmaTuning>(SettingsDir + "/GrandmaTuning.asset");
+            var catTuning = LoadOrCreate<CatTuning>(SettingsDir + "/CatTuning.asset");
             var momTuning = LoadOrCreate<MomTuning>(SettingsDir + "/MomTuning.asset");
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
@@ -104,6 +105,7 @@ namespace TwelveChimes.EditorTools
                 ["Mom"] = Mat("GB_Mom", new Color(0.25f, 0.55f, 0.60f)),
                 ["Kosmonavt"] = Mat("GB_Kosmonavt", new Color(0.80f, 0.82f, 0.88f)),
                 ["Helmet"] = Mat("GB_KosmonavtHelmet", new Color(0.85f, 0.12f, 0.10f)),
+                ["Cat"] = Mat("GB_Cat", new Color(0.55f, 0.55f, 0.58f)),
             };
 
             Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
@@ -193,6 +195,9 @@ namespace TwelveChimes.EditorTools
             // ---- Grandma ----
             BuildGrandma(watcherTuning, grandmaTuning, momiq, trunk.transform, mats["Chair"], mats["Grandma"]);
 
+            // ---- Mosh the cat, asleep on the armchair's right arm until the end of Stage 2 ----
+            BuildMosh(catTuning, momiq, mats["Cat"], mats["Nose"]);
+
             // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
             BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
             GameObject mom = BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"]);
@@ -255,7 +260,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 4 checkpoints, star, Grandma, Mom, Kosmonavt, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 4 checkpoints, star, Grandma, Mom, Kosmonavt, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -674,6 +679,60 @@ namespace TwelveChimes.EditorTools
                 if (list[i].switchOn != null) on.GetArrayElementAtIndex(0).objectReferenceValue = list[i].switchOn;
             }
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // A cat is ~45 cm long; at 60x that is ~27 u, so he lies along the 45 u armrest and spills over its sides.
+        private static readonly Vector3 MoshSleepCenter = new Vector3(22f, 45.5f, -151f); // on Arm_R (top at y 40)
+        private const float MoshLength = 26f, MoshWidth = 14f, MoshHeight = 11f, MoshHead = 10f;
+
+        private static void BuildMosh(CatTuning tuning, MomiqController momiq, Material catMat, Material noseMat)
+        {
+            var root = new GameObject("Mosh").transform;
+
+            // Body: an unscaled pivot pointing nose-first toward the tree (+Z), so it can tilt up to sit.
+            var body = new GameObject("Body").transform;
+            body.SetParent(root, false);
+            body.position = MoshSleepCenter;
+            var mesh = Prim(PrimitiveType.Capsule, "BodyMesh", body, MoshSleepCenter, Quaternion.Euler(90f, 0f, 0f),
+                new Vector3(MoshWidth, MoshLength / 2f, MoshHeight), 0, catMat);
+            var tail = Prim(PrimitiveType.Capsule, "Tail", body, MoshSleepCenter + new Vector3(-6f, -2f, -MoshLength / 2f + 2f),
+                Quaternion.Euler(0f, 0f, 90f), new Vector3(3f, 7f, 3f), 0, catMat); // curled round to the side
+
+            // Head (ears and nose show which way he looks). Asleep: low, tucked at the front.
+            Vector3 headSleep = MoshSleepCenter + new Vector3(2f, -1f, MoshLength / 2f - 2f);
+            var head = Prim(PrimitiveType.Sphere, "Head", root, headSleep, Quaternion.Euler(0f, -40f, 0f),
+                Vector3.one * MoshHead, 0, catMat).transform;
+            var earL = Prim(PrimitiveType.Cube, "Ear_L", head, Vector3.zero, Quaternion.identity, new Vector3(0.3f, 0.4f, 0.12f), 0, catMat);
+            var earR = Prim(PrimitiveType.Cube, "Ear_R", head, Vector3.zero, Quaternion.identity, new Vector3(0.3f, 0.4f, 0.12f), 0, catMat);
+            var nose = Prim(PrimitiveType.Sphere, "Nose", head, Vector3.zero, Quaternion.identity, Vector3.one * 0.18f, 0, noseMat);
+            earL.transform.localPosition = new Vector3(-0.25f, 0.45f, 0f);
+            earL.transform.localRotation = Quaternion.Euler(0f, 0f, 20f);
+            earR.transform.localPosition = new Vector3(0.25f, 0.45f, 0f);
+            earR.transform.localRotation = Quaternion.Euler(0f, 0f, -20f);
+            nose.transform.localPosition = new Vector3(0f, 0f, 0.5f);
+            // Looks only for now (no chase until Phase 3): nothing to bump into or hide behind.
+            foreach (var go in new[] { mesh, tail, head.gameObject, earL, earR, nose }) Object.DestroyImmediate(go.GetComponent<Collider>());
+
+            // Awake: sitting up on the armrest, head high, facing the tree. Move these to change the pose.
+            var awakeBody = new GameObject("AwakeBodyPose").transform;
+            awakeBody.SetParent(root, false);
+            awakeBody.SetPositionAndRotation(new Vector3(22f, 40f + MoshLength * 0.42f, -155f), Quaternion.Euler(-65f, 0f, 0f));
+            var awakeHead = new GameObject("AwakeHeadPose").transform;
+            awakeHead.SetParent(root, false);
+            awakeHead.SetPositionAndRotation(new Vector3(22f, 40f + MoshLength * 0.95f, -148f), Quaternion.identity);
+
+            var audio = root.gameObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f; // heard clearly from up the tree: it is the end-of-stage cue
+
+            var cat = root.gameObject.AddComponent<CatBehaviour>();
+            SetRef(cat, "tuning", tuning);
+            SetRef(cat, "body", body);
+            SetRef(cat, "head", head);
+            SetRef(cat, "awakeBodyPose", awakeBody);
+            SetRef(cat, "awakeHeadPose", awakeHead);
+            SetRef(cat, "momiq", momiq);
+            SetRef(cat, "voice", audio);
         }
 
         // Placeholder lines until the story is written. Only filled in when the asset is new or

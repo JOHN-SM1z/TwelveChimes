@@ -26,6 +26,7 @@ namespace TwelveChimes.UI
         [SerializeField] private string stageMessage = "{0}  ·  {1}";
         [Tooltip("Shown when the game continues from the save. {0} = the time, {1} = the stage title.")]
         [SerializeField] private string loadedMessage = "Continuing at {0}  ·  {1}";
+        [SerializeField] private string catWokeMessage = "Mosh the cat is awake.";
 
         private float shownAt = float.NegativeInfinity;
         private bool sticky;
@@ -46,6 +47,7 @@ namespace TwelveChimes.UI
             GameEvents.OnNeedlePrick += HandleNeedle;
             GameEvents.OnStageChanged += HandleStage;
             GameEvents.OnSaveLoaded += HandleLoaded;
+            GameEvents.OnCatWoke += HandleCatWoke;
         }
 
         private void OnDisable()
@@ -57,6 +59,7 @@ namespace TwelveChimes.UI
             GameEvents.OnNeedlePrick -= HandleNeedle;
             GameEvents.OnStageChanged -= HandleStage;
             GameEvents.OnSaveLoaded -= HandleLoaded;
+            GameEvents.OnCatWoke -= HandleCatWoke;
         }
 
         private void HandleCaught(Component watcher)
@@ -78,6 +81,12 @@ namespace TwelveChimes.UI
             if (!(clock is StageClock c) || c.Current == null) return;
             Show(string.Format(stageMessage, c.TimeText, c.Current.title));
             stageShownFrame = Time.frameCount;
+        }
+
+        // Waking at a loaded later stage happens in the first second: no message for that.
+        private void HandleCatWoke(Component _)
+        {
+            if (Time.timeSinceLevelLoad > 1f) Show(catWokeMessage);
         }
 
         // The save is loaded before the clock has picked its hour, so wait one frame for it.

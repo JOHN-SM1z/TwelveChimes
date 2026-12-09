@@ -24,6 +24,8 @@ namespace TwelveChimes.DebugTools
         [Tooltip("How quickly the FPS number settles (0–1, lower = smoother).")]
         [Range(0.01f, 1f)] [SerializeField] private float fpsSmoothing = 0.1f;
 
+        private CatBehaviour cat; // found on first use
+
         private bool visible;
         public bool IsVisible => visible;
         private float smoothedDelta;
@@ -65,6 +67,8 @@ namespace TwelveChimes.DebugTools
                 if (mom != null) sb.Append($"  | {mom.Phase}{(mom.Phase == MomPhase.Walking ? "" : $" {mom.PhaseTimeLeft:0.0}s")}  steps {mom.FootstepVolume * 100f:0}%");
                 sb.AppendLine();
             }
+            if (cat == null) cat = FindAnyObjectByType<CatBehaviour>();
+            if (cat != null) sb.AppendLine($"Mosh: {cat.State}");
 
             sb.AppendLine();
             sb.AppendLine($"F2 next checkpoint   F3 watchers blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +
