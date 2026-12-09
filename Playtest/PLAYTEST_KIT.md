@@ -19,9 +19,14 @@ or a notes app. About **30 minutes per tester** (5 setup, 15 play, 10 questions)
    them "you can't hurt my feelings, problems are what I'm looking for".
 2. **Book them** between now and **Jan 31, 2027**. Several short sessions beat one long day:
    if tester 1 hits a bug that blocks everything, you can fix it before tester 2.
-3. **Make the build** (in Unity): **Tools → Twelve Chimes → Build Playtest → Mac**. When it
-   finishes, Finder opens `TwelveChimes/Builds/Playtest_<date>/Mac/` with **Twelve Chimes.app**.
-   - Windows testers: see "Windows build" at the bottom.
+3. **Use the builds that are already made**, both in `TwelveChimes/Builds/Playtest_2026-12-08/`:
+   - Mac: `Mac/Twelve Chimes.app`
+   - Windows: `Playtest_2026-12-08_Windows.zip` (the same game; see "Windows build" at the bottom)
+
+   Both are the Phase 1 game, version 0.1.0. **Don't make a new playtest build from Unity:** the
+   project now contains Phase 2 (Mom, the clock, Kosmonavt...), so a new build would test the
+   wrong game. If a Phase 1 fix is ever needed, ask Claude to rebuild from the Phase 1 commit
+   `ee1bff4`.
 4. **Play the build yourself once**, start to star, before any tester. Then delete your own log
    (step 6 below shows where logs are) so it doesn't get mixed up with testers' logs.
 5. **Decide the input:** keyboard and mouse for everyone, unless a tester asks for a gamepad.
@@ -163,10 +168,12 @@ so testers can't trigger them by accident.
   warns about it once. If macOS says it's "damaged", open Terminal and run
   `xattr -cr ~/Downloads/"Twelve Chimes.app"` (adjust the path), then open it again.
   Logs on their Mac are in the same folder as above.
-- **Windows build:** needs the **Windows Build Support (Mono)** module, which isn't installed yet.
-  Unity Hub → **Installs** → ⚙ next to **6000.3.30f1** → **Add modules** → tick **Windows Build
-  Support (Mono)** → Install. Then **Tools → Twelve Chimes → Build Playtest → Windows**.
-  Zip the whole `Windows` folder. **Test it on a real PC before a tester uses it.** Windows logs:
+- **Windows build:** ready as `Builds/Playtest_2026-12-08/Playtest_2026-12-08_Windows.zip`
+  (37 MB; built Dec 10, 2026 from the same Phase 1 commit as the Mac build). Copy the zip to the
+  PC, right-click → **Extract All**, open the `Windows` folder, double-click **Twelve Chimes.exe**.
+  The build isn't signed, so the first time Windows may show "Windows protected your PC": click
+  **More info → Run anyway**. Keep all the files together; the .exe doesn't work on its own.
+  **Test it on a real PC before a tester uses it** (nobody has run it on Windows yet). Windows logs:
   `%USERPROFILE%\AppData\LocalLow\DefaultCompany\TwelveChimes\Playtests\`.
 
 ## 8. The log file, column by column
