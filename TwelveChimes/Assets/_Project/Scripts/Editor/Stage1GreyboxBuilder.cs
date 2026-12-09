@@ -5,6 +5,7 @@ using TwelveChimes.DebugTools;
 using TwelveChimes.Player;
 using TwelveChimes.UI;
 using TwelveChimes.Watchers;
+using TwelveChimes.World;
 using Unity.Cinemachine;
 using UnityEditor;
 using UnityEditor.SceneManagement;
@@ -77,6 +78,7 @@ namespace TwelveChimes.EditorTools
             var momiqTuning = LoadOrCreate<MomiqTuning>(SettingsDir + "/MomiqTuning.asset");
             var watcherTuning = LoadOrCreate<WatcherTuning>(SettingsDir + "/WatcherTuning.asset");
             var grandmaTuning = LoadOrCreate<GrandmaTuning>(SettingsDir + "/GrandmaTuning.asset");
+            var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null) return "Missing " + ControlsPath;
 
@@ -126,8 +128,13 @@ namespace TwelveChimes.EditorTools
                 float y = FirstBranchHeight + i * BranchStep;
                 float length = FirstBranchLength - i * BranchLengthShrink;
                 Vector3 center = new Vector3(0f, y, 0f) + dir * (TrunkRadius + length / 2f);
-                Prim(PrimitiveType.Capsule, $"Branch_{i:00}", tree, center, Quaternion.FromToRotation(Vector3.up, dir),
+                var branch = Prim(PrimitiveType.Capsule, $"Branch_{i:00}", tree, center, Quaternion.FromToRotation(Vector3.up, dir),
                     new Vector3(BranchRadius * 2f, length / 2f, BranchRadius * 2f), LayerClimbable, mats["Branch"], "Branch");
+                // Bends under Momiq (Stage 2). Kinematic body: a collider that moves should have one.
+                var body = branch.AddComponent<Rigidbody>();
+                body.isKinematic = true;
+                body.useGravity = false;
+                SetRef(branch.AddComponent<BranchBend>(), "tuning", branchTuning);
                 branches.Add((dir, y, length));
             }
 

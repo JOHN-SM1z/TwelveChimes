@@ -35,7 +35,7 @@ Spec fixes and exact tuning numbers: SPEC_ADDENDUM.md (read it; it overrides the
 - Layers: Climbable (layer 8), Watcher (9), Momiq (10), Obstacle (11).
 - Tags: "Branch", "Bauble", "Checkpoint", "Goal" (the star).
 
-## PHASE 1 — Grey-box prototype (current phase)
+## PHASE 1 — Grey-box prototype (DONE Dec 8, 2026; playtest build in TwelveChimes/Builds/)
 Goal: is freeze-climbing fun? 5 players test by Jan 31, 2027.
 Build ONLY these, in this order:
 
@@ -92,6 +92,34 @@ Build ONLY these, in this order:
 
 Stop after Phase 1 and report: what works, what was tested, what is not verified.
 Do NOT start art, story, cat, lights, saves, Steam, localization in Phase 1.
+
+## PHASE 2 — Stage 2 "Lower branches" mechanics, still grey box (current phase, from Dec 9, 2026)
+John chose to start Phase 2 before the Jan 31 playtest. The playtest still runs on the
+Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the core comes first.
+Still NO art, lights, Steam or localization: art waits for the gate result.
+The current tree (bottom ~60 u) holds Stage 1 (floor to gifts) and Stage 2 (lower branches).
+Build ONLY these, in this order, one at a time:
+
+1. Scripts/World/BranchBend.cs + Settings/BranchTuning.asset (namespace TwelveChimes.World)
+   - A branch tilts down by Momiq's weight × his distance from the trunk (standing or hanging),
+     max 4° at the tip, and springs back (damped spring). No physics simulation.
+   - Pivot at the trunk end; kinematic Rigidbody so moving colliders stay cheap.
+   - Re-run Check Branch Reach after changing the bend numbers.
+2. Needle-tip damage zones (addendum C11): a trigger at each branch tip; touching it costs
+   30 grip and a small knock-back. Nothing else (no health).
+3. Scripts/Watchers/MomBehaviour.cs: Mom walks back and forth between the kitchen door and the
+   table (AI Navigation package, NavMesh), glances at the tree on some passes. Her tell is
+   footsteps getting louder. Reuses Watcher.cs.
+4. Scripts/Core/StageClock.cs: 7 PM → 8 PM when Momiq reaches the first branch checkpoint;
+   Stage 2 switches Mom on. Simple HUD clock text.
+5. Scripts/Core/SaveSystem.cs: JSON autosave (persistentDataPath) of stage + best checkpoint,
+   loaded on start. Steam Cloud later.
+6. Kosmonavt, the first talking ornament: trigger zone + subtitle lines (SubtitleUI) with a
+   short sound blip, no voice acting.
+7. Mosh the cat, first pass: sleeps on the armchair during Stage 2 and wakes at the end of it
+   (placeholder capsule, no chase yet; full cat AI is Phase 3).
+
+After each item: tell John how to test it in Play mode and what he should see, then commit.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.

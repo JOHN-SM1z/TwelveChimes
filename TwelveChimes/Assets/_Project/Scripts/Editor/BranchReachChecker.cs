@@ -10,8 +10,8 @@ namespace TwelveChimes.EditorTools
     /// <summary>
     /// Level-design check for the open scene: from the top of each branch, can Momiq jump and
     /// grab the next branch up? Uses the game's own grab rules (MomiqController.FindGrab) on
-    /// the real colliders, at every point along the branch, every facing and every height of
-    /// a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
+    /// the real colliders, at every point along the branch (lowered by how far the branch bends
+    /// with him standing there), every facing and every height of a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
     /// Menu: Tools > Twelve Chimes > Check Branch Reach.
     /// </summary>
     public static class BranchReachChecker
@@ -86,12 +86,16 @@ namespace TwelveChimes.EditorTools
             if (new Vector2(a.x, a.z).sqrMagnitude > new Vector2(b.x, b.z).sqrMagnitude) (a, b) = (b, a);
             float topLift = from.radius * Mathf.Max(t.lossyScale.x, t.lossyScale.z) + StandClearance;
             float length = Vector3.Distance(a, b);
+            // A bending branch sags under him, so jump from where his feet really are (Stage 2).
+            var bend = from.GetComponent<TwelveChimes.World.BranchBend>();
+            float maxBend = bend != null && bend.Tuning != null ? bend.Tuning.maxBendDegrees : 0f;
 
             firstOk = lastOk = -1f;
             int okSamples = 0;
             for (float d = 0f; d <= length; d += SampleStep)
             {
                 Vector3 feet = Vector3.Lerp(a, b, d / length) + Vector3.up * topLift;
+                feet.y -= d * Mathf.Sin(maxBend * (d / length) * Mathf.Deg2Rad);
                 if (!CanStand(feet, tuning, from)) continue;
                 if (!CanReach(feet, next, tuning, jumpHeight)) continue;
                 okSamples++;

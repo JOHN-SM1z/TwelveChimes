@@ -35,6 +35,11 @@ namespace TwelveChimes.Player
         private GrabHold hold;
         private float holdT;
 
+        // What Momiq stands on and where his feet are on it, so a bending branch (or, later, a
+        // swinging bauble) carries him along instead of dropping away from under his feet.
+        private Transform platform;
+        private Vector3 platformLocalFeet;
+
         private Vector3 climbStart, climbEnd;
         private float climbStartTime;
 
@@ -49,6 +54,8 @@ namespace TwelveChimes.Player
         public GrabHold CurrentHold => State == MomiqState.Hanging ? hold : null;
         /// <summary>Tag of whatever Momiq is standing on ("Branch", "Bauble"...), or null.</summary>
         public string GroundTag { get; private set; }
+        /// <summary>The collider Momiq is standing on, or null. Branches use it to know they carry him.</summary>
+        public Collider GroundCollider { get; private set; }
 
         public event Action<MomiqState> StateChanged;
         public event Action<bool> FrozenChanged;
@@ -116,6 +123,7 @@ namespace TwelveChimes.Player
         {
             bool grounded = State == MomiqState.Grounded;
             if (grounded) lastGroundedTime = Time.time;
+            if (grounded) FollowPlatform();
 
             Vector3 horizontal = new Vector3(velocity.x, 0f, velocity.z);
 
@@ -163,11 +171,14 @@ namespace TwelveChimes.Player
             velocity.z = horizontal.z;
 
             GroundTag = null;
+            GroundCollider = null;
             CollisionFlags flags = controller.Move(velocity * dt);
             bool nowGrounded = (flags & CollisionFlags.Below) != 0;
             if ((flags & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f; // bonk head, start falling
 
             SetState(nowGrounded ? MomiqState.Grounded : MomiqState.Airborne);
+            platform = nowGrounded && GroundCollider != null ? GroundCollider.transform : null;
+            if (platform != null) platformLocalFeet = platform.InverseTransformPoint(transform.position);
 
             if (!IsFrozen && GrabAllowed && Time.time >= grabCooldownUntil)
             {
@@ -179,7 +190,17 @@ namespace TwelveChimes.Player
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
         {
-            if (hit.normal.y > 0.5f) GroundTag = hit.collider.tag;
+            if (hit.normal.y <= 0.5f) return;
+            GroundTag = hit.collider.tag;
+            GroundCollider = hit.collider;
+        }
+
+        /// <summary>Move with whatever he stands on, if it moved since last frame.</summary>
+        private void FollowPlatform()
+        {
+            if (platform == null) return;
+            Vector3 carried = platform.TransformPoint(platformLocalFeet) - transform.position;
+            if (carried.sqrMagnitude > 1e-8f) controller.Move(carried);
         }
 
         private Vector3 CameraRelative(Vector2 stick)
@@ -360,6 +381,7 @@ namespace TwelveChimes.Player
         {
             if (next == State) return;
             State = next;
+            platform = null; // re-found after the next grounded move
             StateChanged?.Invoke(State);
         }
 
