@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8dbfbbaa0db943c19f13b21ce2795f1, type: 3}
+  m_Name: Kosmonavt
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.OrnamentDialogue
+  speaker: Kosmonavt
+  speakerColor: {r: 0.65, g: 0.8, b: 1, a: 1}
+  lines:
+  - Psst! Down here, little cotton one. Don't be scared. I'm only glass.
+  - 'Eight o''clock. Now the mother walks: kitchen, table, kitchen.'
+  - Listen to her slippers. Louder means closer. When they stop, she looks. Freeze!
+  - 'These branches sag under you. And mind the tips: the needles bite.'
+  - I've hung here since 1968. Go on, comrade. The star won't touch itself.
+  startDelay: 1.5
+  secondsPerCharacter: 0.055
+  minLineTime: 2.5
+  gapBetweenLines: 0.35
+  blip: {fileID: 0}
+  blipPitch: 1.25
+  blipPitchJitter: 0.08
+  blipVolume: 0.6

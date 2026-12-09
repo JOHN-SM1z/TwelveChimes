@@ -62,6 +62,7 @@ namespace TwelveChimes.DebugTools
             public readonly SortedDictionary<int, float> timeToCheckpoint = new SortedDictionary<int, float>();
             public readonly List<string> stages = new List<string>();
             public string startedFrom; // null = a fresh start at 7 PM
+            public readonly List<string> dialoguesHeard = new List<string>();
             public int catchesBeforeFirstWarningFreeze;
             public int bestCheckpoint;
             public readonly Dictionary<string, int> catchesBy = new Dictionary<string, int>();
@@ -87,6 +88,8 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnCheckpoint += HandleCheckpoint;
             GameEvents.OnStageChanged += HandleStage;
             GameEvents.OnSaveLoaded += HandleSaveLoaded;
+            GameEvents.OnDialogueStarted += HandleDialogueStarted;
+            GameEvents.OnDialogueFinished += HandleDialogueFinished;
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnDebugAction += HandleDebug;
@@ -103,6 +106,8 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnCheckpoint -= HandleCheckpoint;
             GameEvents.OnStageChanged -= HandleStage;
             GameEvents.OnSaveLoaded -= HandleSaveLoaded;
+            GameEvents.OnDialogueStarted -= HandleDialogueStarted;
+            GameEvents.OnDialogueFinished -= HandleDialogueFinished;
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnDebugAction -= HandleDebug;
@@ -164,6 +169,15 @@ namespace TwelveChimes.DebugTools
         {
             stats.startedFrom = checkpoint != null ? checkpoint.name : "save";
             Write("save_loaded", stats.startedFrom);
+        }
+
+        // Whether testers stay to listen, or walk on, tells us if the talking ornaments land.
+        private void HandleDialogueStarted(Component ornament) => Write("dialogue_start", ornament.name);
+
+        private void HandleDialogueFinished(Component ornament)
+        {
+            stats.dialoguesHeard.Add(ornament.name);
+            Write("dialogue_end", ornament.name);
         }
 
         private void HandleStage(Component clock)
@@ -299,6 +313,7 @@ namespace TwelveChimes.DebugTools
             for (int order = 1; order <= checkpointCount; order++)
                 sb.AppendLine($"Time to checkpoint {order}:   {T(stats.timeToCheckpoint.TryGetValue(order, out float reached) ? reached : -1f)}");
             sb.AppendLine($"Started from:           {stats.startedFrom ?? "the beginning (no save)"}");
+            sb.AppendLine($"Ornaments heard out:    {(stats.dialoguesHeard.Count > 0 ? string.Join(", ", stats.dialoguesHeard) : "none")}");
             sb.AppendLine($"Stages started:         {(stats.stages.Count > 0 ? string.Join(", ", stats.stages) : "only the first")}");
             sb.AppendLine($"Time to the star:       {T(stats.timeToGoal)}");
             sb.AppendLine();

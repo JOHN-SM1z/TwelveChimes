@@ -102,6 +102,8 @@ namespace TwelveChimes.EditorTools
                 ["Wall"] = Mat("GB_Wall", new Color(0.80f, 0.76f, 0.68f)),
                 ["Table"] = Mat("GB_Table", new Color(0.42f, 0.28f, 0.16f)),
                 ["Mom"] = Mat("GB_Mom", new Color(0.25f, 0.55f, 0.60f)),
+                ["Kosmonavt"] = Mat("GB_Kosmonavt", new Color(0.80f, 0.82f, 0.88f)),
+                ["Helmet"] = Mat("GB_KosmonavtHelmet", new Color(0.85f, 0.12f, 0.10f)),
             };
 
             Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
@@ -223,7 +225,10 @@ namespace TwelveChimes.EditorTools
             deoccluder.AvoidObstacles.CameraRadius = 0.2f;
 
             // ---- HUD ----
-            CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white, out Text clockText);
+            CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white, out Text clockText, out SubtitleUI subtitles);
+
+            // ---- Kosmonavt, the first talking ornament (Stage 2, under the first branch) ----
+            BuildKosmonavt(tree.Find("Branch_00"), branches[0], subtitles, mats["Kosmonavt"], mats["Helmet"]);
 
             // ---- Systems ----
             var systems = new GameObject("Systems");
@@ -250,7 +255,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 4 checkpoints, star, Grandma, Mom, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 4 checkpoints, star, Grandma, Mom, Kosmonavt, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -468,7 +473,7 @@ namespace TwelveChimes.EditorTools
         }
 
         private static CanvasGroup BuildHud(MomiqController momiq, GripSystem grip, Sprite ring, Sprite eyeOpen, Sprite eyeClosed, Sprite white,
-            out Text clockText)
+            out Text clockText, out SubtitleUI subtitles)
         {
             var canvasGo = new GameObject("HUD", typeof(RectTransform));
             var canvas = canvasGo.AddComponent<Canvas>();
@@ -549,6 +554,20 @@ namespace TwelveChimes.EditorTools
             clockText.color = Color.white;
             clockText.raycastTarget = false;
             clockText.gameObject.AddComponent<Outline>();
+
+            // Subtitles (talking ornaments), just above the message line.
+            var sub = UiNode("Subtitle", canvasGo.transform, new Vector2(1500f, 110f)).gameObject.AddComponent<Text>();
+            sub.rectTransform.anchorMin = sub.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+            sub.rectTransform.anchoredPosition = new Vector2(0f, 215f);
+            sub.font = font;
+            sub.fontSize = 36;
+            sub.alignment = TextAnchor.MiddleCenter;
+            sub.horizontalOverflow = HorizontalWrapMode.Wrap;
+            sub.color = Color.white;
+            sub.raycastTarget = false;
+            var subOutline = sub.gameObject.AddComponent<Outline>();
+            subOutline.effectDistance = new Vector2(2f, -2f);
+            subtitles = sub.gameObject.AddComponent<SubtitleUI>();
 
             // Message line, bottom centre.
             var msg = UiNode("Message", canvasGo.transform, new Vector2(1400f, 80f)).gameObject.AddComponent<Text>();
@@ -655,6 +674,73 @@ namespace TwelveChimes.EditorTools
                 if (list[i].switchOn != null) on.GetArrayElementAtIndex(0).objectReferenceValue = list[i].switchOn;
             }
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Placeholder lines until the story is written. Only filled in when the asset is new or
+        // empty, so rewritten lines survive a rebuild.
+        private static readonly string[] KosmonavtLines =
+        {
+            "Psst! Down here, little cotton one. Don't be scared. I'm only glass.",
+            "Eight o'clock. Now the mother walks: kitchen, table, kitchen.",
+            "Listen to her slippers. Louder means closer. When they stop, she looks. Freeze!",
+            "These branches sag under you. And mind the tips: the needles bite.",
+            "I've hung here since 1968. Go on, comrade. The star won't touch itself.",
+        };
+
+        private const float KosmonavtDistance = 5.5f; // along the first branch, between the trunk and CP2
+        private const float StringLength = 1.2f;
+        private const float KosmonavtHeight = 1.4f, KosmonavtWidth = 0.8f;
+        private const float KosmonavtZoneRadius = 3.5f;
+
+        private static void BuildKosmonavt(Transform branch, (Vector3 dir, float y, float length) b, SubtitleUI subtitles,
+            Material bodyMat, Material helmetMat)
+        {
+            const string dialogueDir = SettingsDir + "/Dialogue";
+            if (!AssetDatabase.IsValidFolder(dialogueDir)) AssetDatabase.CreateFolder(SettingsDir, "Dialogue");
+            var dialogue = LoadOrCreate<OrnamentDialogue>(dialogueDir + "/Kosmonavt.asset");
+            if (dialogue.lines == null || dialogue.lines.Length == 0)
+            {
+                dialogue.speaker = "Kosmonavt";
+                dialogue.speakerColor = new Color(0.65f, 0.80f, 1f);
+                dialogue.blipPitch = 1.25f;
+                dialogue.lines = KosmonavtLines;
+                EditorUtility.SetDirty(dialogue);
+            }
+
+            // Hangs on a string from the underside of the branch.
+            Vector3 top = BranchTop(b, KosmonavtDistance);
+            Vector3 underside = top - Vector3.up * (BranchRadius * 2f);
+            Vector3 center = underside - Vector3.up * (StringLength + KosmonavtHeight / 2f);
+
+            var root = new GameObject("Kosmonavt") { layer = LayerIgnoreRaycast };
+            root.transform.position = center;
+            var body = Prim(PrimitiveType.Capsule, "Body", root.transform, center, Quaternion.identity,
+                new Vector3(KosmonavtWidth, KosmonavtHeight / 2f, KosmonavtWidth), LayerIgnoreRaycast, bodyMat);
+            var helmet = Prim(PrimitiveType.Sphere, "Helmet", root.transform, center + Vector3.up * (KosmonavtHeight / 2f - 0.15f),
+                Quaternion.identity, Vector3.one * (KosmonavtWidth * 0.9f), LayerIgnoreRaycast, helmetMat);
+            var str = Prim(PrimitiveType.Cylinder, "String", root.transform, underside - Vector3.up * (StringLength / 2f),
+                Quaternion.identity, new Vector3(0.05f, StringLength / 2f, 0.05f), LayerIgnoreRaycast, bodyMat);
+            // Looks only: nothing to stand on, grab or hide behind.
+            foreach (var go in new[] { body, helmet, str }) Object.DestroyImmediate(go.GetComponent<Collider>());
+
+            // The zone sits on top of the branch, where Momiq walks, not around the ornament below it.
+            var zone = root.AddComponent<SphereCollider>();
+            zone.isTrigger = true;
+            zone.radius = KosmonavtZoneRadius;
+            zone.center = top + Vector3.up * 0.9f - center;
+            var rb = root.AddComponent<Rigidbody>(); // it moves with the bending branch
+            rb.isKinematic = true;
+            rb.useGravity = false;
+
+            var audio = root.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f;
+
+            var talker = root.AddComponent<TalkingOrnament>();
+            SetRef(talker, "dialogue", dialogue);
+            SetRef(talker, "subtitles", subtitles);
+            SetRef(talker, "blipSource", audio);
+            SetRef(talker, "hangFrom", branch);
         }
 
         private static void SetString(Object target, string field, string value)
