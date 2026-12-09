@@ -29,8 +29,8 @@ MonoBehaviour:
   glanceTo: 0.7
   glanceWarning: 0.6
   warningTurn: 0.15
-  lookMin: 1.5
-  lookMax: 3
+  lookMin: 2.5
+  lookMax: 4
   lookHeightJitter: 10
   lookTurnSharpness: 8
   returnTime: 0.5
