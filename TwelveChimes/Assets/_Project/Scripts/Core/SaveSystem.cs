@@ -1,0 +1,176 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace TwelveChimes.Core
+{
+    /// <summary>
+    /// Autosave. Every time Momiq reaches a new best checkpoint, the scene, stage and checkpoint
+    /// are written to a small JSON file in Application.persistentDataPath. On start the file is
+    /// read and Momiq is put back on that checkpoint (the StageClock then picks the matching hour).
+    /// Steam Cloud will sync this same file later.
+    /// </summary>
+    // Runs before the StageClock's Start, so the clock already sees the loaded checkpoint.
+    [DefaultExecutionOrder(-50)]
+    public class SaveSystem : MonoBehaviour
+    {
+        [Serializable]
+        public class SaveData
+        {
+            public int version = CurrentVersion;
+            public string scene;
+            public int stage;           // 0 = Stage 1 (7 PM)
+            public int checkpointOrder; // the best checkpoint reached
+            public string checkpointName;
+            public string savedAt;      // local time, only for people reading the file
+        }
+
+        // Raise when the file layout changes, and convert old files in Load.
+        public const int CurrentVersion = 1;
+
+        [Tooltip("File name inside Application.persistentDataPath.")]
+        [SerializeField] private string fileName = "save.json";
+        [Tooltip("Load the save when you press Play in the Editor. Turn off to always start at 7 PM while testing (saving still happens).")]
+        [SerializeField] private bool loadInEditor = true;
+
+        public static SaveSystem Instance { get; private set; }
+        public string FilePath => Path.Combine(Application.persistentDataPath, fileName);
+        /// <summary>What was loaded at start, or null if the game started fresh.</summary>
+        public SaveData Loaded { get; private set; }
+
+        private bool dirty;
+
+        private void Awake()
+        {
+            if (Instance != null && Instance != this)
+            {
+                Debug.LogError("SaveSystem: there are two in the scene. Keep one.", this);
+                enabled = false;
+                return;
+            }
+            Instance = this;
+        }
+
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+
+        private void OnEnable()
+        {
+            GameEvents.OnCheckpoint += MarkDirty;
+            GameEvents.OnStageChanged += MarkDirty;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnCheckpoint -= MarkDirty;
+            GameEvents.OnStageChanged -= MarkDirty;
+        }
+
+        private void Start()
+        {
+            if (Application.isEditor && !loadInEditor) return;
+            SaveData data = ReadFile();
+            if (data == null) return;
+
+            string scene = SceneManager.GetActiveScene().name;
+            if (data.scene != scene)
+            {
+                Debug.Log($"SaveSystem: the save is for scene '{data.scene}', this is '{scene}'. Starting fresh here.", this);
+                return;
+            }
+
+            Checkpoint target = FindCheckpoint(data.checkpointOrder);
+            if (target == null || CheckpointManager.Instance == null) return;
+            if (target.Order != data.checkpointOrder)
+                Debug.LogWarning($"SaveSystem: checkpoint {data.checkpointOrder} is gone from the scene; using {target.name} instead.", this);
+
+            CheckpointManager.Instance.RestoreTo(target);
+            Loaded = data;
+            GameEvents.RaiseSaveLoaded(target);
+        }
+
+        // A checkpoint and the stage it starts arrive in the same frame, so the file is written
+        // once at the end of the frame, with both.
+        private void MarkDirty(Component _) => dirty = true;
+
+        private void LateUpdate()
+        {
+            if (!dirty) return;
+            dirty = false;
+            Save();
+        }
+
+        public void Save()
+        {
+            var manager = CheckpointManager.Instance;
+            if (manager == null || manager.Current == null) return;
+            var data = new SaveData
+            {
+                scene = SceneManager.GetActiveScene().name,
+                stage = StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0,
+                checkpointOrder = manager.Current.Order,
+                checkpointName = manager.Current.name,
+                savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
+            };
+
+            string temp = FilePath + ".tmp";
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
+                // Write a temp file first, then swap it in, so a crash mid-write never leaves half a save.
+                File.WriteAllText(temp, JsonUtility.ToJson(data, true));
+                if (File.Exists(FilePath)) File.Replace(temp, FilePath, null);
+                else File.Move(temp, FilePath);
+            }
+            catch (Exception e)
+            {
+                // A full disk or a locked file must not stop the game; the next checkpoint tries again.
+                Debug.LogWarning($"SaveSystem: could not write {FilePath}: {e.Message}", this);
+            }
+        }
+
+        /// <summary>Deletes the save file. The next start begins at 7 PM under the tree.</summary>
+        public void DeleteSave() => DeleteFile(FilePath);
+
+        public static void DeleteFile(string path)
+        {
+            try
+            {
+                if (File.Exists(path)) File.Delete(path);
+                if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp");
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"SaveSystem: could not delete {path}: {e.Message}");
+            }
+        }
+
+        private SaveData ReadFile()
+        {
+            if (!File.Exists(FilePath)) return null;
+            try
+            {
+                var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
+                if (data == null || string.IsNullOrEmpty(data.scene)) throw new Exception("the file is empty or not a save");
+                if (data.version > CurrentVersion) throw new Exception($"it is from a newer version of the game (v{data.version})");
+                return data;
+            }
+            catch (Exception e)
+            {
+                // Keep the broken file for a look later, and start fresh instead of crashing.
+                Debug.LogWarning($"SaveSystem: could not read {FilePath} ({e.Message}). Starting fresh; the file was kept as {fileName}.bad", this);
+                try { File.Copy(FilePath, FilePath + ".bad", true); } catch (Exception) { /* nothing more to do */ }
+                return null;
+            }
+        }
+
+        // The saved checkpoint, or if the scene changed since, the highest one below it.
+        private static Checkpoint FindCheckpoint(int order)
+        {
+            Checkpoint best = null;
+            foreach (Checkpoint cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
+                if (cp.Order <= order && (best == null || cp.Order > best.Order)) best = cp;
+            return best;
+        }
+    }
+}

@@ -8,7 +8,8 @@ namespace TwelveChimes.DebugTools
     /// <summary>
     /// Debug keys for testing and for rescuing a stuck playtester. They only work while the
     /// F1 overlay is open, so a tester can't trigger them by accident.
-    /// F2 next checkpoint · F3 watchers blind on/off · F4 half speed on/off · F5 open the log folder.
+    /// F2 next checkpoint · F3 watchers blind on/off · F4 half speed on/off · F5 open the log folder ·
+    /// F6 delete the save and start over at 7 PM.
     /// Every use is written to the playtest log.
     /// </summary>
     public class DebugCheats : MonoBehaviour
@@ -55,6 +56,13 @@ namespace TwelveChimes.DebugTools
                 System.IO.Directory.CreateDirectory(PlaytestLogger.Instance.FolderPath);
                 // Uri escapes the spaces in "Application Support" so the Finder/Explorer opens it.
                 Application.OpenURL(new System.Uri(PlaytestLogger.Instance.FolderPath).AbsoluteUri);
+            }
+            if (kb.f6Key.wasPressedThisFrame && SaveSystem.Instance != null)
+            {
+                GameEvents.RaiseDebugAction("start_over");
+                SaveSystem.Instance.DeleteSave();
+                // Reloading the scene puts everything back as at 7 PM (Mom away, clock, checkpoints).
+                UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
             }
         }
     }

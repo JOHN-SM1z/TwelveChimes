@@ -39,6 +39,8 @@ namespace TwelveChimes.Core
                 return;
             }
             Instance = this;
+            // Set here, not in Start, so a loaded save (SaveSystem.Start) can replace it.
+            Current = startCheckpoint;
             if (momiq == null || grip == null)
                 Debug.LogError("CheckpointManager: fill in Momiq and Grip.", this);
         }
@@ -59,7 +61,6 @@ namespace TwelveChimes.Core
 
         private void Start()
         {
-            Current = startCheckpoint;
             if (fadeOverlay != null) fadeOverlay.alpha = 0f;
         }
 
@@ -73,6 +74,19 @@ namespace TwelveChimes.Core
             if (Current != null && checkpoint.Order <= Current.Order) return;
             Current = checkpoint;
             GameEvents.RaiseCheckpoint(checkpoint);
+        }
+
+        /// <summary>
+        /// Loading a save: make this the current checkpoint and put Momiq on it, quietly
+        /// (no "Checkpoint" message, no fade).
+        /// </summary>
+        public void RestoreTo(Checkpoint checkpoint)
+        {
+            if (checkpoint == null) return;
+            Current = checkpoint;
+            Transform spawn = checkpoint.SpawnPoint;
+            momiq.Teleport(spawn.position, spawn.rotation);
+            grip.ResetGrip();
         }
 
         /// <summary>

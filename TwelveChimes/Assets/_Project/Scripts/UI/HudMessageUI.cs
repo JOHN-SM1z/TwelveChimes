@@ -24,6 +24,8 @@ namespace TwelveChimes.UI
         [SerializeField] private string needleMessage = "Ouch! Needles.";
         [Tooltip("{0} = the time, {1} = the stage title.")]
         [SerializeField] private string stageMessage = "{0}  ·  {1}";
+        [Tooltip("Shown when the game continues from the save. {0} = the time, {1} = the stage title.")]
+        [SerializeField] private string loadedMessage = "Continuing at {0}  ·  {1}";
 
         private float shownAt = float.NegativeInfinity;
         private bool sticky;
@@ -43,6 +45,7 @@ namespace TwelveChimes.UI
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnNeedlePrick += HandleNeedle;
             GameEvents.OnStageChanged += HandleStage;
+            GameEvents.OnSaveLoaded += HandleLoaded;
         }
 
         private void OnDisable()
@@ -53,6 +56,7 @@ namespace TwelveChimes.UI
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnNeedlePrick -= HandleNeedle;
             GameEvents.OnStageChanged -= HandleStage;
+            GameEvents.OnSaveLoaded -= HandleLoaded;
         }
 
         private void HandleCaught(Component watcher)
@@ -74,6 +78,16 @@ namespace TwelveChimes.UI
             if (!(clock is StageClock c) || c.Current == null) return;
             Show(string.Format(stageMessage, c.TimeText, c.Current.title));
             stageShownFrame = Time.frameCount;
+        }
+
+        // The save is loaded before the clock has picked its hour, so wait one frame for it.
+        private void HandleLoaded(Component _) => StartCoroutine(ShowLoadedNextFrame());
+
+        private System.Collections.IEnumerator ShowLoadedNextFrame()
+        {
+            yield return null;
+            var c = StageClock.Instance;
+            if (c != null && c.Current != null) Show(string.Format(loadedMessage, c.TimeText, c.Current.title));
         }
 
         private void Show(string message)

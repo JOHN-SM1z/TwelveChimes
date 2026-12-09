@@ -27,6 +27,8 @@ namespace TwelveChimes.Core
         public static event Action<Component> OnNeedlePrick;
         /// <summary>A new stage (hour of the evening) started. The argument is the StageClock.</summary>
         public static event Action<Component> OnStageChanged;
+        /// <summary>The game started from the save file. The argument is the checkpoint Momiq was put on.</summary>
+        public static event Action<Component> OnSaveLoaded;
 
         public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
         public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
@@ -37,6 +39,7 @@ namespace TwelveChimes.Core
         public static void RaiseDebugAction(string what) => OnDebugAction?.Invoke(what);
         public static void RaiseNeedlePrick(Component tip) => OnNeedlePrick?.Invoke(tip);
         public static void RaiseStageChanged(Component clock) => OnStageChanged?.Invoke(clock);
+        public static void RaiseSaveLoaded(Component checkpoint) => OnSaveLoaded?.Invoke(checkpoint);
 
         // Static events survive between Play sessions when "Reload Domain" is off in
         // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
@@ -52,6 +55,7 @@ namespace TwelveChimes.Core
             OnDebugAction = null;
             OnNeedlePrick = null;
             OnStageChanged = null;
+            OnSaveLoaded = null;
         }
     }
 }

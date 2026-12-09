@@ -68,7 +68,7 @@ namespace TwelveChimes.DebugTools
 
             sb.AppendLine();
             sb.AppendLine($"F2 next checkpoint   F3 watchers blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +
-                          $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs");
+                          $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs   F6 start over");
             if (PlaytestLogger.Instance != null && PlaytestLogger.Instance.FilePath != null)
                 sb.AppendLine($"Log: {System.IO.Path.GetFileName(PlaytestLogger.Instance.FilePath)}");
 

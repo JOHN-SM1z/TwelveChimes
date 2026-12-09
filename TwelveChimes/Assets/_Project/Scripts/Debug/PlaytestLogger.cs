@@ -61,6 +61,7 @@ namespace TwelveChimes.DebugTools
             public float firstWarningFreeze = -1f, timeToGoal = -1f, maxHeight;
             public readonly SortedDictionary<int, float> timeToCheckpoint = new SortedDictionary<int, float>();
             public readonly List<string> stages = new List<string>();
+            public string startedFrom; // null = a fresh start at 7 PM
             public int catchesBeforeFirstWarningFreeze;
             public int bestCheckpoint;
             public readonly Dictionary<string, int> catchesBy = new Dictionary<string, int>();
@@ -85,6 +86,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnFellOff += HandleFellOff;
             GameEvents.OnCheckpoint += HandleCheckpoint;
             GameEvents.OnStageChanged += HandleStage;
+            GameEvents.OnSaveLoaded += HandleSaveLoaded;
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnDebugAction += HandleDebug;
@@ -100,6 +102,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnFellOff -= HandleFellOff;
             GameEvents.OnCheckpoint -= HandleCheckpoint;
             GameEvents.OnStageChanged -= HandleStage;
+            GameEvents.OnSaveLoaded -= HandleSaveLoaded;
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnDebugAction -= HandleDebug;
@@ -155,6 +158,12 @@ namespace TwelveChimes.DebugTools
             stats.bestCheckpoint = Mathf.Max(stats.bestCheckpoint, order);
             if (!stats.timeToCheckpoint.ContainsKey(order)) stats.timeToCheckpoint[order] = Now;
             Write("checkpoint", $"{checkpoint.name} order {order}");
+        }
+
+        private void HandleSaveLoaded(Component checkpoint)
+        {
+            stats.startedFrom = checkpoint != null ? checkpoint.name : "save";
+            Write("save_loaded", stats.startedFrom);
         }
 
         private void HandleStage(Component clock)
@@ -289,6 +298,7 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Highest point reached:  {stats.maxHeight:0.0} u (star is at ~68)");
             for (int order = 1; order <= checkpointCount; order++)
                 sb.AppendLine($"Time to checkpoint {order}:   {T(stats.timeToCheckpoint.TryGetValue(order, out float reached) ? reached : -1f)}");
+            sb.AppendLine($"Started from:           {stats.startedFrom ?? "the beginning (no save)"}");
             sb.AppendLine($"Stages started:         {(stats.stages.Count > 0 ? string.Join(", ", stats.stages) : "only the first")}");
             sb.AppendLine($"Time to the star:       {T(stats.timeToGoal)}");
             sb.AppendLine();

@@ -237,6 +237,7 @@ namespace TwelveChimes.EditorTools
             SetRef(overlay, "grip", grip);
             var cheats = systems.AddComponent<DebugCheats>();
             SetRef(cheats, "overlay", overlay);
+            systems.AddComponent<SaveSystem>();
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
             SetStages(clock, ("Under the tree", 19, 0, null), ("Lower branches", 20, 2, mom));

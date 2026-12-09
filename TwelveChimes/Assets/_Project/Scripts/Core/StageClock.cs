@@ -48,6 +48,8 @@ namespace TwelveChimes.Core
             Instance = this;
         }
 
+        private void OnDestroy() { if (Instance == this) Instance = null; }
+
         private void OnEnable() => GameEvents.OnCheckpoint += HandleCheckpoint;
         private void OnDisable() => GameEvents.OnCheckpoint -= HandleCheckpoint;
 
