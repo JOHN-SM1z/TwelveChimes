@@ -99,6 +99,7 @@ namespace TwelveChimes.EditorTools
             var grandmaTuning = LoadOrCreate<GrandmaTuning>(SettingsDir + "/GrandmaTuning.asset");
             var catTuning = LoadOrCreate<CatTuning>(SettingsDir + "/CatTuning.asset");
             var momTuning = LoadOrCreate<MomTuning>(SettingsDir + "/MomTuning.asset");
+            var guestTuning = LoadOrCreate<GuestTuning>(SettingsDir + "/GuestTuning.asset");
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
@@ -121,6 +122,7 @@ namespace TwelveChimes.EditorTools
                 ["Wall"] = Mat("GB_Wall", new Color(0.80f, 0.76f, 0.68f)),
                 ["Table"] = Mat("GB_Table", new Color(0.42f, 0.28f, 0.16f)),
                 ["Mom"] = Mat("GB_Mom", new Color(0.25f, 0.55f, 0.60f)),
+                ["Guest"] = Mat("GB_Guest", new Color(0.80f, 0.45f, 0.25f)),
                 ["Kosmonavt"] = Mat("GB_Kosmonavt", new Color(0.80f, 0.82f, 0.88f)),
                 ["Helmet"] = Mat("GB_KosmonavtHelmet", new Color(0.85f, 0.12f, 0.10f)),
                 ["Cat"] = Mat("GB_Cat", new Color(0.55f, 0.55f, 0.58f)),
@@ -214,9 +216,11 @@ namespace TwelveChimes.EditorTools
 
             // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
             BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
-            GameObject mom = BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"]);
+            GameObject mom = BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"], mats["Momiq"], mats["Trunk"]);
             BakeRoomNavMesh(room.gameObject);
             mom.SetActive(false); // the StageClock switches her on at 8 PM
+            GameObject guest = BuildGuest(watcherTuning, guestTuning, momiq, trunk.transform, mats["Guest"], mats["Chair"]);
+            guest.SetActive(false); // the StageClock switches her on at 9 PM: the doorbell rings
 
             // ---- Camera ----
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -269,7 +273,7 @@ namespace TwelveChimes.EditorTools
             systems.AddComponent<SaveSystem>();
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
-            SetStages(clock, ("Under the tree", 19, 0, null), ("Lower branches", 20, 2, mom), ("Glass belt", 21, 4, null));
+            SetStages(clock, ("Under the tree", 19, 0, null), ("Lower branches", 20, 2, mom), ("Glass belt", 21, 4, guest));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -279,7 +283,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, Grandma, Mom, Kosmonavt, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, Grandma, Mom, Guest, Kosmonavt, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -415,7 +419,8 @@ namespace TwelveChimes.EditorTools
             }
         }
 
-        private static GameObject BuildMom(WatcherTuning watcherTuning, MomTuning momTuning, MomiqController momiq, Transform trunk, Material bodyMat)
+        private static GameObject BuildMom(WatcherTuning watcherTuning, MomTuning momTuning, MomiqController momiq, Transform trunk, Material bodyMat,
+            Material dishMat, Material phoneMat)
         {
             var points = new GameObject("MomPoints").transform;
             var kitchen = new GameObject("KitchenSpot").transform;
@@ -471,7 +476,95 @@ namespace TwelveChimes.EditorTools
             SetRef(behaviour, "treeTarget", trunk);
             SetRef(behaviour, "momiq", momiq);
             SetRef(behaviour, "stepSource", audio);
+
+            // Props, off until used: a dish held out in front (9 PM), a phone held below her face.
+            var dish = Prim(PrimitiveType.Cylinder, "Dish", mom.transform, mom.transform.TransformPoint(new Vector3(0f, 58f, 16f)),
+                mom.transform.rotation, new Vector3(18f, 0.6f, 18f), LayerWatcher, dishMat);
+            Object.DestroyImmediate(dish.GetComponent<Collider>());
+            dish.SetActive(false);
+            var phone = Prim(PrimitiveType.Cube, "Phone", mom.transform, mom.transform.TransformPoint(new Vector3(0f, 66f, 14f)),
+                mom.transform.rotation * Quaternion.Euler(-40f, 0f, 0f), new Vector3(4f, 8f, 0.8f), LayerWatcher, phoneMat);
+            Object.DestroyImmediate(phone.GetComponent<Collider>());
+            phone.SetActive(false);
+            SetRef(behaviour, "dish", dish);
+            SetRef(behaviour, "phone", phone);
             return mom;
+        }
+
+        // The 9 PM guest comes in from the hall (behind the kitchen door) and sits at the table's
+        // end nearest the tree. To look at the tree she turns her head ~95°: a clear, readable turn.
+        private static readonly Vector3 GuestHallSpot = new Vector3(240f, 0f, 150f);
+        private const float GuestSeatGap = 16f, GuestSeatHeight = 27f;
+
+        private static GameObject BuildGuest(WatcherTuning watcherTuning, GuestTuning guestTuning, MomiqController momiq, Transform trunk,
+            Material bodyMat, Material chairMat)
+        {
+            var points = new GameObject("GuestPoints").transform;
+            var seat = new GameObject("SeatSpot").transform;
+            seat.SetParent(points, false);
+            seat.position = TableCenter + new Vector3(TableSize.x / 2f + GuestSeatGap, 0f, 0f);
+            var chatLook = new GameObject("ChatLookTarget").transform; // the far end of the table, at a seated face's height
+            chatLook.SetParent(points, false);
+            chatLook.position = TableCenter + new Vector3(-TableSize.x / 2f - 10f, MomEyeHeight - guestTuning.sitDrop, 0f);
+
+            // Chair: looks only. No collider, so it stays out of the NavMesh and nobody's sight.
+            var chair = new GameObject("GuestChair").transform;
+            chair.SetParent(points, false);
+            var chairSeat = Prim(PrimitiveType.Cube, "Seat", chair, seat.position + Vector3.up * (GuestSeatHeight - 2f), Quaternion.identity,
+                new Vector3(26f, 4f, 26f), 0, chairMat);
+            Object.DestroyImmediate(chairSeat.GetComponent<Collider>());
+            var chairBack = Prim(PrimitiveType.Cube, "Back", chair, seat.position + new Vector3(13f, GuestSeatHeight + 20f, 0f), Quaternion.identity,
+                new Vector3(4f, 44f, 26f), 0, chairMat);
+            Object.DestroyImmediate(chairBack.GetComponent<Collider>());
+
+            var guest = new GameObject("Guest") { layer = LayerWatcher };
+            guest.transform.SetPositionAndRotation(GuestHallSpot, Quaternion.LookRotation(Vector3.left)); // facing the kitchen door
+            var body = Prim(PrimitiveType.Capsule, "Body", guest.transform, GuestHallSpot + Vector3.up * 42f, guest.transform.rotation,
+                new Vector3(MomRadius * 2f, 40f, MomRadius * 1.5f), LayerWatcher, bodyMat);
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+            var head = new GameObject("Head") { layer = LayerWatcher }.transform;
+            head.SetParent(guest.transform, false);
+            head.localPosition = new Vector3(0f, MomEyeHeight - 1f, 0f);
+            var headMesh = Prim(PrimitiveType.Sphere, "HeadMesh", head, head.position, guest.transform.rotation, Vector3.one * 16f, LayerWatcher, bodyMat);
+            Object.DestroyImmediate(headMesh.GetComponent<Collider>());
+            var eyes = new GameObject("Eyes").transform;
+            eyes.SetParent(head, false);
+            eyes.localPosition = new Vector3(0f, 1f, 7f);
+
+            var agent = guest.AddComponent<NavMeshAgent>();
+            agent.radius = MomRadius;
+            agent.height = MomHeight;
+            agent.speed = guestTuning.walkSpeed;
+            agent.angularSpeed = 540f;
+            agent.acceleration = 400f;
+            agent.stoppingDistance = 2f;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance; // she and Mom may brush past each other
+
+            // Same for the bell and the chatter: not 3D, so the tell sounds the same wherever the camera is.
+            var chatter = guest.AddComponent<AudioSource>();
+            chatter.playOnAwake = false;
+            chatter.loop = true;
+            chatter.spatialBlend = 0f;
+            var bell = guest.AddComponent<AudioSource>();
+            bell.playOnAwake = false;
+            bell.spatialBlend = 0f;
+
+            var watcher = guest.AddComponent<Watcher>();
+            SetString(watcher, "displayName", "Guest");
+            SetRef(watcher, "tuning", watcherTuning);
+            SetRef(watcher, "eyes", eyes);
+            SetRef(watcher, "target", momiq);
+            var behaviour = guest.AddComponent<GuestBehaviour>();
+            SetRef(behaviour, "tuning", guestTuning);
+            SetRef(behaviour, "head", head);
+            SetRef(behaviour, "body", body.transform);
+            SetRef(behaviour, "seatSpot", seat);
+            SetRef(behaviour, "chatLookTarget", chatLook);
+            SetRef(behaviour, "treeTarget", trunk);
+            SetRef(behaviour, "momiq", momiq);
+            SetRef(behaviour, "chatterSource", chatter);
+            SetRef(behaviour, "bellSource", bell);
+            return guest;
         }
 
         // Walkable floor for Mom: everything on the Obstacle layer (floors, walls, furniture, trunk),

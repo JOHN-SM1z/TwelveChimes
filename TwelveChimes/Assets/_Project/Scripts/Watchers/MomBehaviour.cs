@@ -1,10 +1,11 @@
+using TwelveChimes.Core;
 using TwelveChimes.Player;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace TwelveChimes.Watchers
 {
-    public enum MomPhase { InKitchen, Walking, AtTable, GlanceWarning, Looking, Returning }
+    public enum MomPhase { InKitchen, Walking, AtTable, GlanceWarning, Looking, Returning, ReadingPhone }
 
     /// <summary>
     /// Mom's loop: waits in the kitchen (out of sight) → walks to the table → busy at the table
@@ -12,6 +13,8 @@ namespace TwelveChimes.Watchers
     /// The tell: her footsteps get louder as she comes closer, and they STOP just before she
     /// looks (like Grandma's needles). She only sees Momiq during the look itself. Where she looks is the Watcher's Eyes, a child of Head.
     /// She walks on the baked NavMesh (NavMeshAgent), so furniture can move later without code.
+    /// From 9 PM (Busy) she carries dishes out more often, and once stops at the table to read a
+    /// phone message and smile: the story beat, and a safe window because she looks down.
     /// </summary>
     [RequireComponent(typeof(Watcher))]
     [RequireComponent(typeof(NavMeshAgent))]
@@ -35,6 +38,12 @@ namespace TwelveChimes.Watchers
         [SerializeField] private AudioSource stepSource;
         [Tooltip("One footstep. Empty = a placeholder thud is generated.")]
         [SerializeField] private AudioClip stepClip;
+        [Tooltip("The dish she carries to the table at 9 PM. Optional; leave it switched off in the scene.")]
+        [SerializeField] private GameObject dish;
+        [Tooltip("The phone in her hand during the phone message. Optional; leave it switched off in the scene.")]
+        [SerializeField] private GameObject phone;
+        [Tooltip("The phone's buzz. Empty = a placeholder buzz is generated.")]
+        [SerializeField] private AudioClip phoneBuzzClip;
 
         private const int PlaceholderSampleRate = 44100;
         private const float PlaceholderStepLength = 0.12f;
@@ -50,10 +59,14 @@ namespace TwelveChimes.Watchers
         private float nextStepTime;
         private Quaternion fromBody, fromHead;
         private Vector3 lookPoint;
+        private int busyTableVisits;
 
         public MomPhase Phase => phase;
         public float PhaseTimeLeft => Mathf.Max(0f, phaseStart + phaseDuration - Time.time);
         public float PhaseElapsed => Time.time - phaseStart;
+        /// <summary>True from the busy stage (9 PM) on: shorter kitchen breaks, dishes, the phone message.</summary>
+        public bool Busy => StageClock.Instance != null && StageClock.Instance.StageIndex >= tuning.busyFromStage;
+        public bool CarryingDish => dish != null && dish.activeSelf;
         /// <summary>How loud her steps are right now (0–1), from her distance to the tree.</summary>
         public float FootstepVolume => Mathf.Lerp(tuning.footstepVolumeNear, tuning.footstepVolumeFar,
             Mathf.InverseLerp(tuning.nearDistance, tuning.farDistance, FlatDistance(transform.position, treeTarget.position)));
@@ -69,6 +82,9 @@ namespace TwelveChimes.Watchers
                 return;
             }
             if (stepClip == null) stepClip = MakePlaceholderStep();
+            if (phoneBuzzClip == null) phoneBuzzClip = MakePlaceholderBuzz();
+            if (dish != null) dish.SetActive(false);
+            if (phone != null) phone.SetActive(false);
         }
 
         private void Start()
@@ -101,6 +117,17 @@ namespace TwelveChimes.Watchers
                     TurnBodyTowards(tableLookTarget.position, 1f - Mathf.Exp(-tuning.lookTurnSharpness * Time.deltaTime));
                     head.rotation = LookRotationTo(tableLookTarget.position);
                     if (t >= 1f) StartWalk(toTable: false);
+                    break;
+
+                case MomPhase.ReadingPhone:
+                    // Head down at the phone the whole time: she sees nothing (Attentive stays off).
+                    TurnBodyTowards(tableLookTarget.position, 1f - Mathf.Exp(-tuning.lookTurnSharpness * Time.deltaTime));
+                    head.localRotation = Quaternion.Euler(tuning.phoneHeadDown, 0f, 0f);
+                    if (t >= 1f)
+                    {
+                        if (phone != null) phone.SetActive(false);
+                        StartWalk(toTable: false);
+                    }
                     break;
 
                 case MomPhase.Walking:
@@ -149,6 +176,7 @@ namespace TwelveChimes.Watchers
             agent.updateRotation = true;
             agent.isStopped = false;
             agent.SetDestination(destination);
+            if (dish != null) dish.SetActive(toTable && Busy);
             nextStepTime = Time.time;
             SetPhase(MomPhase.Walking, 0f);
         }
@@ -157,8 +185,22 @@ namespace TwelveChimes.Watchers
         {
             agent.isStopped = true;
             agent.updateRotation = false;
-            if (headingToTable) SetPhase(MomPhase.AtTable, Random.Range(tuning.tableMin, Mathf.Max(tuning.tableMin, tuning.tableMax)));
-            else SetPhase(MomPhase.InKitchen, Random.Range(tuning.kitchenMin, Mathf.Max(tuning.kitchenMin, tuning.kitchenMax)));
+            if (dish != null) dish.SetActive(false); // put down on the table
+            if (!headingToTable)
+            {
+                float min = Busy ? tuning.busyKitchenMin : tuning.kitchenMin;
+                float max = Busy ? tuning.busyKitchenMax : tuning.kitchenMax;
+                SetPhase(MomPhase.InKitchen, Random.Range(min, Mathf.Max(min, max)));
+                return;
+            }
+            if (Busy && ++busyTableVisits == tuning.phoneOnVisit)
+            {
+                if (phone != null) phone.SetActive(true);
+                if (stepSource != null) stepSource.PlayOneShot(phoneBuzzClip, tuning.phoneBuzzVolume);
+                SetPhase(MomPhase.ReadingPhone, tuning.phoneTime);
+                return;
+            }
+            SetPhase(MomPhase.AtTable, Random.Range(tuning.tableMin, Mathf.Max(tuning.tableMin, tuning.tableMax)));
         }
 
         private void EnterGlanceWarning()
@@ -233,6 +275,23 @@ namespace TwelveChimes.Watchers
         }
 
         private static float FlatDistance(Vector3 a, Vector3 b) => new Vector2(a.x - b.x, a.z - b.z).magnitude;
+
+        // Two short buzzes of a phone on vibrate. Replace with a recording later (Phone Buzz Clip).
+        private static AudioClip MakePlaceholderBuzz()
+        {
+            const float length = 0.7f, buzz = 0.22f, gap = 0.12f;
+            int samples = Mathf.CeilToInt(PlaceholderSampleRate * length);
+            var data = new float[samples];
+            for (int i = 0; i < samples; i++)
+            {
+                float time = i / (float)PlaceholderSampleRate;
+                bool on = time < buzz || (time > buzz + gap && time < 2f * buzz + gap);
+                data[i] = on ? Mathf.Sign(Mathf.Sin(2f * Mathf.PI * 160f * time)) * 0.25f : 0f;
+            }
+            AudioClip clip = AudioClip.Create("PlaceholderPhoneBuzz", samples, 1, PlaceholderSampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
 
         // A short low "thud" so the prototype needs no sound files. Replace with a real recorded
         // footstep later (drag it into Step Clip).

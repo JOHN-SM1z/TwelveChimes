@@ -63,5 +63,23 @@ namespace TwelveChimes.Watchers
         public float lookTurnSharpness = 8f;
         [Tooltip("Time (s) to turn her head back before walking on.")]
         public float returnTime = 0.5f;
+
+        [Header("9 PM: guests are here")]
+        [Tooltip("From this stage on she is busier (0 = 7 PM, 1 = 8 PM, 2 = 9 PM).")]
+        public int busyFromStage = 2;
+        [Tooltip("Shortest time in the kitchen while busy (s). She carries dishes out more often.")]
+        public float busyKitchenMin = 2f;
+        [Tooltip("Longest time in the kitchen while busy (s).")]
+        public float busyKitchenMax = 4f;
+
+        [Header("The phone message (story beat, a safe window)")]
+        [Tooltip("On this table visit after the busy stage starts, she stops to read her phone instead. 0 = never.")]
+        public int phoneOnVisit = 2;
+        [Tooltip("How long she reads and smiles at her phone (s). She looks down the whole time.")]
+        public float phoneTime = 6f;
+        [Tooltip("How far she looks down at the phone (degrees).")]
+        [Range(0f, 80f)] public float phoneHeadDown = 50f;
+        [Tooltip("Volume of the phone's buzz.")]
+        [Range(0f, 1f)] public float phoneBuzzVolume = 0.5f;
     }
 }

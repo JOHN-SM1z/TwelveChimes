@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9728249151a24163a594a10250b5bfb, type: 3}
+  m_Name: GuestTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Watchers.GuestTuning
+  doorbellToWalk: 2.5
+  doorbellVolume: 0.8
+  walkSpeed: 60
+  walkHeadDown: 10
+  sitTime: 0.6
+  sitDrop: 22
+  chatMin: 4
+  chatMax: 8
+  chatterVolume: 0.6
+  chatterFadeTime: 0.1
+  glanceWarning: 0.6
+  warningTurn: 0.15
+  lookMin: 1.5
+  lookMax: 3
+  lookHeightJitter: 10
+  lookTurnSharpness: 8
+  returnTime: 0.5

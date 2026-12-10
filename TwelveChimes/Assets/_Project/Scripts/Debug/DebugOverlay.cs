@@ -65,6 +65,8 @@ namespace TwelveChimes.DebugTools
                 if (g != null) sb.Append($"  | {g.Phase} {g.PhaseTimeLeft:0.0}s");
                 var mom = w.GetComponent<MomBehaviour>();
                 if (mom != null) sb.Append($"  | {mom.Phase}{(mom.Phase == MomPhase.Walking ? "" : $" {mom.PhaseTimeLeft:0.0}s")}  steps {mom.FootstepVolume * 100f:0}%");
+                var guest = w.GetComponent<GuestBehaviour>();
+                if (guest != null) sb.Append($"  | {guest.Phase} {guest.PhaseTimeLeft:0.0}s  chatter {guest.ChatterVolume * 100f:0}%");
                 sb.AppendLine();
             }
             if (cat == null) cat = FindAnyObjectByType<CatBehaviour>();
