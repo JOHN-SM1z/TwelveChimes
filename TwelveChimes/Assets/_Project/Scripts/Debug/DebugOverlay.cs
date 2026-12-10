@@ -69,9 +69,14 @@ namespace TwelveChimes.DebugTools
                 if (guest != null) sb.Append($"  | {guest.Phase} {guest.PhaseTimeLeft:0.0}s  chatter {guest.ChatterVolume * 100f:0}%");
                 var kid = w.GetComponent<KidBehaviour>();
                 if (kid != null) sb.Append($"  | {kid.Phase}  {kid.DistanceToTree:0} u from the tree  steps {kid.FootstepVolume * 100f:0}%");
+                var startle = w.GetComponent<StartleReaction>();
+                if (startle != null && startle.Active) sb.Append(startle.Looking ? "  <b>STARTLED: staring at the tree</b>" : "  (startled)");
                 sb.AppendLine();
             }
             if (cat == null) cat = FindAnyObjectByType<CatBehaviour>();
+            int candiesUp = 0;
+            foreach (var c in TwelveChimes.World.CandyOrnament.All) if (!c.Knocked) candiesUp++;
+            if (TwelveChimes.World.CandyOrnament.All.Count > 0) sb.AppendLine($"Candies hanging: {candiesUp} of {TwelveChimes.World.CandyOrnament.All.Count}");
             if (cat != null) sb.AppendLine($"Mosh: {cat.State} {cat.StateTime:0.0}s{(cat.HearsMomiq ? "  hears you" : "")}{(cat.SeesMomiq ? "  SEES you" : "")}  swats {cat.Swats}");
 
             sb.AppendLine();

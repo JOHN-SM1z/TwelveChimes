@@ -48,6 +48,8 @@ namespace TwelveChimes.Watchers
         /// Set by the behaviour script. Grandma doesn't need it: her knitting gaze points at her lap.
         /// </summary>
         public bool Attentive { get; set; } = true;
+        /// <summary>Set by StartleReaction: a loud noise has this person staring at the tree, whatever their routine says.</summary>
+        public bool Startled { get; set; }
         public float Suspicion { get; private set; }
         public float Suspicion01 => Suspicion / MaxSuspicion;
         /// <summary>Fraction of Momiq visible at the last check (0, 1/3, 2/3, 1).</summary>
@@ -117,7 +119,7 @@ namespace TwelveChimes.Watchers
         private bool TryGetViewFactors(out float distanceMult, out float edgeMult, out float visibility)
         {
             distanceMult = edgeMult = visibility = 0f;
-            if (!Attentive) return false;
+            if (!Attentive && !Startled) return false;
             Vector3 eye = eyes.position;
             Vector3 chest = target.transform.position + Vector3.up * SamplePointHeights[1];
             Vector3 toTarget = chest - eye;
@@ -163,7 +165,7 @@ namespace TwelveChimes.Watchers
         {
             if (eyes == null || tuning == null) return;
             Gizmos.color = !Application.isPlaying ? Color.green
-                : !Attentive ? Color.gray
+                : !Attentive && !Startled ? Color.gray
                 : Alert == WatcherAlert.Caught ? Color.red
                 : Alert == WatcherAlert.Suspicious ? Color.yellow : Color.green;
 

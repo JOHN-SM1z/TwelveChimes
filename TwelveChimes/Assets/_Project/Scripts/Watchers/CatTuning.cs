@@ -76,6 +76,16 @@ namespace TwelveChimes.Watchers
         [Tooltip("How far his rear sways in the wiggle (degrees).")]
         [Range(0f, 45f)] public float wiggleAngle = 14f;
 
+        [Header("Candy (a knocked-down candy draws him away)")]
+        [Tooltip("Running speed to a candy that crashed down (units/s).")]
+        [Min(1f)] public float candyRunSpeed = 70f;
+        [Tooltip("Stops this close to the candy to play (units).")]
+        [Min(0f)] public float candyStopDistance = 8f;
+        [Tooltip("Plays with the candy this long, ignoring Momiq (s). Asleep, he sleeps through the crash.")]
+        [Min(0f)] public float candyPlayTime = 6f;
+        [Tooltip("Paw bats per second while playing.")]
+        [Min(0f)] public float candyBatRate = 3f;
+
         [Header("Pounce and swat")]
         [Tooltip("Seconds from leaving the floor to reaching where Momiq was.")]
         [Min(0.1f)] public float pounceTime = 0.4f;

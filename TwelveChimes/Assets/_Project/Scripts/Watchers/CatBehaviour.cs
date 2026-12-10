@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TwelveChimes.Watchers
 {
-    public enum CatState { Asleep, Waking, Wandering, Curious, Stalking, Wiggle, Pounce, Recover }
+    public enum CatState { Asleep, Waking, Wandering, Curious, Stalking, Wiggle, Pounce, Recover, ChaseCandy, PlayCandy }
 
     /// <summary>A place Mosh wanders to, and the places he can go from there.</summary>
     [System.Serializable]
@@ -24,6 +24,8 @@ namespace TwelveChimes.Watchers
     /// a paw (Recover) and wanders again.
     /// Unlike the humans he sees a FROZEN Momiq within Sight Range, so freezing doesn't save
     /// you from him: getting out of reach does (he reaches only up to Reach Height).
+    /// A loud crash (a candy ornament knocked down) sends him running to it to play
+    /// (ChaseCandy → PlayCandy), ignoring Momiq for a while.
     /// Spot 0 must be where he sleeps.
     /// </summary>
     public class CatBehaviour : MonoBehaviour
@@ -91,6 +93,8 @@ namespace TwelveChimes.Watchers
         private float fallDuration;
         private bool falling;
         private Pose pose;
+        private bool candyCalling;
+        private Vector3 candyPoint;
 
         private void Awake()
         {
@@ -117,8 +121,25 @@ namespace TwelveChimes.Watchers
             if (momiq == null) momiq = FindAnyObjectByType<MomiqController>();
         }
 
-        private void OnEnable() => GameEvents.OnGoalReached += HandleGoal;
-        private void OnDisable() => GameEvents.OnGoalReached -= HandleGoal;
+        private void OnEnable()
+        {
+            GameEvents.OnGoalReached += HandleGoal;
+            GameEvents.OnLoudNoise += HandleNoise;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnGoalReached -= HandleGoal;
+            GameEvents.OnLoudNoise -= HandleNoise;
+        }
+
+        // A crash by the tree: he runs to it (after finishing a pounce already in the air).
+        private void HandleNoise(Vector3 where, Vector3 from)
+        {
+            if (State == CatState.Asleep || State == CatState.Waking) return;
+            candyPoint = new Vector3(where.x, 0f, where.z);
+            candyCalling = true;
+        }
 
         private void HandleGoal()
         {
@@ -153,6 +174,12 @@ namespace TwelveChimes.Watchers
             }
 
             Sense();
+            if (candyCalling && State != CatState.Pounce)
+            {
+                candyCalling = false;
+                if (moving && !moveHop) { moving = false; spot = -1; }
+                SetState(CatState.ChaseCandy);
+            }
             Pose want = Stand;
             float flick = 0f, wiggle = 0f;
             Vector3? lookAt = null;
@@ -213,6 +240,31 @@ namespace TwelveChimes.Watchers
                 case CatState.Recover:
                     want = Sit;
                     if (StateTime >= tuning.recoverTime) StartWandering();
+                    break;
+
+                case CatState.ChaseCandy:
+                    lookAt = candyPoint;
+                    if (moving) { StepMove(); break; }
+                    if (!OnFloor)
+                    {
+                        int down = FloorNeighbour();
+                        StartMove(down);
+                        break;
+                    }
+                    MoveOnFloorToward(candyPoint, tuning.candyRunSpeed);
+                    // (Or after a while, if the candy rolled in close to the trunk where he can't get right up to it.)
+                    if (FlatDistance(feet, candyPoint) <= tuning.candyStopDistance + 0.5f || StateTime >= tuning.candyPlayTime)
+                        SetState(CatState.PlayCandy);
+                    break;
+
+                case CatState.PlayCandy:
+                    lookAt = candyPoint;
+                    want = Crouch;
+                    Face(candyPoint);
+                    // Bats at it: quick sideways twitches of the front end.
+                    wiggle = tuning.wiggleAngle * 0.6f * Mathf.Sin(StateTime * tuning.candyBatRate * Mathf.PI * 2f);
+                    flick = tuning.tailFlickAngle * 0.5f * Mathf.Sin(StateTime * tuning.tailFlickRate * Mathf.PI);
+                    if (StateTime >= tuning.candyPlayTime) StartWandering();
                     break;
             }
 
@@ -388,7 +440,13 @@ namespace TwelveChimes.Watchers
                 if (down >= 0) StartMove(down);
                 return;
             }
-            Vector3 goal = new Vector3(momiq.transform.position.x, 0f, momiq.transform.position.z);
+            MoveOnFloorToward(new Vector3(momiq.transform.position.x, 0f, momiq.transform.position.z), speed);
+        }
+
+        // One frame of walking along the floor toward a point, never into the trunk.
+        private void MoveOnFloorToward(Vector3 goal, float speed)
+        {
+            goal.y = 0f;
             Vector3 next = Vector3.MoveTowards(feet, goal, speed * Time.deltaTime);
             Vector3 fromTrunk = new Vector3(next.x - treeTarget.position.x, 0f, next.z - treeTarget.position.z);
             if (fromTrunk.magnitude < MinTrunkDistance && fromTrunk.sqrMagnitude > 1e-4f)
@@ -398,11 +456,17 @@ namespace TwelveChimes.Watchers
             spot = -1;
         }
 
+        // The next spot on his way down to the floor: a floor spot next to this one, or else the
+        // spot this one leads to first (the armrest leads to its front edge, then the floor).
         private int FloorNeighbour()
         {
             if (spot >= 0 && spots[spot].next != null)
+            {
                 foreach (int n in spots[spot].next)
                     if (n >= 0 && n < spots.Length && spots[n].point != null && spots[n].point.position.y < OnFloorHeight) return n;
+                foreach (int n in spots[spot].next)
+                    if (n >= 0 && n < spots.Length && spots[n].point != null && spots[n].point.position.y < feet.y - HopThreshold) return n;
+            }
             return NearestSpot(floorOnly: true);
         }
 

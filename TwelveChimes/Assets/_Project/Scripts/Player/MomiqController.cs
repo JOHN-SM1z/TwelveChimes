@@ -1,5 +1,6 @@
 using System;
 using TwelveChimes.Core;
+using TwelveChimes.World;
 using UnityEngine;
 
 namespace TwelveChimes.Player
@@ -193,7 +194,11 @@ namespace TwelveChimes.Player
             platform = nowGrounded && GroundCollider != null ? GroundCollider.transform : null;
             if (platform != null) platformLocalFeet = platform.InverseTransformPoint(transform.position);
 
-            if (!IsFrozen && GrabAllowed && Time.time >= grabCooldownUntil)
+            // Grab next to a candy ornament knocks it down instead of grabbing (no grip needed).
+            bool knocked = !IsFrozen && State == MomiqState.Grounded && input.GrabPressed
+                           && CandyOrnament.TryKnockNear(transform.position + controller.center);
+            if (knocked) movedThisFrame = true; // a swipe of the arm: watchers see it
+            else if (!IsFrozen && GrabAllowed && Time.time >= grabCooldownUntil)
             {
                 // Press Grab to grab; or keep it held while falling past a branch to catch it.
                 bool tryGrab = input.GrabPressed || (State == MomiqState.Airborne && input.GrabHeld);

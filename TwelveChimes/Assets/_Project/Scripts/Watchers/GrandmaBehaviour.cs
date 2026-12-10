@@ -37,6 +37,7 @@ namespace TwelveChimes.Watchers
         private bool lastLookWasLong;
         private Quaternion fromRotation;
         private Vector3 lookPoint;
+        private StartleReaction startle;
 
         public GrandmaPhase Phase => phase;
         public float PhaseTimeLeft => Mathf.Max(0f, phaseStart + phaseDuration - Time.time);
@@ -51,6 +52,7 @@ namespace TwelveChimes.Watchers
                 return;
             }
             if (clickClip == null) clickClip = MakePlaceholderClick();
+            startle = GetComponent<StartleReaction>();
         }
 
         private void Start()
@@ -131,6 +133,7 @@ namespace TwelveChimes.Watchers
         private void PlayClicks()
         {
             if (clickSource == null || Time.time < nextClickTime) return;
+            if (startle != null && startle.Active) return; // a crash stops her knitting: no false "safe" clicks
             clickSource.pitch = Random.Range(0.95f, 1.08f);
             clickSource.PlayOneShot(clickClip, tuning.clickVolume);
             float gap = 1f / Mathf.Max(0.1f, tuning.clicksPerSecond);

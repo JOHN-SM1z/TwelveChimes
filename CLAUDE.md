@@ -143,6 +143,10 @@ the big gift); hears a moving Momiq within 60 u, sees him even FROZEN within 40 
 curious -> stalking (crouched, tail flicks) -> 0.6 s wiggle -> pounce, reaching up to 30 u (Branch_00-05).
 A hit swats Momiq across the branch (MomiqController.Swat, GameEvents.OnCatSwat) to fall to the branch below.
 Out of reach he loses interest after 3 s and ignores a high Momiq for 8 s. No colliders on Mosh; he walks through the gifts.
+Item 7 done Dec 10, 2026: 3 candy ornaments (CandyOrnament + CandyTuning; Branch_02, Branch_05, Branch_21) pulse
+when Momiq is in reach; Grab while standing (not frozen) knocks one down. Its crash (GameEvents.OnLoudNoise) sends
+Mosh running to play with it for 6 s, and StartleReaction (+ StartleTuning) makes every person stop and stare at the
+tree 0.35 s later for 2.5 s (Watcher.Startled). Knocked candies are not saved yet (back after a reload).
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);

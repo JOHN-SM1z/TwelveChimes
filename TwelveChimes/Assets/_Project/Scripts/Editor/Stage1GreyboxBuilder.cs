@@ -112,6 +112,8 @@ namespace TwelveChimes.EditorTools
             });
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
+            var candyTuning = LoadOrCreate<CandyTuning>(SettingsDir + "/CandyTuning.asset");
+            var startleTuning = LoadOrCreate<StartleTuning>(SettingsDir + "/StartleTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null) return "Missing " + ControlsPath;
 
@@ -138,6 +140,8 @@ namespace TwelveChimes.EditorTools
                 ["Helmet"] = Mat("GB_KosmonavtHelmet", new Color(0.85f, 0.12f, 0.10f)),
                 ["Cat"] = Mat("GB_Cat", new Color(0.55f, 0.55f, 0.58f)),
                 ["Glass"] = Mat("GB_Glass", new Color(0.55f, 0.80f, 0.95f)),
+                ["Candy"] = Mat("GB_Candy", new Color(0.92f, 0.30f, 0.45f)),
+                ["Wrapper"] = Mat("GB_CandyWrapper", new Color(0.95f, 0.85f, 0.40f)),
                 ["Cap"] = Mat("GB_BaubleCap", new Color(0.80f, 0.70f, 0.35f)),
             };
 
@@ -234,6 +238,16 @@ namespace TwelveChimes.EditorTools
             guest.SetActive(false); // the StageClock switches her on at 9 PM: the doorbell rings
             GameObject kid = BuildKid(kidWatcherTuning, kidTuning, momiq, trunk.transform, mats["Kid"]);
             kid.SetActive(false);   // 9 PM too: the guests' arrival sets Laylo running
+            // A loud crash at the tree (a knocked-down candy) makes every one of them stare at it.
+            foreach (GameObject person in new[] { GameObject.Find("Grandma"), mom, guest, kid })
+                AddStartle(person, startleTuning);
+
+            // ---- Candy ornaments: Grab next to one knocks it down. Mosh runs to it; everyone looks. ----
+            var candies = new GameObject("Candies").transform;
+            candies.SetParent(tree, false);
+            for (int i = 0; i < CandySpots.Length; i++)
+                BuildCandy($"Candy_{i:00}", candies, branches[CandySpots[i].branch], CandySpots[i].fromTrunk, candyTuning,
+                    momiq, mats["Candy"], mats["Wrapper"], mats["Trunk"]);
 
             // ---- Camera ----
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -297,7 +311,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, Grandma, Mom, Guest, Laylo, Kosmonavt, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, {CandySpots.Length} candies, Grandma, Mom, Guest, Laylo, Kosmonavt, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -966,6 +980,59 @@ namespace TwelveChimes.EditorTools
                 for (int j = 0; j < MoshSpots[i].next.Length; j++) next.GetArrayElementAtIndex(j).intValue = MoshSpots[i].next[j];
             }
             so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // Candy ornaments: which branch, and how far out along it. Two low ones, where Mosh hunts
+        // (to send him off), one in the glass belt. Each hangs beside its branch on a short thread.
+        private static readonly (int branch, float fromTrunk)[] CandySpots = { (2, 6f), (5, 5f), (21, 4f) };
+        private const float CandySide = 1.2f;          // sideways from the branch's middle line
+        private const float CandyTwigUp = 0.3f;        // the thread hangs from a twig this far above the branch's middle line
+        private const float CandyThread = 0.3f;
+        private const float CandyLength = 1.6f, CandyWidth = 0.9f, CandyTwist = 0.45f;
+
+        private static void BuildCandy(string name, Transform parent, (Vector3 dir, float y, float length) b, float fromTrunk,
+            CandyTuning tuning, MomiqController momiq, Material candyMat, Material wrapMat, Material threadMat)
+        {
+            Vector3 side = Vector3.Cross(Vector3.up, b.dir).normalized;
+            Vector3 twig = BranchTop(b, fromTrunk) - Vector3.up * BranchRadius + Vector3.up * CandyTwigUp + side * CandySide;
+            var root = new GameObject(name).transform;
+            root.SetParent(parent, false);
+            root.position = twig;
+
+            var thread = Prim(PrimitiveType.Cylinder, "Thread", root, twig - Vector3.up * (CandyThread / 2f), Quaternion.identity,
+                new Vector3(0.05f, CandyThread / 2f, 0.05f), LayerIgnoreRaycast, threadMat);
+            // A wrapped sweet hanging from one twisted end: body plus a wrapper twist at each end.
+            var candy = new GameObject("Candy").transform;
+            candy.SetParent(root, false);
+            candy.position = twig - Vector3.up * (CandyThread + CandyLength / 2f);
+            var body = Prim(PrimitiveType.Capsule, "Body", candy, candy.position, Quaternion.identity,
+                new Vector3(CandyWidth, CandyLength / 2f, CandyWidth), LayerIgnoreRaycast, candyMat);
+            var top = Prim(PrimitiveType.Cube, "TwistTop", candy, candy.position + Vector3.up * (CandyLength / 2f),
+                Quaternion.Euler(0f, 45f, 0f), Vector3.one * CandyTwist, LayerIgnoreRaycast, wrapMat);
+            var bottom = Prim(PrimitiveType.Cube, "TwistBottom", candy, candy.position - Vector3.up * (CandyLength / 2f),
+                Quaternion.Euler(0f, 45f, 0f), Vector3.one * CandyTwist, LayerIgnoreRaycast, wrapMat);
+            // No colliders: knocking is by distance, and it must not block anyone's sight or Momiq's way.
+            foreach (var go in new[] { thread, body, top, bottom }) Object.DestroyImmediate(go.GetComponent<Collider>());
+
+            var audio = root.gameObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0.3f; // mostly heard everywhere: the crash is the event of the moment
+
+            var ornament = root.gameObject.AddComponent<CandyOrnament>();
+            SetRef(ornament, "tuning", tuning);
+            SetRef(ornament, "candy", candy);
+            SetRef(ornament, "thread", thread);
+            SetRef(ornament, "voice", audio);
+            SetRef(ornament, "momiq", momiq);
+        }
+
+        private static void AddStartle(GameObject person, StartleTuning tuning)
+        {
+            Transform head = null;
+            foreach (Transform t in person.GetComponentsInChildren<Transform>(true)) if (t.name == "Head") { head = t; break; }
+            var startle = person.AddComponent<StartleReaction>();
+            SetRef(startle, "tuning", tuning);
+            SetRef(startle, "head", head);
         }
 
         // Placeholder lines until the story is written. Only filled in when the asset is new or

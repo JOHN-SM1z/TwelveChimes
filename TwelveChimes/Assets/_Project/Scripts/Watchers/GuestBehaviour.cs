@@ -46,6 +46,7 @@ namespace TwelveChimes.Watchers
 
         private NavMeshAgent agent;
         private Watcher watcher;
+        private StartleReaction startle;
         private GuestPhase phase;
         private float phaseStart, phaseDuration;
         private Vector3 headStand, bodyStandPos, bodyStandScale;
@@ -62,6 +63,7 @@ namespace TwelveChimes.Watchers
         {
             agent = GetComponent<NavMeshAgent>();
             watcher = GetComponent<Watcher>();
+            startle = GetComponent<StartleReaction>();
             if (tuning == null || head == null || body == null || seatSpot == null || chatLookTarget == null
                 || treeTarget == null || chatterSource == null || bellSource == null)
             {
@@ -109,7 +111,9 @@ namespace TwelveChimes.Watchers
         private void Update()
         {
             float t = Mathf.Clamp01(PhaseElapsed / Mathf.Max(phaseDuration, 0.01f));
-            float chatterTarget = phase == GuestPhase.Chatting ? tuning.chatterVolume : 0f;
+            // A crash silences the table too, so the chatter never says "safe" while she stares.
+            bool startled = startle != null && startle.Active;
+            float chatterTarget = phase == GuestPhase.Chatting && !startled ? tuning.chatterVolume : 0f;
             chatterSource.volume = Mathf.MoveTowards(chatterSource.volume, chatterTarget,
                 tuning.chatterVolume / Mathf.Max(0.01f, tuning.chatterFadeTime) * Time.deltaTime);
 
