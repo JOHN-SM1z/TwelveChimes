@@ -15,7 +15,7 @@ MonoBehaviour:
   breathsPerSecond: 0.3
   breathAmount: 0.05
   wakeAtStage: 2
-  wakeOnGoal: 1
+  wakeOnGoal: 0
   wakeDuration: 1.5
   headTurnSharpness: 3
   wakeSoundVolume: 0.8

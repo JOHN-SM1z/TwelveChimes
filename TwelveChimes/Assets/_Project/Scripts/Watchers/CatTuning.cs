@@ -15,8 +15,8 @@ namespace TwelveChimes.Watchers
         [Header("Waking (the end of Stage 2)")]
         [Tooltip("Wakes when this stage starts (0 = Stage 1, 1 = Stage 2, 2 = Stage 3 at 9 PM).")]
         [Min(0)] public int wakeAtStage = 2;
-        [Tooltip("Also wakes when Momiq touches the star. In the grey box the star sits at the end of Stage 2.")]
-        public bool wakeOnGoal = true;
+        [Tooltip("Also wakes when Momiq touches the star (useful while the star sits below his wake-up stage).")]
+        public bool wakeOnGoal = false;
         [Tooltip("Seconds to sit up.")]
         [Min(0.1f)] public float wakeDuration = 1.5f;
         [Tooltip("How fast his head follows Momiq once awake (higher = snappier).")]

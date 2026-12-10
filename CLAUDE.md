@@ -122,9 +122,11 @@ Build ONLY these, in this order, one at a time:
 After each item: tell John how to test it in Play mode and what he should see, then commit.
 
 ## PHASE 3 — Stage 3 "Glass belt" (9 PM) and the real cat, still grey box (APPROVED Dec 10, 2026)
-STATUS: approved by John on Dec 10, 2026. Item 0 (Phase 2 feedback) can start any time.
-Items 1–8 start only after the Jan 31 gate (SPEC_ADDENDUM C8) has passed.
-If the gate fails, fixing the Phase 1 core comes first.
+STATUS: approved by John on Dec 10, 2026. Later that day John chose to build Phase 3 now,
+before the Jan 31 gate (SPEC_ADDENDUM C8), as he did with Phase 2. The playtest still runs on the
+Phase 1 build; if it fails the gate, fixing the Phase 1 core comes first.
+Progress: item 0 partly done (Claude's own scripted check: Kosmonavt subtitle fix, Mom's looks
+2.5–4 s; John's own Phase 2 notes still to come). Item 1 done Dec 10, 2026.
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);

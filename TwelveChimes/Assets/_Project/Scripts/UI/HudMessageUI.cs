@@ -31,6 +31,7 @@ namespace TwelveChimes.UI
         private float shownAt = float.NegativeInfinity;
         private bool sticky;
         private int stageShownFrame = -1; // a new stage starts on a checkpoint: its message beats "Checkpoint"
+        private string queued; // waits for the current message to finish instead of cutting it off
 
         private void Awake()
         {
@@ -86,7 +87,8 @@ namespace TwelveChimes.UI
         // Waking at a loaded later stage happens in the first second: no message for that.
         private void HandleCatWoke(Component _)
         {
-            if (Time.timeSinceLevelLoad > 1f) Show(catWokeMessage);
+            // At 9 PM he wakes right as the "9:00 PM · Glass belt" message appears: let it finish.
+            if (Time.timeSinceLevelLoad > 1f) ShowAfterCurrent(catWokeMessage);
         }
 
         // The save is loaded before the clock has picked its hour, so wait one frame for it.
@@ -106,8 +108,19 @@ namespace TwelveChimes.UI
             shownAt = Time.time;
         }
 
+        private void ShowAfterCurrent(string message)
+        {
+            if (Time.time - shownAt >= showTime) Show(message);
+            else queued = message;
+        }
+
         private void Update()
         {
+            if (queued != null && Time.time - shownAt >= showTime)
+            {
+                Show(queued);
+                queued = null;
+            }
             float age = Time.time - shownAt;
             float alpha = sticky ? 1f : Mathf.Clamp01((showTime - age) / Mathf.Max(fadeTime, 0.01f));
             Color c = text.color;

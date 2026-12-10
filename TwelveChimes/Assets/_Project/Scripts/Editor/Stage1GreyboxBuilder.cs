@@ -43,7 +43,10 @@ namespace TwelveChimes.EditorTools
 
         // ---- Grey-box layout (world units, room at 60x scale) ----
         private const float TrunkRadius = 1.8f, TrunkHeight = 120f;
-        private const int BranchCount = 20;
+        // Branch_00..19 (top 66.4 u) hold Stages 1-2; Branch_20..27 (top 88.8 u) are Stage 3,
+        // the "Glass belt" at 9 PM.
+        private const int BranchCount = 28;
+        private const int GlassBeltFirstBranch = 20, GlassBeltMidBranch = 24;
         private const float BranchRadius = 0.5f;
         private const float FirstBranchHeight = 13.2f, BranchStep = 2.8f;   // vertical gap 2.8 (spec: 2.5–3.5)
         private const float FirstBranchAngle = 33f;                          // degrees from +X toward +Z
@@ -179,6 +182,9 @@ namespace TwelveChimes.EditorTools
             MakeCheckpoint("CP2_Branch00", cps, BranchTop(branches[0], 8f), 2);
             const int cp3Branch = 9;
             MakeCheckpoint("CP3_Branch09", cps, BranchTop(branches[cp3Branch], 5f), 3);
+            // Glass belt: reaching its first branch starts Stage 3 (9 PM); one more halfway up.
+            MakeCheckpoint($"CP4_Branch{GlassBeltFirstBranch}", cps, BranchTop(branches[GlassBeltFirstBranch], 4f), 4);
+            MakeCheckpoint($"CP5_Branch{GlassBeltMidBranch}", cps, BranchTop(branches[GlassBeltMidBranch], 3.5f), 5);
 
             // ---- Star (placeholder goal) on top of the last branch ----
             var last = branches[BranchCount - 1];
@@ -195,7 +201,7 @@ namespace TwelveChimes.EditorTools
             // ---- Grandma ----
             BuildGrandma(watcherTuning, grandmaTuning, momiq, trunk.transform, mats["Chair"], mats["Grandma"]);
 
-            // ---- Mosh the cat, asleep on the armchair's right arm until the end of Stage 2 ----
+            // ---- Mosh the cat, asleep on the armchair's right arm until 9 PM (Stage 3) ----
             BuildMosh(catTuning, momiq, mats["Cat"], mats["Nose"]);
 
             // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
@@ -250,7 +256,7 @@ namespace TwelveChimes.EditorTools
             systems.AddComponent<SaveSystem>();
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
-            SetStages(clock, ("Under the tree", 19, 0, null), ("Lower branches", 20, 2, mom));
+            SetStages(clock, ("Under the tree", 19, 0, null), ("Lower branches", 20, 2, mom), ("Glass belt", 21, 4, null));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -260,7 +266,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 4 checkpoints, star, Grandma, Mom, Kosmonavt, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, Grandma, Mom, Kosmonavt, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
