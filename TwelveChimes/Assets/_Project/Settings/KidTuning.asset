@@ -1,0 +1,31 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4001c41c2d8a04397ad1b3d29d15512d, type: 3}
+  m_Name: KidTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Watchers.KidTuning
+  runSpeed: 150
+  waypointReach: 12
+  startDelay: 2
+  stepsPerSecond: 6
+  footstepVolumeNear: 0.9
+  footstepVolumeFar: 0.08
+  nearDistance: 50
+  farDistance: 200
+  glanceRange: 70
+  glanceGapMin: 4
+  glanceGapMax: 9
+  giggleWarning: 0.4
+  giggleVolume: 0.8
+  lookMin: 0.5
+  lookMax: 1
+  lookHeightJitter: 8
+  lookTurnSharpness: 14

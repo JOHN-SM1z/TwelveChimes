@@ -100,6 +100,16 @@ namespace TwelveChimes.EditorTools
             var catTuning = LoadOrCreate<CatTuning>(SettingsDir + "/CatTuning.asset");
             var momTuning = LoadOrCreate<MomTuning>(SettingsDir + "/MomTuning.asset");
             var guestTuning = LoadOrCreate<GuestTuning>(SettingsDir + "/GuestTuning.asset");
+            var kidTuning = LoadOrCreate<KidTuning>(SettingsDir + "/KidTuning.asset");
+            // Laylo's own sight: shorter reach, but much faster from close up (she glances from right by the tree).
+            var kidWatcherTuning = LoadOrCreate<WatcherTuning>(SettingsDir + "/KidWatcherTuning.asset", t =>
+            {
+                t.viewDistance = KidViewDistance;
+                t.baseRate = KidBaseRate;
+                t.closeDistance = KidCloseDistance;
+                t.closeMultiplier = KidCloseMultiplier;
+                t.farDistance = KidFarDistance;
+            });
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
@@ -123,6 +133,7 @@ namespace TwelveChimes.EditorTools
                 ["Table"] = Mat("GB_Table", new Color(0.42f, 0.28f, 0.16f)),
                 ["Mom"] = Mat("GB_Mom", new Color(0.25f, 0.55f, 0.60f)),
                 ["Guest"] = Mat("GB_Guest", new Color(0.80f, 0.45f, 0.25f)),
+                ["Kid"] = Mat("GB_Kid", new Color(0.90f, 0.45f, 0.65f)),
                 ["Kosmonavt"] = Mat("GB_Kosmonavt", new Color(0.80f, 0.82f, 0.88f)),
                 ["Helmet"] = Mat("GB_KosmonavtHelmet", new Color(0.85f, 0.12f, 0.10f)),
                 ["Cat"] = Mat("GB_Cat", new Color(0.55f, 0.55f, 0.58f)),
@@ -221,6 +232,8 @@ namespace TwelveChimes.EditorTools
             mom.SetActive(false); // the StageClock switches her on at 8 PM
             GameObject guest = BuildGuest(watcherTuning, guestTuning, momiq, trunk.transform, mats["Guest"], mats["Chair"]);
             guest.SetActive(false); // the StageClock switches her on at 9 PM: the doorbell rings
+            GameObject kid = BuildKid(kidWatcherTuning, kidTuning, momiq, trunk.transform, mats["Kid"]);
+            kid.SetActive(false);   // 9 PM too: the guests' arrival sets Laylo running
 
             // ---- Camera ----
             var camGo = new GameObject("Main Camera") { tag = "MainCamera" };
@@ -273,7 +286,8 @@ namespace TwelveChimes.EditorTools
             systems.AddComponent<SaveSystem>();
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
-            SetStages(clock, ("Under the tree", 19, 0, null), ("Lower branches", 20, 2, mom), ("Glass belt", 21, 4, guest));
+            SetStages(clock, ("Under the tree", 19, 0, new GameObject[0]), ("Lower branches", 20, 2, new[] { mom }),
+                ("Glass belt", 21, 4, new[] { guest, kid }));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -283,7 +297,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, Grandma, Mom, Guest, Kosmonavt, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, Grandma, Mom, Guest, Laylo, Kosmonavt, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -489,6 +503,77 @@ namespace TwelveChimes.EditorTools
             SetRef(behaviour, "dish", dish);
             SetRef(behaviour, "phone", phone);
             return mom;
+        }
+
+        // Laylo (8) runs a loop: once round the tree (radius 45 u, clear of the gifts and the
+        // lowest branch tips), then round the dining table's far end and back. Flat points (x, z).
+        private static readonly Vector2[] KidLoop =
+        {
+            new Vector2(45f, 0f), new Vector2(32f, -32f), new Vector2(0f, -45f), new Vector2(-32f, -32f),
+            new Vector2(-45f, 0f), new Vector2(-32f, 32f), new Vector2(-10f, 55f),   // round the tree
+            new Vector2(-138f, 55f), new Vector2(-138f, 172f), new Vector2(15f, 172f), // round the table
+            new Vector2(50f, 100f),                                                    // back to the tree
+        };
+        private const float KidRadius = 8f, KidHeight = 75f, KidEyeHeight = 69f;     // ~1.25 m tall, eyes ~1.15 m
+        private const float KidViewDistance = 200f, KidBaseRate = 40f, KidCloseDistance = 80f, KidCloseMultiplier = 2.5f, KidFarDistance = 160f;
+
+        private static GameObject BuildKid(WatcherTuning watcherTuning, KidTuning kidTuning, MomiqController momiq, Transform trunk, Material bodyMat)
+        {
+            var points = new GameObject("KidLoop").transform;
+            var loop = new Transform[KidLoop.Length];
+            for (int i = 0; i < KidLoop.Length; i++)
+            {
+                loop[i] = new GameObject($"Point_{i:00}").transform;
+                loop[i].SetParent(points, false);
+                loop[i].position = new Vector3(KidLoop[i].x, 0f, KidLoop[i].y);
+            }
+
+            Vector3 start = loop[0].position;
+            var kid = new GameObject("Laylo") { layer = LayerWatcher };
+            kid.transform.SetPositionAndRotation(start, Quaternion.LookRotation(loop[1].position - start));
+            var body = Prim(PrimitiveType.Capsule, "Body", kid.transform, start + Vector3.up * 32f, kid.transform.rotation,
+                new Vector3(KidRadius * 2.4f, 30f, KidRadius * 2f), LayerWatcher, bodyMat);
+            Object.DestroyImmediate(body.GetComponent<Collider>());
+            var head = new GameObject("Head") { layer = LayerWatcher }.transform;
+            head.SetParent(kid.transform, false);
+            head.localPosition = new Vector3(0f, KidEyeHeight - 1f, 0f);
+            var headMesh = Prim(PrimitiveType.Sphere, "HeadMesh", head, head.position, kid.transform.rotation, Vector3.one * 14f, LayerWatcher, bodyMat);
+            Object.DestroyImmediate(headMesh.GetComponent<Collider>());
+            var eyes = new GameObject("Eyes").transform;
+            eyes.SetParent(head, false);
+            eyes.localPosition = new Vector3(0f, 1f, 6f);
+
+            var agent = kid.AddComponent<NavMeshAgent>();
+            agent.radius = KidRadius;
+            agent.height = KidHeight;
+            agent.speed = kidTuning.runSpeed;
+            agent.angularSpeed = 1080f;
+            agent.acceleration = 500f;      // stops from full speed in ~0.3 s: the skid during the giggle
+            agent.stoppingDistance = 0f;
+            agent.autoBraking = false;
+            agent.obstacleAvoidanceType = ObstacleAvoidanceType.NoObstacleAvoidance;
+
+            var audio = kid.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f; // volume comes from her distance to the tree, wherever the camera is
+
+            var watcher = kid.AddComponent<Watcher>();
+            SetString(watcher, "displayName", "Laylo");
+            SetRef(watcher, "tuning", watcherTuning);
+            SetRef(watcher, "eyes", eyes);
+            SetRef(watcher, "target", momiq);
+            var behaviour = kid.AddComponent<KidBehaviour>();
+            SetRef(behaviour, "tuning", kidTuning);
+            SetRef(behaviour, "head", head);
+            SetRef(behaviour, "treeTarget", trunk);
+            SetRef(behaviour, "momiq", momiq);
+            SetRef(behaviour, "voiceSource", audio);
+            var so = new SerializedObject(behaviour);
+            var arr = so.FindProperty("loop");
+            arr.arraySize = loop.Length;
+            for (int i = 0; i < loop.Length; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = loop[i];
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return kid;
         }
 
         // The 9 PM guest comes in from the hall (behind the kitchen door) and sits at the table's
@@ -774,7 +859,7 @@ namespace TwelveChimes.EditorTools
         }
 
         // Fills StageClock.stages: (title, hour, first checkpoint order, who to switch on).
-        private static void SetStages(StageClock clock, params (string title, int hour, int fromOrder, GameObject switchOn)[] list)
+        private static void SetStages(StageClock clock, params (string title, int hour, int fromOrder, GameObject[] switchOn)[] list)
         {
             var so = new SerializedObject(clock);
             var arr = so.FindProperty("stages");
@@ -787,8 +872,8 @@ namespace TwelveChimes.EditorTools
                 e.FindPropertyRelative("minute").intValue = 0;
                 e.FindPropertyRelative("fromCheckpointOrder").intValue = list[i].fromOrder;
                 var on = e.FindPropertyRelative("switchOn");
-                on.arraySize = list[i].switchOn != null ? 1 : 0;
-                if (list[i].switchOn != null) on.GetArrayElementAtIndex(0).objectReferenceValue = list[i].switchOn;
+                on.arraySize = list[i].switchOn.Length;
+                for (int j = 0; j < list[i].switchOn.Length; j++) on.GetArrayElementAtIndex(j).objectReferenceValue = list[i].switchOn[j];
             }
             so.ApplyModifiedPropertiesWithoutUndo();
         }
@@ -1076,11 +1161,13 @@ namespace TwelveChimes.EditorTools
             tagManager.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        private static T LoadOrCreate<T>(string path) where T : ScriptableObject
+        // init sets the starting numbers of a NEW asset only; an existing one keeps John's tweaks.
+        private static T LoadOrCreate<T>(string path, System.Action<T> init = null) where T : ScriptableObject
         {
             var asset = AssetDatabase.LoadAssetAtPath<T>(path);
             if (asset != null) return asset;
             asset = ScriptableObject.CreateInstance<T>();
+            init?.Invoke(asset);
             AssetDatabase.CreateAsset(asset, path);
             return asset;
         }

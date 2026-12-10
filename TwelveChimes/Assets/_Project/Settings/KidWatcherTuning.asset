@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1a4aea84f829e42fbbfe158c312eaf00, type: 3}
+  m_Name: KidWatcherTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Watchers.WatcherTuning
+  viewDistance: 200
+  fovDegrees: 110
+  coneEdgeDegrees: 15
+  blockingLayers:
+    serializedVersion: 2
+    m_Bits: 2304
+  checkInterval: 0.1
+  baseRate: 40
+  closeDistance: 80
+  closeMultiplier: 2.5
+  farDistance: 160
+  farMultiplier: 0.75
+  edgeMultiplier: 0.5
+  stillUnfrozenMultiplier: 0.3
+  lightMultiplier: 1
+  decayRate: 20
+  decayDelay: 0.5
+  suspiciousThreshold: 50
+  graceAfterRespawn: 1

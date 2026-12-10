@@ -135,6 +135,9 @@ Item 4 done Dec 10, 2026: at 9 PM the doorbell rings and one guest (GuestBehavio
 and sits at the table's tree end; tell = table chatter goes quiet 0.6 s before she looks. The other guests'
 kitchen voices are not built yet. Mom from 9 PM: kitchen breaks 2–4 s, carries a dish, and on her 2nd table
 visit reads a phone message for 6 s, head down (the story beat; no smile or text shown yet in grey box).
+Item 5 done Dec 10, 2026: Laylo (KidBehaviour + KidTuning, own KidWatcherTuning: close 80 u, x2.5) runs a
+loop round the tree and the table at 150 u/s from 9 PM; tell = running feet louder near the tree, then a
+giggle 0.4 s before a 0.5–1 s glance from ~45–55 u. StageClock stages can now switch on several people.
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);
