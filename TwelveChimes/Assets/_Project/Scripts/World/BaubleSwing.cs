@@ -47,6 +47,10 @@ namespace TwelveChimes.World
 
         public BaubleTuning Tuning => tuning;
         public Collider Cap => cap;
+        /// <summary>Centre of the glass ball, where it is now.</summary>
+        public Vector3 GlassCenter => ball.transform.TransformPoint(ball.center);
+        /// <summary>Radius of the glass ball (u).</summary>
+        public float GlassRadius { get { EnsureReady(); return ballRadius; } }
         /// <summary>Current tilt from straight down (degrees).</summary>
         public float AngleDegrees => angle.magnitude * Mathf.Rad2Deg;
 

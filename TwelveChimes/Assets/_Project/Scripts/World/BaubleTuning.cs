@@ -29,5 +29,19 @@ namespace TwelveChimes.World
         [Range(0f, 1f)] public float bounce = 0.3f;
         [Tooltip("Volume of the clink when it bumps something.")]
         [Range(0f, 1f)] public float clinkVolume = 0.5f;
+
+        [Header("Mirror view (hold Q / LB next to the glass)")]
+        [Tooltip("Untick to remove the mirror view from the game (launch plan A cuts it).")]
+        public bool mirrorEnabled = true;
+        [Tooltip("How close Momiq's eyes must be to the glass to see into it (u).")]
+        [Min(0.5f)] public float mirrorRange = 3f;
+        [Tooltip("Height of Momiq's eyes above his feet (u).")]
+        [Min(0f)] public float mirrorEyeHeight = 1.5f;
+        [Tooltip("How wide the reflection is (degrees). Wider shows more of the room, but smaller.")]
+        [Range(30f, 140f)] public float mirrorFieldOfView = 80f;
+        [Tooltip("Size of the reflection picture (pixels, square). Low on purpose: it is cheap and looks like curved glass.")]
+        [Range(64, 1024)] public int mirrorResolution = 256;
+        [Tooltip("Nothing nearer than Momiq's eyes plus this (u) is shown, so he doesn't block his own reflection.")]
+        [Min(0f)] public float mirrorSelfClearance = 1f;
     }
 }

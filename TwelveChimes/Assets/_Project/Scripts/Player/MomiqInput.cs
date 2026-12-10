@@ -18,7 +18,7 @@ namespace TwelveChimes.Player
         [Tooltip("Hide and lock the mouse while playing. Esc frees it, clicking the game locks it again.")]
         [SerializeField] private bool lockCursor = true;
 
-        private InputAction move, look, run, jump, grab, freeze, pause;
+        private InputAction move, look, run, jump, grab, freeze, mirror, pause;
 
         public Vector2 Move { get; private set; }
         public Vector2 Look { get; private set; }
@@ -27,6 +27,8 @@ namespace TwelveChimes.Player
         public bool GrabPressed { get; private set; }
         public bool GrabHeld { get; private set; }
         public bool FreezeHeld { get; private set; }
+        /// <summary>Held to look into a nearby glass bauble (mirror view).</summary>
+        public bool MirrorHeld { get; private set; }
         public bool PausePressed { get; private set; }
 
         private void Awake()
@@ -45,6 +47,7 @@ namespace TwelveChimes.Player
             jump = map.FindAction("Jump", true);
             grab = map.FindAction("Grab", true);
             freeze = map.FindAction("Freeze", true);
+            mirror = map.FindAction("Mirror", true);
             pause = map.FindAction("Pause", true);
         }
 
@@ -69,6 +72,7 @@ namespace TwelveChimes.Player
             GrabPressed = grab.WasPressedThisFrame();
             GrabHeld = grab.IsPressed();
             FreezeHeld = freeze.IsPressed();
+            MirrorHeld = mirror.IsPressed();
             PausePressed = pause.WasPressedThisFrame();
 
             if (!lockCursor) return;

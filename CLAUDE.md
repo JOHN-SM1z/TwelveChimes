@@ -129,6 +129,8 @@ Progress: item 0 partly done (Claude's own scripted check: Kosmonavt subtitle fi
 2.5–4 s; John's own Phase 2 notes still to come). Item 1 done Dec 10, 2026. Item 2 done Dec 10, 2026:
 one glass bauble (on a side branch "BaubleHanger") bridges a deliberate 6.2 u gap from Branch_22 to
 Branch_23, the one planned exception to the gap rule; Check Branch Reach proves it needs a swing.
+Item 3 done Dec 10, 2026: hold Q / LB next to a glass bauble for a round reflection (top right) of the
+room behind Momiq. BaubleTuning "Mirror Enabled" switches it off if plan A cuts it.
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);

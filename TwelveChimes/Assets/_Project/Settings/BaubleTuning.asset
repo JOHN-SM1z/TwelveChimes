@@ -21,3 +21,9 @@ MonoBehaviour:
   hangDistance: 2.5
   bounce: 0.3
   clinkVolume: 0.5
+  mirrorEnabled: 1
+  mirrorRange: 3
+  mirrorEyeHeight: 1.5
+  mirrorFieldOfView: 80
+  mirrorResolution: 256
+  mirrorSelfClearance: 1

@@ -13,6 +13,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
 using UnityEngine.InputSystem;
+using UnityEngine.Rendering.Universal;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
@@ -36,7 +37,7 @@ namespace TwelveChimes.EditorTools
         private const string ControlsPath = SettingsDir + "/MomiqControls.inputactions";
 
         private const int LayerClimbable = 8, LayerWatcher = 9, LayerMomiq = 10, LayerObstacle = 11;
-        private const int LayerIgnoreRaycast = 2;
+        private const int LayerIgnoreRaycast = 2, LayerUI = 5;
         private static readonly (int index, string name)[] Layers =
             { (LayerClimbable, "Climbable"), (LayerWatcher, "Watcher"), (LayerMomiq, "Momiq"), (LayerObstacle, "Obstacle") };
         private static readonly string[] Tags = { "Branch", "Bauble", "Checkpoint", "Goal" };
@@ -244,6 +245,11 @@ namespace TwelveChimes.EditorTools
 
             // ---- HUD ----
             CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white, out Text clockText, out SubtitleUI subtitles);
+
+            // ---- Mirror view (Stage 3): hold Q / LB next to a glass bauble ----
+            Sprite disc = MakeSprite("UI_Disc", 128, 128, (x, y) => Edge(62f - Mathf.Sqrt(x * x + y * y)));
+            BuildMirror(momiq, momiqGo.GetComponent<MomiqInput>(), fade.transform.parent, baubleTuning, disc, mats["Glass"].GetColor("_BaseColor"));
+            fade.transform.SetAsLastSibling(); // the respawn fade stays on top of everything
 
             // ---- Kosmonavt, the first talking ornament (Stage 2, under the first branch) ----
             BuildKosmonavt(tree.Find("Branch_00"), branches[0], subtitles, mats["Kosmonavt"], mats["Helmet"]);
@@ -651,7 +657,7 @@ namespace TwelveChimes.EditorTools
 
         private static RectTransform UiNode(string name, Transform parent, Vector2 size)
         {
-            var go = new GameObject(name, typeof(RectTransform)) { layer = 5 };
+            var go = new GameObject(name, typeof(RectTransform)) { layer = LayerUI };
             var rt = (RectTransform)go.transform;
             rt.SetParent(parent, false);
             rt.sizeDelta = size;
@@ -783,6 +789,52 @@ namespace TwelveChimes.EditorTools
             SetRef(needles, "marker", needleMark.transform);
             needles.FitMarker();
             return (dir, y, length);
+        }
+
+        private const float MirrorPanelSize = 300f, MirrorFrameWidth = 8f;
+
+        // The mirror camera (renders only while shown) and its round HUD picture, top right.
+        private static void BuildMirror(MomiqController momiq, MomiqInput input, Transform hudCanvas, BaubleTuning tuning,
+            Sprite disc, Color frameColor)
+        {
+            var go = new GameObject("MirrorView");
+            var camGo = new GameObject("MirrorCamera");
+            camGo.transform.SetParent(go.transform, false);
+            var cam = camGo.AddComponent<Camera>();
+            cam.enabled = false;
+            cam.farClipPlane = 1500f;
+            cam.cullingMask = ~(1 << LayerUI);
+            // A small, short-lived picture: no shadows or post effects needed.
+            var urp = cam.GetUniversalAdditionalCameraData();
+            urp.renderShadows = false;
+            urp.renderPostProcessing = false;
+
+            var panel = UiNode("Mirror", hudCanvas, new Vector2(MirrorPanelSize, MirrorPanelSize));
+            panel.anchorMin = panel.anchorMax = panel.pivot = new Vector2(1f, 1f);
+            panel.anchoredPosition = new Vector2(-40f, -30f);
+            var frame = UiNode("Frame", panel, Vector2.zero).gameObject.AddComponent<Image>();
+            Stretch(frame.rectTransform);
+            frame.sprite = disc;
+            frame.color = frameColor;
+            frame.raycastTarget = false;
+            var glass = UiNode("Glass", panel, Vector2.zero).gameObject.AddComponent<Image>();
+            Stretch(glass.rectTransform);
+            glass.rectTransform.offsetMin = Vector2.one * MirrorFrameWidth;
+            glass.rectTransform.offsetMax = -Vector2.one * MirrorFrameWidth;
+            glass.sprite = disc;
+            glass.raycastTarget = false;
+            glass.gameObject.AddComponent<Mask>().showMaskGraphic = false;
+            var view = UiNode("View", glass.transform, Vector2.zero).gameObject.AddComponent<RawImage>();
+            Stretch(view.rectTransform);
+            view.raycastTarget = false;
+
+            var mirror = go.AddComponent<MirrorView>();
+            SetRef(mirror, "tuning", tuning);
+            SetRef(mirror, "momiq", momiq);
+            SetRef(mirror, "input", input);
+            SetRef(mirror, "mirrorCamera", cam);
+            SetRef(mirror, "panel", panel.gameObject);
+            SetRef(mirror, "view", view);
         }
 
         // A glass bauble on a string under a branch: pivot (BaubleSwing) > Swing > String, Cap, Ball.

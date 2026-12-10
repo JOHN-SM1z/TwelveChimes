@@ -12,6 +12,7 @@
                 { "name": "Jump",   "type": "Button", "id": "7639283e-9577-4bbb-bdcd-3f0815b457e7", "expectedControlType": "Button",  "processors": "", "interactions": "", "initialStateCheck": false },
                 { "name": "Grab",   "type": "Button", "id": "595c1249-65d1-40e4-94b2-62afe39f3d18", "expectedControlType": "Button",  "processors": "", "interactions": "", "initialStateCheck": false },
                 { "name": "Freeze", "type": "Button", "id": "02af9e12-d26c-45be-94aa-f66f9b61077f", "expectedControlType": "Button",  "processors": "", "interactions": "", "initialStateCheck": false },
+                { "name": "Mirror", "type": "Button", "id": "91ecfcbf-dc86-4e59-997a-8a5f846c2569", "expectedControlType": "Button",  "processors": "", "interactions": "", "initialStateCheck": false },
                 { "name": "Pause",  "type": "Button", "id": "999ff63e-6517-4694-b910-3d784835132e", "expectedControlType": "Button",  "processors": "", "interactions": "", "initialStateCheck": false }
             ],
             "bindings": [
@@ -32,6 +33,8 @@
                 { "name": "",      "id": "2d3d37df-adb8-41bb-9318-ebf3d906bc01", "path": "<Gamepad>/rightTrigger",    "interactions": "", "processors": "", "groups": "Gamepad",        "action": "Grab",   "isComposite": false, "isPartOfComposite": false },
                 { "name": "",      "id": "7c225455-ccc3-48c4-b44d-31180a272c53", "path": "<Keyboard>/leftShift",      "interactions": "", "processors": "", "groups": "Keyboard&Mouse", "action": "Freeze", "isComposite": false, "isPartOfComposite": false },
                 { "name": "",      "id": "c17d05f7-17f2-4386-b3f1-680b8124cf0d", "path": "<Gamepad>/leftTrigger",     "interactions": "", "processors": "", "groups": "Gamepad",        "action": "Freeze", "isComposite": false, "isPartOfComposite": false },
+                { "name": "",      "id": "4bf87b90-637a-430d-bc35-22c426edc620", "path": "<Keyboard>/q",              "interactions": "", "processors": "", "groups": "Keyboard&Mouse", "action": "Mirror", "isComposite": false, "isPartOfComposite": false },
+                { "name": "",      "id": "0c5140ea-9fe3-4445-9176-202c2bd8ec78", "path": "<Gamepad>/leftShoulder",    "interactions": "", "processors": "", "groups": "Gamepad",        "action": "Mirror", "isComposite": false, "isPartOfComposite": false },
                 { "name": "",      "id": "41d13856-439a-42ae-9470-c891cb3ab64d", "path": "<Keyboard>/escape",         "interactions": "", "processors": "", "groups": "Keyboard&Mouse", "action": "Pause",  "isComposite": false, "isPartOfComposite": false },
                 { "name": "",      "id": "dbadc3b9-5c56-4610-977c-8a126d432fb2", "path": "<Gamepad>/start",           "interactions": "", "processors": "", "groups": "Gamepad",        "action": "Pause",  "isComposite": false, "isPartOfComposite": false }
             ]
