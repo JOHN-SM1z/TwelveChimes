@@ -34,6 +34,8 @@ namespace TwelveChimes.Core
         public static event Action<Component> OnDialogueFinished;
         /// <summary>Mosh the cat woke up. The argument is the CatBehaviour.</summary>
         public static event Action<Component> OnCatWoke;
+        /// <summary>Mosh's pounce knocked Momiq off. The argument is Momiq's controller.</summary>
+        public static event Action<Component> OnCatSwat;
 
         public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
         public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
@@ -48,6 +50,7 @@ namespace TwelveChimes.Core
         public static void RaiseDialogueStarted(Component ornament) => OnDialogueStarted?.Invoke(ornament);
         public static void RaiseDialogueFinished(Component ornament) => OnDialogueFinished?.Invoke(ornament);
         public static void RaiseCatWoke(Component cat) => OnCatWoke?.Invoke(cat);
+        public static void RaiseCatSwat(Component momiq) => OnCatSwat?.Invoke(momiq);
 
         // Static events survive between Play sessions when "Reload Domain" is off in
         // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
@@ -67,6 +70,7 @@ namespace TwelveChimes.Core
             OnDialogueStarted = null;
             OnDialogueFinished = null;
             OnCatWoke = null;
+            OnCatSwat = null;
         }
     }
 }

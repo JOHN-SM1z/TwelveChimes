@@ -138,6 +138,11 @@ visit reads a phone message for 6 s, head down (the story beat; no smile or text
 Item 5 done Dec 10, 2026: Laylo (KidBehaviour + KidTuning, own KidWatcherTuning: close 80 u, x2.5) runs a
 loop round the tree and the table at 150 u/s from 9 PM; tell = running feet louder near the tree, then a
 giggle 0.4 s before a 0.5–1 s glance from ~45–55 u. StageClock stages can now switch on several people.
+Item 6 done Dec 10, 2026: Mosh (CatBehaviour + CatTuning) wakes at 9 PM and wanders 9 spots (armrest, floor,
+the big gift); hears a moving Momiq within 60 u, sees him even FROZEN within 40 u (trunk/furniture block sight);
+curious -> stalking (crouched, tail flicks) -> 0.6 s wiggle -> pounce, reaching up to 30 u (Branch_00-05).
+A hit swats Momiq across the branch (MomiqController.Swat, GameEvents.OnCatSwat) to fall to the branch below.
+Out of reach he loses interest after 3 s and ignores a high Momiq for 8 s. No colliders on Mosh; he walks through the gifts.
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);

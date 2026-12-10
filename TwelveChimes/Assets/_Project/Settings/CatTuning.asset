@@ -17,5 +17,38 @@ MonoBehaviour:
   wakeAtStage: 2
   wakeOnGoal: 0
   wakeDuration: 1.5
-  headTurnSharpness: 3
+  headTurnSharpness: 6
   wakeSoundVolume: 0.8
+  walkSpeed: 30
+  hopTime: 0.5
+  hopHeight: 6
+  pauseMin: 2
+  pauseMax: 5
+  hearingRange: 60
+  sightRange: 40
+  sightBlockers:
+    serializedVersion: 2
+    m_Bits: 2048
+  curiousMin: 0.8
+  curiousTime: 3
+  stalkSpeed: 10
+  stalkMinTime: 1.5
+  pounceRange: 22
+  reachHeight: 30
+  giveUpTime: 5
+  boredTime: 8
+  tailFlickRate: 2.5
+  tailFlickAngle: 35
+  wiggleTime: 0.6
+  wiggleRate: 7
+  wiggleAngle: 14
+  pounceTime: 0.4
+  pounceArc: 4
+  swatRadius: 4
+  swatSpeed: 8
+  swatHop: 3
+  swatNoSteerTime: 0.4
+  fallGravity: 150
+  landFromTrunk: 22
+  recoverTime: 3
+  pounceSoundVolume: 0.7

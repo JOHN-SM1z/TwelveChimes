@@ -72,7 +72,7 @@ namespace TwelveChimes.DebugTools
                 sb.AppendLine();
             }
             if (cat == null) cat = FindAnyObjectByType<CatBehaviour>();
-            if (cat != null) sb.AppendLine($"Mosh: {cat.State}");
+            if (cat != null) sb.AppendLine($"Mosh: {cat.State} {cat.StateTime:0.0}s{(cat.HearsMomiq ? "  hears you" : "")}{(cat.SeesMomiq ? "  SEES you" : "")}  swats {cat.Swats}");
 
             sb.AppendLine();
             sb.AppendLine($"F2 next checkpoint   F3 watchers blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +

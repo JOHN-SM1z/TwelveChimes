@@ -1,4 +1,5 @@
 using System;
+using TwelveChimes.Core;
 using UnityEngine;
 
 namespace TwelveChimes.Player
@@ -429,6 +430,20 @@ namespace TwelveChimes.Player
                     break;
                 // Climbing: the climb-up move finishes first; the grip cost still applies.
             }
+        }
+
+        /// <summary>
+        /// Swatted by Mosh: knocked off whatever he is on (he lets go if hanging or climbing up),
+        /// pushed along <paramref name="push"/>, and can't steer for <paramref name="duration"/> s.
+        /// He falls to the branch below; holding Grab can still catch a lower branch.
+        /// </summary>
+        public void Swat(Vector3 push, float speed, float hop, float duration)
+        {
+            if (State == MomiqState.Hanging || State == MomiqState.Climbing) Drop();
+            KnockBack(push, speed, hop, duration, 0f);
+            // Not the branch he was just knocked off: a short grab pause lets him clear it first.
+            grabCooldownUntil = Time.time + tuning.grabCooldownAfterDrop;
+            GameEvents.RaiseCatSwat(this);
         }
 
         /// <summary>Let go of the hold. Used by the drop input and by GripSystem when grip runs out.</summary>

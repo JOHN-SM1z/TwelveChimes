@@ -223,7 +223,7 @@ namespace TwelveChimes.EditorTools
             BuildGrandma(watcherTuning, grandmaTuning, momiq, trunk.transform, mats["Chair"], mats["Grandma"]);
 
             // ---- Mosh the cat, asleep on the armchair's right arm until 9 PM (Stage 3) ----
-            BuildMosh(catTuning, momiq, mats["Cat"], mats["Nose"]);
+            BuildMosh(catTuning, momiq, trunk.transform, mats["Cat"], mats["Nose"]);
 
             // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
             BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
@@ -880,9 +880,23 @@ namespace TwelveChimes.EditorTools
 
         // A cat is ~45 cm long; at 60x that is ~27 u, so he lies along the 45 u armrest and spills over its sides.
         private static readonly Vector3 MoshSleepCenter = new Vector3(22f, 45.5f, -151f); // on Arm_R (top at y 40)
-        private const float MoshLength = 26f, MoshWidth = 14f, MoshHeight = 11f, MoshHead = 10f;
+        private const float MoshLength = 26f, MoshWidth = 14f, MoshHeight = 11f, MoshHead = 10f, MoshTailHalf = 7f;
+        // Mosh's wander spots (feet positions) and where he can go from each. 0 = asleep on the
+        // armrest. The big gift (top 10.5 u) is his step toward the lowest branches.
+        private static readonly (string name, Vector3 feet, int[] next)[] MoshSpots =
+        {
+            ("Armrest", new Vector3(22f, 40f, -151f), new[] { 1 }),
+            ("ArmFrontEdge", new Vector3(22f, 40f, -133f), new[] { 0, 2 }),  // hops down from the front of the arm
+            ("ChairFront", new Vector3(22f, 0f, -95f), new[] { 1, 3, 8 }),
+            ("FloorSE", new Vector3(34f, 0f, -30f), new[] { 2, 4 }),
+            ("FloorE", new Vector3(36f, 0f, 6f), new[] { 3, 5, 6 }),
+            ("BigGift", new Vector3(13f, 10.5f, 8.5f), new[] { 4 }),  // only from the east: Branch_00 is over the north side
+            ("FloorN", new Vector3(12f, 0f, 34f), new[] { 4, 7 }),
+            ("FloorW", new Vector3(-32f, 0f, 8f), new[] { 6, 8 }),
+            ("FloorSW", new Vector3(-28f, 0f, -40f), new[] { 7, 2 }),
+        };
 
-        private static void BuildMosh(CatTuning tuning, MomiqController momiq, Material catMat, Material noseMat)
+        private static void BuildMosh(CatTuning tuning, MomiqController momiq, Transform trunk, Material catMat, Material noseMat)
         {
             var root = new GameObject("Mosh").transform;
 
@@ -892,8 +906,15 @@ namespace TwelveChimes.EditorTools
             body.position = MoshSleepCenter;
             var mesh = Prim(PrimitiveType.Capsule, "BodyMesh", body, MoshSleepCenter, Quaternion.Euler(90f, 0f, 0f),
                 new Vector3(MoshWidth, MoshLength / 2f, MoshHeight), 0, catMat);
-            var tail = Prim(PrimitiveType.Capsule, "Tail", body, MoshSleepCenter + new Vector3(-6f, -2f, -MoshLength / 2f + 2f),
-                Quaternion.Euler(0f, 0f, 90f), new Vector3(3f, 7f, 3f), 0, catMat); // curled round to the side
+            // Tail: a pivot at its base (its local up = the tail's direction), the mesh above it.
+            // Asleep it curls round to his side.
+            var tailPivot = new GameObject("TailPivot").transform;
+            tailPivot.SetParent(body, false);
+            tailPivot.localPosition = new Vector3(0f, 1f, -MoshLength / 2f + 2f);
+            tailPivot.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            var tail = Prim(PrimitiveType.Capsule, "Tail", tailPivot, Vector3.zero, Quaternion.identity, new Vector3(3f, MoshTailHalf, 3f), 0, catMat);
+            tail.transform.localPosition = new Vector3(0f, MoshTailHalf, 0f);
+            tail.transform.localRotation = Quaternion.identity;
 
             // Head (ears and nose show which way he looks). Asleep: low, tucked at the front.
             Vector3 headSleep = MoshSleepCenter + new Vector3(2f, -1f, MoshLength / 2f - 2f);
@@ -907,29 +928,44 @@ namespace TwelveChimes.EditorTools
             earR.transform.localPosition = new Vector3(0.25f, 0.45f, 0f);
             earR.transform.localRotation = Quaternion.Euler(0f, 0f, -20f);
             nose.transform.localPosition = new Vector3(0f, 0f, 0.5f);
-            // Looks only for now (no chase until Phase 3): nothing to bump into or hide behind.
+            // No colliders: he must not block anyone's sight, and his pounce is checked by distance.
             foreach (var go in new[] { mesh, tail, head.gameObject, earL, earR, nose }) Object.DestroyImmediate(go.GetComponent<Collider>());
 
-            // Awake: sitting up on the armrest, head high, facing the tree. Move these to change the pose.
-            var awakeBody = new GameObject("AwakeBodyPose").transform;
-            awakeBody.SetParent(root, false);
-            awakeBody.SetPositionAndRotation(new Vector3(22f, 40f + MoshLength * 0.42f, -155f), Quaternion.Euler(-65f, 0f, 0f));
-            var awakeHead = new GameObject("AwakeHeadPose").transform;
-            awakeHead.SetParent(root, false);
-            awakeHead.SetPositionAndRotation(new Vector3(22f, 40f + MoshLength * 0.95f, -148f), Quaternion.identity);
+            // Where he wanders. Each pair he moves between is a clear straight walk or hop.
+            var spotsRoot = new GameObject("CatSpots").transform;
+            spotsRoot.SetParent(root, false);
+            var spotTransforms = new Transform[MoshSpots.Length];
+            for (int i = 0; i < MoshSpots.Length; i++)
+            {
+                spotTransforms[i] = new GameObject($"Spot_{i}_{MoshSpots[i].name}").transform;
+                spotTransforms[i].SetParent(spotsRoot, false);
+                spotTransforms[i].position = MoshSpots[i].feet;
+            }
 
             var audio = root.gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
-            audio.spatialBlend = 0f; // heard clearly from up the tree: it is the end-of-stage cue
+            audio.spatialBlend = 0f; // heard clearly from up the tree: his sounds are cues
 
             var cat = root.gameObject.AddComponent<CatBehaviour>();
             SetRef(cat, "tuning", tuning);
             SetRef(cat, "body", body);
             SetRef(cat, "head", head);
-            SetRef(cat, "awakeBodyPose", awakeBody);
-            SetRef(cat, "awakeHeadPose", awakeHead);
+            SetRef(cat, "tail", tailPivot);
+            SetRef(cat, "treeTarget", trunk);
             SetRef(cat, "momiq", momiq);
             SetRef(cat, "voice", audio);
+            var so = new SerializedObject(cat);
+            var arr = so.FindProperty("spots");
+            arr.arraySize = MoshSpots.Length;
+            for (int i = 0; i < MoshSpots.Length; i++)
+            {
+                var e = arr.GetArrayElementAtIndex(i);
+                e.FindPropertyRelative("point").objectReferenceValue = spotTransforms[i];
+                var next = e.FindPropertyRelative("next");
+                next.arraySize = MoshSpots[i].next.Length;
+                for (int j = 0; j < MoshSpots[i].next.Length; j++) next.GetArrayElementAtIndex(j).intValue = MoshSpots[i].next[j];
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // Placeholder lines until the story is written. Only filled in when the asset is new or
