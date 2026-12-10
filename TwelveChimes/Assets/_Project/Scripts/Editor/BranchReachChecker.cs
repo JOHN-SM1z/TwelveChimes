@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using TwelveChimes.Player;
+using TwelveChimes.World;
 using UnityEditor;
 using UnityEngine;
 
@@ -9,7 +10,9 @@ namespace TwelveChimes.EditorTools
 {
     /// <summary>
     /// Level-design check for the open scene: from the top of each branch, can Momiq jump and
-    /// grab the next branch up? Uses the game's own grab rules (MomiqController.FindGrab) on
+    /// grab the next branch up? Where he can't, it tries the glass baubles: can he jump to a
+    /// bauble's cap from that branch, then swing (pumping toward the next branch) and jump off
+    /// to catch it? Uses the game's own grab rules (MomiqController.FindGrab) on
     /// the real colliders, at every point along the branch (lowered by how far the branch bends
     /// with him standing there, and skipping spots in needle tips), every facing and every height of a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
     /// Menu: Tools > Twelve Chimes > Check Branch Reach.
@@ -51,28 +54,223 @@ namespace TwelveChimes.EditorTools
             Physics.SyncTransforms();
 
             List<CapsuleCollider> branches = Object.FindObjectsByType<CapsuleCollider>(FindObjectsSortMode.None)
-                .Where(c => c.CompareTag("Branch"))
+                .Where(c => c.CompareTag("Branch") && c.name.StartsWith("Branch_"))
                 .OrderBy(c => c.bounds.center.y)
                 .ToList();
             if (branches.Count < 2) return "Fewer than 2 objects tagged Branch in the open scene.";
 
             float jumpHeight = tuning.jumpHeight;
             needles = Object.FindObjectsByType<TwelveChimes.World.NeedleTip>(FindObjectsSortMode.None);
+            var baubles = Object.FindObjectsByType<BaubleSwing>(FindObjectsSortMode.None).OrderBy(b => b.name).ToArray();
             var sb = new StringBuilder();
             int bad = 0;
             for (int i = 0; i < branches.Count - 1; i++)
             {
                 float stretch = ReachableStretch(branches[i], branches[i + 1], tuning, jumpHeight, out float from, out float to);
-                bool ok = stretch >= MinReachableStretch;
-                if (!ok) bad++;
-                sb.AppendLine(ok
-                    ? $"OK   {branches[i].name} -> {branches[i + 1].name}: reachable along {stretch:0.0} u ({from:0.0}–{to:0.0} u from the trunk end)"
-                    : $"FAIL {branches[i].name} -> {branches[i + 1].name}: reachable along only {stretch:0.0} u (need {MinReachableStretch} u)");
+                if (stretch >= MinReachableStretch)
+                {
+                    sb.AppendLine($"OK   {branches[i].name} -> {branches[i + 1].name}: reachable along {stretch:0.0} u ({from:0.0}–{to:0.0} u from the trunk end)");
+                    continue;
+                }
+                string route = null;
+                foreach (var bauble in baubles)
+                    if ((route = BaubleRoute(branches[i], bauble, branches[i + 1], tuning)) != null) break;
+                if (route != null)
+                {
+                    sb.AppendLine($"OK   {branches[i].name} -> {branches[i + 1].name}: no jump reaches it ({stretch:0.0} u), {route}");
+                    continue;
+                }
+                bad++;
+                sb.AppendLine($"FAIL {branches[i].name} -> {branches[i + 1].name}: reachable along only {stretch:0.0} u (need {MinReachableStretch} u), and no bauble route");
             }
             sb.Insert(0, bad == 0
                 ? $"All {branches.Count - 1} branch-to-branch jumps are reachable.\n"
                 : $"{bad} of {branches.Count - 1} branch-to-branch jumps are too hard or impossible.\n");
             return sb.ToString();
+        }
+
+        // ---------------- Bauble routes ----------------
+
+        private const float SimStep = 1f / 60f;
+        private const float MaxPumpSeconds = 8f;
+        // Speed along the branch at take-off (a branch is too narrow to run sideways on):
+        // standing, walking or running, toward the tip (+) or the trunk (-).
+        private static readonly float[] JumpSpeeds = { 0f, 4f, -4f, 6.5f, -6.5f };
+        private static readonly float[] PumpTurns = { 0f, -30f, 30f, -60f, 60f }; // degrees off "toward the target"
+
+        /// <summary>Null if there is no route; otherwise a short description of it.</summary>
+        private static string BaubleRoute(CapsuleCollider from, BaubleSwing bauble, CapsuleCollider to, MomiqTuning tuning)
+        {
+            bauble.ResetSwing();
+            Physics.SyncTransforms();
+            Collider cap = bauble.Cap;
+            Vector3 capPoint = cap.transform.TransformPoint(((SphereCollider)cap).center);
+            Spine(from, out Vector3 a, out Vector3 b, out float topLift);
+            float length = Vector3.Distance(a, b);
+            var bend = from.GetComponent<TwelveChimes.World.BranchBend>();
+            float maxBend = bend != null && bend.Tuning != null ? bend.Tuning.maxBendDegrees : 0f;
+
+            // 1) From the branch, jump at the cap and catch it. Where he hangs depends on the side
+            //    he caught it from, so keep every way of catching it.
+            var holds = new List<(GrabHold hold, float t)>();
+            for (float d = 0f; d <= length; d += SampleStep)
+            {
+                Vector3 feet = Vector3.Lerp(a, b, d / length) + Vector3.up * topLift;
+                feet.y -= d * Mathf.Sin(maxBend * (d / length) * Mathf.Deg2Rad);
+                if (!CanStand(feet, tuning, from) || InNeedles(feet)) continue;
+                foreach (float speed in JumpSpeeds)
+                {
+                    if (!JumpTo(feet, (b - a).normalized * speed, capPoint, from, cap, tuning, out GrabHold h, out float t)) continue;
+                    holds.Add((h, t));
+                    break;
+                }
+            }
+            if (holds.Count == 0) return null;
+            int grabSpots = holds.Count;
+            float jumpUp = Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight);
+
+            // 2) From a still bauble: if a plain jump off it already reaches, the swing isn't needed.
+            foreach (var (h, t) in holds)
+                if (Fly(h.HangFeetPosition(t, tuning), Vector3.up * jumpUp, to, cap, bauble, tuning))
+                    return $"via {bauble.name}: catch its cap from {grabSpots * SampleStep:0.0} u of {from.name}, " +
+                           "then jump straight off it (NOTE: no swing needed here)";
+
+            // 3) Swinging: pump toward the next branch and jump off at some moment of the swing.
+            var (hold, holdT) = holds[0];
+            Vector3 restFeet = hold.HangFeetPosition(holdT, tuning);
+            Vector3 toTarget = Flat(ClosestOnSpine(to, restFeet) - restFeet).normalized;
+            string result = null;
+            float bestPump = float.MaxValue;
+            foreach (float turn in PumpTurns)
+            {
+                Vector3 pumpDir = Quaternion.AngleAxis(turn, Vector3.up) * toTarget;
+                bauble.ResetSwing();
+                Vector3 prev = hold.HangFeetPosition(holdT, tuning);
+                for (int frame = 1; frame * SimStep <= MaxPumpSeconds; frame++)
+                {
+                    float time = frame * SimStep;
+                    if (time >= bestPump) break;
+                    bauble.Tick(new Vector2(pumpDir.x, pumpDir.z), SimStep);
+                    Vector3 feet = hold.HangFeetPosition(holdT, tuning);
+                    Vector3 v = (feet - prev) / SimStep;
+                    prev = feet;
+                    if (frame % 2 != 0) continue;
+                    Vector3 launch = v + Vector3.up * jumpUp;
+                    if (Fly(feet, launch, to, cap, bauble, tuning))
+                    {
+                        bestPump = time;
+                        float gap = holds.Min(x => Flat(ClosestOnSpine(to, x.hold.HangFeetPosition(x.t, tuning)) - x.hold.HangFeetPosition(x.t, tuning)).magnitude);
+                        result = $"via {bauble.name}: catch its cap from {grabSpots * SampleStep:0.0} u of {from.name}, " +
+                                 $"swing {time:0.0} s toward {to.name}, then jump off (hanging still, it is {gap:0.0} u away: too far)";
+                        break;
+                    }
+                }
+            }
+            bauble.ResetSwing();
+            Physics.SyncTransforms();
+            return result;
+        }
+
+        // A jump off the branch with a run-up along it, steering toward a point in the air with the
+        // game's own air control (running); stops moving sideways when something solid is in the
+        // way. True if the grab check catches `want`.
+        private static bool JumpTo(Vector3 feet, Vector3 runUp, Vector3 point, Collider standingOn, Collider want,
+            MomiqTuning tuning, out GrabHold hold, out float holdT)
+        {
+            hold = null;
+            holdT = 0f;
+            Vector3 v = runUp + Vector3.up * Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight);
+            Vector3 start = feet;
+            for (int i = 0; i < 120; i++)
+            {
+                Vector3 dir = Flat(point - feet);
+                dir = dir.sqrMagnitude > 1e-6f ? dir.normalized : Vector3.forward;
+                Vector3 h = MomiqController.Steer(Flat(v), dir, true, false, tuning, SimStep);
+                v = new Vector3(h.x, MomiqController.Fall(v.y, tuning, SimStep), h.z);
+                Vector3 next = feet + v * SimStep;
+                if (Blocked(next, standingOn, want)) { v.x = v.z = 0f; next = feet + Vector3.up * v.y * SimStep; }
+                if (Blocked(next, standingOn, want)) return false;
+                feet = next;
+                if (MomiqController.FindGrab(feet, dir, CcCenter, tuning, out GrabHold g, out float t) && g.Collider == want)
+                {
+                    hold = g;
+                    holdT = t;
+                    return true;
+                }
+                if (feet.y < start.y - 1f && v.y < 0f) return false;
+            }
+            return false;
+        }
+
+        // Flight after letting go of the bauble, steering toward the target branch as a player
+        // would (with the game's own air rules). True if he catches it or lands on it.
+        private static bool Fly(Vector3 feet, Vector3 launch, CapsuleCollider to, Collider cap, BaubleSwing bauble, MomiqTuning tuning)
+        {
+            Vector3 v = launch;
+            float launchSpeed = Flat(launch).magnitude;
+            float startY = feet.y;
+            for (int i = 0; i < 150; i++)
+            {
+                Vector3 wish = Flat(ClosestOnSpine(to, feet) - feet);
+                if (wish.sqrMagnitude > 1f) wish.Normalize();
+                Vector3 h = MomiqController.LaunchedSteer(Flat(v), wish, launchSpeed, true, tuning, SimStep);
+                v = new Vector3(h.x, MomiqController.Fall(v.y, tuning, SimStep), h.z);
+                // Landing on top of the target branch counts too.
+                if (v.y < 0f && Physics.Raycast(feet + Vector3.up * 0.05f, Vector3.down, out RaycastHit hit, -v.y * SimStep + 0.1f,
+                        tuning.climbableLayers, QueryTriggerInteraction.Ignore) && hit.collider == to)
+                    return true;
+                Vector3 next = feet + v * SimStep;
+                if (Blocked(next, null, to)) { v.x = v.z = 0f; next = feet + Vector3.up * v.y * SimStep; }
+                if (Blocked(next, null, to)) return false; // landed on something else
+                feet = next;
+                Vector3 facing = wish.sqrMagnitude > 1e-4f ? wish.normalized : Flat(v).normalized;
+                if (facing.sqrMagnitude < 1e-4f) facing = Vector3.forward;
+                // The cap can't be re-grabbed for a moment after letting go, as in the game.
+                Collider ignore = i * SimStep < tuning.grabCooldownAfterDrop ? cap : null;
+                if (MomiqController.FindGrab(feet, facing, CcCenter, tuning, out GrabHold hold, out float t, ignore)
+                    && hold.Collider == to && !InNeedles(hold.HangFeetPosition(t, tuning), hold.PointAt(t)))
+                    return true;
+                if (feet.y < startY - 8f) return false;
+            }
+            return false;
+        }
+
+        private static readonly Vector3 CcCenter = new Vector3(0f, 0.9f, 0f);
+
+        // Would Momiq's body here be inside something solid (other than the listed colliders)?
+        // Glass baubles never count: his body passes them by, as in the game.
+        private static bool Blocked(Vector3 feet, Collider allowA, Collider allowB)
+        {
+            const float radius = 0.38f;
+            var hits = Physics.OverlapCapsule(feet + Vector3.up * (radius + StandClearance), feet + Vector3.up * (1.8f - radius),
+                radius, (1 << 8) | (1 << 11), QueryTriggerInteraction.Ignore);
+            foreach (var h in hits)
+            {
+                if (h == allowA || h == allowB) continue;
+                if (h.GetComponentInParent<BaubleSwing>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
+        private static Vector3 Flat(Vector3 v) => new Vector3(v.x, 0f, v.z);
+
+        private static void Spine(CapsuleCollider c, out Vector3 a, out Vector3 b, out float topLift)
+        {
+            Transform t = c.transform;
+            float half = c.height * t.lossyScale.y / 2f - c.radius * Mathf.Max(t.lossyScale.x, t.lossyScale.z);
+            Vector3 center = t.TransformPoint(c.center);
+            a = center - t.up * half;
+            b = center + t.up * half;
+            if (new Vector2(a.x, a.z).sqrMagnitude > new Vector2(b.x, b.z).sqrMagnitude) (a, b) = (b, a);
+            topLift = c.radius * Mathf.Max(t.lossyScale.x, t.lossyScale.z) + StandClearance;
+        }
+
+        private static Vector3 ClosestOnSpine(CapsuleCollider c, Vector3 p)
+        {
+            Spine(c, out Vector3 a, out Vector3 b, out _);
+            Vector3 ab = b - a;
+            return a + ab * Mathf.Clamp01(Vector3.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-6f));
         }
 
         private static float ReachableStretch(CapsuleCollider from, CapsuleCollider next, MomiqTuning tuning, float jumpHeight,

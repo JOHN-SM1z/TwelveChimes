@@ -126,7 +126,9 @@ STATUS: approved by John on Dec 10, 2026. Later that day John chose to build Pha
 before the Jan 31 gate (SPEC_ADDENDUM C8), as he did with Phase 2. The playtest still runs on the
 Phase 1 build; if it fails the gate, fixing the Phase 1 core comes first.
 Progress: item 0 partly done (Claude's own scripted check: Kosmonavt subtitle fix, Mom's looks
-2.5–4 s; John's own Phase 2 notes still to come). Item 1 done Dec 10, 2026.
+2.5–4 s; John's own Phase 2 notes still to come). Item 1 done Dec 10, 2026. Item 2 done Dec 10, 2026:
+one glass bauble (on a side branch "BaubleHanger") bridges a deliberate 6.2 u gap from Branch_22 to
+Branch_23, the one planned exception to the gap rule; Check Branch Reach proves it needs a swing.
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);

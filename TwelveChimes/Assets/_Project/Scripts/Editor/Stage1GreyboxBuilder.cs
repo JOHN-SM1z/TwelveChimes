@@ -43,10 +43,23 @@ namespace TwelveChimes.EditorTools
 
         // ---- Grey-box layout (world units, room at 60x scale) ----
         private const float TrunkRadius = 1.8f, TrunkHeight = 120f;
-        // Branch_00..19 (top 66.4 u) hold Stages 1-2; Branch_20..27 (top 88.8 u) are Stage 3,
+        // Branch_00..19 (top 66.4 u) hold Stages 1-2; Branch_20..27 (top 92.2 u) are Stage 3,
         // the "Glass belt" at 9 PM.
         private const int BranchCount = 28;
-        private const int GlassBeltFirstBranch = 20, GlassBeltMidBranch = 24;
+        private const int GlassBeltFirstBranch = 20, GlassBeltMidBranch = 22;
+        // The glass-belt gap. Branch_23 sits 6.2 u above Branch_22 (no jump reaches that) and far
+        // round the trunk. A side branch (BaubleHanger, not on the climbing path) reaches out over
+        // the gap, and the glass bauble hanging from it is the only way up: catch its cap from
+        // Branch_22, swing toward Branch_23, let go on the way up. From a still bauble Branch_23 is
+        // too far, so the swing is needed (Check Branch Reach proves both).
+        private const int BaubleGapBranch = 23;
+        private const float BaubleGapExtraHeight = 3.4f;
+        private const float BaubleGapTurn = 88f;      // Branch_23's angle past Branch_22 (degrees)
+        private const float BaubleHangerTurn = 16f;   // the hanger's angle past Branch_22: over the gap
+        private const float BaubleHangerLength = 8.5f;
+        private const float BaubleDistance = 7.5f;    // along the hanger from the trunk
+        private const float BaubleStringLength = 3.7f;
+        private const float BaubleCapRadius = 0.6f, BaubleRadius = 2f;
         private const float BranchRadius = 0.5f;
         private const float FirstBranchHeight = 13.2f, BranchStep = 2.8f;   // vertical gap 2.8 (spec: 2.5–3.5)
         private const float FirstBranchAngle = 33f;                          // degrees from +X toward +Z
@@ -86,6 +99,7 @@ namespace TwelveChimes.EditorTools
             var catTuning = LoadOrCreate<CatTuning>(SettingsDir + "/CatTuning.asset");
             var momTuning = LoadOrCreate<MomTuning>(SettingsDir + "/MomTuning.asset");
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
+            var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null) return "Missing " + ControlsPath;
 
@@ -109,6 +123,8 @@ namespace TwelveChimes.EditorTools
                 ["Kosmonavt"] = Mat("GB_Kosmonavt", new Color(0.80f, 0.82f, 0.88f)),
                 ["Helmet"] = Mat("GB_KosmonavtHelmet", new Color(0.85f, 0.12f, 0.10f)),
                 ["Cat"] = Mat("GB_Cat", new Color(0.55f, 0.55f, 0.58f)),
+                ["Glass"] = Mat("GB_Glass", new Color(0.55f, 0.80f, 0.95f)),
+                ["Cap"] = Mat("GB_BaubleCap", new Color(0.80f, 0.70f, 0.35f)),
             };
 
             Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
@@ -133,36 +149,22 @@ namespace TwelveChimes.EditorTools
                 new Vector3(TrunkRadius * 2f, TrunkHeight / 2f, TrunkRadius * 2f), LayerObstacle, mats["Trunk"]);
 
             var branches = new List<(Vector3 dir, float y, float length)>();
-            float angle = FirstBranchAngle;
+            float angle = FirstBranchAngle, gapStartAngle = 0f;
             for (int i = 0; i < BranchCount; i++)
             {
                 if (i > 0) angle += AngleSteps[(i - 1) % AngleSteps.Length];
-                float rad = angle * Mathf.Deg2Rad;
-                var dir = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
-                float y = FirstBranchHeight + i * BranchStep;
+                if (i == BaubleGapBranch - 1) gapStartAngle = angle;
+                if (i == BaubleGapBranch) angle = gapStartAngle + BaubleGapTurn;
+                float y = FirstBranchHeight + i * BranchStep + (i >= BaubleGapBranch ? BaubleGapExtraHeight : 0f);
                 float length = FirstBranchLength - i * BranchLengthShrink;
-                Vector3 center = new Vector3(0f, y, 0f) + dir * (TrunkRadius + length / 2f);
-                var branch = Prim(PrimitiveType.Capsule, $"Branch_{i:00}", tree, center, Quaternion.FromToRotation(Vector3.up, dir),
-                    new Vector3(BranchRadius * 2f, length / 2f, BranchRadius * 2f), LayerClimbable, mats["Branch"], "Branch");
-                // Bends under Momiq (Stage 2). Kinematic body: a collider that moves should have one.
-                var body = branch.AddComponent<Rigidbody>();
-                body.isKinematic = true;
-                body.useGravity = false;
-                SetRef(branch.AddComponent<BranchBend>(), "tuning", branchTuning);
-                // Sharp tips at the end (costs grip, pushes back). The red ball only marks them;
-                // it is a child, so it bends with the branch, and has no collider.
                 // Not on the first branch: its tip hangs right over the gold gift, the only way
                 // up, so the first climb of the game would go through needles.
-                if (i == 0) { branches.Add((dir, y, length)); continue; }
-                var needles = branch.AddComponent<NeedleTip>();
-                var needleMark = Prim(PrimitiveType.Capsule, "Needles", branch.transform, center, Quaternion.identity,
-                    Vector3.one, 0, mats["Needles"]);
-                Object.DestroyImmediate(needleMark.GetComponent<Collider>());
-                SetRef(needles, "tuning", branchTuning);
-                SetRef(needles, "marker", needleMark.transform);
-                needles.FitMarker();
-                branches.Add((dir, y, length));
+                branches.Add(MakeBranch($"Branch_{i:00}", tree, angle, y, length, i > 0, branchTuning, mats));
             }
+            // Level with Branch_24 (the next one up after the gap), so it is out of reach from the bauble.
+            float hangerY = branches[BaubleGapBranch].y + BranchStep;
+            var hanger = MakeBranch("BaubleHanger", tree, gapStartAngle + BaubleHangerTurn, hangerY, BaubleHangerLength,
+                true, branchTuning, mats);
 
             // ---- Gifts: the stairs from the floor up to the first branch (tops at 3.5, 7, 10.5) ----
             var gifts = new GameObject("Gifts").transform;
@@ -184,7 +186,12 @@ namespace TwelveChimes.EditorTools
             MakeCheckpoint("CP3_Branch09", cps, BranchTop(branches[cp3Branch], 5f), 3);
             // Glass belt: reaching its first branch starts Stage 3 (9 PM); one more halfway up.
             MakeCheckpoint($"CP4_Branch{GlassBeltFirstBranch}", cps, BranchTop(branches[GlassBeltFirstBranch], 4f), 4);
-            MakeCheckpoint($"CP5_Branch{GlassBeltMidBranch}", cps, BranchTop(branches[GlassBeltMidBranch], 3.5f), 5);
+            // Right before the bauble gap, near the trunk, so a missed swing is retried from here.
+            MakeCheckpoint($"CP5_Branch{GlassBeltMidBranch}", cps, BranchTop(branches[GlassBeltMidBranch], 1.5f), 5);
+
+            // ---- Glass bauble: the way from Branch_22 up to Branch_23 ----
+            BuildBauble("Bauble_00", tree.Find("BaubleHanger"), hanger, baubleTuning,
+                mats["Glass"], mats["Cap"], mats["Trunk"]);
 
             // ---- Star (placeholder goal) on top of the last branch ----
             var last = branches[BranchCount - 1];
@@ -751,6 +758,76 @@ namespace TwelveChimes.EditorTools
             "These branches sag under you. And mind the tips: the needles bite.",
             "I've hung here since 1968. Go on, comrade. The star won't touch itself.",
         };
+
+        private static (Vector3 dir, float y, float length) MakeBranch(string name, Transform tree, float angleDeg, float y,
+            float length, bool withNeedles, BranchTuning branchTuning, Dictionary<string, Material> mats)
+        {
+            float rad = angleDeg * Mathf.Deg2Rad;
+            var dir = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+            Vector3 center = new Vector3(0f, y, 0f) + dir * (TrunkRadius + length / 2f);
+            var branch = Prim(PrimitiveType.Capsule, name, tree, center, Quaternion.FromToRotation(Vector3.up, dir),
+                new Vector3(BranchRadius * 2f, length / 2f, BranchRadius * 2f), LayerClimbable, mats["Branch"], "Branch");
+            // Bends under Momiq (Stage 2). Kinematic body: a collider that moves should have one.
+            var body = branch.AddComponent<Rigidbody>();
+            body.isKinematic = true;
+            body.useGravity = false;
+            SetRef(branch.AddComponent<BranchBend>(), "tuning", branchTuning);
+            if (!withNeedles) return (dir, y, length);
+            // Sharp tips at the end (costs grip, pushes back). The red ball only marks them;
+            // it is a child, so it bends with the branch, and has no collider.
+            var needles = branch.AddComponent<NeedleTip>();
+            var needleMark = Prim(PrimitiveType.Capsule, "Needles", branch.transform, center, Quaternion.identity,
+                Vector3.one, 0, mats["Needles"]);
+            Object.DestroyImmediate(needleMark.GetComponent<Collider>());
+            SetRef(needles, "tuning", branchTuning);
+            SetRef(needles, "marker", needleMark.transform);
+            needles.FitMarker();
+            return (dir, y, length);
+        }
+
+        // A glass bauble on a string under a branch: pivot (BaubleSwing) > Swing > String, Cap, Ball.
+        private static void BuildBauble(string name, Transform branch, (Vector3 dir, float y, float length) b, BaubleTuning tuning,
+            Material glassMat, Material capMat, Material stringMat)
+        {
+            Vector3 pivot = BranchTop(b, BaubleDistance) - Vector3.up * (BranchRadius * 2f);
+            Vector3 capCenter = pivot - Vector3.up * (BaubleStringLength + BaubleCapRadius * 0.5f);
+            Vector3 ballCenter = capCenter - Vector3.up * (BaubleCapRadius * 0.5f + BaubleRadius);
+
+            var root = new GameObject(name) { tag = "Bauble" };
+            root.transform.position = pivot;
+            var swing = new GameObject("Swing") { tag = "Bauble" }.transform;
+            swing.SetParent(root.transform, false);
+            // It moves every frame: a kinematic body keeps its colliders cheap to move.
+            var rb = swing.gameObject.AddComponent<Rigidbody>();
+            rb.isKinematic = true;
+            rb.useGravity = false;
+
+            var str = Prim(PrimitiveType.Cylinder, "String", swing, pivot - Vector3.up * (BaubleStringLength / 2f), Quaternion.identity,
+                new Vector3(0.06f, BaubleStringLength / 2f, 0.06f), LayerIgnoreRaycast, stringMat);
+            Object.DestroyImmediate(str.GetComponent<Collider>());
+
+            // The cap is what Momiq grabs (Climbable). Its grab sphere is a bit bigger than it looks.
+            var cap = Prim(PrimitiveType.Sphere, "Cap", swing, capCenter, Quaternion.identity,
+                new Vector3(1f, 0.8f, 1f), LayerClimbable, capMat, "Bauble");
+            var capCol = cap.GetComponent<SphereCollider>();
+            capCol.radius = BaubleCapRadius;
+
+            // The glass (Obstacle): solid, and humans can't see through it, so it is cover.
+            var ball = Prim(PrimitiveType.Sphere, "Ball", swing, ballCenter, Quaternion.identity,
+                Vector3.one * (BaubleRadius * 2f), LayerObstacle, glassMat, "Bauble");
+
+            var audio = root.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0.6f;
+
+            var bauble = root.AddComponent<BaubleSwing>();
+            SetRef(bauble, "tuning", tuning);
+            SetRef(bauble, "swing", swing);
+            SetRef(bauble, "cap", capCol);
+            SetRef(bauble, "ball", ball.GetComponent<SphereCollider>());
+            SetRef(bauble, "hangFrom", branch);
+            SetRef(bauble, "clinkSource", audio);
+        }
 
         private const float KosmonavtDistance = 5.5f; // along the first branch, between the trunk and CP2
         private const float StringLength = 1.2f;

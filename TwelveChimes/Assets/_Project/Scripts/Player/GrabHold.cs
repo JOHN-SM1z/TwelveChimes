@@ -12,6 +12,8 @@ namespace TwelveChimes.Player
         private const float StandLift = 0.02f; // tiny gap so the CharacterController starts above, not inside, the surface
 
         public Collider Collider { get; private set; }
+        /// <summary>Set when the hold swings (a bauble): input pumps it instead of shimmying.</summary>
+        public ISwingHold Swing { get; private set; }
 
         private Vector3 localA, localB, localOutward;
         private float sideOffset;  // centre-to-hold distance sideways while hanging
@@ -50,15 +52,38 @@ namespace TwelveChimes.Player
         public Vector3 StandFeetPosition(float t) =>
             PointAt(t) + Vector3.up * topLift - Outward * climbInset;
 
+        /// <summary>
+        /// A single point to hang from (no shimmying), <paramref name="sideOffset"/> out toward
+        /// <paramref name="worldOutward"/>. For objects with their own hold rules (IHoldProvider).
+        /// </summary>
+        public static GrabHold FromPoint(Collider col, Vector3 worldPoint, Vector3 worldOutward, float sideOffset, ISwingHold swing)
+        {
+            Transform tr = col.transform;
+            Vector3 local = tr.InverseTransformPoint(worldPoint);
+            return new GrabHold
+            {
+                Collider = col,
+                Swing = swing,
+                localA = local,
+                localB = local,
+                localOutward = tr.InverseTransformDirection(Vector3.ProjectOnPlane(worldOutward, Vector3.up).normalized),
+                sideOffset = sideOffset,
+                topLift = StandLift,
+                climbInset = 0f
+            };
+        }
+
         /// <summary>Builds a hold from whatever the grab check hit. Returns false for shapes Momiq can't hang from.</summary>
         public static bool TryCreate(Collider col, Vector3 hitPoint, Vector3 momiqCenter, MomiqTuning tuning, out GrabHold hold)
         {
             hold = null;
+            var provider = col.GetComponentInParent<IHoldProvider>();
+            if (provider != null) return provider.TryCreateHold(col, momiqCenter, tuning, out hold);
             switch (col)
             {
                 case CapsuleCollider cap: return TryCreateFromCapsule(cap, momiqCenter, tuning, out hold);
                 case BoxCollider box: return TryCreateFromBox(box, hitPoint, tuning, out hold);
-                default: return false; // Phase 1: branches and boxes only
+                default: return false; // branches, boxes, and IHoldProvider objects only
             }
         }
 

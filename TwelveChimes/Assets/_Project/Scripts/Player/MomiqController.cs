@@ -42,6 +42,13 @@ namespace TwelveChimes.Player
 
         private float knockedUntil = float.NegativeInfinity; // no steering while being pushed back
 
+        // Leaving a swinging bauble: he flies with its speed (air steering can't brake that back
+        // down to walking speed), and that one bauble can't be re-grabbed for a moment.
+        private Vector3 swingVelocity;
+        private float launchSpeed;
+        private Collider justReleased;
+        private float justReleasedUntil;
+
         private Vector3 climbStart, climbEnd;
         private float climbStartTime;
 
@@ -139,14 +146,17 @@ namespace TwelveChimes.Player
                 // it just falls with whatever momentum it had, with no steering.
                 if (grounded) horizontal = Vector3.zero;
             }
+            else if (!grounded && launchSpeed > 0f)
+            {
+                Vector3 wish = CameraRelative(input.Move);
+                horizontal = LaunchedSteer(horizontal, wish, launchSpeed, input.RunHeld, tuning, dt);
+                if (wish.sqrMagnitude > 0.0001f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(wish, Vector3.up), tuning.turnSpeed * dt);
+            }
             else
             {
                 Vector3 wish = CameraRelative(input.Move);
-                float speed = input.RunHeld ? tuning.runSpeed : tuning.walkSpeed;
-                Vector3 target = wish * speed;
-                float rate = target.sqrMagnitude > 0.0001f ? tuning.acceleration : tuning.deceleration;
-                if (!grounded) rate *= tuning.airControl;
-                horizontal = Vector3.MoveTowards(horizontal, target, rate * dt);
+                horizontal = Steer(horizontal, wish, input.RunHeld, grounded, tuning, dt);
 
                 if (wish.sqrMagnitude > 0.0001f)
                 {
@@ -167,11 +177,7 @@ namespace TwelveChimes.Player
             }
 
             if (grounded && velocity.y < 0f) velocity.y = -tuning.groundStickSpeed;
-            else
-            {
-                float g = tuning.gravity * (velocity.y < 0f ? tuning.fallGravityMultiplier : 1f);
-                velocity.y = Mathf.Max(velocity.y + g * dt, -tuning.maxFallSpeed);
-            }
+            else velocity.y = Fall(velocity.y, tuning, dt);
 
             velocity.x = horizontal.x;
             velocity.z = horizontal.z;
@@ -192,6 +198,32 @@ namespace TwelveChimes.Player
                 bool tryGrab = input.GrabPressed || (State == MomiqState.Airborne && input.GrabHeld);
                 if (tryGrab) TryGrab();
             }
+        }
+
+        /// <summary>One frame of gravity in the air. Static so the editor's reach checker flies the same arc.</summary>
+        public static float Fall(float verticalSpeed, MomiqTuning tuning, float dt)
+        {
+            float g = tuning.gravity * (verticalSpeed < 0f ? tuning.fallGravityMultiplier : 1f);
+            return Mathf.Max(verticalSpeed + g * dt, -tuning.maxFallSpeed);
+        }
+
+        /// <summary>Walking, running and air steering, one frame. Static so the editor's reach checker moves the same way.</summary>
+        public static Vector3 Steer(Vector3 horizontal, Vector3 wish, bool running, bool grounded, MomiqTuning tuning, float dt)
+        {
+            Vector3 target = wish * (running ? tuning.runSpeed : tuning.walkSpeed);
+            float rate = target.sqrMagnitude > 0.0001f ? tuning.acceleration : tuning.deceleration;
+            if (!grounded) rate *= tuning.airControl;
+            return Vector3.MoveTowards(horizontal, target, rate * dt);
+        }
+
+        /// <summary>
+        /// Air steering after leaving a swing: the stick adds speed as usual, but nothing brakes
+        /// him below the speed he left the swing with, so a good swing carries him further than a jump.
+        /// </summary>
+        public static Vector3 LaunchedSteer(Vector3 horizontal, Vector3 wish, float launchSpeed, bool running, MomiqTuning tuning, float dt)
+        {
+            float limit = Mathf.Max(launchSpeed, running ? tuning.runSpeed : tuning.walkSpeed);
+            return Vector3.ClampMagnitude(horizontal + wish * (tuning.acceleration * tuning.airControl * dt), limit);
         }
 
         private void OnControllerColliderHit(ControllerColliderHit hit)
@@ -222,7 +254,8 @@ namespace TwelveChimes.Player
 
         private bool TryGrab()
         {
-            if (!FindGrab(transform.position, transform.forward, controller.center, tuning, out GrabHold candidate, out float t))
+            Collider ignore = Time.time < justReleasedUntil ? justReleased : null;
+            if (!FindGrab(transform.position, transform.forward, controller.center, tuning, out GrabHold candidate, out float t, ignore))
                 return false;
             EnterHang(candidate, t);
             return true;
@@ -234,7 +267,7 @@ namespace TwelveChimes.Player
         /// the editor's branch-reach checker tests level layouts with exactly the game's rules.
         /// </summary>
         public static bool FindGrab(Vector3 feet, Vector3 forward, Vector3 controllerCenter, MomiqTuning tuning,
-            out GrabHold hold, out float holdT)
+            out GrabHold hold, out float holdT, Collider ignore = null)
         {
             hold = null;
             holdT = 0f;
@@ -264,10 +297,11 @@ namespace TwelveChimes.Player
             for (int i = 0; i < count; i++)
             {
                 RaycastHit h = i == 0 ? first : second;
+                if (ignore != null && h.collider == ignore) continue;
                 // Skip flat undersides facing down at us (the bottom of a box or shelf). Round
-                // branches are exempt: they are held by their spine, and the upward check
-                // always hits a branch overhead on its underside.
-                bool roundHold = h.collider is CapsuleCollider;
+                // holds (branches, a bauble's cap) are exempt: they are held by their middle, and
+                // the upward check always hits one overhead on its underside.
+                bool roundHold = h.collider is CapsuleCollider || h.collider is SphereCollider;
                 if (!roundHold && Vector3.Dot(h.normal, Vector3.up) < tuning.grabMinNormalUp) continue;
                 if (!GrabHold.TryCreate(h.collider, h.point, center, tuning, out GrabHold candidate)) continue;
 
@@ -289,7 +323,9 @@ namespace TwelveChimes.Player
         {
             hold = newHold;
             holdT = t;
+            hold.Swing?.Nudge(velocity); // jumping onto a bauble sets it swinging
             velocity = Vector3.zero;
+            swingVelocity = Vector3.zero;
             // While hanging or climbing, the hold places Momiq directly; the CharacterController
             // would otherwise push him out of the branch he is holding.
             controller.enabled = false;
@@ -302,6 +338,7 @@ namespace TwelveChimes.Player
         private void UpdateHanging(float dt)
         {
             if (hold == null || !hold.IsValid) { Drop(); return; }
+            if (hold.Swing != null) { UpdateSwinging(dt); return; }
 
             if (!IsFrozen)
             {
@@ -323,6 +360,33 @@ namespace TwelveChimes.Player
             }
 
             SnapToHold(); // also follows a branch that bends or swings
+        }
+
+        // On a bauble: the stick pumps the swing (toward where you push), Jump lets go with a
+        // jump on top of the swing's speed, Grab lets go without one. Frozen, he just rides it.
+        private void UpdateSwinging(float dt)
+        {
+            if (!IsFrozen)
+            {
+                if (input.JumpPressed) { LetGo(jump: true); return; }
+                if (input.GrabPressed) { LetGo(jump: false); return; }
+                Vector3 wish = CameraRelative(input.Move);
+                if (wish.sqrMagnitude > 0.01f)
+                {
+                    hold.Swing.Pump(wish);
+                    movedThisFrame = true;
+                }
+            }
+            Vector3 before = transform.position;
+            SnapToHold();
+            swingVelocity = (transform.position - before) / dt;
+        }
+
+        private void LetGo(bool jump)
+        {
+            Drop();
+            if (jump) velocity.y += Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight);
+            movedThisFrame = true;
         }
 
         private void SnapToHold()
@@ -371,11 +435,23 @@ namespace TwelveChimes.Player
         public void Drop()
         {
             if (State != MomiqState.Hanging && State != MomiqState.Climbing) return;
+            bool swinging = State == MomiqState.Hanging && hold != null && hold.Swing != null;
+            if (swinging)
+            {
+                // Off a swing he keeps its speed, and only that bauble is out of reach for a moment.
+                velocity = swingVelocity;
+                justReleased = hold.Collider;
+                justReleasedUntil = Time.time + tuning.grabCooldownAfterDrop;
+            }
+            else
+            {
+                velocity = Vector3.zero;
+                grabCooldownUntil = Time.time + tuning.grabCooldownAfterDrop;
+            }
             hold = null;
-            velocity = Vector3.zero;
             controller.enabled = true;
-            grabCooldownUntil = Time.time + tuning.grabCooldownAfterDrop;
             SetState(MomiqState.Airborne);
+            launchSpeed = swinging ? new Vector3(velocity.x, 0f, velocity.z).magnitude : 0f;
         }
 
         // ---------------- Climbing up ----------------
@@ -416,6 +492,7 @@ namespace TwelveChimes.Player
             controller.enabled = false;
             transform.SetPositionAndRotation(feetPosition, rotation);
             controller.enabled = true;
+            launchSpeed = 0f;
             SetState(MomiqState.Airborne);
         }
 
@@ -424,6 +501,7 @@ namespace TwelveChimes.Player
             if (next == State) return;
             State = next;
             platform = null; // re-found after the next grounded move
+            if (next != MomiqState.Airborne) launchSpeed = 0f;
             StateChanged?.Invoke(State);
         }
 
