@@ -15,8 +15,16 @@ Open the existing `TwelveChimes` project in Unity 6000.3.30f1. Choose **Tools �
 - Touching the star fired the goal event. The playtest summary now reports the star's actual center height (93.9 units in this scene).
 - Both release builds succeeded. The Mac app passed signature verification and contains Intel and Apple silicon slices. The Windows x64 build was packaged as a ZIP and passed an archive integrity check.
 
+## Phase 4 readiness · December 11, 2026
+
+**Hold the handoff.** The Phase 3 feature and build checks passed. The hands-on climb and target-PC performance check are open.
+
+The packaged Mac app loaded the scene on Apple M1 with Metal and wrote a fresh 7 PM session log. The scripted checkpoint keys did not register in the packaged player, so this confirms startup only. The 9 PM mechanics were exercised separately in Play Mode. The Windows executable and ZIP were verified on Mac. A Windows runtime test is still open.
+
 ## Still to verify
 
 - Play a full climb with keyboard and gamepad, including the bauble release timing, mirror image, warning sounds, and an unassisted cat hunt. The automated run used checkpoint jumps and staged interactions.
-- Run the Windows preview on a GTX 1060-class PC at 1920 × 1080 with Grandma, Mom, Guest, Laylo, and Mosh active. Check frame times at 9 PM during the candy distraction, pounce and mirror view. The target is 60 FPS (16.7 ms per frame).
+- Run the Windows preview on a GTX 1060-class PC at 1920 × 1080. Enable the F1 overlay and use F2 to reach checkpoint 4 for the 9 PM check. Keep watchers active and game speed at 1×. Record performance during ordinary play, candy distraction and mirror use. Check the pounce separately on the lower branches, within Mosh’s reach. The target is 60 FPS (16.7 ms per frame).
 - Collect the outstanding Phase 2 play feedback. The grey-box still uses placeholder sounds and poses. The off-screen kitchen voices and Mom's visible phone reaction remain open.
+
+The January Phase 1 gate is also open. Use five new testers on the original Phase 1 build. At least four must rate freezing 4/5 or higher, and at least three must discover Grandma’s knitting cue independently. Keep those results separate from this preview check.
