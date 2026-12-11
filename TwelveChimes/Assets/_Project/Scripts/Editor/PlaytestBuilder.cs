@@ -10,8 +10,7 @@ namespace TwelveChimes.EditorTools
     /// <summary>
     /// One-click playtest builds of Stage 1, into TwelveChimes/Builds/Playtest_&lt;date&gt;/.
     /// Menu: Tools > Twelve Chimes > Build Playtest > Mac / Windows.
-    /// Phase 2 preview builds go to Builds/Phase2_&lt;date&gt;/ with version 0.2.0, so they never
-    /// mix with the Phase 1 playtest build and their logs say which build they came from.
+    /// Phase previews use their own output folders and bundle versions.
     /// Release builds (no "Development Build" label); the F1 overlay and playtest log still work.
     /// </summary>
     public static class PlaytestBuilder
@@ -34,15 +33,27 @@ namespace TwelveChimes.EditorTools
         public static string BuildPhase2Mac(out bool ok, out string outputPath) =>
             Build(BuildTarget.StandaloneOSX, out ok, out outputPath, Phase2Folder, Phase2Version);
 
+        private const string Phase3Folder = "Phase3", Phase3Version = "0.3.0";
+
+        [MenuItem("Tools/Twelve Chimes/Build Phase 3 Preview/Mac")]
+        private static void BuildPhase3MacFromMenu() => ShowResult(BuildTarget.StandaloneOSX, Phase3Folder, Phase3Version);
+
+        [MenuItem("Tools/Twelve Chimes/Build Phase 3 Preview/Windows")]
+        private static void BuildPhase3WindowsFromMenu() => ShowResult(BuildTarget.StandaloneWindows64, Phase3Folder, Phase3Version);
+
+        public static void BatchBuildPhase3Mac() => BatchBuild(BuildTarget.StandaloneOSX, Phase3Folder, Phase3Version);
+
+        public static void BatchBuildPhase3Windows() => BatchBuild(BuildTarget.StandaloneWindows64, Phase3Folder, Phase3Version);
+
         /// <summary>Command line: Unity -batchmode -quit -projectPath ... -executeMethod TwelveChimes.EditorTools.PlaytestBuilder.BatchBuildMac</summary>
         public static void BatchBuildMac() => BatchBuild(BuildTarget.StandaloneOSX);
 
         /// <summary>Command line, as above, with BatchBuildWindows.</summary>
         public static void BatchBuildWindows() => BatchBuild(BuildTarget.StandaloneWindows64);
 
-        private static void BatchBuild(BuildTarget target)
+        private static void BatchBuild(BuildTarget target, string folder = "Playtest", string version = null)
         {
-            string message = Build(target, out bool ok, out _);
+            string message = Build(target, out bool ok, out _, folder, version);
             Debug.Log("PLAYTEST BUILD: " + message);
             EditorApplication.Exit(ok ? 0 : 1);
         }

@@ -151,6 +151,7 @@ Item 8 done: Yaltiroq hangs under Branch_24, two branches above the takeoff for 
 Walking past the middle of the branch starts his subtitles and blip. SaveSystem v2 records completed
 dialogue for both ornaments and loads v1 checkpoints with an empty dialogue history. A respawn during
 dialogue still lets the player hear it on a later visit.
+Phase 3 preview 0.3.0 is available. See [the preview report](Playtest/PHASE3_PREVIEW.md) for the build commands, verified interactions and remaining play and performance checks.
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);

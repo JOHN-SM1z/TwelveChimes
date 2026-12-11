@@ -41,6 +41,7 @@ namespace TwelveChimes.DebugTools
         private float nextSample;
         private float freezeStartedAt;
         private GrandmaBehaviour grandma;
+        private float? goalHeight;
         private int checkpointCount; // highest checkpoint Order in the scene, for the summary
         private readonly Stats stats = new Stats();
 
@@ -78,6 +79,8 @@ namespace TwelveChimes.DebugTools
         {
             if (Application.isEditor && !logInEditor) { enabled = false; return; }
             if (momiq == null || grip == null) { Debug.LogError("PlaytestLogger: fill in Momiq and Grip.", this); enabled = false; return; }
+            var goal = FindFirstObjectByType<Goal>();
+            goalHeight = goal != null ? goal.transform.position.y : null;
             if (!OpenFiles()) { enabled = false; return; }
             checkpointCount = 0;
             foreach (var cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None)) checkpointCount = Mathf.Max(checkpointCount, cp.Order);
@@ -313,7 +316,8 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Log file:               {Path.GetFileName(FilePath)}");
             sb.AppendLine($"Session length:         {T(Now)}");
             sb.AppendLine($"Best checkpoint:        {stats.bestCheckpoint}");
-            sb.AppendLine($"Highest point reached:  {stats.maxHeight:0.0} u (star is at ~68)");
+            string goalHeightNote = goalHeight.HasValue ? $" (star center: {goalHeight.Value:0.0} u)" : "";
+            sb.AppendLine($"Highest point reached:  {stats.maxHeight:0.0} u{goalHeightNote}");
             for (int order = 1; order <= checkpointCount; order++)
                 sb.AppendLine($"Time to checkpoint {order}:   {T(stats.timeToCheckpoint.TryGetValue(order, out float reached) ? reached : -1f)}");
             sb.AppendLine($"Started from:           {stats.startedFrom ?? "the beginning (no save)"}");
