@@ -9,6 +9,8 @@ namespace TwelveChimes.World
     [CreateAssetMenu(fileName = "Dialogue", menuName = "Twelve Chimes/Ornament Dialogue")]
     public class OrnamentDialogue : ScriptableObject
     {
+        [Tooltip("Permanent unique ID for saves. Keep this the same when editing or translating dialogue.")]
+        public string saveId;
         [Tooltip("Name shown before each line.")]
         public string speaker = "Ornament";
         [Tooltip("Colour of the name in the subtitle.")]

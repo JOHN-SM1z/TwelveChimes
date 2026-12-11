@@ -285,6 +285,8 @@ namespace TwelveChimes.EditorTools
             // ---- Kosmonavt, the first talking ornament (Stage 2, under the first branch) ----
             BuildKosmonavt(tree.Find("Branch_00"), branches[0], subtitles, mats["Kosmonavt"], mats["Helmet"]);
 
+            BuildYaltiroq(tree.Find("Branch_24"), subtitles, mats["Cap"]);
+
             // ---- Systems ----
             var systems = new GameObject("Systems");
             var manager = systems.AddComponent<CheckpointManager>();
@@ -311,7 +313,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, {CandySpots.Length} candies, Grandma, Mom, Guest, Laylo, Kosmonavt, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, {CandySpots.Length} candies, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1175,6 +1177,7 @@ namespace TwelveChimes.EditorTools
             var dialogue = LoadOrCreate<OrnamentDialogue>(dialogueDir + "/Kosmonavt.asset");
             if (dialogue.lines == null || dialogue.lines.Length == 0)
             {
+                dialogue.saveId = "kosmonavt";
                 dialogue.speaker = "Kosmonavt";
                 dialogue.speakerColor = new Color(0.65f, 0.80f, 1f);
                 dialogue.blipPitch = 1.25f;
@@ -1198,11 +1201,52 @@ namespace TwelveChimes.EditorTools
             // Looks only: nothing to stand on, grab or hide behind.
             foreach (var go in new[] { body, helmet, str }) Object.DestroyImmediate(go.GetComponent<Collider>());
 
+            AddOrnamentDialogue(root, branch, top, KosmonavtZoneRadius, dialogue, subtitles);
+        }
+
+        private static void BuildYaltiroq(Transform branch, SubtitleUI subtitles, Material capMat)
+        {
+            var dialogue = LoadOrCreate<OrnamentDialogue>(SettingsDir + "/Dialogue/Yaltiroq.asset", asset =>
+            {
+                asset.saveId = "yaltiroq";
+                asset.speaker = "Yaltiroq";
+                asset.speakerColor = new Color(1f, 0.72f, 0.8f);
+                asset.blipPitch = 1.55f;
+                asset.startDelay = 0.5f;
+                asset.lines = new[]
+                {
+                    "You really think the star grants wishes?",
+                    "I came out of the box this morning. They tell that fairy tale to every new ornament.",
+                    "Still, I'd love to know what the room looks like from up there.",
+                };
+            });
+            var plastic = Mat("GB_Yaltiroq", new Color(0.88f, 0.12f, 0.32f));
+            plastic.SetFloat("_Smoothness", 0.86f);
+
+            const float diameter = 1.4f, zoneRadius = 3f;
+            // Hang from the middle of Branch_24, clear of its needle tip and the swing gap below.
+            Vector3 underside = branch.position - Vector3.up * BranchRadius;
+            Vector3 center = underside - Vector3.up * (StringLength + diameter / 2f);
+            var root = new GameObject("Yaltiroq") { layer = LayerIgnoreRaycast };
+            root.transform.position = center;
+            var ball = Prim(PrimitiveType.Sphere, "Ball", root.transform, center, Quaternion.identity,
+                Vector3.one * diameter, LayerIgnoreRaycast, plastic);
+            var str = Prim(PrimitiveType.Cylinder, "String", root.transform, underside - Vector3.up * (StringLength / 2f),
+                Quaternion.identity, new Vector3(0.05f, StringLength / 2f, 0.05f), LayerIgnoreRaycast, capMat);
+            Object.DestroyImmediate(ball.GetComponent<Collider>());
+            Object.DestroyImmediate(str.GetComponent<Collider>());
+
+            AddOrnamentDialogue(root, branch, branch.position + Vector3.up * BranchRadius, zoneRadius, dialogue, subtitles);
+        }
+
+        private static void AddOrnamentDialogue(GameObject root, Transform branch, Vector3 top, float radius,
+            OrnamentDialogue dialogue, SubtitleUI subtitles)
+        {
             // The zone sits on top of the branch, where Momiq walks, not around the ornament below it.
             var zone = root.AddComponent<SphereCollider>();
             zone.isTrigger = true;
-            zone.radius = KosmonavtZoneRadius;
-            zone.center = top + Vector3.up * 0.9f - center;
+            zone.radius = radius;
+            zone.center = top + Vector3.up * 0.9f - root.transform.position;
             var rb = root.AddComponent<Rigidbody>(); // it moves with the bending branch
             rb.isKinematic = true;
             rb.useGravity = false;

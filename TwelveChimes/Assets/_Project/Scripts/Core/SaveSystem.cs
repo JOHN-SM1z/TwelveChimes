@@ -1,14 +1,16 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using TwelveChimes.World;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
 namespace TwelveChimes.Core
 {
     /// <summary>
-    /// Autosave. Every time Momiq reaches a new best checkpoint, the scene, stage and checkpoint
-    /// are written to a small JSON file in Application.persistentDataPath. On start the file is
-    /// read and Momiq is put back on that checkpoint (the StageClock then picks the matching hour).
+    /// Autosave. Checkpoint progress and completed ornament dialogue are written to a small JSON
+    /// file in Application.persistentDataPath. On start Momiq is put back on the saved checkpoint,
+    /// the StageClock picks the matching hour, and completed dialogue is remembered.
     /// Steam Cloud will sync this same file later.
     /// </summary>
     // Runs before the StageClock's Start, so the clock already sees the loaded checkpoint.
@@ -23,11 +25,12 @@ namespace TwelveChimes.Core
             public int stage;           // 0 = Stage 1 (7 PM)
             public int checkpointOrder; // the best checkpoint reached
             public string checkpointName;
+            public string[] heardOrnaments = Array.Empty<string>();
             public string savedAt;      // local time, only for people reading the file
         }
 
-        // Raise when the file layout changes, and convert old files in Load.
-        public const int CurrentVersion = 1;
+        // Raise when the file layout changes, and migrate older data in ReadFile.
+        public const int CurrentVersion = 2;
 
         [Tooltip("File name inside Application.persistentDataPath.")]
         [SerializeField] private string fileName = "save.json";
@@ -39,7 +42,10 @@ namespace TwelveChimes.Core
         /// <summary>What was loaded at start, or null if the game started fresh.</summary>
         public SaveData Loaded { get; private set; }
 
+        private readonly HashSet<string> heardOrnaments = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
+
+        public bool HasHeardOrnament(string saveId) => heardOrnaments.Contains(saveId);
 
         private void Awake()
         {
@@ -58,12 +64,14 @@ namespace TwelveChimes.Core
         {
             GameEvents.OnCheckpoint += MarkDirty;
             GameEvents.OnStageChanged += MarkDirty;
+            GameEvents.OnDialogueFinished += RecordHeardOrnament;
         }
 
         private void OnDisable()
         {
             GameEvents.OnCheckpoint -= MarkDirty;
             GameEvents.OnStageChanged -= MarkDirty;
+            GameEvents.OnDialogueFinished -= RecordHeardOrnament;
         }
 
         private void Start()
@@ -84,14 +92,22 @@ namespace TwelveChimes.Core
             if (target.Order != data.checkpointOrder)
                 Debug.LogWarning($"SaveSystem: checkpoint {data.checkpointOrder} is gone from the scene; using {target.name} instead.", this);
 
-            CheckpointManager.Instance.RestoreTo(target);
+            heardOrnaments.UnionWith(data.heardOrnaments);
             Loaded = data;
+            CheckpointManager.Instance.RestoreTo(target);
             GameEvents.RaiseSaveLoaded(target);
         }
 
         // A checkpoint and the stage it starts arrive in the same frame, so the file is written
         // once at the end of the frame, with both.
         private void MarkDirty(Component _) => dirty = true;
+
+        private void RecordHeardOrnament(Component source)
+        {
+            if (source is TalkingOrnament ornament && !string.IsNullOrWhiteSpace(ornament.SaveId)
+                && heardOrnaments.Add(ornament.SaveId))
+                dirty = true;
+        }
 
         private void LateUpdate()
         {
@@ -110,6 +126,7 @@ namespace TwelveChimes.Core
                 stage = StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0,
                 checkpointOrder = manager.Current.Order,
                 checkpointName = manager.Current.name,
+                heardOrnaments = new List<string>(heardOrnaments).ToArray(),
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
 
@@ -153,6 +170,8 @@ namespace TwelveChimes.Core
                 var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
                 if (data == null || string.IsNullOrEmpty(data.scene)) throw new Exception("the file is empty or not a save");
                 if (data.version > CurrentVersion) throw new Exception($"it is from a newer version of the game (v{data.version})");
+                data.heardOrnaments ??= Array.Empty<string>();
+                data.version = CurrentVersion;
                 return data;
             }
             catch (Exception e)

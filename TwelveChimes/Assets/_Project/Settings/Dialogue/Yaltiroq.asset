@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8dbfbbaa0db943c19f13b21ce2795f1, type: 3}
+  m_Name: Yaltiroq
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.OrnamentDialogue
+  saveId: yaltiroq
+  speaker: Yaltiroq
+  speakerColor: {r: 1, g: 0.72, b: 0.8, a: 1}
+  lines:
+  - You really think the star grants wishes?
+  - I came out of the box this morning. They tell that fairy tale to every new ornament.
+  - Still, I'd love to know what the room looks like from up there.
+  startDelay: 0.5
+  secondsPerCharacter: 0.055
+  minLineTime: 2.5
+  gapBetweenLines: 0.35
+  blip: {fileID: 0}
+  blipPitch: 1.55
+  blipPitchJitter: 0.08
+  blipVolume: 0.6

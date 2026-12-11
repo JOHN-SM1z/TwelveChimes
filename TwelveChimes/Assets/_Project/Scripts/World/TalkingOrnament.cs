@@ -26,10 +26,12 @@ namespace TwelveChimes.World
         [Tooltip("Talk again every time Momiq comes back (off = only once, after all lines were heard).")]
         [SerializeField] private bool repeat;
 
-        public bool Heard { get; private set; }
+        public bool Heard => heardThisSession || (SaveSystem.Instance?.HasHeardOrnament(SaveId) ?? false);
+        public string SaveId => dialogue == null ? null : dialogue.saveId;
         public bool Talking => routine != null;
         public OrnamentDialogue Dialogue => dialogue;
 
+        private bool heardThisSession;
         private Coroutine routine;
         private Vector3 hangLocalPoint;
         private AudioClip placeholderBlip;
@@ -87,7 +89,7 @@ namespace TwelveChimes.World
                 yield return new WaitForSeconds(dialogue.gapBetweenLines);
             }
             routine = null;
-            Heard = true;
+            heardThisSession = true;
             GameEvents.RaiseDialogueFinished(this);
         }
 

@@ -147,6 +147,10 @@ Item 7 done Dec 10, 2026: 3 candy ornaments (CandyOrnament + CandyTuning; Branch
 when Momiq is in reach; Grab while standing (not frozen) knocks one down. Its crash (GameEvents.OnLoudNoise) sends
 Mosh running to play with it for 6 s, and StartleReaction (+ StartleTuning) makes every person stop and stare at the
 tree 0.35 s later for 2.5 s (Watcher.Startled). Knocked candies are not saved yet (back after a reload).
+Item 8 done: Yaltiroq hangs under Branch_24, two branches above the takeoff for the bauble gap.
+Walking past the middle of the branch starts his subtitles and blip. SaveSystem v2 records completed
+dialogue for both ornaments and loads v1 checkpoints with an empty dialogue history. A respawn during
+dialogue still lets the player hear it on a later visit.
 Still NO art, lights, Steam, menus or localization. The launch-scope choice (SPEC_ADDENDUM C10,
 plan A or B) is due after the gate; items marked [DECISION] depend on it.
 From the PDF: 9 PM, guests arrive; new mechanic = swinging baubles (+ mirror view);

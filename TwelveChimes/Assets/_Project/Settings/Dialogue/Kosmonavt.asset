@@ -12,6 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f8dbfbbaa0db943c19f13b21ce2795f1, type: 3}
   m_Name: Kosmonavt
   m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.OrnamentDialogue
+  saveId: kosmonavt
   speaker: Kosmonavt
   speakerColor: {r: 0.65, g: 0.8, b: 1, a: 1}
   lines:
