@@ -214,6 +214,10 @@ Item 3 done Dec 22, 2026: heat. Within 1.2 u of a hot bulb grip falls 20/s and n
 both checkpoints in the heat). Measured: 5 s from full to 0 standing, 32/s hanging frozen. At 0 he hops along the branch to its cool middle
 (GameEvents.OnHeatHop, "Too hot!" message) and can't grab until grip is 20 again. The grip ring trembles in the heat. Check Branch Reach now
 also tests heat with every bulb hot at once: 1.7 u of each branch stay cool, no checkpoint is in heat. Rerun it after changing Heat Radius.
+Item 4 done Dec 22, 2026: the four modes (GarlandMode in Garland.cs, numbers in GarlandTuning, F7 steps through them while F1 is open).
+Share of time a spot is dark: steady and blink 46%, chase 78%, fade 49% (all dark, then all lit). No bulb can switch twice within 0.5 s
+(built into Garland.SafeTarget, not a tuning number), even when F7 is hammered. 10 PM starts in Steady; nothing changes the mode by itself
+until item 5, which should call Garland.NextMode.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

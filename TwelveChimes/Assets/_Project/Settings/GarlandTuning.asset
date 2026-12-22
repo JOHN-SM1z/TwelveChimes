@@ -21,6 +21,10 @@ MonoBehaviour:
   heatHopSpeed: 5
   heatHopUp: 3
   heatHopTime: 0.2
+  blinkInterval: 2.5
+  chaseGroup: 3
+  chaseStep: 0.8
+  fadePeriod: 6
   switchTime: 0.25
   litColor: {r: 1, g: 0.72, b: 0.35, a: 1}
   emission: 1.4

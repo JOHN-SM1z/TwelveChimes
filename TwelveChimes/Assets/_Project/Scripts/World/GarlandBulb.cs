@@ -26,7 +26,8 @@ namespace TwelveChimes.World
         public int StringIndex => stringIndex;
         /// <summary>0 = dark, 1 = fully lit.</summary>
         public float Level { get; private set; }
-        public bool IsLit => Level >= LitLevel;
+        public bool IsLit => CountsAsLit(Level);
+        public static bool CountsAsLit(float level) => level >= LitLevel;
         public Vector3 Position => transform.position;
         /// <summary>The branch it grows on.</summary>
         public Transform Branch => transform.parent;

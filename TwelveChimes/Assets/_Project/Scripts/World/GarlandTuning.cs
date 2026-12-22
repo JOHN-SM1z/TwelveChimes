@@ -32,6 +32,16 @@ namespace TwelveChimes.World
         [Tooltip("Seconds without steering during that hop.")]
         [Min(0f)] public float heatHopTime = 0.2f;
 
+        [Header("Light modes (each one asks for a different rhythm)")]
+        [Tooltip("Blink: the two strings swap every this many seconds.")]
+        [Min(0.5f)] public float blinkInterval = 2.5f;
+        [Tooltip("Chase: this many bulbs in a row are lit and run up the garland.")]
+        [Range(1, 13)] public int chaseGroup = 3;
+        [Tooltip("Chase: seconds until the lit group moves up by one bulb.")]
+        [Min(0.5f)] public float chaseStep = 0.8f;
+        [Tooltip("Fade: seconds for all bulbs to brighten and dim once. They are lit and hot only in the brighter half.")]
+        [Min(2f)] public float fadePeriod = 6f;
+
         [Header("Bulbs")]
         [Tooltip("Seconds a bulb takes to light up or go out.")]
         [Min(0.01f)] public float switchTime = 0.25f;

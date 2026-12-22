@@ -6,16 +6,25 @@ using UnityEngine;
 namespace TwelveChimes.World
 {
     /// <summary>
+    /// Steady: string A lit, string B dark. Blink: the strings swap. Chase: a lit group runs up the
+    /// garland. Fade: all bulbs brighten and dim together.
+    /// </summary>
+    public enum GarlandMode { Steady, Blink, Chase, Fade }
+
+    /// <summary>
     /// The garland of Stage 4 (10 PM). Leave its GameObject switched OFF in the scene: the StageClock
     /// switches it on. Then the ceiling lamp goes off and the bulbs light up. In its light people
     /// notice Momiq faster, in the dark slower (the Watchers ask ExposureOf). Only the part of the
     /// tree that carries the garland counts, so the earlier stages keep their balance.
     /// Right next to a hot bulb his grip drains (GripSystem), and at 0 he hops away from it.
-    /// For now one mode, Steady: string A lit, string B dark.
+    /// The light mode decides which bulbs are lit when (SetMode, NextMode).
     /// </summary>
     public class Garland : MonoBehaviour
     {
         private const float BodyHeight = 1.8f; // Momiq, feet to hat
+        // Flash safety: no bulb switches on or off more than 2 times per second, whatever the mode,
+        // the tuning or the cheat key ask for. Not a tuning number on purpose.
+        private const float MinSwitchGap = 0.5f;
         private static readonly int SkyExposureId = Shader.PropertyToID("_Exposure");
 
         [Tooltip("Drag Settings/GarlandTuning here.")]
@@ -24,6 +33,8 @@ namespace TwelveChimes.World
         [SerializeField] private MomiqController momiq;
         [Tooltip("All bulbs, from the lowest branch up.")]
         [SerializeField] private GarlandBulb[] bulbs;
+        [Tooltip("The light mode at 10 PM.")]
+        [SerializeField] private GarlandMode startMode = GarlandMode.Steady;
         [Tooltip("Light and dark count only while Momiq's feet are above this height (units).")]
         [SerializeField] private float sectionBottom = 92.9f;
         [Tooltip("The room's main light (the ceiling lamp). It dims at 10 PM.")]
@@ -37,6 +48,7 @@ namespace TwelveChimes.World
         public GarlandTuning Tuning => tuning;
         public IReadOnlyList<GarlandBulb> Bulbs => bulbs;
         public float SectionBottom => sectionBottom;
+        public GarlandMode Mode { get; private set; }
         /// <summary>True while Momiq is on the garland's part of the tree.</summary>
         public bool InSection { get; private set; }
         /// <summary>True while a lit bulb shines on Momiq.</summary>
@@ -47,7 +59,8 @@ namespace TwelveChimes.World
         private GripSystem grip;
         private float lampStart, ambientStart, skyStart, roomFade;
         private Material daySky, nightSky;
-        private float[] levels, distances;
+        private float modeTime; // seconds since this mode started
+        private float[] levels, targets, switchedAt, distances;
         private int[] nearestFirst;
 
         /// <summary>How much faster (or slower) people notice Momiq because of the light on him. 1 = no garland here.</summary>
@@ -70,10 +83,13 @@ namespace TwelveChimes.World
             }
             if (momiq == null) momiq = FindAnyObjectByType<MomiqController>();
             if (momiq != null) grip = momiq.GetComponent<GripSystem>();
+            Mode = startMode;
             levels = new float[bulbs.Length];
+            targets = new float[bulbs.Length];
+            switchedAt = new float[bulbs.Length];
             distances = new float[bulbs.Length];
             nearestFirst = new int[bulbs.Length];
-            for (int i = 0; i < bulbs.Length; i++) nearestFirst[i] = i;
+            for (int i = 0; i < bulbs.Length; i++) { nearestFirst[i] = i; switchedAt[i] = float.NegativeInfinity; }
             lampStart = roomLamp.intensity;
             ambientStart = RenderSettings.ambientIntensity;
             daySky = RenderSettings.skybox;
@@ -112,6 +128,7 @@ namespace TwelveChimes.World
         private void Update()
         {
             DimRoom();
+            modeTime += Time.deltaTime;
             if (momiq == null) return;
 
             Vector3 feet = momiq.transform.position;
@@ -119,7 +136,7 @@ namespace TwelveChimes.World
             GarlandBulb hotBulb = null;
             for (int i = 0; i < bulbs.Length; i++)
             {
-                levels[i] = Mathf.MoveTowards(levels[i], TargetLevel(bulbs[i]), Time.deltaTime / tuning.switchTime);
+                levels[i] = Mathf.MoveTowards(levels[i], SafeTarget(i), Time.deltaTime / tuning.switchTime);
                 distances[i] = GarlandBulb.DistanceToBody(bulbs[i].Position, feet, BodyHeight);
             }
             SortByDistance();
@@ -161,8 +178,48 @@ namespace TwelveChimes.World
             return Vector3.Project(toOthers, hotBulb.Branch.up);
         }
 
-        // Steady: string A on, string B off. The other modes come in item 4.
-        private static float TargetLevel(GarlandBulb bulb) => bulb.StringIndex == 0 ? 1f : 0f;
+        /// <summary>Starts a light mode from its beginning.</summary>
+        public void SetMode(GarlandMode mode)
+        {
+            Mode = mode;
+            modeTime = 0f;
+        }
+
+        /// <summary>Steady, Blink, Chase, Fade, and round again.</summary>
+        public void NextMode() => SetMode((GarlandMode)(((int)Mode + 1) % System.Enum.GetValues(typeof(GarlandMode)).Length));
+
+        /// <summary>
+        /// How bright a bulb should be, 0 to 1, <paramref name="time"/> seconds into a mode.
+        /// <paramref name="index"/> counts the bulbs from the lowest up.
+        /// </summary>
+        public static float ModeLevel(GarlandMode mode, float time, int index, int count, int stringIndex, GarlandTuning tuning)
+        {
+            switch (mode)
+            {
+                case GarlandMode.Blink:
+                    return stringIndex == Mathf.FloorToInt(time / tuning.blinkInterval) % 2 ? 1f : 0f;
+                case GarlandMode.Chase:
+                    int first = Mathf.FloorToInt(time / tuning.chaseStep) % count; // lowest bulb of the lit group
+                    return (index - first + count) % count < tuning.chaseGroup ? 1f : 0f;
+                case GarlandMode.Fade:
+                    // Starts dark, so the first thing the player sees is the light coming, not a hit.
+                    return 0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * time / tuning.fadePeriod);
+                default:
+                    return stringIndex == 0 ? 1f : 0f;
+            }
+        }
+
+        // What the mode wants, held back if this bulb switched less than MinSwitchGap ago.
+        private float SafeTarget(int i)
+        {
+            float want = ModeLevel(Mode, modeTime, i, bulbs.Length, bulbs[i].StringIndex, tuning);
+            if (GarlandBulb.CountsAsLit(want) != GarlandBulb.CountsAsLit(targets[i]))
+            {
+                if (Time.time - switchedAt[i] < MinSwitchGap) return targets[i];
+                switchedAt[i] = Time.time;
+            }
+            return targets[i] = want;
+        }
 
         private void DimRoom()
         {

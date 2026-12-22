@@ -60,7 +60,7 @@ namespace TwelveChimes.DebugTools
 
             var garland = TwelveChimes.World.Garland.Instance;
             if (garland != null)
-                sb.AppendLine($"Garland: {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}{(garland.MomiqInHeat ? " <b>HOT</b>" : "")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
+                sb.AppendLine($"Garland: {garland.Mode}, {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}{(garland.MomiqInHeat ? " <b>HOT</b>" : "")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
 
             foreach (Watcher w in Watcher.All)
             {
@@ -85,7 +85,7 @@ namespace TwelveChimes.DebugTools
 
             sb.AppendLine();
             sb.AppendLine($"F2 next checkpoint   F3 watchers blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +
-                          $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs   F6 start over");
+                          $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs   F6 start over   F7 garland");
             if (PlaytestLogger.Instance != null && PlaytestLogger.Instance.FilePath != null)
                 sb.AppendLine($"Log: {System.IO.Path.GetFileName(PlaytestLogger.Instance.FilePath)}");
 
