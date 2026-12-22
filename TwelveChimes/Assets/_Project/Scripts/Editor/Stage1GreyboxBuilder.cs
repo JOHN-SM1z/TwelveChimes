@@ -43,13 +43,16 @@ namespace TwelveChimes.EditorTools
         private static readonly string[] Tags = { "Branch", "Bauble", "Checkpoint", "Goal" };
 
         // ---- Grey-box layout (world units, room at 60x scale) ----
-        private const float TrunkRadius = 1.8f, TrunkHeight = 120f;
+        private const float TrunkRadius = 1.8f, TrunkHeight = 150f; // a 2.5 m tree in a 2.67 m room
         // Branch_00..19 (top 66.4 u) hold Stages 1-2; Branch_20..27 (top 92.2 u) are Stage 3,
         // the "Glass belt" at 9 PM. Branch_28..34 (top 111.8 u) are Stage 4, "The lights" at 10 PM.
-        private const int BranchCount = 35;
+        // Branch_35..41 (top 131.4 u) are Stage 5, "The top" at 11 PM. The trunk above them is kept for
+        // the midnight finale: 6 more branches fit (to 148.2 u).
+        private const int BranchCount = 42;
         private const int GlassBeltFirstBranch = 20, GlassBeltMidBranch = 22;
         private const int LightsFirstBranch = 28, LightsMidBranch = 31;
-        // A real tree narrows here (the shrink formula gives 4-5.6 u), but a Stage 4 branch needs room
+        private const int TopFirstBranch = 35, TopChaseBranch = 37, TopLastBranch = BranchCount - 1;
+        // A real tree narrows here (the shrink formula gives 4-5.6 u), but a branch with garland bulbs needs room
         // for a spot in a hot bulb's reach and a cool one next to it.
         private const float LightsMinBranchLength = 7f;
         // Garland bulbs: one near the trunk, one far out, on opposite strings, swapped on every other
@@ -59,6 +62,7 @@ namespace TwelveChimes.EditorTools
         private static readonly float[] BulbDistances = { 0.9f, 4.2f }; // along the branch from the trunk
         private const float BulbSide = 0.9f, BulbUp = 1.2f, BulbDiameter = 0.7f;
         private const float LightsFirstCheckpoint = 3.1f, LightsMidCheckpoint = 1.9f; // both in the dark half in Steady mode
+        private const float TopCheckpoint = 1.9f; // the same dark half: every branch with a Stage 5 checkpoint has an odd number, like Branch_31
         // The glass-belt gap. Branch_23 sits 6.2 u above Branch_22 (no jump reaches that) and far
         // round the trunk. A side branch (BaubleHanger, not on the climbing path) reaches out over
         // the gap, and the glass bauble hanging from it is the only way up: catch its cap from
@@ -241,8 +245,13 @@ namespace TwelveChimes.EditorTools
             // The lights: its first branch starts Stage 4 (10 PM); one more halfway up.
             MakeCheckpoint($"CP6_Branch{LightsFirstBranch}", cps, BranchTop(branches[LightsFirstBranch], LightsFirstCheckpoint), 6);
             MakeCheckpoint($"CP7_Branch{LightsMidBranch}", cps, BranchTop(branches[LightsMidBranch], LightsMidCheckpoint), 7);
+            // The top: its first branch starts Stage 5 (11 PM); the second one is where Mosh's chase will
+            // start; the last one ends the stage, and the midnight finale will start there.
+            MakeCheckpoint($"CP8_Branch{TopFirstBranch}", cps, BranchTop(branches[TopFirstBranch], TopCheckpoint), 8);
+            MakeCheckpoint($"CP9_Branch{TopChaseBranch}", cps, BranchTop(branches[TopChaseBranch], TopCheckpoint), 9);
+            MakeCheckpoint($"CP10_Branch{TopLastBranch}", cps, BranchTop(branches[TopLastBranch], TopCheckpoint), 10);
 
-            // ---- The garland (Stage 4, 10 PM) ----
+            // ---- The garland (from 10 PM, on the Stage 4 and 5 branches) ----
             GameObject garland = BuildGarland(tree, branches, garlandTuning, momiqTuning.hangDrop, light, mats["Bulb"], mats["Trunk"]);
             garland.SetActive(false); // the StageClock switches it on at 10 PM
 
@@ -350,8 +359,11 @@ namespace TwelveChimes.EditorTools
             systems.AddComponent<SaveSystem>();
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
-            SetStages(clock, ("Under the tree", 19, 0, new GameObject[0]), ("Lower branches", 20, 2, new[] { mom }),
-                ("Glass belt", 21, 4, new[] { guest, kid }), ("The lights", 22, 6, new[] { garland }));
+            SetStages(clock, ("Under the tree", 19, 0, 0, new GameObject[0]), ("Lower branches", 20, 0, 2, new[] { mom }),
+                ("Glass belt", 21, 0, 4, new[] { guest, kid }), ("The lights", 22, 0, 6, new[] { garland }),
+                // Stage 5 has three clock steps: at the top the time itself becomes the pressure.
+                ("The top", 23, 0, 8, new GameObject[0]), ("Half an hour left", 23, 30, 9, new GameObject[0]),
+                ("Five minutes left", 23, 55, 10, new GameObject[0]));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -361,7 +373,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -928,8 +940,8 @@ namespace TwelveChimes.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
-        // Fills StageClock.stages: (title, hour, first checkpoint order, who to switch on).
-        private static void SetStages(StageClock clock, params (string title, int hour, int fromOrder, GameObject[] switchOn)[] list)
+        // Fills StageClock.stages: (title, hour, minute, first checkpoint order, who to switch on).
+        private static void SetStages(StageClock clock, params (string title, int hour, int minute, int fromOrder, GameObject[] switchOn)[] list)
         {
             var so = new SerializedObject(clock);
             var arr = so.FindProperty("stages");
@@ -939,7 +951,7 @@ namespace TwelveChimes.EditorTools
                 var e = arr.GetArrayElementAtIndex(i);
                 e.FindPropertyRelative("title").stringValue = list[i].title;
                 e.FindPropertyRelative("hour").intValue = list[i].hour;
-                e.FindPropertyRelative("minute").intValue = 0;
+                e.FindPropertyRelative("minute").intValue = list[i].minute;
                 e.FindPropertyRelative("fromCheckpointOrder").intValue = list[i].fromOrder;
                 var on = e.FindPropertyRelative("switchOn");
                 on.arraySize = list[i].switchOn.Length;

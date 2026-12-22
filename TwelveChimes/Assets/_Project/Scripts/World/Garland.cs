@@ -216,15 +216,18 @@ namespace TwelveChimes.World
         /// How bright a bulb should be, 0 to 1, <paramref name="time"/> seconds into a mode.
         /// <paramref name="index"/> counts the bulbs from the lowest up.
         /// </summary>
-        public static float ModeLevel(GarlandMode mode, float time, int index, int count, int stringIndex, GarlandTuning tuning)
+        public static float ModeLevel(GarlandMode mode, float time, int index, int stringIndex, GarlandTuning tuning)
         {
             switch (mode)
             {
                 case GarlandMode.Blink:
                     return stringIndex == Mathf.FloorToInt(time / tuning.blinkInterval) % 2 ? 1f : 0f;
                 case GarlandMode.Chase:
-                    int first = Mathf.FloorToInt(time / tuning.chaseStep) % count; // lowest bulb of the lit group
-                    return (index - first + count) % count < tuning.chaseGroup ? 1f : 0f;
+                    // Groups follow each other at a fixed distance, so a longer garland gets more groups
+                    // instead of longer waits in the dark.
+                    int repeat = Mathf.Max(tuning.chaseRepeat, tuning.chaseGroup + 1);
+                    int first = Mathf.FloorToInt(time / tuning.chaseStep) % repeat; // lowest bulb of the lit group
+                    return (index % repeat - first + repeat) % repeat < tuning.chaseGroup ? 1f : 0f;
                 case GarlandMode.Fade:
                     // Starts dark, so the first thing the player sees is the light coming, not a hit.
                     return 0.5f - 0.5f * Mathf.Cos(2f * Mathf.PI * time / tuning.fadePeriod);
@@ -236,7 +239,7 @@ namespace TwelveChimes.World
         // What the mode wants, held back if this bulb switched less than MinSwitchGap ago.
         private float SafeTarget(int i)
         {
-            float want = Blackout ? 0f : ModeLevel(Mode, modeTime, i, bulbs.Length, bulbs[i].StringIndex, tuning);
+            float want = Blackout ? 0f : ModeLevel(Mode, modeTime, i, bulbs[i].StringIndex, tuning);
             if (GarlandBulb.CountsAsLit(want) != GarlandBulb.CountsAsLit(targets[i]))
             {
                 if (Time.time - switchedAt[i] < MinSwitchGap) return targets[i];

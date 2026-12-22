@@ -37,6 +37,8 @@ namespace TwelveChimes.World
         [Min(0.5f)] public float blinkInterval = 2.5f;
         [Tooltip("Chase: this many bulbs in a row are lit and run up the garland.")]
         [Range(1, 13)] public int chaseGroup = 3;
+        [Tooltip("Chase: a new lit group follows this many bulbs behind the last one (14 = every 7 branches). Must be bigger than Chase Group.")]
+        [Min(2)] public int chaseRepeat = 14;
         [Tooltip("Chase: seconds until the lit group moves up by one bulb.")]
         [Min(0.5f)] public float chaseStep = 0.8f;
         [Tooltip("Fade: seconds for all bulbs to brighten and dim once. They are lit and hot only in the brighter half.")]

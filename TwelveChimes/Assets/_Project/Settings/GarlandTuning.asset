@@ -23,6 +23,7 @@ MonoBehaviour:
   heatHopTime: 0.2
   blinkInterval: 2.5
   chaseGroup: 3
+  chaseRepeat: 14
   chaseStep: 0.8
   fadePeriod: 6
   blackoutTime: 0.6
