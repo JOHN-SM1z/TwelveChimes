@@ -199,6 +199,116 @@ what was tested, and what is not verified.
 Not in Phase 3: memory ornaments, the 10 PM lights, menus and assist options, story scenes,
 the cat chase up the tree, splitting the scene into Room + per-stage scenes.
 
+## PHASE 4 — Stage 4 "The lights" (10 PM), still grey box (APPROVED Dec 22, 2026)
+STATUS: approved by John on Dec 22, 2026. Nothing built yet. Next: item 0, John's Phase 3 play notes.
+The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
+the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
+
+### What the spec PDF asks for at 10 PM
+- New mechanic: lit bulbs burn and expose you, dark ones hide you. A kid keeps changing the light mode.
+- Garland modes: steady, blink, chase, fade.
+- Watching: everyone.
+- Story: Momiq overhears a call. Dad's flight is cancelled because of snow. Laylo cries in the kitchen,
+  and Yaltiroq says the legend is a lie. Momiq keeps climbing.
+
+### The idea in one line
+Until now Momiq asks "is anyone looking?". At 10 PM he also asks "is this a good place to stop?",
+because a frozen Momiq next to a hot bulb slowly loses his grip.
+
+### The rules (starting numbers, all in Settings/GarlandTuning.asset)
+
+| Rule | Number | Why |
+|---|---|---|
+| Glow: Momiq within 4 u of a lit bulb | suspicion x1.5 | caught in about 1.9 s at mid-range, instead of 2.9 s |
+| Dark: no lit bulb within 4 u | suspicion x0.5 | about 5.7 s, so the dark is worth waiting for |
+| Heat: within 1.5 u of a lit bulb | grip falls 20/s, no refill | 5 s from full grip: just enough for the longest look (5 s) |
+| Hanging and frozen in the heat | 20 + 12 = 32/s | about 3 s: a bad place to be caught out |
+| Grip reaches 0 while standing in the heat | small hop away from the bulb | the same knock-back as the needle tips |
+| Warm-up after a bulb lights | 0.4 s before it is hot | time to react |
+
+- Freeze stays completely safe from people, even in full light. The light only punishes moving.
+- Glow and dark count only in the Stage 4 section. Stages 1–3 keep their balance.
+- There is still no health. Heat costs grip and nothing else.
+- Hot must not be shown by colour alone: a lit bulb also swells slightly and hums.
+- Flash safety: no bulb switches more than 2 times per second, in any mode.
+
+### Build ONLY these, in this order, one at a time
+
+0. **Phase 3 feedback first.** John plays one full climb of Builds/Phase3_2026-12-11 and lists what felt
+   wrong (swing release, mirror, Laylo, the cat). Fix those before item 1. The GTX 1060 check on the
+   Windows build can happen in parallel.
+
+1. **Extend the tree (builder).** 7 branches, Branch_28 to Branch_34, from the current top (~92 u) to
+   ~112 u. Same gap rule (2.8 u). These branches are at least 7 u long: the current formula would shrink
+   them to about 4 u, too short for a hot spot and a cool spot on the same branch. Needle tips on all.
+   New checkpoints: order 6 on Branch_28 (starts 10 PM) and order 7 on Branch_31. StageClock gets
+   "The lights", hour 22. The star moves to the new top. Check Branch Reach must pass.
+   *Test:* F2 to checkpoint 6. The clock shows 10:00 PM and you can climb to the star.
+
+2. **The garland.** Scripts/World/Garland.cs, GarlandBulb.cs, GarlandTuning.cs + Settings/GarlandTuning.asset.
+   3 bulbs per branch (21 in all), on two strings, A and B, that alternate. Bulbs follow their branch when
+   it bends. They have no colliders, so they never block sight or climbing. At 10 PM the ceiling lamp goes
+   off (the main light dims), so the garland is what lights the tree. Real lights only on the 6 bulbs
+   nearest to Momiq, no shadows; the others only look bright. Steady mode only: A lit, B dark.
+   Watcher.cs multiplies by the light at Momiq; F1 shows LIT / DARK.
+   *Test:* suspicion climbs about three times faster beside a lit bulb than in the dark.
+
+3. **Heat.** GripSystem gets a heat drain. The grip ring trembles in the heat.
+   Every branch keeps at least 1 u that no bulb can ever heat, and no checkpoint sits in heat. Check Branch
+   Reach learns to test both, so a rebuild cannot create an impossible branch.
+   *Test:* freeze beside a lit bulb: grip falls from full to 0 in 5 s, then Momiq hops away.
+   Freeze beside a dark one: grip refills.
+
+4. **The four modes.**
+   - Steady: A lit, B dark.
+   - Blink: A and B swap every 2.5 s.
+   - Chase: a lit group of 3 bulbs runs up the garland, one step every 0.8 s.
+   - Fade: all bulbs brighten and dim together over 6 s, hot only in the bright half.
+
+   *Test:* a cheat key (Editor and preview builds) steps through the modes. Each needs a different rhythm.
+
+5. **Laylo and the button.** The garland's button box sits on the floor by the tree. Every 12–20 s Laylo
+   breaks off her loop, runs to it and presses it. Tell: her feet stop, then a loud click, and the whole
+   garland goes dark for 0.6 s before the new mode starts. That blackout is a short gift: everything is
+   dark and cool. She still glances at the tree as she does now.
+   *Test:* hear the click, see the blackout, then a new mode.
+
+6. **The phone call.** Scripts/Core/StoryCall.cs, started by checkpoint 7. Mom's phone rings and she
+   answers at the table, head down (she is not watching). Dad's muffled lines are subtitles only. The
+   flight is cancelled. Laylo runs to the kitchen and stays there. Then Yaltiroq calls up from Branch_24
+   that the legend is a lie. Being caught interrupts the call, as with the ornaments. SaveSystem remembers
+   that it was heard, and after a reload Laylo is still in the kitchen.
+   With nobody at the button the garland switches to automatic: a new mode every 10 s, same click and
+   blackout. So the end of the stage has one watcher fewer but faster lights.
+   *Test:* reach checkpoint 7 and hear the whole call. Laylo leaves and the lights start changing by themselves.
+
+7. **The first memory ornament (1968).** One ornament on a small detour. Touching it shows a grey
+   card with the year and subtitles for about 20 s, while the game pauses. SaveSystem v3 remembers the ones
+   found. One only, to prove the system before writing the others.
+
+After each item: tell John how to test it in Play mode and what he should see, then commit.
+At the end: profile at 10 PM with everyone active and all bulbs lit (target 60 FPS at 1080p on GTX 1060
+class), make a Phase 4 preview build (0.4.0), and report what works, what was tested, and what is not verified.
+
+**Not in Phase 4:** the 11 PM stage, dancing, the cat chase up the tree, Soat (the clock ornament; he fits the
+countdown at 11 PM), the finale, final art and lighting, real sounds, menus, assist options, Steam,
+localization, splitting the scene. Also not included: the fall-memory replay and character customization.
+
+### Decided by John, Dec 22, 2026
+1. Laylo presses the garland's button until the phone call; after it the lights change by themselves. No guest's child.
+2. One memory ornament (1968) is in Phase 4, as the last item, and is the first thing to drop if time runs short.
+3. The trunk grows from 120 u to 150 u (a 2.5 m tree in a 2.67 m room) before Phase 5. After Phase 4 only ~8 u of the
+   120 u trunk would be left for the 11 PM stage and the finale. Phase 4 itself fits the current trunk.
+
+### Risks
+- **Too much at once.** Four people, heat and changing lights may be tiring. Item 2 can be judged alone: if light
+  and dark are not fun in steady mode, stop there and retune before adding the modes.
+- **Laylo in the light.** Close up she would catch a moving, lit Momiq in about 0.7 s (1.0 s now). Her 0.4 s giggle is
+  the only warning, so the x1.5 may need to be lower for her.
+- **Seeing from below.** At 92–112 u people look steeply up, and branches may hide Momiq from them. Item 1 measures
+  how often each person can really see him.
+- **The Jan 31 gate still comes first.** It tests the Phase 1 build. If freezing is not fun, fixing that beats Phase 4.
+
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
 - Tunable numbers in ScriptableObjects (Settings/MomiqTuning.asset, WatcherTuning.asset)
