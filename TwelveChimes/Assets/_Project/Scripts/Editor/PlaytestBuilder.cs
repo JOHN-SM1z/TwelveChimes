@@ -45,6 +45,18 @@ namespace TwelveChimes.EditorTools
 
         public static void BatchBuildPhase3Windows() => BatchBuild(BuildTarget.StandaloneWindows64, Phase3Folder, Phase3Version);
 
+        private const string Phase4Folder = "Phase4", Phase4Version = "0.4.0";
+
+        [MenuItem("Tools/Twelve Chimes/Build Phase 4 Preview/Mac")]
+        private static void BuildPhase4MacFromMenu() => ShowResult(BuildTarget.StandaloneOSX, Phase4Folder, Phase4Version);
+
+        [MenuItem("Tools/Twelve Chimes/Build Phase 4 Preview/Windows")]
+        private static void BuildPhase4WindowsFromMenu() => ShowResult(BuildTarget.StandaloneWindows64, Phase4Folder, Phase4Version);
+
+        public static void BatchBuildPhase4Mac() => BatchBuild(BuildTarget.StandaloneOSX, Phase4Folder, Phase4Version);
+
+        public static void BatchBuildPhase4Windows() => BatchBuild(BuildTarget.StandaloneWindows64, Phase4Folder, Phase4Version);
+
         /// <summary>Command line: Unity -batchmode -quit -projectPath ... -executeMethod TwelveChimes.EditorTools.PlaytestBuilder.BatchBuildMac</summary>
         public static void BatchBuildMac() => BatchBuild(BuildTarget.StandaloneOSX);
 

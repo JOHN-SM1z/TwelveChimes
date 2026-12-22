@@ -44,6 +44,8 @@ namespace TwelveChimes.DebugTools
         private float? goalHeight;
         private int checkpointCount; // highest checkpoint Order in the scene, for the summary
         private readonly Stats stats = new Stats();
+        private readonly FrameRateLog frameRate = new FrameRateLog();
+        private bool frameRateStarted;
 
         // Last known values, so the final session_end row can still be written when Unity destroys
         // Momiq before this logger while the scene closes (destruction order is not guaranteed).
@@ -141,6 +143,9 @@ namespace TwelveChimes.DebugTools
         private void Update()
         {
             if (csv == null) return;
+            // The first stage starts without an event (a new game, or a loaded save).
+            if (!frameRateStarted && StageClock.Instance != null && StageClock.Instance.Current != null) StartFrameRateStage();
+            frameRate.AddFrame(Time.unscaledDeltaTime);
             stats.maxHeight = Mathf.Max(stats.maxHeight, momiq.transform.position.y);
             if (sampleInterval > 0f && Time.time >= nextSample)
             {
@@ -176,6 +181,13 @@ namespace TwelveChimes.DebugTools
             Write("checkpoint", $"{checkpoint.name} order {order}");
         }
 
+        private void StartFrameRateStage()
+        {
+            frameRateStarted = true;
+            StageClock clock = StageClock.Instance;
+            frameRate.StartStage($"{clock.TimeText} {clock.Current.title}");
+        }
+
         private void HandleSaveLoaded(Component checkpoint)
         {
             stats.startedFrom = checkpoint != null ? checkpoint.name : "save";
@@ -204,6 +216,7 @@ namespace TwelveChimes.DebugTools
             var c = clock as StageClock;
             string what = c != null && c.Current != null ? $"{c.TimeText} {c.Current.title}" : clock.name;
             stats.stages.Add($"{what} at {Now:0} s");
+            StartFrameRateStage();
             Write("stage", what);
         }
 
@@ -351,6 +364,9 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"  late in her look (probably caught moving):         {stats.freezesLateInLook}");
             sb.AppendLine($"  while she was knitting (not needed):               {stats.freezesWhileKnitting}");
             sb.AppendLine($"First freeze in the warning: {T(stats.firstWarningFreeze)}, after {stats.catchesBeforeFirstWarningFreeze} catch(es)");
+            sb.AppendLine();
+            sb.AppendLine($"Frame rate (target 60) at {Screen.width} x {Screen.height}, {SystemInfo.graphicsDeviceName}, {SystemInfo.processorType}:");
+            frameRate.AppendTo(sb);
             sb.AppendLine();
             sb.AppendLine(stats.debugUses > 0
                 ? $"DEBUG KEYS USED {stats.debugUses} time(s): times and counts after that are not a fair run."

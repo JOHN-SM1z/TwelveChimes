@@ -232,7 +232,9 @@ Item 7 done Dec 22, 2026: the 1968 memory (MemoryOrnament, MemoryCardUI, MemoryT
 A glowing pine cone on a dead-end side branch "MemoryBranch_1968", reached from Branch_09 (checkpoint 3) near the trunk. Touching it pauses the game
 (time and sound) for ~18 s; Jump skips after 1 s; nobody's suspicion rises for 1 s afterwards. It counts as found when the card closes.
 SaveSystem is v3 (foundMemories); v1 and v2 saves still load. Check Branch Reach also tests that each memory's side branch can be reached.
-Still open in Phase 4: item 0 (John's play notes), the 10 PM profiling, preview 0.4.0 and the report.
+Phase 4 preview 0.4.0 made Dec 22, 2026 (Mac and Windows). See [the preview report](Playtest/PHASE4_PREVIEW.md) for what was tested and what is not verified.
+Measured on an M1 at 1080p, 10 PM, everyone active: 59 FPS on average, slowest 1% 58. The playtest summary file now lists the frame rate per hour (FrameRateLog).
+Still open in Phase 4: John's play notes (item 0) and the GTX 1060 check. Phase 5 has no approved plan yet.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 
