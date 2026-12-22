@@ -31,6 +31,18 @@ namespace TwelveChimes.Watchers
         [Tooltip("At this distance from the tree (units) or farther, steps are at Far volume.")]
         public float farDistance = 200f;
 
+        [Header("The garland's button (from 10 PM; the tell: her feet stop, then the click)")]
+        [Tooltip("Shortest time between two presses (s).")]
+        public float pressGapMin = 12f;
+        [Tooltip("Longest time between two presses (s).")]
+        public float pressGapMax = 20f;
+        [Tooltip("Time (s) from her feet stopping at the button to the click.")]
+        public float pressWarning = 0.6f;
+        [Tooltip("She stays this long (s) after the click, then runs on.")]
+        public float pressRest = 0.4f;
+        [Tooltip("No glance at the tree for this long (s) after the click, so the blackout really is a safe moment from her.")]
+        public float pressNoGlance = 2f;
+
         [Header("Glance at the tree (danger, from close range)")]
         [Tooltip("She only glances when this close to the tree (units, along the floor).")]
         public float glanceRange = 70f;

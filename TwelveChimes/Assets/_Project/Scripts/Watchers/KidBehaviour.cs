@@ -1,16 +1,19 @@
 using TwelveChimes.Player;
+using TwelveChimes.World;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace TwelveChimes.Watchers
 {
-    public enum KidPhase { Waiting, Running, Giggle, Glancing }
+    public enum KidPhase { Waiting, Running, Giggle, Glancing, ToButton, Pressing }
 
     /// <summary>
     /// The running kid (Laylo). She runs a loop round the tree and the table, fast, on the room's
     /// NavMesh. When she is close to the tree and her next glance is due, she giggles, skids to a
     /// stop and glances at the tree for a moment, then runs on. The tell: her running feet get
     /// louder as she comes closer, then the giggle comes just before the glance.
+    /// From 10 PM she also breaks off every 12-20 s to press the garland's button: her feet stop,
+    /// then the click, then the lights change.
     /// She only notices Momiq during the glance, but from close range and fast (her own Watcher Tuning).
     /// </summary>
     [RequireComponent(typeof(Watcher))]
@@ -25,6 +28,8 @@ namespace TwelveChimes.Watchers
         [SerializeField] private Transform[] loop;
         [Tooltip("The tree trunk. She glances at it near Momiq's height.")]
         [SerializeField] private Transform treeTarget;
+        [Tooltip("The garland's button box. Empty = she never presses it.")]
+        [SerializeField] private GarlandButton garlandButton;
         [Tooltip("Momiq. Empty = found automatically.")]
         [SerializeField] private MomiqController momiq;
         [Tooltip("Plays her footsteps and giggle.")]
@@ -35,6 +40,7 @@ namespace TwelveChimes.Watchers
         [SerializeField] private AudioClip giggleClip;
 
         private const int SampleRate = 44100;
+        private const float ButtonReach = 6f; // close enough to the button's stand spot (u)
         private const float RunningSpeedFloor = 20f; // below this (u/s) she is skidding to a stop: no steps
 
         private NavMeshAgent agent;
@@ -44,11 +50,15 @@ namespace TwelveChimes.Watchers
         private int target;
         private float nextGlanceTime, nextStepTime;
         private Vector3 lookPoint;
+        private float nextPressTime = float.PositiveInfinity; // infinity = the button doesn't work yet
+        private bool pressed;
 
         public KidPhase Phase => phase;
         public float PhaseTimeLeft => Mathf.Max(0f, phaseStart + phaseDuration - Time.time);
         public float PhaseElapsed => Time.time - phaseStart;
         public float DistanceToTree => FlatDistance(transform.position, treeTarget.position);
+        /// <summary>Seconds until the next click; infinity before 10 PM.</summary>
+        public float TimeToPress => nextPressTime - Time.time;
         /// <summary>How loud her steps are right now (0–1), from her distance to the tree.</summary>
         public float FootstepVolume => Mathf.Lerp(tuning.footstepVolumeNear, tuning.footstepVolumeFar,
             Mathf.InverseLerp(tuning.nearDistance, tuning.farDistance, DistanceToTree));
@@ -86,6 +96,7 @@ namespace TwelveChimes.Watchers
 
         private void Update()
         {
+            PlanPress();
             float t = Mathf.Clamp01(PhaseElapsed / Mathf.Max(phaseDuration, 0.01f));
             switch (phase)
             {
@@ -101,7 +112,42 @@ namespace TwelveChimes.Watchers
                         target = (target + 1) % loop.Length;
                         agent.SetDestination(loop[target].position);
                     }
-                    if (Time.time >= nextGlanceTime && DistanceToTree <= tuning.glanceRange) EnterGiggle();
+                    if (TimeToPress <= TravelTimeToButton()) GoToButton();
+                    else if (Time.time >= nextGlanceTime && DistanceToTree <= tuning.glanceRange) EnterGiggle();
+                    break;
+
+                case KidPhase.ToButton:
+                    head.localRotation = Quaternion.identity;
+                    PlaySteps();
+                    // Her real distance and speed, not the agent's remaining distance: that can still be
+                    // the old path's in the first frames, and she must not click while skidding past.
+                    if (FlatDistance(transform.position, garlandButton.StandSpot) <= ButtonReach
+                        && agent.velocity.magnitude < RunningSpeedFloor)
+                    {
+                        agent.isStopped = true;
+                        agent.updateRotation = false;
+                        pressed = false;
+                        SetPhase(KidPhase.Pressing, tuning.pressWarning + tuning.pressRest);
+                    }
+                    break;
+
+                case KidPhase.Pressing:
+                    float turn = 1f - Mathf.Exp(-tuning.lookTurnSharpness * Time.deltaTime);
+                    Vector3 button = garlandButton.transform.position;
+                    transform.rotation = Quaternion.Slerp(transform.rotation, FlatLookRotation(button), turn);
+                    head.rotation = Quaternion.Slerp(head.rotation, LookRotationTo(button), turn);
+                    if (!pressed && PhaseElapsed >= tuning.pressWarning)
+                    {
+                        pressed = true;
+                        garlandButton.Press();
+                        nextPressTime = Time.time + RandomPressGap();
+                        nextGlanceTime = Mathf.Max(nextGlanceTime, Time.time + tuning.pressNoGlance);
+                    }
+                    if (t >= 1f)
+                    {
+                        target = NearestLoopPoint(); // run on from here, not back to where she broke off
+                        Run();
+                    }
                     break;
 
                 case KidPhase.Giggle:
@@ -128,8 +174,30 @@ namespace TwelveChimes.Watchers
             }
         }
 
+        // The countdown starts when the garland comes on, and stops if it ever goes away.
+        private void PlanPress()
+        {
+            bool works = garlandButton != null && garlandButton.Works;
+            if (!works) nextPressTime = float.PositiveInfinity;
+            else if (float.IsPositiveInfinity(nextPressTime)) nextPressTime = Time.time + RandomPressGap();
+        }
+
+        private float RandomPressGap() => Random.Range(tuning.pressGapMin, Mathf.Max(tuning.pressGapMin, tuning.pressGapMax));
+
+        // She leaves early enough that the click itself comes on time, wherever in her loop she is.
+        private float TravelTimeToButton() => garlandButton == null ? 0f
+            : FlatDistance(transform.position, garlandButton.StandSpot) / Mathf.Max(1f, tuning.runSpeed) + tuning.pressWarning;
+
+        private void GoToButton()
+        {
+            agent.autoBraking = true; // unlike her loop points, she stops here
+            agent.SetDestination(garlandButton.StandSpot);
+            SetPhase(KidPhase.ToButton, 0f);
+        }
+
         private void Run()
         {
+            agent.autoBraking = false;
             agent.isStopped = false;
             agent.updateRotation = true;
             agent.SetDestination(loop[target].position);

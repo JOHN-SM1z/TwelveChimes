@@ -260,7 +260,10 @@ namespace TwelveChimes.EditorTools
             mom.SetActive(false); // the StageClock switches her on at 8 PM
             GameObject guest = BuildGuest(watcherTuning, guestTuning, momiq, trunk.transform, mats["Guest"], mats["Chair"]);
             guest.SetActive(false); // the StageClock switches her on at 9 PM: the doorbell rings
+            // After the NavMesh bake on purpose: the box must not cut a hole into Laylo's floor.
+            GarlandButton garlandButton = BuildGarlandButton(garlandTuning, mats["Trunk"], mats["Star"], mats["GiftA"]);
             GameObject kid = BuildKid(kidWatcherTuning, kidTuning, momiq, trunk.transform, mats["Kid"]);
+            SetRef(kid.GetComponent<KidBehaviour>(), "garlandButton", garlandButton);
             kid.SetActive(false);   // 9 PM too: the guests' arrival sets Laylo running
             // A loud crash at the tree (a knocked-down candy) makes every one of them stare at it.
             foreach (GameObject person in new[] { GameObject.Find("Grandma"), mom, guest, kid })
@@ -337,7 +340,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1050,6 +1053,40 @@ namespace TwelveChimes.EditorTools
             SetRef(ornament, "thread", thread);
             SetRef(ornament, "voice", audio);
             SetRef(ornament, "momiq", momiq);
+        }
+
+        // The garland's button box: on the floor beside the tree, away from the gifts and Momiq's start,
+        // next to the round-the-tree part of Laylo's loop. ~10 cm in real life.
+        private static readonly Vector3 ButtonDirection = new Vector3(-1f, 0f, -1f).normalized;
+        private const float ButtonDistance = 24f, ButtonStandDistance = 38f; // from the trunk's middle
+
+        private static GarlandButton BuildGarlandButton(GarlandTuning tuning, Material boxMat, Material capMat, Material cableMat)
+        {
+            Vector3 spot = ButtonDirection * ButtonDistance;
+            Quaternion facing = Quaternion.LookRotation(ButtonDirection);
+            var root = new GameObject("GarlandButton");
+            root.transform.SetPositionAndRotation(spot, facing);
+            Prim(PrimitiveType.Cube, "Box", root.transform, spot + Vector3.up * 1.25f, facing, new Vector3(6f, 2.5f, 6f), LayerObstacle, boxMat);
+            var cap = Prim(PrimitiveType.Cylinder, "Cap", root.transform, spot + Vector3.up * 2.9f, facing, new Vector3(3f, 0.6f, 3f), LayerIgnoreRaycast, capMat);
+            Object.DestroyImmediate(cap.GetComponent<Collider>());
+            // The cable to the tree: looks only.
+            float cableLength = ButtonDistance - TrunkRadius;
+            var cable = Prim(PrimitiveType.Cylinder, "Cable", root.transform, ButtonDirection * (TrunkRadius + cableLength / 2f) + Vector3.up * 0.15f,
+                Quaternion.FromToRotation(Vector3.up, ButtonDirection), new Vector3(0.3f, cableLength / 2f, 0.3f), LayerIgnoreRaycast, cableMat);
+            Object.DestroyImmediate(cable.GetComponent<Collider>());
+            var stand = new GameObject("StandSpot").transform;
+            stand.SetParent(root.transform, false);
+            stand.position = ButtonDirection * ButtonStandDistance;
+
+            var click = root.AddComponent<AudioSource>();
+            click.playOnAwake = false;
+            click.spatialBlend = 0f;
+            var button = root.AddComponent<GarlandButton>();
+            SetRef(button, "tuning", tuning);
+            SetRef(button, "standSpot", stand);
+            SetRef(button, "cap", cap.transform);
+            SetRef(button, "clickSource", click);
+            return button;
         }
 
         private static GameObject BuildGarland(Transform tree, List<(Vector3 dir, float y, float length)> branches,

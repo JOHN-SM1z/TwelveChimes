@@ -20,6 +20,11 @@ MonoBehaviour:
   footstepVolumeFar: 0.08
   nearDistance: 50
   farDistance: 200
+  pressGapMin: 12
+  pressGapMax: 20
+  pressWarning: 0.6
+  pressRest: 0.4
+  pressNoGlance: 2
   glanceRange: 70
   glanceGapMin: 4
   glanceGapMax: 9

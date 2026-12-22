@@ -42,6 +42,12 @@ namespace TwelveChimes.World
         [Tooltip("Fade: seconds for all bulbs to brighten and dim once. They are lit and hot only in the brighter half.")]
         [Min(2f)] public float fadePeriod = 6f;
 
+        [Header("Switching to the next mode (Laylo presses the button)")]
+        [Tooltip("After the click the whole garland stays dark this long (s): a short gift, everything is dark and cool.")]
+        [Min(0.5f)] public float blackoutTime = 0.6f;
+        [Tooltip("Volume of the button's click.")]
+        [Range(0f, 1f)] public float clickVolume = 0.9f;
+
         [Header("Bulbs")]
         [Tooltip("Seconds a bulb takes to light up or go out.")]
         [Min(0.01f)] public float switchTime = 0.25f;

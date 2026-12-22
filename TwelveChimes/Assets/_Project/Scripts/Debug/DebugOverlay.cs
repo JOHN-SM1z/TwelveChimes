@@ -60,7 +60,7 @@ namespace TwelveChimes.DebugTools
 
             var garland = TwelveChimes.World.Garland.Instance;
             if (garland != null)
-                sb.AppendLine($"Garland: {garland.Mode}, {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}{(garland.MomiqInHeat ? " <b>HOT</b>" : "")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
+                sb.AppendLine($"Garland: {(garland.Blackout ? "<b>BLACKOUT</b>" : garland.Mode.ToString())}, {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}{(garland.MomiqInHeat ? " <b>HOT</b>" : "")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
 
             foreach (Watcher w in Watcher.All)
             {
@@ -72,7 +72,7 @@ namespace TwelveChimes.DebugTools
                 var guest = w.GetComponent<GuestBehaviour>();
                 if (guest != null) sb.Append($"  | {guest.Phase} {guest.PhaseTimeLeft:0.0}s  chatter {guest.ChatterVolume * 100f:0}%");
                 var kid = w.GetComponent<KidBehaviour>();
-                if (kid != null) sb.Append($"  | {kid.Phase}  {kid.DistanceToTree:0} u from the tree  steps {kid.FootstepVolume * 100f:0}%");
+                if (kid != null) sb.Append($"  | {kid.Phase}  {kid.DistanceToTree:0} u from the tree  steps {kid.FootstepVolume * 100f:0}%{(float.IsInfinity(kid.TimeToPress) ? "" : $"  button in {Mathf.Max(0f, kid.TimeToPress):0}s")}");
                 var startle = w.GetComponent<StartleReaction>();
                 if (startle != null && startle.Active) sb.Append(startle.Looking ? "  <b>STARTLED: staring at the tree</b>" : "  (startled)");
                 sb.AppendLine();

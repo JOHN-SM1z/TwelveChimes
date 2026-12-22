@@ -218,6 +218,11 @@ Item 4 done Dec 22, 2026: the four modes (GarlandMode in Garland.cs, numbers in 
 Share of time a spot is dark: steady and blink 46%, chase 78%, fade 49% (all dark, then all lit). No bulb can switch twice within 0.5 s
 (built into Garland.SafeTarget, not a tuning number), even when F7 is hammered. 10 PM starts in Steady; nothing changes the mode by itself
 until item 5, which should call Garland.NextMode.
+Item 5 done Dec 22, 2026: the button box (GarlandButton) stands on the floor 24 u from the trunk, away from the gifts. From 10 PM Laylo breaks off
+her loop so that the click comes every 12-20 s (KidTuning): feet stop, 0.6 s later the click, blackout 0.6 s (GarlandTuning), next mode
+(Steady > Blink > Chase > Fade). The blackout counts from the last bulb to go out: one that had just lit stays on up to 0.5 s (flash
+safety). She doesn't glance for 2 s after a click; her next glance usually comes about 6 s after it, one lap later. For item 6: when
+Laylo leaves, call Garland.SwitchMode every 10 s (GarlandButton.Press adds the click).
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

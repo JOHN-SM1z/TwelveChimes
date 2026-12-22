@@ -17,7 +17,8 @@ namespace TwelveChimes.World
     /// notice Momiq faster, in the dark slower (the Watchers ask ExposureOf). Only the part of the
     /// tree that carries the garland counts, so the earlier stages keep their balance.
     /// Right next to a hot bulb his grip drains (GripSystem), and at 0 he hops away from it.
-    /// The light mode decides which bulbs are lit when (SetMode, NextMode).
+    /// The light mode decides which bulbs are lit when. SwitchMode goes to the next one through a
+    /// short blackout.
     /// </summary>
     public class Garland : MonoBehaviour
     {
@@ -49,6 +50,8 @@ namespace TwelveChimes.World
         public IReadOnlyList<GarlandBulb> Bulbs => bulbs;
         public float SectionBottom => sectionBottom;
         public GarlandMode Mode { get; private set; }
+        /// <summary>True between the button's click and the start of the next mode.</summary>
+        public bool Blackout { get; private set; }
         /// <summary>True while Momiq is on the garland's part of the tree.</summary>
         public bool InSection { get; private set; }
         /// <summary>True while a lit bulb shines on Momiq.</summary>
@@ -60,6 +63,7 @@ namespace TwelveChimes.World
         private float lampStart, ambientStart, skyStart, roomFade;
         private Material daySky, nightSky;
         private float modeTime; // seconds since this mode started
+        private float darkTime; // seconds of blackout so far
         private float[] levels, targets, switchedAt, distances;
         private int[] nearestFirst;
 
@@ -129,6 +133,7 @@ namespace TwelveChimes.World
         {
             DimRoom();
             modeTime += Time.deltaTime;
+            if (Blackout) RunBlackout();
             if (momiq == null) return;
 
             Vector3 feet = momiq.transform.position;
@@ -178,9 +183,28 @@ namespace TwelveChimes.World
             return Vector3.Project(toOthers, hotBulb.Branch.up);
         }
 
-        /// <summary>Starts a light mode from its beginning.</summary>
+        /// <summary>The button was pressed: everything goes dark for a moment, then the next mode starts.</summary>
+        public void SwitchMode()
+        {
+            if (Blackout) return;
+            Blackout = true;
+            darkTime = 0f;
+        }
+
+        private void RunBlackout()
+        {
+            // A bulb that lit up just before the click may stay on up to MinSwitchGap longer (flash
+            // safety). Count the dark time from the last bulb, so the player always gets all of it.
+            foreach (float target in targets)
+                if (GarlandBulb.CountsAsLit(target)) return;
+            darkTime += Time.deltaTime;
+            if (darkTime >= tuning.blackoutTime) NextMode();
+        }
+
+        /// <summary>Starts a light mode at once, from its beginning.</summary>
         public void SetMode(GarlandMode mode)
         {
+            Blackout = false;
             Mode = mode;
             modeTime = 0f;
         }
@@ -212,7 +236,7 @@ namespace TwelveChimes.World
         // What the mode wants, held back if this bulb switched less than MinSwitchGap ago.
         private float SafeTarget(int i)
         {
-            float want = ModeLevel(Mode, modeTime, i, bulbs.Length, bulbs[i].StringIndex, tuning);
+            float want = Blackout ? 0f : ModeLevel(Mode, modeTime, i, bulbs.Length, bulbs[i].StringIndex, tuning);
             if (GarlandBulb.CountsAsLit(want) != GarlandBulb.CountsAsLit(targets[i]))
             {
                 if (Time.time - switchedAt[i] < MinSwitchGap) return targets[i];
