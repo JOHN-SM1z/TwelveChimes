@@ -392,6 +392,10 @@ stays quiet until CatChase.Finished (checkpoint 10 reached, Mosh off the tree, n
 is over, because the subtitle line has no queue. Measured: first words about 6 s after checkpoint 10. A catch makes him start again; once heard he is silent.
 He has no colliders and the camera doesn't avoid him: with the camera tilted steeply down and turned one way he can still cover Momiq. The star's message now says that
 the preview ends here, because Momiq usually touches the star before Soat says it only listens on the last chime. For the finale: remove that message.
+Phase 5 preview 0.5.0 made Dec 22, 2026 (Mac and Windows). See [the preview report](Playtest/PHASE5_PREVIEW.md) for what was tested and what is not verified.
+Measured in the finished app on an M1 at 1080p with Momiq standing still: 59 FPS on average, slowest 1% 56, at 11:30 PM (everyone dancing, Mosh climbing) and at 11:55 PM.
+After jumping ahead with F2 the skipped stories play first, so Mosh and Soat only come about a minute later.
+Still open in Phase 5: John's play notes (item 0) and the GTX 1060 check. The midnight finale (the twelve chimes, touching the star, the ending) has no approved plan yet.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

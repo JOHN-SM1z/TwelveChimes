@@ -39,6 +39,6 @@ To build again: **Tools → Twelve Chimes → Build Phase 4 Preview → Mac** or
 2. At 10 PM, note: can you tell a hot bulb from a cold one? Is waiting in the dark fun? Is Laylo's giggle enough warning beside a lit bulb?
 3. Listen to the whole call at checkpoint 7, then notice whether the lights feel too fast.
 4. Find the 1968 ornament without help.
-5. On the Windows PC: play at 1920 × 1080 for two minutes at 10 PM and quit. **F1** then **F5** opens the log folder. Send the newest `play_…_summary.txt`; the frame rate lines are in it.
+5. On the Windows PC: play at 1920 × 1080 for two minutes at 10 PM. While the game is still open, press **F1** then **F5** to open the log folder. Then quit and send the newest `play_…_summary.txt`; the frame rate lines are in it.
 
 Also still open: John's Phase 2 and Phase 3 play notes, and the January gate with five new testers on the Phase 1 build.
