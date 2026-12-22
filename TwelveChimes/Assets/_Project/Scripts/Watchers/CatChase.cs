@@ -1,17 +1,20 @@
 using TwelveChimes.Core;
 using TwelveChimes.Player;
+using TwelveChimes.UI;
 using TwelveChimes.World;
 using UnityEngine;
 
 namespace TwelveChimes.Watchers
 {
-    public enum ChasePhase { Off, Waiting, Rushing, Climbing, Clinging, Wiggling, Leaping, Slipping }
+    public enum ChasePhase { Off, Waiting, Rushing, Climbing, Clinging, Wiggling, Leaping, Slipping, Away, Scolded }
 
     /// <summary>
     /// 11:30 PM: Mosh climbs the tree after Momiq. From one checkpoint to the next he comes up the
     /// trunk slowly but without stopping, so waiting is no longer safe. Only the dancers' stomps hold
     /// him: he clings on while the tree shakes, which is just when Momiq can climb unseen.
     /// Close enough, he wiggles and leaps: a hit knocks Momiq down one branch, and Mosh slips back.
+    /// A crashing candy sends him down for a while. At the last checkpoint Mom shouts him down, and
+    /// everyone looks at the tree: one more time to freeze.
     /// Goes on Mosh next to CatBehaviour, which lends him out and draws him on the trunk.
     /// </summary>
     [RequireComponent(typeof(CatBehaviour))]
@@ -30,6 +33,13 @@ namespace TwelveChimes.Watchers
         [SerializeField] private Checkpoint endsAt;
         [Tooltip("He waits while this ornament still has something to tell, unless Momiq climbs on. Empty = he doesn't wait.")]
         [SerializeField] private TalkingOrnament storyFirst;
+        [Tooltip("The candy inside the chase. Caught, the chase starts again, so it hangs there again. Optional.")]
+        [SerializeField] private CandyOrnament candy;
+        [Tooltip("Shouts at him when the last checkpoint is reached.")]
+        [SerializeField] private Dancer mom;
+        [Tooltip("What Mom shouts (one line): Settings/Dialogue/MoshGetDown.")]
+        [SerializeField] private StoryDialogue scolding;
+        [SerializeField] private SubtitleUI subtitles;
         [Tooltip("Plays the claws.")]
         [SerializeField] private AudioSource voice;
         [Tooltip("One scratch. Empty = a generated placeholder.")]
@@ -53,6 +63,8 @@ namespace TwelveChimes.Watchers
         public float Reach => tuning.reach;
         public float StartBelow => tuning.startBelow;
         public bool OnTrunk { get; private set; }
+        /// <summary>Seconds until he has had enough of the candy.</summary>
+        public float AwayTimeLeft => Phase == ChasePhase.Away ? Mathf.Max(0f, tuning.candyTime - PhaseTime) : 0f;
         /// <summary>The closest he came in this chase, not counting leaps (for the playtest log).</summary>
         public float ClosestGap { get; private set; }
 
@@ -61,16 +73,17 @@ namespace TwelveChimes.Watchers
         private float top;                       // height of the top of his head
         private float moveFrom, moveTo;          // of a rush, a leap or a slip
         private Vector3 side = Vector3.forward;  // from the trunk toward him
-        private bool starTouched;
+        private bool starTouched, shouted;
 
         private float StartHeight => startsAt.SpawnPoint.position.y;
 
         private void Awake()
         {
             cat = GetComponent<CatBehaviour>();
-            if (tuning == null || momiq == null || trunk == null || startsAt == null || endsAt == null || branches == null || branches.Length < 2)
+            if (tuning == null || momiq == null || trunk == null || startsAt == null || endsAt == null || branches == null || branches.Length < 2
+                || mom == null || subtitles == null || scolding == null || scolding.lines == null || scolding.lines.Length == 0)
             {
-                Debug.LogError("CatChase: fill in Tuning, Momiq, Trunk, Branches, Starts At and Ends At.", this);
+                Debug.LogError("CatChase: fill in Tuning, Momiq, Trunk, Branches, Starts At, Ends At, Mom, Scolding (with one line) and Subtitles.", this);
                 enabled = false;
                 return;
             }
@@ -83,24 +96,35 @@ namespace TwelveChimes.Watchers
         {
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnGoalReached += HandleGoal;
+            GameEvents.OnLoudNoise += HandleNoise;
         }
 
         private void OnDisable()
         {
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnGoalReached -= HandleGoal;
+            GameEvents.OnLoudNoise -= HandleNoise;
         }
 
         private void HandleGoal() => starTouched = true;
 
-        // Caught, or fell off: both start the chase again from the checkpoint. The screen is black now.
+        // Something crashed down: he lets go of the tree and is off to play with it.
+        private void HandleNoise(Vector3 where, Vector3 from)
+        {
+            if (Phase == ChasePhase.Off || Phase == ChasePhase.Scolded) return;
+            if (OnTrunk) LeaveTrunk();
+            cat.PlayWith(where, tuning.candyTime);
+            SetPhase(ChasePhase.Away);
+        }
+
+        // Caught, or fell off: the whole chase starts again from the checkpoint, candy included. The screen is black now.
         private void HandleRespawned()
         {
-            if (!OnTrunk) return;
-            top = StartHeight - tuning.startBelow;
+            if (Phase == ChasePhase.Off || Phase == ChasePhase.Scolded) return;
+            if (candy != null) candy.HangAgain();
             side = FreeSide();
             lean = 0f;
-            Wait();
+            Wait(); // on the trunk he waits there; sent off by the candy, he comes running again
         }
 
         private void Update()
@@ -108,11 +132,14 @@ namespace TwelveChimes.Watchers
             var manager = CheckpointManager.Instance;
             if (manager == null || manager.Current == null) return;
             int order = manager.Current.Order;
-            if (starTouched || order < startsAt.Order || order >= endsAt.Order)
+            bool over = starTouched || order >= endsAt.Order;
+            if (over && !OnTrunk) SetPhase(ChasePhase.Off); // still busy with the candy: nobody to shout at
+            else if (over && Phase != ChasePhase.Scolded)
             {
-                if (Phase != ChasePhase.Off) Stop();
-                return;
+                shouted = false;
+                SetPhase(ChasePhase.Scolded);
             }
+            if (over && !OnTrunk || order < startsAt.Order) return;
             if (Phase == ChasePhase.Off) Wait();
             if (!manager.Respawning) Step(); // no swats while the screen fades
             if (OnTrunk) Draw();
@@ -128,14 +155,21 @@ namespace TwelveChimes.Watchers
                     if (!climbedOn && storyFirst != null && storyFirst.HasMoreToTell) readyAt = Time.time + tuning.startDelay;
                     if (Time.time < readyAt && !climbedOn) break;
                     if (OnTrunk) SetPhase(ChasePhase.Climbing);
-                    else if (cat.StartClimb())
-                    {
-                        OnTrunk = true;
-                        side = FreeSide();
-                        Move(ChasePhase.Rushing, RushFromHeight, StartHeight - tuning.startBelow);
-                        ClosestGap = tuning.startBelow;
-                        GameEvents.RaiseCatChase(this);
-                    }
+                    else RunUp(top);
+                    break;
+
+                case ChasePhase.Away:
+                    // Back to where he was, but never closer than at the start of the chase.
+                    if (PhaseTime >= tuning.candyTime) RunUp(Mathf.Min(top, momiq.transform.position.y - tuning.startBelow));
+                    break;
+
+                case ChasePhase.Scolded:
+                    lean = Mathf.MoveTowards(lean, 0f, Time.deltaTime / tuning.slipTime);
+                    if (!shouted && PhaseTime >= tuning.shoutDelay) Scold();
+                    if (PhaseTime < tuning.shoutDelay + tuning.jumpAfterShout) break;
+                    LeaveTrunk();
+                    cat.JumpDown(side);
+                    SetPhase(ChasePhase.Off);
                     break;
 
                 case ChasePhase.Rushing:
@@ -196,17 +230,43 @@ namespace TwelveChimes.Watchers
 
         private void Wait()
         {
+            top = StartHeight - tuning.startBelow;
             readyAt = Time.time + tuning.startDelay;
             SetPhase(ChasePhase.Waiting);
         }
 
-        private void Stop()
+        private void RunUp(float toHeight)
         {
-            SetPhase(ChasePhase.Off);
-            if (!OnTrunk) return;
+            if (!cat.StartClimb()) return; // asleep: ask again next frame
+            OnTrunk = true;
+            side = FreeSide();
+            lean = 0f;
+            Move(ChasePhase.Rushing, RushFromHeight, toHeight);
+            ClosestGap = tuning.startBelow;
+            GameEvents.RaiseCatChase(this);
+        }
+
+        private void LeaveTrunk()
+        {
             OnTrunk = false;
-            cat.JumpDown(side);
             GameEvents.RaiseCatChaseEnded(this);
+        }
+
+        // "Mosh, get down!": everyone turns to see what he is up to, and Momiq is right above him.
+        private void Scold()
+        {
+            shouted = true;
+            mom.CallOut(tuning.shoutWarning + tuning.shoutLook);
+            GameEvents.RaiseEveryoneLooks(cat.HeadPosition, tuning.shoutWarning, tuning.shoutLook);
+            StartCoroutine(ShowScolding());
+        }
+
+        private System.Collections.IEnumerator ShowScolding()
+        {
+            StoryDialogue.Line line = scolding.lines[0];
+            subtitles.Show(this, line.speaker, line.color, line.text);
+            yield return new WaitForSeconds(scolding.LineTime(line.text));
+            subtitles.Hide(this);
         }
 
         // Momiq fell past him. Wait until he has landed, then slide down below him.

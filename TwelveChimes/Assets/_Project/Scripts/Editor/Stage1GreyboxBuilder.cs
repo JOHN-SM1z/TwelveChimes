@@ -298,8 +298,9 @@ namespace TwelveChimes.EditorTools
             // ---- Candy ornaments: Grab next to one knocks it down. Mosh runs to it; everyone looks. ----
             var candies = new GameObject("Candies").transform;
             candies.SetParent(tree, false);
+            CandyOrnament chaseCandy = null; // the last one hangs inside Mosh's chase
             for (int i = 0; i < CandySpots.Length; i++)
-                BuildCandy($"Candy_{i:00}", candies, branches[CandySpots[i].branch], CandySpots[i].fromTrunk, candyTuning,
+                chaseCandy = BuildCandy($"Candy_{i:00}", candies, branches[CandySpots[i].branch], CandySpots[i].fromTrunk, candyTuning,
                     momiq, mats["Candy"], mats["Wrapper"], mats["Trunk"]);
 
             // ---- Camera ----
@@ -352,17 +353,18 @@ namespace TwelveChimes.EditorTools
             // Switched on already at 10 PM: at 11 PM Momiq stands right under Branch_36 and would see him pop in.
             kosmonavtHigh.SetActive(false);
 
-            // ---- Mosh's chase up the tree, from the 11:30 PM checkpoint to the last one (Stage 5) ----
-            CatChase chase = BuildChase(mosh, catChaseTuning, momiq, trunk.transform, tree, chaseCp, topCp, kosmonavtHigh.GetComponent<TalkingOrnament>());
-            BuildChaseMeter(chase, fade.transform.parent, white, disc, MakeSprite("UI_Cat", 96, 96, CatFaceAlpha));
-            fade.transform.SetAsLastSibling();
-            card.transform.SetAsLastSibling(); // the memory card stays over everything
-
             // ---- The song and the tree shake (Stage 5) ----
             GameObject dance = BuildDance(danceTuning, storyCall, garlandButton, momiq);
             BuildDancers(dance, danceTuning, storyCall, momiq, trunk.transform, GameObject.Find("Grandma"), mom, kid, guest,
                 mats["Grandma"], mats["Mom"], mats["Kid"], mats["Guest"]);
             dance.SetActive(false); // the StageClock switches it on at 11 PM
+
+            // ---- Mosh's chase up the tree, from the 11:30 PM checkpoint to the last one (Stage 5). Mom is a dancer by now. ----
+            CatChase chase = BuildChase(mosh, catChaseTuning, momiq, trunk.transform, tree, chaseCp, topCp, kosmonavtHigh.GetComponent<TalkingOrnament>(),
+                chaseCandy, mom.GetComponent<Dancer>(), subtitles);
+            BuildChaseMeter(chase, fade.transform.parent, white, disc, MakeSprite("UI_Cat", 96, 96, CatFaceAlpha));
+            fade.transform.SetAsLastSibling();
+            card.transform.SetAsLastSibling(); // the memory card stays over everything
 
             // ---- Systems ----
             var systems = new GameObject("Systems");
@@ -1071,8 +1073,10 @@ namespace TwelveChimes.EditorTools
             return cat;
         }
 
+        private static readonly Color MomNameColor = new Color(0.65f, 0.85f, 0.7f); // in subtitles
+
         private static CatChase BuildChase(CatBehaviour mosh, CatChaseTuning tuning, MomiqController momiq, Transform trunk, Transform tree,
-            Checkpoint startsAt, Checkpoint endsAt, TalkingOrnament storyFirst)
+            Checkpoint startsAt, Checkpoint endsAt, TalkingOrnament storyFirst, CandyOrnament candy, Dancer mom, SubtitleUI subtitles)
         {
             var chase = mosh.gameObject.AddComponent<CatChase>();
             SetRef(chase, "tuning", tuning);
@@ -1082,6 +1086,14 @@ namespace TwelveChimes.EditorTools
             SetRef(chase, "endsAt", endsAt);
             SetRef(chase, "storyFirst", storyFirst);
             SetRef(chase, "voice", mosh.GetComponent<AudioSource>());
+            SetRef(chase, "candy", candy);
+            SetRef(chase, "mom", mom);
+            SetRef(chase, "subtitles", subtitles);
+            SetRef(chase, "scolding", LoadOrCreate<StoryDialogue>(SettingsDir + "/Dialogue/MoshGetDown.asset", asset =>
+            {
+                asset.saveId = "mosh_get_down";
+                asset.lines = new[] { new StoryDialogue.Line { speaker = "Mom", color = MomNameColor, text = "Mosh, get down!" } };
+            }));
             var so = new SerializedObject(chase);
             var arr = so.FindProperty("branches");
             arr.arraySize = BranchCount;
@@ -1132,13 +1144,17 @@ namespace TwelveChimes.EditorTools
 
         // Candy ornaments: which branch, and how far out along it. Two low ones, where Mosh hunts
         // (to send him off), one in the glass belt. Each hangs beside its branch on a short thread.
-        private static readonly (int branch, float fromTrunk)[] CandySpots = { (2, 6f), (5, 5f), (21, 4f) };
-        private const float CandySide = 1.2f;          // sideways from the branch's middle line
+        // The last one is for his chase up the tree. It hangs near the tip: Grab is also the climbing button,
+        // so on the way up, close to the trunk, it must be out of reach.
+        private static readonly (int branch, float fromTrunk)[] CandySpots = { (2, 6f), (5, 5f), (21, 5.4f), (39, 5.2f) };
+        // Sideways from the branch's middle line, on the side away from the branch below: standing there to climb on,
+        // Momiq would knock the candy down instead of grabbing the branch.
+        private const float CandySide = -1.2f;
         private const float CandyTwigUp = 0.3f;        // the thread hangs from a twig this far above the branch's middle line
         private const float CandyThread = 0.3f;
         private const float CandyLength = 1.6f, CandyWidth = 0.9f, CandyTwist = 0.45f;
 
-        private static void BuildCandy(string name, Transform parent, (Vector3 dir, float y, float length) b, float fromTrunk,
+        private static CandyOrnament BuildCandy(string name, Transform parent, (Vector3 dir, float y, float length) b, float fromTrunk,
             CandyTuning tuning, MomiqController momiq, Material candyMat, Material wrapMat, Material threadMat)
         {
             Vector3 side = Vector3.Cross(Vector3.up, b.dir).normalized;
@@ -1172,6 +1188,7 @@ namespace TwelveChimes.EditorTools
             SetRef(ornament, "thread", thread);
             SetRef(ornament, "voice", audio);
             SetRef(ornament, "momiq", momiq);
+            return ornament;
         }
 
         // The garland's button box: on the floor beside the tree, away from the gifts and Momiq's start,
@@ -1598,7 +1615,7 @@ namespace TwelveChimes.EditorTools
         // so rewritten lines survive a rebuild.
         private static StoryCall BuildStoryCall(StoryCallTuning tuning, SubtitleUI subtitles, MomBehaviour mom, KidBehaviour kid, GarlandButton button)
         {
-            Color momColor = new Color(0.65f, 0.85f, 0.7f), dadColor = new Color(0.65f, 0.75f, 0.95f);
+            Color momColor = MomNameColor, dadColor = new Color(0.65f, 0.75f, 0.95f);
             Color kidColor = new Color(1f, 0.65f, 0.8f), yaltiroqColor = new Color(1f, 0.72f, 0.8f);
             StoryDialogue.Line Says(string who, Color color, float pitch, string text, bool muffled = true) =>
                 new StoryDialogue.Line { speaker = who, color = color, pitch = pitch, text = text, muffled = muffled };

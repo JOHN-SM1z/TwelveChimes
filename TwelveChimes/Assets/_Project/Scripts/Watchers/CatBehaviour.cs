@@ -84,6 +84,7 @@ namespace TwelveChimes.Watchers
         public int Swats { get; private set; }
         public Vector3 Feet => feet;
         public CatTuning Tuning => tuning;
+        public Vector3 HeadPosition => head.position;
 
         private Vector3 sleepBodyPos, sleepHeadPos, bodyScale;
         private Quaternion sleepBodyRot, sleepHeadRot, tailSleepRot;
@@ -100,6 +101,7 @@ namespace TwelveChimes.Watchers
         private Pose pose;
         private bool candyCalling;
         private Vector3 candyPoint;
+        private float candyUntil = float.NegativeInfinity; // plays at least until then
 
         private void Awake()
         {
@@ -271,7 +273,7 @@ namespace TwelveChimes.Watchers
                     // Bats at it: quick sideways twitches of the front end.
                     wiggle = tuning.wiggleAngle * 0.6f * Mathf.Sin(StateTime * tuning.candyBatRate * Mathf.PI * 2f);
                     flick = tuning.tailFlickAngle * 0.5f * Mathf.Sin(StateTime * tuning.tailFlickRate * Mathf.PI);
-                    if (StateTime >= tuning.candyPlayTime) StartWandering();
+                    if (StateTime >= tuning.candyPlayTime && Time.time >= candyUntil) StartWandering();
                     break;
             }
 
@@ -415,6 +417,7 @@ namespace TwelveChimes.Watchers
             if (!enabled || State == CatState.Asleep || State == CatState.Waking) return false;
             moving = false;
             candyCalling = false;
+            candyUntil = float.NegativeInfinity;
             spot = -1;
             SeesMomiq = HearsMomiq = false;
             SetState(CatState.Climbing);
@@ -433,6 +436,14 @@ namespace TwelveChimes.Watchers
             Vector3 headPos = middle + rotation * new Vector3(0f, ClimbHeadOut, ClimbHeadForward);
             head.SetPositionAndRotation(headPos, Quaternion.LookRotation(lookAt - headPos, outward));
             tail.localRotation = Quaternion.Euler(0f, flick, 0f) * Quaternion.Euler(ClimbTailPitch, 0f, 0f);
+        }
+
+        /// <summary>Off to a candy that crashed down, from the tree or the floor, and busy with it for this long.</summary>
+        public void PlayWith(Vector3 crashedAt, float seconds)
+        {
+            if (State == CatState.Climbing) JumpDown(FlatTo(crashedAt));
+            HandleNoise(crashedAt, crashedAt);
+            candyUntil = Time.time + seconds;
         }
 
         /// <summary>The climb is over: he lets go on this side of the trunk, lands on the floor and wanders again.</summary>

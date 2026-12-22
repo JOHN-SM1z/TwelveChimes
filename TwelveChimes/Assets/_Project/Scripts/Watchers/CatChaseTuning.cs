@@ -45,6 +45,18 @@ namespace TwelveChimes.Watchers
         [Tooltip("Seconds of that slip.")]
         [Min(0.05f)] public float slipTime = 0.8f;
 
+        [Header("Getting rid of him")]
+        [Tooltip("A candy crashing down keeps him on the floor this long (s). Then he runs up the trunk again.")]
+        [Min(1f)] public float candyTime = 15f;
+        [Tooltip("Last checkpoint reached: seconds until Mom shouts at him. Long enough to finish climbing onto the branch.")]
+        [Min(0f)] public float shoutDelay = 0.5f;
+        [Tooltip("Seconds from her shout until everyone looks at the tree: the player's time to freeze.")]
+        [Min(0f)] public float shoutWarning = 0.8f;
+        [Tooltip("How long everyone looks (s).")]
+        [Min(0f)] public float shoutLook = 3f;
+        [Tooltip("Seconds from her shout until he jumps down.")]
+        [Min(0f)] public float jumpAfterShout = 1.2f;
+
         [Header("Sound: the claws get louder as he gets closer")]
         [Tooltip("Seconds between two scratches while he climbs.")]
         [Min(0.05f)] public float scratchEvery = 0.45f;

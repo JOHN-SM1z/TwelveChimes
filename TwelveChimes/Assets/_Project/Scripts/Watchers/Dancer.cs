@@ -40,6 +40,7 @@ namespace TwelveChimes.Watchers
         [Tooltip("The placeholder shouts twice, short ('hey-hey!'). For Laylo.")]
         [SerializeField] private bool shoutTwice;
 
+        private const float CallGap = 0.06f;      // between the two shouts of a call (s)
         private const float ArriveDistance = 4f; // this close to the spot counts as there (u)
 
         private NavMeshAgent agent;
@@ -50,7 +51,7 @@ namespace TwelveChimes.Watchers
         private float phaseStart, phaseDuration;
         private Vector3 walkTarget, ringSpot, ringCentre, lookPoint;
         private Quaternion fromBody, fromHead;
-        private float lookSeconds;
+        private float lookSeconds, callingUntil = float.NegativeInfinity;
 
         public DancerPhase Phase { get; private set; } = DancerPhase.Routine;
         public string DisplayName => watcher != null ? watcher.DisplayName : name;
@@ -134,6 +135,21 @@ namespace TwelveChimes.Watchers
             SetPhase(DancerPhase.Shouting, tuning.shoutWarning);
         }
 
+        /// <summary>Calls out twice ("Mosh! Get down!"), the drum gets quieter, and one arm stays up for <paramref name="seconds"/>.</summary>
+        public void CallOut(float seconds)
+        {
+            callingUntil = Time.time + seconds;
+            music.Hush(seconds);
+            StartCoroutine(ShoutAgainAndAgain());
+        }
+
+        private System.Collections.IEnumerator ShoutAgainAndAgain()
+        {
+            voiceSource.PlayOneShot(shoutClip, tuning.shoutVolume);
+            yield return new WaitForSeconds(shoutClip.length + CallGap);
+            voiceSource.PlayOneShot(shoutClip, tuning.shoutVolume);
+        }
+
         private void Update()
         {
             float t = Mathf.Clamp01((Time.time - phaseStart) / Mathf.Max(phaseDuration, 0.01f));
@@ -201,7 +217,8 @@ namespace TwelveChimes.Watchers
             bool dancing = Phase == DancerPhase.Dancing && !Startled;
             float snap = 1f - Mathf.Exp(-tuning.armSharpness * Time.deltaTime);
             float both = dancing ? Mathf.Lerp(tuning.armDancing, tuning.armUp, music.ClapProgress) : tuning.armLow;
-            float waving = TurnedAway && Phase != DancerPhase.Returning ? tuning.armUp : both; // "Hey!": one arm up
+            bool shouts = TurnedAway && Phase != DancerPhase.Returning || Time.time < callingUntil;
+            float waving = shouts ? tuning.armUp : both; // "Hey!": one arm up
             leftArm.localRotation = Quaternion.Slerp(leftArm.localRotation, Quaternion.Euler(0f, 0f, -both), snap);
             rightArm.localRotation = Quaternion.Slerp(rightArm.localRotation, Quaternion.Euler(0f, 0f, waving), snap);
         }

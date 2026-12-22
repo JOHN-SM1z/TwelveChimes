@@ -37,6 +37,9 @@ namespace TwelveChimes.World
 
         private Vector3 velocity, spinAxis, baseScale, fallFrom;
         private Renderer[] renderers;
+        private Transform homeParent;
+        private Vector3 homePosition, homeVoice;
+        private Quaternion homeRotation;
 
         private void Awake()
         {
@@ -47,6 +50,10 @@ namespace TwelveChimes.World
                 return;
             }
             baseScale = candy.localScale;
+            homeParent = candy.parent;
+            homePosition = candy.localPosition;
+            homeRotation = candy.localRotation;
+            if (voice != null) homeVoice = voice.transform.position;
             renderers = candy.GetComponentsInChildren<Renderer>();
             if (crashClip == null) crashClip = MakePlaceholderCrash();
         }
@@ -91,6 +98,19 @@ namespace TwelveChimes.World
             if (away.sqrMagnitude < 1e-4f) away = candy.forward;
             velocity = away.normalized * tuning.knockSpeed + Vector3.up * tuning.knockHop;
             spinAxis = Vector3.Cross(Vector3.up, away).normalized;
+        }
+
+        /// <summary>Back on its thread, as if it had never been knocked down (the chase starts again).</summary>
+        public void HangAgain()
+        {
+            if (!Knocked) return;
+            Knocked = Landed = false;
+            if (voice != null) voice.transform.position = homeVoice; // first: the crash moved it to the floor, and the thread may hang on it
+            candy.SetParent(homeParent, false);
+            candy.localPosition = homePosition;
+            candy.localRotation = homeRotation;
+            candy.localScale = baseScale;
+            if (thread != null) thread.SetActive(true);
         }
 
         private void Update()

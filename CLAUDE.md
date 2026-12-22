@@ -346,7 +346,7 @@ localization, splitting the scene. Also not included: the fall-memory replay and
 ## PHASE 5 — Stage 5 "The top" (11 PM), still grey box (APPROVED Dec 22, 2026)
 
 STATUS: approved by John on Dec 22, 2026.
-Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-5 before them).
+Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-6 before them).
 Item 1 done Dec 22, 2026: trunk 150 u, Branch_35-41 (7 u long, top 131.4 u), CP8 on Branch_35 (11:00 PM), CP9 on Branch_37 (11:30 PM),
 CP10 on Branch_41 (11:55 PM), star on Branch_41. The three times are three StageClock stages (stage index 4, 5, 6), so test for "11 PM or
 later" with >= 4. The garland now has 28 bulbs; in Chase a new lit group follows every 14 bulbs (GarlandTuning Chase Repeat), which keeps
@@ -378,8 +378,14 @@ The normal camera never shows him, so there is a meter on the right edge (ChaseU
 shakes in the wiggle. Claws get louder as he gets closer; a growl comes with the wiggle. A swat throws Momiq in an arc onto the next branch down (a
 fixed push sent him down several). Measured: standing still, swatted 22-23 s after Mosh starts climbing, again 17 s later; one branch per stomp keeps
 him 16-18 u behind, with no suspicion while everyone watches. Climbing on in the wiggle makes him miss; a stomp in the wiggle makes him cling and start
-over. At checkpoint 10 he already jumps down by himself; item 6 adds Mom's shout and the look. For item 6: CatBehaviour ignores a crash while Climbing, so
-the candy has to be handled in CatChase.
+over.
+Item 6 done Dec 22, 2026: getting rid of Mosh, all in CatChase (numbers under "Getting rid of him" in CatChaseTuning). Any crash during the chase sends him
+down to play for 15 s, then he runs up again to 16 u below Momiq. Candy_03 hangs on Branch_39: in reach from 3.7 u out, needles from 4.6 u, and the far
+bulb heats that spot, so step out on a stomp, knock it, step back to the middle and freeze (measured: 1.2 s, nobody suspicious). A catch starts the
+chase over and hangs this candy up again. All candies now hang on the side away from the branch below (Candy_02 also further out), because Grab knocks a
+candy before it climbs, and from the branch below it was knocked by accident. At checkpoint 10, 0.5 s later, Mom shouts "Mosh, get down!"
+(Settings/Dialogue/MoshGetDown, GameEvents.OnEveryoneLooks), 0.8 s after that everyone looks for 3 s, and he jumps off. Moving then: caught in about 2 s.
+If he is still busy with the candy at checkpoint 10, there is no shout. For item 7: Soat should wait until the look is over (about 5 s after checkpoint 10).
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

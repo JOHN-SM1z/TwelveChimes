@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 57477275513c44fd19f55884689185f8, type: 3}
+  m_Name: MoshGetDown
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.StoryDialogue
+  saveId: mosh_get_down
+  lines:
+  - speaker: Mom
+    color: {r: 0.65, g: 0.85, b: 0.7, a: 1}
+    text: Mosh, get down!
+    pitch: 1
+    muffled: 1
+  secondsPerCharacter: 0.055
+  minLineTime: 2.2
+  gapBetweenLines: 0.4
