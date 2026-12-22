@@ -2,6 +2,7 @@ using System.Collections;
 using TwelveChimes.Core;
 using TwelveChimes.Player;
 using TwelveChimes.UI;
+using TwelveChimes.Watchers;
 using UnityEngine;
 
 namespace TwelveChimes.World
@@ -30,13 +31,15 @@ namespace TwelveChimes.World
         [SerializeField] private bool tellsAgainWhenCaught;
         [Tooltip("Stay quiet until this phone call is over, so two people never talk at once. Empty = don't wait.")]
         [SerializeField] private StoryCall waitForCall;
+        [Tooltip("Stay quiet until this chase is over and nobody stares at the tree any more. Empty = don't wait.")]
+        [SerializeField] private CatChase waitForChase;
         [Tooltip("The same ornament in its old place: switched off when this one is switched on. Empty = none.")]
         [SerializeField] private GameObject movedFrom;
 
         public bool Heard => heardThisSession || (SaveSystem.Instance?.HasHeardOrnament(SaveId) ?? false);
         public string SaveId => dialogue == null ? null : dialogue.saveId;
         public bool Talking => routine != null;
-        /// <summary>Momiq has met him and hasn't heard everything yet (he may still be waiting for the phone call).</summary>
+        /// <summary>Momiq has met him and hasn't heard everything yet (he may still be waiting for his turn).</summary>
         public bool HasMoreToTell => met && !Heard;
         public OrnamentDialogue Dialogue => dialogue;
 
@@ -90,7 +93,8 @@ namespace TwelveChimes.World
 
         private void Update()
         {
-            if (!met || Talking || (waitForCall != null && !waitForCall.Finished)) return;
+            if (!met || Talking) return;
+            if (waitForCall != null && !waitForCall.Finished || waitForChase != null && !waitForChase.Finished) return;
             routine = StartCoroutine(Talk());
         }
 

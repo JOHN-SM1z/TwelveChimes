@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8dbfbbaa0db943c19f13b21ce2795f1, type: 3}
+  m_Name: Soat
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.OrnamentDialogue
+  saveId: soat
+  speaker: Soat
+  speakerColor: {r: 1, g: 0.88, b: 0.55, a: 1}
+  lines:
+  - Five to twelve! Mister Cotton, I'm right! I'm finally right!
+  - My hands stopped years ago. I wasn't broken. I was just early.
+  - I count when I'm nervous. One star. Two hands. Three... no, still two.
+  - At midnight the TV clock strikes twelve. The star listens on the last chime!
+  startDelay: 1
+  secondsPerCharacter: 0.055
+  minLineTime: 2.5
+  gapBetweenLines: 0.35
+  blip: {fileID: 0}
+  blipPitch: 1.8
+  blipPitchJitter: 0.08
+  blipVolume: 0.6

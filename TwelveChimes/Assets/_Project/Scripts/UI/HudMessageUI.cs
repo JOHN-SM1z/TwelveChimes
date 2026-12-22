@@ -20,7 +20,7 @@ namespace TwelveChimes.UI
         [SerializeField] private string caughtMessage = "{0} saw you move. Back to the last checkpoint.";
         [SerializeField] private string checkpointMessage = "Checkpoint";
         [SerializeField] private string gripEmptyMessage = "Grip lost!";
-        [SerializeField] private string goalMessage = "You touched the star!";
+        [SerializeField] private string goalMessage = "You touched the star! This preview ends here.";
         [SerializeField] private string needleMessage = "Ouch! Needles.";
         [SerializeField] private string heatMessage = "Too hot! Rest away from lit bulbs.";
         [SerializeField] private string stompMessage = "The stomp shook your grip. Don't hang on the beat.";

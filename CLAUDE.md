@@ -346,7 +346,7 @@ localization, splitting the scene. Also not included: the fall-memory replay and
 ## PHASE 5 — Stage 5 "The top" (11 PM), still grey box (APPROVED Dec 22, 2026)
 
 STATUS: approved by John on Dec 22, 2026.
-Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-6 before them).
+Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-7 before them).
 Item 1 done Dec 22, 2026: trunk 150 u, Branch_35-41 (7 u long, top 131.4 u), CP8 on Branch_35 (11:00 PM), CP9 on Branch_37 (11:30 PM),
 CP10 on Branch_41 (11:55 PM), star on Branch_41. The three times are three StageClock stages (stage index 4, 5, 6), so test for "11 PM or
 later" with >= 4. The garland now has 28 bulbs; in Chase a new lit group follows every 14 bulbs (GarlandTuning Chase Repeat), which keeps
@@ -385,7 +385,13 @@ bulb heats that spot, so step out on a stomp, knock it, step back to the middle 
 chase over and hangs this candy up again. All candies now hang on the side away from the branch below (Candy_02 also further out), because Grab knocks a
 candy before it climbs, and from the branch below it was knocked by accident. At checkpoint 10, 0.5 s later, Mom shouts "Mosh, get down!"
 (Settings/Dialogue/MoshGetDown, GameEvents.OnEveryoneLooks), 0.8 s after that everyone looks for 3 s, and he jumps off. Moving then: caught in about 2 s.
-If he is still busy with the candy at checkpoint 10, there is no shout. For item 7: Soat should wait until the look is over (about 5 s after checkpoint 10).
+If he is still busy with the candy at checkpoint 10, there is no shout.
+Item 7 done Dec 22, 2026: Soat (object "Soat", lines in Settings/Dialogue/Soat, about 17 s, save ID soat), a small two-sided clock on a trunk twig above
+Branch_41, hands at five to twelve. He hangs there all evening and talks once, from checkpoint 10. TalkingOrnament has a new optional field Wait For Chase: he
+stays quiet until CatChase.Finished (checkpoint 10 reached, Mosh off the tree, nobody staring, Kosmonavt has told everything), and also until the phone call
+is over, because the subtitle line has no queue. Measured: first words about 6 s after checkpoint 10. A catch makes him start again; once heard he is silent.
+He has no colliders and the camera doesn't avoid him: with the camera tilted steeply down and turned one way he can still cover Momiq. The star's message now says that
+the preview ends here, because Momiq usually touches the star before Soat says it only listens on the last chime. For the finale: remove that message.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

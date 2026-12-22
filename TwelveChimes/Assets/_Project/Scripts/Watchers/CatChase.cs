@@ -63,6 +63,16 @@ namespace TwelveChimes.Watchers
         public float Reach => tuning.reach;
         public float StartBelow => tuning.startBelow;
         public bool OnTrunk { get; private set; }
+        /// <summary>The last checkpoint is reached and it is quiet: Mosh is off the tree, nobody stares at it any more, no story is left.</summary>
+        public bool Finished
+        {
+            get
+            {
+                Checkpoint current = CheckpointManager.Instance != null ? CheckpointManager.Instance.Current : null;
+                return current != null && current.Order >= endsAt.Order && Phase == ChasePhase.Off && !mom.Startled
+                    && (storyFirst == null || !storyFirst.HasMoreToTell);
+            }
+        }
         /// <summary>Seconds until he has had enough of the candy.</summary>
         public float AwayTimeLeft => Phase == ChasePhase.Away ? Mathf.Max(0f, tuning.candyTime - PhaseTime) : 0f;
         /// <summary>The closest he came in this chase, not counting leaps (for the playtest log).</summary>

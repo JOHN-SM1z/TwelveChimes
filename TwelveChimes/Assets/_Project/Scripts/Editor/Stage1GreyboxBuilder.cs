@@ -363,6 +363,8 @@ namespace TwelveChimes.EditorTools
             CatChase chase = BuildChase(mosh, catChaseTuning, momiq, trunk.transform, tree, chaseCp, topCp, kosmonavtHigh.GetComponent<TalkingOrnament>(),
                 chaseCandy, mom.GetComponent<Dancer>(), subtitles);
             BuildChaseMeter(chase, fade.transform.parent, white, disc, MakeSprite("UI_Cat", 96, 96, CatFaceAlpha));
+            // ---- Soat, the clock ornament, by the 11:55 PM checkpoint. He has hung there all evening. ----
+            BuildSoat(tree, branches[TopLastBranch], subtitles, storyCall, chase, mats["Cap"], mats["Trunk"]);
             fade.transform.SetAsLastSibling();
             card.transform.SetAsLastSibling(); // the memory card stays over everything
 
@@ -395,7 +397,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Mosh + his chase, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1490,6 +1492,87 @@ namespace TwelveChimes.EditorTools
             so.FindProperty("tellsAgainWhenCaught").boolValue = true;
             so.ApplyModifiedPropertiesWithoutUndo();
             return root;
+        }
+
+        // A twig of the trunk on the side Momiq climbs up on: in view from the checkpoint, and out of the way of Mosh's
+        // lane and of the next branch the finale will need, which are both on the other side. Close to the trunk and above
+        // Momiq's head, because the camera doesn't avoid him: nearer to the checkpoint he would cover Momiq when it turns.
+        private const float SoatTurn = 55f, SoatTwigLength = 0.8f, SoatTwigUp = 3.3f; // degrees round the trunk, u out, u above the branch
+        private const float SoatString = 0.4f, SoatDiameter = 0.9f, SoatThickness = 0.2f;
+        private const float SoatZoneRadius = 2.4f; // the branch from the trunk to the star
+        private const float FiveToTwelveHour = 357.5f, FiveToTwelveMinute = 330f; // the hands, degrees clockwise from the top
+
+        private static void BuildSoat(Transform tree, (Vector3 dir, float y, float length) b, SubtitleUI subtitles, StoryCall storyCall,
+            CatChase chase, Material rimMat, Material twigMat)
+        {
+            var dialogue = LoadOrCreate<OrnamentDialogue>(SettingsDir + "/Dialogue/Soat.asset", asset =>
+            {
+                asset.saveId = "soat";
+                asset.speaker = "Soat";
+                asset.speakerColor = new Color(1f, 0.88f, 0.55f);
+                asset.blipPitch = 1.8f; // small, quick and nervous
+                asset.startDelay = 1f;
+                asset.lines = new[]
+                {
+                    "Five to twelve! Mister Cotton, I'm right! I'm finally right!",
+                    "My hands stopped years ago. I wasn't broken. I was just early.",
+                    "I count when I'm nervous. One star. Two hands. Three... no, still two.",
+                    "At midnight the TV clock strikes twelve. The star listens on the last chime!",
+                };
+            });
+
+            Vector3 outward = Quaternion.AngleAxis(SoatTurn, Vector3.up) * b.dir;
+            Vector3 trunkPoint = new Vector3(0f, b.y + BranchRadius + SoatTwigUp, 0f) + outward * TrunkRadius;
+            Vector3 twigEnd = trunkPoint + outward * SoatTwigLength;
+            Vector3 center = twigEnd - Vector3.up * (SoatString + SoatDiameter / 2f);
+            // Flat to the branch, so whoever stands on it is seen next to his face, not his edge.
+            Vector3 front = Vector3.Cross(Vector3.up, b.dir).normalized;
+
+            var root = new GameObject("Soat") { layer = LayerIgnoreRaycast };
+            root.transform.SetParent(tree, false);
+            root.transform.position = center;
+            var parts = new List<GameObject>
+            {
+                Prim(PrimitiveType.Cylinder, "Twig", root.transform, (trunkPoint + twigEnd) / 2f, Quaternion.FromToRotation(Vector3.up, outward),
+                    new Vector3(0.16f, SoatTwigLength / 2f + 0.1f, 0.16f), LayerIgnoreRaycast, twigMat),
+                Prim(PrimitiveType.Cylinder, "String", root.transform, twigEnd - Vector3.up * (SoatString / 2f), Quaternion.identity,
+                    new Vector3(0.05f, SoatString / 2f, 0.05f), LayerIgnoreRaycast, rimMat),
+                Prim(PrimitiveType.Cylinder, "Rim", root.transform, center, Quaternion.FromToRotation(Vector3.up, front),
+                    new Vector3(SoatDiameter, SoatThickness / 2f, SoatDiameter), LayerIgnoreRaycast, rimMat),
+            };
+            Material faceMat = Mat("GB_SoatFace", new Color(0.95f, 0.93f, 0.85f)), handMat = Mat("GB_SoatHands", new Color(0.08f, 0.08f, 0.1f));
+            parts.AddRange(ClockFace("Front", root.transform, center, front, faceMat, handMat));
+            parts.AddRange(ClockFace("Back", root.transform, center, -front, faceMat, handMat));
+            // Looks only: nothing to stand on, grab or hide behind.
+            foreach (GameObject part in parts) Object.DestroyImmediate(part.GetComponent<Collider>());
+
+            AddOrnamentDialogue(root, null, BranchTop(b, TopCheckpoint), SoatZoneRadius, dialogue, subtitles);
+            var talker = root.GetComponent<TalkingOrnament>();
+            SetRef(talker, "waitForCall", storyCall);
+            SetRef(talker, "waitForChase", chase);
+            var so = new SerializedObject(talker);
+            so.FindProperty("tellsAgainWhenCaught").boolValue = true; // the respawn puts Momiq back inside the zone, where nothing "enters" it
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        // One side of Soat: a pale face, a mark at twelve, and his two hands at five to twelve as seen from "outward".
+        private static IEnumerable<GameObject> ClockFace(string name, Transform root, Vector3 center, Vector3 outward, Material faceMat, Material handMat)
+        {
+            const float faceSize = 0.86f, layer = 0.02f; // face width as a share of the rim; how far each part stands out from the one below
+            Vector3 surface = center + outward * (SoatThickness / 2f);
+            yield return Prim(PrimitiveType.Cylinder, name + "Face", root, surface, Quaternion.FromToRotation(Vector3.up, outward),
+                new Vector3(SoatDiameter * faceSize, layer, SoatDiameter * faceSize), LayerIgnoreRaycast, faceMat);
+            yield return Mark("Twelve", 0f, 0.36f, 0.44f, 0.1f);
+            yield return Mark("HourHand", FiveToTwelveHour, 0f, 0.22f, 0.09f);
+            yield return Mark("MinuteHand", FiveToTwelveMinute, 0f, 0.36f, 0.06f);
+
+            // A bar from one distance to another along a direction on the dial (distances and width in rim diameters).
+            GameObject Mark(string part, float clockwise, float from, float to, float width)
+            {
+                Vector3 along = Quaternion.AngleAxis(clockwise, outward) * Vector3.up;
+                return Prim(PrimitiveType.Cube, name + part, root, surface + outward * (layer * 2f) + along * ((from + to) / 2f * SoatDiameter),
+                    Quaternion.LookRotation(outward, along), new Vector3(width * SoatDiameter, (to - from) * SoatDiameter, layer * 2f), LayerIgnoreRaycast, handMat);
+            }
         }
 
         // Hangs on a string from the underside of a branch. "top" = the point on top of the branch above him.
