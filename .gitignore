@@ -34,3 +34,10 @@ TwelveChimes/crashlytics-build.properties
 
 # macOS
 .DS_Store
+
+# Raw Mixamo files (Momiq's model and moves). This repository is public and Mixamo files may be used
+# in a game but not passed on as files. Their .meta files are committed, so the links keep working:
+# copy the FBX files here BEFORE opening Unity. Without them the game shows the grey capsule.
+TwelveChimes/Assets/_Project/Art/Characters/**/*.fbx
+TwelveChimes/Assets/_Project/Art/Characters/**/*.fbm/
+TwelveChimes/Assets/_Project/Art/Characters/**/*.png

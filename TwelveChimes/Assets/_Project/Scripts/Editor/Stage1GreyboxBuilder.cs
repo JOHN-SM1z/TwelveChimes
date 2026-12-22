@@ -421,10 +421,13 @@ namespace TwelveChimes.EditorTools
 
             var visual = new GameObject("Visual") { layer = LayerMomiq }.transform;
             visual.SetParent(go.transform, false);
-            var bodyGo = Prim(PrimitiveType.Capsule, "Body", visual, Vector3.zero, Quaternion.identity, new Vector3(0.8f, 0.9f, 0.8f), LayerMomiq, body);
+            // The grey capsule is what you see in the Scene view, and in the game when the model's files are missing.
+            var standIn = new GameObject("StandIn") { layer = LayerMomiq }.transform;
+            standIn.SetParent(visual, false);
+            var bodyGo = Prim(PrimitiveType.Capsule, "Body", standIn, Vector3.zero, Quaternion.identity, new Vector3(0.8f, 0.9f, 0.8f), LayerMomiq, body);
             bodyGo.transform.localPosition = new Vector3(0f, 0.9f, 0f);
             Object.DestroyImmediate(bodyGo.GetComponent<Collider>());
-            var noseGo = Prim(PrimitiveType.Cube, "Nose", visual, Vector3.zero, Quaternion.identity, new Vector3(0.2f, 0.2f, 0.3f), LayerMomiq, nose);
+            var noseGo = Prim(PrimitiveType.Cube, "Nose", standIn, Vector3.zero, Quaternion.identity, new Vector3(0.2f, 0.2f, 0.3f), LayerMomiq, nose);
             noseGo.transform.localPosition = new Vector3(0f, 1.4f, 0.4f);
             Object.DestroyImmediate(noseGo.GetComponent<Collider>());
 
@@ -444,6 +447,21 @@ namespace TwelveChimes.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
             var grip = go.AddComponent<GripSystem>();
             SetRef(grip, "tuning", tuning);
+
+            var animator = go.AddComponent<MomiqAnimator>();
+            SetRef(animator, "controller", controller);
+            SetRef(animator, "tuning", tuning);
+            SetRef(animator, "animationTuning", LoadOrCreate<MomiqAnimationTuning>(SettingsDir + "/MomiqAnimationTuning.asset"));
+            SetRef(animator, "freezeVisual", freeze);
+            SetRef(animator, "visualRoot", visual);
+            SetRef(animator, "standIn", standIn.gameObject);
+            string model = MomiqModelSetup.Run();
+            if (MomiqModelSetup.FilesPresent && MomiqModelSetup.FilesLinked)
+            {
+                SetRef(animator, "modelPrefab", AssetDatabase.LoadAssetAtPath<GameObject>(MomiqModelSetup.ModelPath));
+                SetRef(animator, "moves", AssetDatabase.LoadAssetAtPath<RuntimeAnimatorController>(MomiqModelSetup.ControllerPath));
+            }
+            else Debug.LogWarning(model + " This scene was built with the grey capsule. Don't commit it: see Art/Characters/README.md.");
             return go;
         }
 

@@ -1,0 +1,190 @@
+using UnityEngine;
+
+namespace TwelveChimes.Player
+{
+    /// <summary>
+    /// Shows Momiq's model and plays the move that fits what MomiqController is doing. It only looks at the
+    /// controller and never moves Momiq, so the game plays the same with or without the model.
+    /// The model's files are not in the public repository. Without them the grey capsule stays.
+    /// </summary>
+    [DefaultExecutionOrder(50)] // after MomiqController, so the pose belongs to this frame's state
+    public class MomiqAnimator : MonoBehaviour
+    {
+        private static readonly int SpeedId = Animator.StringToHash("Speed");
+        private static readonly int PaceId = Animator.StringToHash("Pace");
+        private static readonly int ShimmyPaceId = Animator.StringToHash("ShimmyPace");
+        private static readonly int ClimbTimeId = Animator.StringToHash("ClimbTime");
+        private static readonly int StandTimeId = Animator.StringToHash("StandTime");
+
+        private static readonly int MoveState = Animator.StringToHash("Move");
+        private static readonly int JumpState = Animator.StringToHash("Jump");
+        private static readonly int BigJumpState = Animator.StringToHash("BigJump");
+        private static readonly int FallState = Animator.StringToHash("Fall");
+        private static readonly int HangState = Animator.StringToHash("HangIdle");
+        private static readonly int ShimmyLeftState = Animator.StringToHash("ShimmyLeft");
+        private static readonly int ShimmyRightState = Animator.StringToHash("ShimmyRight");
+        private static readonly int ClimbUpState = Animator.StringToHash("ClimbUp");
+        private static readonly int ClimbStandState = Animator.StringToHash("ClimbStand");
+
+        [Tooltip("Momiq's controller (on this object).")]
+        [SerializeField] private MomiqController controller;
+        [Tooltip("Same MomiqTuning asset the controller uses.")]
+        [SerializeField] private MomiqTuning tuning;
+        [Tooltip("Settings/MomiqAnimationTuning.")]
+        [SerializeField] private MomiqAnimationTuning animationTuning;
+        [Tooltip("Darkens the model while frozen (on this object).")]
+        [SerializeField] private MomiqFreezeVisual freezeVisual;
+        [Tooltip("Art/Characters/Momiq/Momiq.fbx. Empty = the grey capsule stays.")]
+        [SerializeField] private GameObject modelPrefab;
+        [Tooltip("Art/Characters/Momiq/Momiq.controller.")]
+        [SerializeField] private RuntimeAnimatorController moves;
+        [Tooltip("The model is put under this object (Visual).")]
+        [SerializeField] private Transform visualRoot;
+        [Tooltip("The grey capsule and its nose. Hidden when the model is there.")]
+        [SerializeField] private GameObject standIn;
+
+        private Animator animator;
+        private Transform model;
+        private int current;
+        private float airTime;
+        private bool jumped;
+
+        /// <summary>What his hands hold, also for the first part of a climb. Null = nothing.</summary>
+        public GrabHold Hold { get; private set; }
+        /// <summary>0 = hands follow the clip, 1 = hands on the branch.</summary>
+        public float Grip { get; private set; }
+
+        private void Awake()
+        {
+            if (controller == null || tuning == null || animationTuning == null || visualRoot == null)
+            {
+                Debug.LogError("MomiqAnimator: fill in Controller, Tuning, Animation Tuning and Visual Root.", this);
+                enabled = false;
+                return;
+            }
+            if (modelPrefab == null || moves == null)
+            {
+                Debug.Log("Momiq is the grey capsule: his model files are not in this copy of the project, or were put in while Unity was open. See Assets/_Project/Art/Characters/README.md.", this);
+                enabled = false;
+                return;
+            }
+
+            model = Instantiate(modelPrefab, visualRoot, false).transform;
+            model.name = "Model";
+            foreach (Transform t in model.GetComponentsInChildren<Transform>()) t.gameObject.layer = gameObject.layer;
+            animator = model.GetComponent<Animator>();
+            animator.runtimeAnimatorController = moves;
+            animator.applyRootMotion = false; // the game moves him, the clips play in place
+            animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            model.gameObject.AddComponent<MomiqHands>().Set(this, animationTuning);
+
+            if (standIn != null) standIn.SetActive(false);
+            if (freezeVisual != null) freezeVisual.UseRenderers(model.GetComponentsInChildren<Renderer>());
+            current = MoveState;
+        }
+
+        private void Update()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            UpdateGrip(dt);
+
+            // A frozen ornament is stiff: whatever he was doing stops, also in mid-air. Only a blend that has
+            // already begun runs out (about 0.1 s), or he would stand there halfway between two poses.
+            animator.speed = controller.IsFrozen && !animator.IsInTransition(0) ? 0f : 1f;
+            if (controller.IsFrozen) return;
+
+            switch (controller.State)
+            {
+                case MomiqState.Grounded: airTime = 0f; ShowSteps(dt); break;
+                case MomiqState.Airborne: ShowAir(dt); break;
+                case MomiqState.Hanging: airTime = 0f; ShowHanging(); break;
+                case MomiqState.Climbing: airTime = 0f; ShowClimb(); break;
+            }
+            jumped &= controller.State == MomiqState.Airborne;
+        }
+
+        private void ShowSteps(float dt)
+        {
+            Vector3 v = controller.Velocity;
+            float speed = new Vector2(v.x, v.z).magnitude;
+            animator.SetFloat(SpeedId, speed, animationTuning.speedSmoothing, dt);
+
+            // His legs keep up with the ground: the clip plays faster the faster he goes.
+            float blend = Mathf.InverseLerp(tuning.walkSpeed, tuning.runSpeed, speed);
+            float natural = Mathf.Lerp(animationTuning.walkClipSpeed, animationTuning.runClipSpeed, blend);
+            float moving = Mathf.InverseLerp(0f, tuning.walkSpeed, speed);
+            animator.SetFloat(PaceId, Mathf.Lerp(1f, Mathf.Clamp(speed / natural, 1f, animationTuning.maxPace), moving));
+            Play(MoveState, animationTuning.groundBlend);
+        }
+
+        private void ShowAir(float dt)
+        {
+            airTime += dt;
+            if (!jumped && controller.Velocity.y > animationTuning.jumpMinRise)
+            {
+                jumped = true;
+                Play(controller.LeaptOffSwing ? BigJumpState : JumpState, animationTuning.jumpBlend);
+                return;
+            }
+            // The somersault off a bauble plays to its end; an ordinary jump turns into a fall at the top.
+            if (current == BigJumpState && !Finished(BigJumpState)) return;
+            if (current == JumpState && controller.Velocity.y > 0f) return;
+            if (airTime >= animationTuning.airDelay) Play(FallState, animationTuning.fallBlend);
+        }
+
+        private void ShowHanging()
+        {
+            float side = controller.ShimmyDirection;
+            if (Mathf.Abs(side) < 0.01f) { Play(HangState, animationTuning.hangBlend); return; }
+            animator.SetFloat(ShimmyPaceId, Mathf.Clamp(Mathf.Abs(side) * tuning.shimmySpeed / animationTuning.shimmyClipSpeed, 0.5f, animationTuning.maxPace));
+            Play(side < 0f ? ShimmyLeftState : ShimmyRightState, animationTuning.hangBlend);
+        }
+
+        // Pull up while he rises, stand up while he steps onto the top. Both follow the game's own climb.
+        private void ShowClimb()
+        {
+            float p = controller.ClimbProgress, rise = tuning.climbRiseFraction;
+            bool rising = p < rise;
+            // Two separate clocks: the pull-up must hold its last pose while it blends into standing up.
+            animator.SetFloat(ClimbTimeId, Mathf.Clamp01(p / rise));
+            animator.SetFloat(StandTimeId, Mathf.Clamp01((p - rise) / (1f - rise)));
+            Play(rising ? ClimbUpState : ClimbStandState, animationTuning.climbBlend);
+        }
+
+        private void UpdateGrip(float dt)
+        {
+            bool hanging = controller.State == MomiqState.Hanging;
+            if (hanging) Hold = controller.CurrentHold;
+            float time = controller.State == MomiqState.Climbing ? tuning.climbUpDuration * tuning.climbRiseFraction : animationTuning.gripBlend;
+            Grip = Mathf.MoveTowards(Grip, hanging ? 1f : 0f, dt / Mathf.Max(time, 0.01f));
+            if (Grip <= 0f) Hold = null;
+
+            ISwingHold swing = Hold != null && Hold.IsValid ? Hold.Swing : null;
+            Vector3 hangOffset = swing != null ? animationTuning.capBodyOffset : animationTuning.hangBodyOffset;
+            model.localPosition = Vector3.Lerp(Vector3.down * animationTuning.sink, hangOffset, Grip);
+            model.localRotation = Quaternion.identity;
+            if (swing == null) return;
+            // On a bauble the game keeps him upright beside the glass. He is drawn lying against it,
+            // and he leans with it as it swings.
+            Vector3 cap = Hold.PointAt(0f);
+            Quaternion tilt = Quaternion.Slerp(Quaternion.identity, swing.Tilt, Grip);
+            Quaternion lean = visualRoot.rotation * Quaternion.Euler(animationTuning.capLean * Grip, 0f, 0f);
+            model.SetPositionAndRotation(cap + tilt * (model.position - cap), tilt * lean);
+        }
+
+        private bool Finished(int state)
+        {
+            if (animator.IsInTransition(0)) return false;
+            AnimatorStateInfo info = animator.GetCurrentAnimatorStateInfo(0);
+            return info.shortNameHash != state || info.normalizedTime >= 1f;
+        }
+
+        private void Play(int state, float blend)
+        {
+            if (state == current) return;
+            current = state;
+            animator.CrossFadeInFixedTime(state, blend, 0, 0f);
+        }
+    }
+}

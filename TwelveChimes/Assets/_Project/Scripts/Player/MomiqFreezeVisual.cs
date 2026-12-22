@@ -20,7 +20,7 @@ namespace TwelveChimes.Player
         [Tooltip("Renderers to darken while frozen.")]
         [SerializeField] private Renderer[] renderers;
 
-        private MaterialPropertyBlock block;
+        private MaterialPropertyBlock block; // made on first use: a field initialiser may not create one
         private Color[] baseColors;
         private Vector3 baseScale;
 
@@ -33,8 +33,14 @@ namespace TwelveChimes.Player
                 return;
             }
 
-            block = new MaterialPropertyBlock();
             baseScale = visualRoot.localScale;
+            UseRenderers(renderers);
+        }
+
+        /// <summary>Darken these from now on. MomiqAnimator hands over the model's renderers when it replaces the capsule.</summary>
+        public void UseRenderers(Renderer[] list)
+        {
+            renderers = list;
             baseColors = new Color[renderers.Length];
             for (int i = 0; i < renderers.Length; i++)
             {
@@ -62,6 +68,7 @@ namespace TwelveChimes.Player
                 if (renderers[i] == null) continue;
                 Color c = baseColors[i] * brightness;
                 c.a = baseColors[i].a;
+                block ??= new MaterialPropertyBlock();
                 renderers[i].GetPropertyBlock(block);
                 block.SetColor(BaseColorId, c);
                 renderers[i].SetPropertyBlock(block);

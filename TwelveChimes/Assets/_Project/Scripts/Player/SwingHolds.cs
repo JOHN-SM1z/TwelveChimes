@@ -9,6 +9,9 @@ namespace TwelveChimes.Player
     /// </summary>
     public interface ISwingHold
     {
+        /// <summary>How far the hold leans from hanging straight down right now, as a world rotation.</summary>
+        Quaternion Tilt { get; }
+
         /// <summary>Push the swing toward this horizontal world direction this frame (length 0–1).</summary>
         void Pump(Vector3 worldDirection);
 

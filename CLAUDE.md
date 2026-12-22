@@ -396,6 +396,14 @@ Phase 5 preview 0.5.0 made Dec 22, 2026 (Mac and Windows). See [the preview repo
 Measured in the finished app on an M1 at 1080p with Momiq standing still: 59 FPS on average, slowest 1% 56, at 11:30 PM (everyone dancing, Mosh climbing) and at 11:55 PM.
 After jumping ahead with F2 the skipped stories play first, so Mosh and Soat only come about a minute later.
 Still open in Phase 5: John's play notes (item 0) and the GTX 1060 check. The midnight finale (the twelve chimes, touching the star, the ending) has no approved plan yet.
+Momiq's model, Dec 22, 2026 (John sent the files, so he is the one piece of real art before the gate; everything else stays grey box, and the Phase 1
+playtest build is unchanged): MomiqAnimator + MomiqHands (added to the model when the game starts), numbers in Settings/MomiqAnimationTuning, import settings
+in MomiqModelSetup. It only shows what MomiqController does and never moves him, so speeds, reach and who sees him are the same. All clips play in place
+(Apply Root Motion off). Freeze stops the pose, also mid-stride or in the air. The Jump clip starts after its crouch; Big Jump (a somersault) plays only when he
+leaps off a glass bauble; the climb uses the pull-up and the standing up from Freehang Climb, because the game's climb takes 0.45 s. His arms are 0.5 u long, so while hanging
+he is drawn 0.2 u higher, and on a bauble he is drawn leaning over the glass, up to about 0.7 u from where the game has him.
+The raw Mixamo files (.fbx, .png) are git-ignored, because the repo is public. They must be in Art/Characters/Momiq BEFORE Unity opens the project; without
+them he is the grey capsule, and the scene, prefab and .meta files must not be committed. See Art/Characters/README.md. The Scene view always shows the capsule: the model appears in Play mode.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

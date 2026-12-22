@@ -15,6 +15,9 @@ namespace TwelveChimes.Player
         /// <summary>Set when the hold swings (a bauble): input pumps it instead of shimmying.</summary>
         public ISwingHold Swing { get; private set; }
 
+        /// <summary>Thickness of a round hold (a branch, a cap), from its middle to its surface. 0 for the edge of a box.</summary>
+        public float Radius { get; private set; }
+
         private Vector3 localA, localB, localOutward;
         private float sideOffset;  // centre-to-hold distance sideways while hanging
         private float topLift;     // hold point → standing feet, vertical part
@@ -56,7 +59,7 @@ namespace TwelveChimes.Player
         /// A single point to hang from (no shimmying), <paramref name="sideOffset"/> out toward
         /// <paramref name="worldOutward"/>. For objects with their own hold rules (IHoldProvider).
         /// </summary>
-        public static GrabHold FromPoint(Collider col, Vector3 worldPoint, Vector3 worldOutward, float sideOffset, ISwingHold swing)
+        public static GrabHold FromPoint(Collider col, Vector3 worldPoint, Vector3 worldOutward, float sideOffset, float radius, ISwingHold swing)
         {
             Transform tr = col.transform;
             Vector3 local = tr.InverseTransformPoint(worldPoint);
@@ -64,6 +67,7 @@ namespace TwelveChimes.Player
             {
                 Collider = col,
                 Swing = swing,
+                Radius = radius,
                 localA = local,
                 localB = local,
                 localOutward = tr.InverseTransformDirection(Vector3.ProjectOnPlane(worldOutward, Vector3.up).normalized),
@@ -121,6 +125,7 @@ namespace TwelveChimes.Player
             hold = new GrabHold
             {
                 Collider = cap,
+                Radius = worldRadius,
                 localA = tr.InverseTransformPoint(a),
                 localB = tr.InverseTransformPoint(b),
                 localOutward = tr.InverseTransformDirection(outward),

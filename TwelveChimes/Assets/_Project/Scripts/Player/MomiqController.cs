@@ -63,6 +63,14 @@ namespace TwelveChimes.Player
         /// <summary>The GripSystem turns this off after a grip-out fall until grip refills.</summary>
         public bool GrabAllowed { get; set; } = true;
         public GrabHold CurrentHold => State == MomiqState.Hanging ? hold : null;
+        /// <summary>His speed on foot and in the air (zero while hanging or climbing up).</summary>
+        public Vector3 Velocity => velocity;
+        /// <summary>In the air after letting go of a swinging bauble.</summary>
+        public bool LeaptOffSwing => State == MomiqState.Airborne && launchSpeed > 0f;
+        /// <summary>Shimmying this frame: -1 = fully to his left, 1 = to his right, 0 = not.</summary>
+        public float ShimmyDirection { get; private set; }
+        /// <summary>How far the climb-up move is, 0 to 1 (0 when he isn't climbing up).</summary>
+        public float ClimbProgress { get; private set; }
         /// <summary>Tag of whatever Momiq is standing on ("Branch", "Bauble"...), or null.</summary>
         public string GroundTag { get; private set; }
         /// <summary>The collider Momiq is standing on, or null. Branches use it to know they carry him.</summary>
@@ -93,6 +101,8 @@ namespace TwelveChimes.Player
             if (dt <= 0f) return;
 
             movedThisFrame = false;
+            ShimmyDirection = 0f;
+            ClimbProgress = 0f;
             UpdateFreeze();
             if (input.JumpPressed) lastJumpPressedTime = Time.time;
 
@@ -362,6 +372,7 @@ namespace TwelveChimes.Player
                     float before = holdT;
                     holdT = Mathf.Clamp01(holdT + stick.x * alongLine * tuning.shimmySpeed * dt / length);
                     movedThisFrame = !Mathf.Approximately(before, holdT);
+                    if (movedThisFrame) ShimmyDirection = Mathf.Clamp(stick.x, -1f, 1f);
                 }
             }
 
@@ -496,6 +507,7 @@ namespace TwelveChimes.Player
         {
             float p = Mathf.Clamp01((Time.time - climbStartTime) / Mathf.Max(tuning.climbUpDuration, 0.01f));
             float rise = tuning.climbRiseFraction;
+            ClimbProgress = p;
 
             // Rise first, then move onto the top, so Momiq doesn't drag through the branch.
             Vector3 corner = new Vector3(climbStart.x, climbEnd.y, climbStart.z);

@@ -187,9 +187,11 @@ namespace TwelveChimes.World
             Vector3 outward = Vector3.ProjectOnPlane(momiqCenter - p, Vector3.up);
             if (outward.sqrMagnitude < 1e-4f) outward = Vector3.ProjectOnPlane(-swing.forward, Vector3.up);
             if (outward.sqrMagnitude < 1e-4f) outward = Vector3.forward;
-            hold = GrabHold.FromPoint(cap, p, outward.normalized, tuning.hangDistance, this);
+            hold = GrabHold.FromPoint(cap, p, outward.normalized, tuning.hangDistance, cap.bounds.extents.x, this);
             return true;
         }
+
+        public Quaternion Tilt => PoseRotation(angle);
 
         public void Pump(Vector3 worldDirection)
         {
