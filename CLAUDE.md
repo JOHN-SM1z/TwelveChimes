@@ -234,7 +234,7 @@ A glowing pine cone on a dead-end side branch "MemoryBranch_1968", reached from 
 SaveSystem is v3 (foundMemories); v1 and v2 saves still load. Check Branch Reach also tests that each memory's side branch can be reached.
 Phase 4 preview 0.4.0 made Dec 22, 2026 (Mac and Windows). See [the preview report](Playtest/PHASE4_PREVIEW.md) for what was tested and what is not verified.
 Measured on an M1 at 1080p, 10 PM, everyone active: 59 FPS on average, slowest 1% 58. The playtest summary file now lists the frame rate per hour (FrameRateLog).
-Still open in Phase 4: John's play notes (item 0) and the GTX 1060 check. Phase 5 has no approved plan yet.
+Still open in Phase 4: John's play notes (item 0) and the GTX 1060 check. Phase 5 is approved, see below.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 
@@ -342,6 +342,115 @@ localization, splitting the scene. Also not included: the fall-memory replay and
 - **Seeing from below.** At 92–112 u people look steeply up, and branches may hide Momiq from them. Item 1 measures
   how often each person can really see him.
 - **The Jan 31 gate still comes first.** It tests the Phase 1 build. If freezing is not fun, fixing that beats Phase 4.
+
+## PHASE 5 — Stage 5 "The top" (11 PM), still grey box (APPROVED Dec 22, 2026)
+
+STATUS: approved by John on Dec 22, 2026.
+Progress: nothing built yet. Item 0 is open (John's Phase 4 play notes).
+The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
+Phase 1 core comes first. Still NO final art, Steam, menus or localization.
+
+### What the spec PDF asks for at 11 PM
+- Everything at once.
+- Dancing shakes the tree.
+- The cat chases Momiq.
+- Watching: everyone, and the cat.
+- Story: Kosmonavt confesses that he made this climb once, in 1979, for young Zulfiya's wish.
+
+### The idea in one line
+The family dances, and every big stomp shakes the whole tree. While it shakes, every ornament moves, so nobody
+notices Momiq. **Freeze until the stomp, then climb with it.** Later Mosh climbs up from below, so waiting is no
+longer safe either.
+
+The PDF only says that dancing shakes the tree. John approved using the shake as cover too (decision 1 below).
+
+### The rules (starting numbers, in new Settings assets)
+
+| Rule | Number | Why |
+|---|---|---|
+| The song | a stomp every 5 s | slow enough to plan the next jump |
+| Warning | 3 claps in the 1.9 s before the stomp | heard, and also seen: the dancers raise their arms |
+| Tree shakes | 1.2 s | about one jump onto the next branch |
+| Moving during the shake | people's suspicion does not rise | everything on the tree is moving |
+| Hanging when the stomp hits | -15 grip | a full grip lasts 9-10 s instead of 12.5 s |
+| Standing when the stomp hits | nothing, the branch only bounces | standing stays the safe choice |
+| Garland changes mode | on every 2nd stomp (10 s, as now) | one rhythm to learn instead of two |
+| Mosh climbs | 0.6 u/s, but he clings on while the tree shakes | on average 0.46 u/s |
+| Mosh starts | 16 u below checkpoint 9 | standing still there, Momiq is hit after about 22 s |
+| Mosh swats | when Momiq is within 6 u above him | same 0.6 s wiggle warning as now |
+| After a swat | Momiq falls one branch, Mosh slips 10 u | one mistake is not the end |
+
+- Freeze stays completely safe from people. It does not stop Mosh.
+- Someone is looking about 47% of the time. With the shake as cover, moving is risky about 36% of the time.
+- A swat is still a fall, not a catch. Only people send Momiq back to a checkpoint.
+- The chase allows about 46 s for 4 branches. One branch per stomp takes 20 s, so there is room for mistakes.
+  This is arithmetic only: the saved play logs hold no long climb by hand, so it needs tuning after John plays.
+
+### Build ONLY these, in this order, one at a time
+
+0. **Phase 4 feedback first.** John plays one full climb of preview 0.4.0 and lists what felt wrong. Fix those
+   before item 1. The GTX 1060 check on the Windows build can happen in parallel.
+
+1. **Extend the tree (builder).** The trunk grows from 120 to 150 u (already decided). 7 branches, Branch_35 to
+   Branch_41, from ~112 u to ~131 u: same 2.8 u gap, 7 u long, needle tips, garland bulbs. New checkpoints:
+   order 8 on Branch_35 (11:00 PM, "The top"), order 9 on Branch_37 (11:30 PM), order 10 on Branch_41 (11:55 PM).
+   The star moves to Branch_41 for now. That leaves room for 6 more branches (to ~148 u) for the midnight finale.
+   Measure how well each person sees the new branches. All level checks must pass.
+   *Test:* F2 to checkpoint 8. The clock shows 11:00 PM and you can climb to the star.
+
+2. **The song and the shake.** Scripts/World/DanceMusic.cs (the beat) and TreeShake.cs, + Settings/DanceTuning.asset.
+   A placeholder drum starts at 11 PM: 3 claps, then the stomp. Branches bounce, hanging costs grip, and people's
+   suspicion holds still during the shake. The garland follows the beat. Nobody dances yet.
+   *Test:* move only on the stomps while Grandma looks: no suspicion. Hang through one: grip drops by 15.
+
+3. **The dancers.** Scripts/Watchers/Dancer.cs. At 11 PM Mom puts down her phone, fetches Laylo from the kitchen, and
+   they dance with the guest in a ring on the free floor east of the tree (65-115 u from the trunk). Every 4-8 s
+   one of them turns to the tree for 1.5-2.5 s. Tell: a shout ("Hey!") 0.6 s before. Grandma stays in the armchair and
+   claps with the song instead of knitting; when her claps stop, she looks.
+   *Test:* you can tell from the sound alone who is about to look.
+
+4. **Kosmonavt's secret.** He now hangs under Branch_36: Grandma hung him there at 11 PM (about 1.9 m up, within her
+   reach). He tells Momiq about 1979: Zulfiya's wish, her husband coming home, the fall, the cracked helmet. About 25 s of
+   subtitles, saved once heard, interrupted by a catch like the others. Mosh does not start until checkpoint 9.
+   *Test:* reach Branch_36 and hear all of it. After a reload it does not repeat.
+
+5. **The chase.** Mosh gets a tree-climbing mode. When Momiq reaches checkpoint 9, claws scratch up the trunk and
+   Mosh appears 16 u below, then follows the numbers above. A catch by a person puts both back at the start of
+   the chase.
+   *Test:* stand still at checkpoint 9: he reaches you after about 22 s. Climb on the stomps: you stay ahead.
+
+6. **Getting rid of Mosh.** One candy on Branch_39: knocking it down sends Mosh after it for 15 s, but everyone looks at
+   the tree, as in Phase 3. The chase ends at checkpoint 10: Mom shouts "Mosh, get down!", everyone looks for 3 s, and
+   he jumps off. The last test of the stage is to freeze at the right moment.
+   *Test:* finish the chase once with the candy and once without.
+
+7. **Soat, the clock ornament.** He hangs by checkpoint 10 and has been stuck at five minutes to midnight for
+   years. At 11:55 PM he is right at last. Short, funny lines that lead into the finale. First thing to drop if
+   time runs short.
+   *Test:* reach checkpoint 10. The clock shows 11:55 PM and Soat talks.
+
+After each item: tell John how to test it in Play mode and what he should see, then commit.
+At the end: profile at 11 PM with everyone dancing and Mosh climbing (target 60 FPS at 1080p on GTX 1060 class), make
+a Phase 5 preview build (0.5.0), and report what works, what was tested, and what is not verified.
+
+**Not in Phase 5:** the twelve chimes, touching the star, the ending, more memory ornaments, a second swing gap,
+new guests, real music and dance animation, final art, menus, assist options, Steam, localization.
+
+### Decided by John, Dec 22, 2026
+1. The shake is danger and cover: hanging costs grip, but moving is not noticed while the tree shakes.
+2. Mom, the guest and Laylo dance. No new guests.
+3. Grandma hangs Kosmonavt near the top at 11 PM. It hints that she remembers 1979 and sets up her last line,
+   "Just like 1979."
+
+### Risks
+- **Too much at once.** Light, heat, people, stomps and a cat. Items 2 and 3 can be judged alone: if moving on the stomps
+  is not fun, stop there and retune before adding the chase.
+- **Hearing the tells through the music.** Claps, shouts and claws compete with the drum. The music must get quieter
+  before a look, and every tell also needs something to see.
+- **Mosh is huge.** He is 26 u long and the branches are 2.8 u apart. He may block the camera or look odd on the
+  trunk. Item 5 checks this first, before tuning.
+- **The shake may feel bad.** Only the branches move, never the camera, so nobody gets motion sick.
+- **Nobody has tested the climb by hand.** Phase 5 would stand on three untested phases. That is why item 0 matters.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.

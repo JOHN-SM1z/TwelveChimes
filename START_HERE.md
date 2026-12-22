@@ -6,4 +6,4 @@
 
 To resume in a new Codex chat, use this prompt:
 
-> Continue Twelve Chimes from the Phase 4 preview report. Check what is still to verify there, and get an approved Phase 5 plan in CLAUDE.md before building new features.
+> Continue Twelve Chimes from the Phase 4 preview report. Check what is still to verify there, then build the approved Phase 5 plan in CLAUDE.md, one item at a time, starting with item 0.
