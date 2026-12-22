@@ -101,6 +101,10 @@ namespace TwelveChimes.Watchers
                 }
             }
 
+            // The tree is shaking from the dancers' stomp: every ornament moves, so his moving means nothing.
+            // It doesn't calm anyone down either. A frozen or hidden Momiq (rate 0) does, as always.
+            if (rate > 0f && TreeShake.HidesMovement) return;
+
             if (rate > 0f && Time.time >= graceUntil)
             {
                 lastSeenTime = Time.time;

@@ -137,6 +137,7 @@ namespace TwelveChimes.EditorTools
             var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
             var candyTuning = LoadOrCreate<CandyTuning>(SettingsDir + "/CandyTuning.asset");
             var garlandTuning = LoadOrCreate<GarlandTuning>(SettingsDir + "/GarlandTuning.asset");
+            var danceTuning = LoadOrCreate<DanceTuning>(SettingsDir + "/DanceTuning.asset");
             var storyCallTuning = LoadOrCreate<StoryCallTuning>(SettingsDir + "/StoryCallTuning.asset");
             var memoryTuning = LoadOrCreate<MemoryTuning>(SettingsDir + "/MemoryTuning.asset");
             var startleTuning = LoadOrCreate<StartleTuning>(SettingsDir + "/StartleTuning.asset");
@@ -342,7 +343,11 @@ namespace TwelveChimes.EditorTools
 
             BuildYaltiroq(tree.Find("Branch_24"), subtitles, mats["Cap"]);
 
-            BuildStoryCall(storyCallTuning, subtitles, mom.GetComponent<MomBehaviour>(), kid.GetComponent<KidBehaviour>(), garlandButton);
+            StoryCall storyCall = BuildStoryCall(storyCallTuning, subtitles, mom.GetComponent<MomBehaviour>(), kid.GetComponent<KidBehaviour>(), garlandButton);
+
+            // ---- The song and the tree shake (Stage 5) ----
+            GameObject dance = BuildDance(danceTuning, storyCall, garlandButton, momiq);
+            dance.SetActive(false); // the StageClock switches it on at 11 PM
 
             // ---- Systems ----
             var systems = new GameObject("Systems");
@@ -362,7 +367,7 @@ namespace TwelveChimes.EditorTools
             SetStages(clock, ("Under the tree", 19, 0, 0, new GameObject[0]), ("Lower branches", 20, 0, 2, new[] { mom }),
                 ("Glass belt", 21, 0, 4, new[] { guest, kid }), ("The lights", 22, 0, 6, new[] { garland }),
                 // Stage 5 has three clock steps: at the top the time itself becomes the pressure.
-                ("The top", 23, 0, 8, new GameObject[0]), ("Half an hour left", 23, 30, 9, new GameObject[0]),
+                ("The top", 23, 0, 8, new[] { dance }), ("Half an hour left", 23, 30, 9, new GameObject[0]),
                 ("Five minutes left", 23, 55, 10, new GameObject[0]));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
@@ -373,7 +378,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1474,7 +1479,7 @@ namespace TwelveChimes.EditorTools
 
         // The 10 PM phone call. The lines are placeholders: they are only written when the asset is new,
         // so rewritten lines survive a rebuild.
-        private static void BuildStoryCall(StoryCallTuning tuning, SubtitleUI subtitles, MomBehaviour mom, KidBehaviour kid, GarlandButton button)
+        private static StoryCall BuildStoryCall(StoryCallTuning tuning, SubtitleUI subtitles, MomBehaviour mom, KidBehaviour kid, GarlandButton button)
         {
             Color momColor = new Color(0.65f, 0.85f, 0.7f), dadColor = new Color(0.65f, 0.75f, 0.95f);
             Color kidColor = new Color(1f, 0.65f, 0.8f), yaltiroqColor = new Color(1f, 0.72f, 0.8f);
@@ -1517,6 +1522,25 @@ namespace TwelveChimes.EditorTools
             SetRef(story, "kid", kid);
             SetRef(story, "garlandButton", button);
             SetRef(story, "voiceSource", audio);
+            return story;
+        }
+
+        private static GameObject BuildDance(DanceTuning tuning, StoryCall storyCall, GarlandButton button, MomiqController momiq)
+        {
+            var go = new GameObject("Dance");
+            var audio = go.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f;
+            var music = go.AddComponent<DanceMusic>();
+            SetRef(music, "tuning", tuning);
+            SetRef(music, "storyCall", storyCall);
+            SetRef(music, "garlandButton", button);
+            SetRef(music, "source", audio);
+            var shake = go.AddComponent<TreeShake>();
+            SetRef(shake, "tuning", tuning);
+            SetRef(shake, "music", music);
+            SetRef(shake, "momiq", momiq);
+            return go;
         }
 
         private static void BuildYaltiroq(Transform branch, SubtitleUI subtitles, Material capMat)

@@ -43,6 +43,8 @@ namespace TwelveChimes.World
                 automatic = value;
             }
         }
+        /// <summary>On = the dance gives the beat: it calls SwitchOnBeat, and the timer here waits.</summary>
+        public bool FollowsMusic { get; set; }
         public Vector3 StandSpot => standSpot.position;
 
         private void Awake()
@@ -59,7 +61,7 @@ namespace TwelveChimes.World
 
         private void Update()
         {
-            if (automatic && Works && Time.time >= nextAutoSwitch) Switch();
+            if (automatic && !FollowsMusic && Works && Time.time >= nextAutoSwitch) Switch();
             cap.localPosition = Time.time < capDownUntil ? capUp + Vector3.down * capTravel : capUp;
         }
 
@@ -68,6 +70,12 @@ namespace TwelveChimes.World
             if (!Works) return;
             capDownUntil = Time.time + capDownTime;
             Switch();
+        }
+
+        /// <summary>The song reached a switching beat. Does nothing while Laylo is still the one who presses.</summary>
+        public void SwitchOnBeat()
+        {
+            if (automatic && Works) Switch();
         }
 
         private void Switch()

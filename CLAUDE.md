@@ -346,13 +346,19 @@ localization, splitting the scene. Also not included: the fall-memory replay and
 ## PHASE 5 — Stage 5 "The top" (11 PM), still grey box (APPROVED Dec 22, 2026)
 
 STATUS: approved by John on Dec 22, 2026.
-Progress: item 0 is open (John's Phase 4 play notes; he chose to build item 1 before them, fix his notes before item 2).
+Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1 and 2 before them).
 Item 1 done Dec 22, 2026: trunk 150 u, Branch_35-41 (7 u long, top 131.4 u), CP8 on Branch_35 (11:00 PM), CP9 on Branch_37 (11:30 PM),
 CP10 on Branch_41 (11:55 PM), star on Branch_41. The three times are three StageClock stages (stage index 4, 5, 6), so test for "11 PM or
 later" with >= 4. The garland now has 28 bulbs; in Chase a new lit group follows every 14 bulbs (GarlandTuning Chase Repeat), which keeps
 10 PM exactly as it was. Sight measured from each person's looking spot: Grandma sees 88% of Momiq's body on the new branches, Mom 55%, the guest
 61%: the trunk hides Branch_35-36 from the guest and Branch_37-38 from Mom. From the planned dance floor it is 80%. The fastest scripted climb is
 about 1.6 s per branch. For item 3: a fast player can reach 11 PM while Mom is still on the phone, so the dance must wait for the call to end.
+Item 2 done Dec 22, 2026: the song (DanceMusic, the beat) and the tree shake (TreeShake), numbers in Settings/DanceTuning, both on the object
+"Dance", which the StageClock switches on at 11 PM. The song waits until the phone call and Yaltiroq's words are over (StoryCall.Finished),
+then 2 s. Branches tremble a little more with each clap; after the stomp they bounce for as long as the 1.2 s cover lasts, and the eye icons
+close. In the shake a moving Momiq's suspicion neither rises nor falls; frozen, it falls as always. Measured with Grandma staring nonstop: six
+jumps on six stomps, no suspicion added, 0.8 s from the stomp to frozen on the next branch. The automatic garland switches on every 2nd stomp
+(GarlandButton.SwitchOnBeat). For item 3: dancers can use DanceMusic.Clapped, Stomped and TimeToStomp; the song has no quieter part yet.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

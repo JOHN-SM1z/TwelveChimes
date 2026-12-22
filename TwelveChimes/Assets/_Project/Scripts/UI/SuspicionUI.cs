@@ -90,7 +90,7 @@ namespace TwelveChimes.UI
 
                 float s = icon.watcher.Suspicion;
                 WatcherAlert alert = icon.watcher.Alert;
-                bool open = s >= openThreshold;
+                bool open = s >= openThreshold && !World.TreeShake.HidesMovement; // the shaking tree hides him: eyes shut
 
                 icon.eye.sprite = open ? eyeOpen : eyeClosed;
                 icon.eye.color = alert == WatcherAlert.Caught ? caughtColor

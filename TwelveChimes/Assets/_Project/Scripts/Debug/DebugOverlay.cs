@@ -26,6 +26,7 @@ namespace TwelveChimes.DebugTools
 
         private CatBehaviour cat; // found on first use
         private StoryCall storyCall;
+        private World.DanceMusic dance; // off until 11 PM
 
         private bool visible;
         public bool IsVisible => visible;
@@ -37,6 +38,7 @@ namespace TwelveChimes.DebugTools
         {
             visible = visibleOnStart;
             storyCall = FindAnyObjectByType<StoryCall>();
+            dance = FindAnyObjectByType<World.DanceMusic>(FindObjectsInactive.Include);
         }
 
         private void Update()
@@ -71,6 +73,9 @@ namespace TwelveChimes.DebugTools
             foreach (var memory in World.MemoryOrnament.All) if (memory.Found) found++;
             sb.AppendLine($"Memories found: {found} of {World.MemoryOrnament.All.Count}");
             if (storyCall != null) sb.AppendLine($"Phone call: {storyCall.Status}");
+
+            if (dance != null && dance.isActiveAndEnabled)
+                sb.AppendLine($"Song: {(dance.WaitingForCall ? "waits for the phone call" : !dance.Playing ? "about to start" : $"stomp in {dance.TimeToStomp:0.0}s")}{(World.TreeShake.HidesMovement ? "  <b>SHAKING: nobody notices you</b>" : "")}");
 
             foreach (Watcher w in Watcher.All)
             {

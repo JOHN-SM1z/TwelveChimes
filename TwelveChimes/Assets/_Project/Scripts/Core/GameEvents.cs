@@ -27,6 +27,8 @@ namespace TwelveChimes.Core
         public static event Action<Component> OnNeedlePrick;
         /// <summary>Grip ran out while standing next to a hot bulb and Momiq hopped away. The argument is the bulb.</summary>
         public static event Action<Component> OnHeatHop;
+        /// <summary>The dancers' stomp hit while Momiq was hanging, and cost him grip.</summary>
+        public static event Action OnStompGrip;
         /// <summary>A new stage (hour of the evening) started. The argument is the StageClock.</summary>
         public static event Action<Component> OnStageChanged;
         /// <summary>The game started from the save file. The argument is the checkpoint Momiq was put on.</summary>
@@ -53,6 +55,7 @@ namespace TwelveChimes.Core
         public static void RaiseDebugAction(string what) => OnDebugAction?.Invoke(what);
         public static void RaiseNeedlePrick(Component tip) => OnNeedlePrick?.Invoke(tip);
         public static void RaiseHeatHop(Component bulb) => OnHeatHop?.Invoke(bulb);
+        public static void RaiseStompGrip() => OnStompGrip?.Invoke();
         public static void RaiseStageChanged(Component clock) => OnStageChanged?.Invoke(clock);
         public static void RaiseSaveLoaded(Component checkpoint) => OnSaveLoaded?.Invoke(checkpoint);
         public static void RaiseDialogueStarted(Component ornament) => OnDialogueStarted?.Invoke(ornament);
@@ -77,6 +80,7 @@ namespace TwelveChimes.Core
             OnDebugAction = null;
             OnNeedlePrick = null;
             OnHeatHop = null;
+            OnStompGrip = null;
             OnStageChanged = null;
             OnSaveLoaded = null;
             OnDialogueStarted = null;

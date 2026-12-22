@@ -96,6 +96,9 @@ namespace TwelveChimes.World
             Apply();
         }
 
+        /// <summary>A push on the whole branch (the dancers' stomp): it swings down and springs back. Degrees per second.</summary>
+        public void Kick(float degreesPerSecond) => angularVelocity += degreesPerSecond;
+
         /// <summary>0 = Momiq not on this branch; 1 = standing on it; more while hanging under it.</summary>
         private float LoadOnThisBranch()
         {

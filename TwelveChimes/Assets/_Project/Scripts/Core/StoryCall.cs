@@ -38,6 +38,9 @@ namespace TwelveChimes.Core
         private Coroutine routine;
         private bool reached, callHeard, legendHeard;
 
+        /// <summary>Both parts were heard (now or in an earlier session). The 11 PM song waits for this.</summary>
+        public bool Finished => callHeard && legendHeard;
+
         /// <summary>What is happening now, for the F1 overlay.</summary>
         public string Status { get; private set; } = "not yet";
 

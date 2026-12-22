@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9482793ab77a74475a2a049e35473674, type: 3}
+  m_Name: DanceTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.DanceTuning
+  stompEvery: 5
+  beatsPerStomp: 8
+  claps: 3
+  startDelay: 2
+  shakeTime: 1.2
+  hangGripCost: 15
+  joltKick: 45
+  joltGap: 0.4
+  clapTremble: 12
+  garlandEveryStomps: 2
+  drumVolume: 0.35
+  clapVolume: 0.7
+  stompVolume: 1
