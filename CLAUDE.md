@@ -200,7 +200,11 @@ Not in Phase 3: memory ornaments, the 10 PM lights, menus and assist options, st
 the cat chase up the tree, splitting the scene into Room + per-stage scenes.
 
 ## PHASE 4 — Stage 4 "The lights" (10 PM), still grey box (APPROVED Dec 22, 2026)
-STATUS: approved by John on Dec 22, 2026. Nothing built yet. Next: item 0, John's Phase 3 play notes.
+STATUS: approved by John on Dec 22, 2026.
+Progress: item 0 is open (John's Phase 3 play notes; he chose to build item 1 before them, fix his notes before item 2).
+Item 1 done Dec 22, 2026: Branch_28-34 (7 u long, top 111.8 u), CP6 on Branch_28 starts 10 PM, CP7 on Branch_31, star on
+Branch_34. Sight measured from each person's looking spot: on average 96% (Grandma), 100% (Mom), 90% (guest) and 70% (Laylo)
+of Momiq's body is in view on the new branches, so there is almost no cover up here: the dark has to do that job.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

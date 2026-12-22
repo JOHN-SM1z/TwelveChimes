@@ -45,9 +45,13 @@ namespace TwelveChimes.EditorTools
         // ---- Grey-box layout (world units, room at 60x scale) ----
         private const float TrunkRadius = 1.8f, TrunkHeight = 120f;
         // Branch_00..19 (top 66.4 u) hold Stages 1-2; Branch_20..27 (top 92.2 u) are Stage 3,
-        // the "Glass belt" at 9 PM.
-        private const int BranchCount = 28;
+        // the "Glass belt" at 9 PM. Branch_28..34 (top 111.8 u) are Stage 4, "The lights" at 10 PM.
+        private const int BranchCount = 35;
         private const int GlassBeltFirstBranch = 20, GlassBeltMidBranch = 22;
+        private const int LightsFirstBranch = 28, LightsMidBranch = 31;
+        // A real tree narrows here (the shrink formula gives 4-5.6 u), but a Stage 4 branch needs room
+        // for a spot in a hot bulb's reach and a cool one next to it.
+        private const float LightsMinBranchLength = 7f;
         // The glass-belt gap. Branch_23 sits 6.2 u above Branch_22 (no jump reaches that) and far
         // round the trunk. A side branch (BaubleHanger, not on the climbing path) reaches out over
         // the gap, and the glass bauble hanging from it is the only way up: catch its cap from
@@ -175,6 +179,7 @@ namespace TwelveChimes.EditorTools
                 if (i == BaubleGapBranch) angle = gapStartAngle + BaubleGapTurn;
                 float y = FirstBranchHeight + i * BranchStep + (i >= BaubleGapBranch ? BaubleGapExtraHeight : 0f);
                 float length = FirstBranchLength - i * BranchLengthShrink;
+                if (i >= LightsFirstBranch) length = Mathf.Max(length, LightsMinBranchLength);
                 // Not on the first branch: its tip hangs right over the gold gift, the only way
                 // up, so the first climb of the game would go through needles.
                 branches.Add(MakeBranch($"Branch_{i:00}", tree, angle, y, length, i > 0, branchTuning, mats));
@@ -206,6 +211,9 @@ namespace TwelveChimes.EditorTools
             MakeCheckpoint($"CP4_Branch{GlassBeltFirstBranch}", cps, BranchTop(branches[GlassBeltFirstBranch], 4f), 4);
             // Right before the bauble gap, near the trunk, so a missed swing is retried from here.
             MakeCheckpoint($"CP5_Branch{GlassBeltMidBranch}", cps, BranchTop(branches[GlassBeltMidBranch], 1.5f), 5);
+            // The lights: its first branch starts Stage 4 (10 PM); one more halfway up.
+            MakeCheckpoint($"CP6_Branch{LightsFirstBranch}", cps, BranchTop(branches[LightsFirstBranch], 3f), 6);
+            MakeCheckpoint($"CP7_Branch{LightsMidBranch}", cps, BranchTop(branches[LightsMidBranch], 3f), 7);
 
             // ---- Glass bauble: the way from Branch_22 up to Branch_23 ----
             BuildBauble("Bauble_00", tree.Find("BaubleHanger"), hanger, baubleTuning,
@@ -303,7 +311,7 @@ namespace TwelveChimes.EditorTools
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
             SetStages(clock, ("Under the tree", 19, 0, new GameObject[0]), ("Lower branches", 20, 2, new[] { mom }),
-                ("Glass belt", 21, 4, new[] { guest, kid }));
+                ("Glass belt", 21, 4, new[] { guest, kid }), ("The lights", 22, 6, new GameObject[0]));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -313,7 +321,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 6 checkpoints, star, {CandySpots.Length} candies, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
