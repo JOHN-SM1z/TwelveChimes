@@ -40,6 +40,9 @@ namespace TwelveChimes.Core
         public static event Action<Component> OnCatWoke;
         /// <summary>Mosh's pounce knocked Momiq off. The argument is Momiq's controller.</summary>
         public static event Action<Component> OnCatSwat;
+        /// <summary>Mosh starts climbing the tree after Momiq / jumps down again. The argument is the CatChase.</summary>
+        public static event Action<Component> OnCatChase;
+        public static event Action<Component> OnCatChaseEnded;
         /// <summary>Something crashed down by the tree (a knocked candy). Arguments: where it landed, and the point on the tree it fell from.</summary>
         public static event Action<Vector3, Vector3> OnLoudNoise;
 
@@ -62,6 +65,8 @@ namespace TwelveChimes.Core
         public static void RaiseDialogueFinished(Component ornament) => OnDialogueFinished?.Invoke(ornament);
         public static void RaiseCatWoke(Component cat) => OnCatWoke?.Invoke(cat);
         public static void RaiseCatSwat(Component momiq) => OnCatSwat?.Invoke(momiq);
+        public static void RaiseCatChase(Component chase) => OnCatChase?.Invoke(chase);
+        public static void RaiseCatChaseEnded(Component chase) => OnCatChaseEnded?.Invoke(chase);
         public static void RaiseLoudNoise(Vector3 where, Vector3 from) => OnLoudNoise?.Invoke(where, from);
 
         public static void RaiseMemoryFound(Component ornament) => OnMemoryFound?.Invoke(ornament);
@@ -87,6 +92,8 @@ namespace TwelveChimes.Core
             OnDialogueFinished = null;
             OnCatWoke = null;
             OnCatSwat = null;
+            OnCatChase = null;
+            OnCatChaseEnded = null;
             OnLoudNoise = null;
             OnMemoryFound = null;
         }

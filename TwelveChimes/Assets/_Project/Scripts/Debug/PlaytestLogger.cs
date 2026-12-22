@@ -59,7 +59,7 @@ namespace TwelveChimes.DebugTools
         /// <summary>Running totals for the summary file.</summary>
         private class Stats
         {
-            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks, stompsHanging;
+            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks, stompsHanging, catSwats;
             public int freezes, freezesInWarning, freezesJustAfterLook, freezesLateInLook, freezesWhileKnitting;
             public float firstWarningFreeze = -1f, timeToGoal = -1f, maxHeight;
             public readonly SortedDictionary<int, float> timeToCheckpoint = new SortedDictionary<int, float>();
@@ -98,6 +98,9 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnDialogueFinished += HandleDialogueFinished;
             GameEvents.OnMemoryFound += HandleMemoryFound;
             GameEvents.OnCatWoke += HandleCatWoke;
+            GameEvents.OnCatSwat += HandleCatSwat;
+            GameEvents.OnCatChase += HandleCatChase;
+            GameEvents.OnCatChaseEnded += HandleCatChaseEnded;
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnDebugAction += HandleDebug;
@@ -120,6 +123,9 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnDialogueFinished -= HandleDialogueFinished;
             GameEvents.OnMemoryFound -= HandleMemoryFound;
             GameEvents.OnCatWoke -= HandleCatWoke;
+            GameEvents.OnCatSwat -= HandleCatSwat;
+            GameEvents.OnCatChase -= HandleCatChase;
+            GameEvents.OnCatChaseEnded -= HandleCatChaseEnded;
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnDebugAction -= HandleDebug;
@@ -213,6 +219,10 @@ namespace TwelveChimes.DebugTools
         }
 
         private void HandleCatWoke(Component cat) => Write("cat_woke", "");
+        private void HandleCatSwat(Component _) { stats.catSwats++; Write("cat_swat", ""); }
+        private void HandleCatChase(Component _) => Write("cat_chase_start", "");
+        private void HandleCatChaseEnded(Component chase) =>
+            Write("cat_chase_end", chase is CatChase c ? $"closest {c.ClosestGap.ToString("0.0", CultureInfo.InvariantCulture)} u" : "");
 
         private void HandleStage(Component clock)
         {
@@ -360,6 +370,7 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Fell off (safety net):  {stats.fallsOff}");
             sb.AppendLine($"Needle pricks:          {stats.needlePricks}");
             sb.AppendLine($"Stomps while hanging:   {stats.stompsHanging}");
+            sb.AppendLine($"Knocked down by Mosh:   {stats.catSwats}");
             sb.AppendLine($"Branch grabs:           {stats.hangs}");
             sb.AppendLine();
             sb.AppendLine($"Freezes:                {stats.freezes}");

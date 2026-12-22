@@ -121,6 +121,7 @@ namespace TwelveChimes.EditorTools
             var watcherTuning = LoadOrCreate<WatcherTuning>(SettingsDir + "/WatcherTuning.asset");
             var grandmaTuning = LoadOrCreate<GrandmaTuning>(SettingsDir + "/GrandmaTuning.asset");
             var catTuning = LoadOrCreate<CatTuning>(SettingsDir + "/CatTuning.asset");
+            var catChaseTuning = LoadOrCreate<CatChaseTuning>(SettingsDir + "/CatChaseTuning.asset");
             var momTuning = LoadOrCreate<MomTuning>(SettingsDir + "/MomTuning.asset");
             var guestTuning = LoadOrCreate<GuestTuning>(SettingsDir + "/GuestTuning.asset");
             var kidTuning = LoadOrCreate<KidTuning>(SettingsDir + "/KidTuning.asset");
@@ -249,8 +250,8 @@ namespace TwelveChimes.EditorTools
             // The top: its first branch starts Stage 5 (11 PM); the second one is where Mosh's chase will
             // start; the last one ends the stage, and the midnight finale will start there.
             MakeCheckpoint($"CP8_Branch{TopFirstBranch}", cps, BranchTop(branches[TopFirstBranch], TopCheckpoint), 8);
-            MakeCheckpoint($"CP9_Branch{TopChaseBranch}", cps, BranchTop(branches[TopChaseBranch], TopCheckpoint), 9);
-            MakeCheckpoint($"CP10_Branch{TopLastBranch}", cps, BranchTop(branches[TopLastBranch], TopCheckpoint), 10);
+            Checkpoint chaseCp = MakeCheckpoint($"CP9_Branch{TopChaseBranch}", cps, BranchTop(branches[TopChaseBranch], TopCheckpoint), 9);
+            Checkpoint topCp = MakeCheckpoint($"CP10_Branch{TopLastBranch}", cps, BranchTop(branches[TopLastBranch], TopCheckpoint), 10);
 
             // ---- The garland (from 10 PM, on the Stage 4 and 5 branches) ----
             GameObject garland = BuildGarland(tree, branches, garlandTuning, momiqTuning.hangDrop, light, mats["Bulb"], mats["Trunk"]);
@@ -276,7 +277,7 @@ namespace TwelveChimes.EditorTools
             BuildGrandma(watcherTuning, grandmaTuning, momiq, trunk.transform, mats["Chair"], mats["Grandma"]);
 
             // ---- Mosh the cat, asleep on the armchair's right arm until 9 PM (Stage 3) ----
-            BuildMosh(catTuning, momiq, trunk.transform, mats["Cat"], mats["Nose"]);
+            CatBehaviour mosh = BuildMosh(catTuning, momiq, trunk.transform, mats["Cat"], mats["Nose"]);
 
             // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
             BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
@@ -351,6 +352,12 @@ namespace TwelveChimes.EditorTools
             // Switched on already at 10 PM: at 11 PM Momiq stands right under Branch_36 and would see him pop in.
             kosmonavtHigh.SetActive(false);
 
+            // ---- Mosh's chase up the tree, from the 11:30 PM checkpoint to the last one (Stage 5) ----
+            CatChase chase = BuildChase(mosh, catChaseTuning, momiq, trunk.transform, tree, chaseCp, topCp, kosmonavtHigh.GetComponent<TalkingOrnament>());
+            BuildChaseMeter(chase, fade.transform.parent, white, disc, MakeSprite("UI_Cat", 96, 96, CatFaceAlpha));
+            fade.transform.SetAsLastSibling();
+            card.transform.SetAsLastSibling(); // the memory card stays over everything
+
             // ---- The song and the tree shake (Stage 5) ----
             GameObject dance = BuildDance(danceTuning, storyCall, garlandButton, momiq);
             BuildDancers(dance, danceTuning, storyCall, momiq, trunk.transform, GameObject.Find("Grandma"), mom, kid, guest,
@@ -386,7 +393,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Mosh + his chase, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -991,7 +998,7 @@ namespace TwelveChimes.EditorTools
             ("FloorSW", new Vector3(-28f, 0f, -40f), new[] { 7, 2 }),
         };
 
-        private static void BuildMosh(CatTuning tuning, MomiqController momiq, Transform trunk, Material catMat, Material noseMat)
+        private static CatBehaviour BuildMosh(CatTuning tuning, MomiqController momiq, Transform trunk, Material catMat, Material noseMat)
         {
             var root = new GameObject("Mosh").transform;
 
@@ -1061,6 +1068,66 @@ namespace TwelveChimes.EditorTools
                 for (int j = 0; j < MoshSpots[i].next.Length; j++) next.GetArrayElementAtIndex(j).intValue = MoshSpots[i].next[j];
             }
             so.ApplyModifiedPropertiesWithoutUndo();
+            return cat;
+        }
+
+        private static CatChase BuildChase(CatBehaviour mosh, CatChaseTuning tuning, MomiqController momiq, Transform trunk, Transform tree,
+            Checkpoint startsAt, Checkpoint endsAt, TalkingOrnament storyFirst)
+        {
+            var chase = mosh.gameObject.AddComponent<CatChase>();
+            SetRef(chase, "tuning", tuning);
+            SetRef(chase, "momiq", momiq);
+            SetRef(chase, "trunk", trunk);
+            SetRef(chase, "startsAt", startsAt);
+            SetRef(chase, "endsAt", endsAt);
+            SetRef(chase, "storyFirst", storyFirst);
+            SetRef(chase, "voice", mosh.GetComponent<AudioSource>());
+            var so = new SerializedObject(chase);
+            var arr = so.FindProperty("branches");
+            arr.arraySize = BranchCount;
+            for (int i = 0; i < BranchCount; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = tree.Find($"Branch_{i:00}");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return chase;
+        }
+
+        // Right edge, below the mirror picture: a line with Momiq (white dot) on top and Mosh's face climbing it.
+        private static void BuildChaseMeter(CatChase chase, Transform hudCanvas, Sprite white, Sprite disc, Sprite catFace)
+        {
+            var root = UiNode("ChaseMeter", hudCanvas, new Vector2(120f, 300f));
+            root.anchorMin = root.anchorMax = new Vector2(1f, 0.5f);
+            root.anchoredPosition = new Vector2(-100f, -40f);
+            root.gameObject.AddComponent<CanvasGroup>().blocksRaycasts = false;
+            RectTransform line = MeterImage("Line", root, new Vector2(6f, 260f), white, new Color(1f, 1f, 1f, 0.45f));
+            RectTransform mark = MeterImage("LeapMark", line, new Vector2(44f, 5f), white, Color.white);
+            RectTransform momiqDot = MeterImage("Momiq", line, new Vector2(26f, 26f), disc, Color.white);
+            RectTransform face = MeterImage("Mosh", line, new Vector2(62f, 62f), catFace, Color.white);
+            // Hung from the top of the line, so "x units below Momiq" is simply a distance down.
+            foreach (RectTransform rt in new[] { mark, momiqDot, face }) rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+            var ui = root.gameObject.AddComponent<ChaseUI>();
+            SetRef(ui, "chase", chase);
+            SetRef(ui, "line", line);
+            SetRef(ui, "face", face.GetComponent<Image>());
+            SetRef(ui, "leapMark", mark);
+        }
+
+        private static RectTransform MeterImage(string name, Transform parent, Vector2 size, Sprite sprite, Color color)
+        {
+            var image = UiNode(name, parent, size).gameObject.AddComponent<Image>();
+            image.sprite = sprite;
+            image.color = color;
+            image.raycastTarget = false;
+            image.gameObject.AddComponent<Outline>();
+            return image.rectTransform;
+        }
+
+        // A round face, two pointed ears, two holes for eyes.
+        private static float CatFaceAlpha(float x, float y)
+        {
+            float head = 32f - Mathf.Sqrt(x * x + (y + 10f) * (y + 10f));
+            float ear = Mathf.Min(44f - y, Mathf.Min(y, 14f - (y - 6f) * 0.36f - Mathf.Abs(Mathf.Abs(x) - 19f)));
+            float ax = Mathf.Abs(x) - 12f;
+            float eye = 6f - Mathf.Sqrt(ax * ax + (y + 6f) * (y + 6f));
+            return Mathf.Min(Edge(Mathf.Max(head, ear)), 1f - Edge(eye));
         }
 
         // Candy ornaments: which branch, and how far out along it. Two low ones, where Mosh hunts

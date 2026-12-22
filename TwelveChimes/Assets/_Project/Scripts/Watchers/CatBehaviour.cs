@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TwelveChimes.Watchers
 {
-    public enum CatState { Asleep, Waking, Wandering, Curious, Stalking, Wiggle, Pounce, Recover, ChaseCandy, PlayCandy }
+    public enum CatState { Asleep, Waking, Wandering, Curious, Stalking, Wiggle, Pounce, Recover, ChaseCandy, PlayCandy, Climbing }
 
     /// <summary>A place Mosh wanders to, and the places he can go from there.</summary>
     [System.Serializable]
@@ -26,6 +26,7 @@ namespace TwelveChimes.Watchers
     /// you from him: getting out of reach does (he reaches only up to Reach Height).
     /// A loud crash (a candy ornament knocked down) sends him running to it to play
     /// (ChaseCandy → PlayCandy), ignoring Momiq for a while.
+    /// At 11:30 PM CatChase borrows him to climb the tree (Climbing) and gives him back with JumpDown.
     /// Spot 0 must be where he sleeps.
     /// </summary>
     public class CatBehaviour : MonoBehaviour
@@ -71,6 +72,9 @@ namespace TwelveChimes.Watchers
         private const float MinTrunkDistance = 8f;   // he never walks closer to the trunk's centre than this
         private const float MomiqCenterHeight = 0.9f;
         private const float EarHeight = 12f;
+        // On the trunk: nose up, belly to the bark.
+        private const float ClimbHug = 6.5f;         // from the middle of the trunk to the middle of his body
+        private const float ClimbHeadForward = 15f, ClimbHeadOut = 1.5f, HeadRadius = 5f, ClimbTailPitch = -75f;
 
         public CatState State { get; private set; } = CatState.Asleep;
         public float StateTime => Time.time - stateStart;
@@ -79,6 +83,7 @@ namespace TwelveChimes.Watchers
         /// <summary>How many pounces reached Momiq (for tests and the debug overlay).</summary>
         public int Swats { get; private set; }
         public Vector3 Feet => feet;
+        public CatTuning Tuning => tuning;
 
         private Vector3 sleepBodyPos, sleepHeadPos, bodyScale;
         private Quaternion sleepBodyRot, sleepHeadRot, tailSleepRot;
@@ -136,7 +141,7 @@ namespace TwelveChimes.Watchers
         // A crash by the tree: he runs to it (after finishing a pounce already in the air).
         private void HandleNoise(Vector3 where, Vector3 from)
         {
-            if (State == CatState.Asleep || State == CatState.Waking) return;
+            if (State == CatState.Asleep || State == CatState.Waking || State == CatState.Climbing) return;
             candyPoint = new Vector3(where.x, 0f, where.z);
             candyCalling = true;
         }
@@ -172,6 +177,8 @@ namespace TwelveChimes.Watchers
                 if (wakeT >= 1f) StartWandering();
                 return;
             }
+
+            if (State == CatState.Climbing) return; // CatChase moves him
 
             Sense();
             if (candyCalling && State != CatState.Pounce)
@@ -335,7 +342,7 @@ namespace TwelveChimes.Watchers
             pounceTo = MomiqCenter - Vector3.up * PawHeight;
             falling = false;
             spot = -1;
-            if (voice != null) voice.PlayOneShot(pounceClip, tuning.pounceSoundVolume);
+            PlayPounceSound();
             SetState(CatState.Pounce);
         }
 
@@ -350,19 +357,8 @@ namespace TwelveChimes.Watchers
 
                 Vector3 paw = feet + Vector3.up * PawHeight;
                 if (momiq != null && Vector3.Distance(paw, MomiqCenter) <= tuning.swatRadius + MomiqCenterHeight)
-                {
-                    Swats++;
-                    momiq.Swat(SwatDirection(), tuning.swatSpeed, tuning.swatHop, tuning.swatNoSteerTime);
-                }
-                // Fall back to the floor, clear of the trunk and gifts.
-                landFrom = feet;
-                Vector3 flat = new Vector3(feet.x - treeTarget.position.x, 0f, feet.z - treeTarget.position.z);
-                if (flat.sqrMagnitude < 1e-4f) flat = -facing;
-                if (flat.magnitude < tuning.landFromTrunk) flat = flat.normalized * tuning.landFromTrunk;
-                landTo = new Vector3(treeTarget.position.x + flat.x, 0f, treeTarget.position.z + flat.z);
-                fallDuration = Mathf.Sqrt(2f * Mathf.Max(0.1f, feet.y) / tuning.fallGravity);
-                falling = true;
-                stateStart = Time.time;
+                    Swat(SwatDirection(), tuning.swatSpeed, tuning.swatHop, tuning.swatNoSteerTime);
+                StartFall();
                 return;
             }
             float f = Mathf.Clamp01(StateTime / fallDuration);
@@ -375,6 +371,31 @@ namespace TwelveChimes.Watchers
             }
         }
 
+        // Back to the floor, clear of the trunk and gifts.
+        private void StartFall()
+        {
+            landFrom = feet;
+            Vector3 flat = new Vector3(feet.x - treeTarget.position.x, 0f, feet.z - treeTarget.position.z);
+            if (flat.sqrMagnitude < 1e-4f) flat = -facing;
+            if (flat.magnitude < tuning.landFromTrunk) flat = flat.normalized * tuning.landFromTrunk;
+            landTo = new Vector3(treeTarget.position.x + flat.x, 0f, treeTarget.position.z + flat.z);
+            fallDuration = Mathf.Sqrt(2f * Mathf.Max(0.1f, feet.y) / tuning.fallGravity);
+            falling = true;
+            stateStart = Time.time;
+        }
+
+        /// <summary>Knocks Momiq off what he is on (see MomiqController.Swat) and counts it.</summary>
+        public void Swat(Vector3 push, float speed, float hop, float noSteerTime)
+        {
+            Swats++;
+            momiq.Swat(push, speed, hop, noSteerTime);
+        }
+
+        public void PlayPounceSound()
+        {
+            if (voice != null) voice.PlayOneShot(pounceClip, tuning.pounceSoundVolume);
+        }
+
         // Branches stick straight out of the trunk, so the paw knocks Momiq ACROSS the branch
         // (a push along it would only slide him along and he'd stay on).
         private Vector3 SwatDirection()
@@ -384,6 +405,45 @@ namespace TwelveChimes.Watchers
             if (radial.sqrMagnitude < 1e-4f) return pounceTo - pounceFrom;
             Vector3 across = Vector3.Cross(Vector3.up, radial).normalized;
             return Vector3.Dot(pounceTo - pounceFrom, across) >= 0f ? across : -across;
+        }
+
+        // ---------------- On the trunk (CatChase) ----------------
+
+        /// <summary>CatChase takes over: from now on only DrawOnTrunk moves him. False while he sleeps or is just waking.</summary>
+        public bool StartClimb()
+        {
+            if (!enabled || State == CatState.Asleep || State == CatState.Waking) return false;
+            moving = false;
+            candyCalling = false;
+            spot = -1;
+            SeesMomiq = HearsMomiq = false;
+            SetState(CatState.Climbing);
+            return true;
+        }
+
+        /// <summary>
+        /// One frame on the trunk. <paramref name="noseHeight"/>: the middle of the trunk at the height of the top of his head;
+        /// <paramref name="outward"/>: the side he is on; <paramref name="sway"/> and <paramref name="flick"/> turn his body and tail (degrees).
+        /// </summary>
+        public void DrawOnTrunk(Vector3 noseHeight, Vector3 outward, float sway, float flick, Vector3 lookAt)
+        {
+            Quaternion rotation = Quaternion.AngleAxis(sway, outward) * Quaternion.LookRotation(Vector3.up, outward);
+            Vector3 middle = noseHeight + outward * ClimbHug + Vector3.down * (ClimbHeadForward + HeadRadius);
+            body.SetPositionAndRotation(middle, rotation);
+            Vector3 headPos = middle + rotation * new Vector3(0f, ClimbHeadOut, ClimbHeadForward);
+            head.SetPositionAndRotation(headPos, Quaternion.LookRotation(lookAt - headPos, outward));
+            tail.localRotation = Quaternion.Euler(0f, flick, 0f) * Quaternion.Euler(ClimbTailPitch, 0f, 0f);
+        }
+
+        /// <summary>The climb is over: he lets go on this side of the trunk, lands on the floor and wanders again.</summary>
+        public void JumpDown(Vector3 outward)
+        {
+            if (State != CatState.Climbing) return;
+            feet = body.position;
+            facing = -outward;
+            pose = new Pose(0f, -90f, ClimbHeadForward, -ClimbHeadOut, ClimbTailPitch); // just as he hung there
+            SetState(CatState.Pounce);
+            StartFall();
         }
 
         private void SetState(CatState next)

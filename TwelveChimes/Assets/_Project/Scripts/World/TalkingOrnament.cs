@@ -36,6 +36,8 @@ namespace TwelveChimes.World
         public bool Heard => heardThisSession || (SaveSystem.Instance?.HasHeardOrnament(SaveId) ?? false);
         public string SaveId => dialogue == null ? null : dialogue.saveId;
         public bool Talking => routine != null;
+        /// <summary>Momiq has met him and hasn't heard everything yet (he may still be waiting for the phone call).</summary>
+        public bool HasMoreToTell => met && !Heard;
         public OrnamentDialogue Dialogue => dialogue;
 
         private bool heardThisSession;

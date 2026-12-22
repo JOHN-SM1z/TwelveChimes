@@ -346,7 +346,7 @@ localization, splitting the scene. Also not included: the fall-memory replay and
 ## PHASE 5 — Stage 5 "The top" (11 PM), still grey box (APPROVED Dec 22, 2026)
 
 STATUS: approved by John on Dec 22, 2026.
-Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-4 before them).
+Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-5 before them).
 Item 1 done Dec 22, 2026: trunk 150 u, Branch_35-41 (7 u long, top 131.4 u), CP8 on Branch_35 (11:00 PM), CP9 on Branch_37 (11:30 PM),
 CP10 on Branch_41 (11:55 PM), star on Branch_41. The three times are three StageClock stages (stage index 4, 5, 6), so test for "11 PM or
 later" with >= 4. The garland now has 28 bulbs; in Chase a new lit group follows every 14 bulbs (GarlandTuning Chase Repeat), which keeps
@@ -371,6 +371,15 @@ Item 4 done Dec 22, 2026: Kosmonavt's secret (object "Kosmonavt_1979" under Bran
 kosmonavt_1979). He is already switched on at 10 PM (and the one on Branch_00 off), because at 11 PM Momiq stands right below and would see him pop in.
 TalkingOrnament got three optional fields: wait for the phone call, tell again after a catch wherever Momiq is, and "moved from". The zone covers
 all of Branch_36 and checkpoint 9. For item 5: a fast player can still be listening when the chase starts at checkpoint 9.
+Item 5 done Dec 22, 2026: the chase (CatChase on Mosh, numbers in Settings/CatChaseTuning; CatBehaviour lends him out in the state Climbing and gets
+him back with JumpDown). He starts 1 s after checkpoint 9, but waits while Kosmonavt still has something to tell (also during the phone call) unless
+Momiq climbs on. He climbs on the side the spiral leaves free, 60 degrees round from Momiq's branch, so he never clips a branch or blocks the camera.
+The normal camera never shows him, so there is a meter on the right edge (ChaseUI): a cat's face climbing to a white dot, a mark where he leaps, and it
+shakes in the wiggle. Claws get louder as he gets closer; a growl comes with the wiggle. A swat throws Momiq in an arc onto the next branch down (a
+fixed push sent him down several). Measured: standing still, swatted 22-23 s after Mosh starts climbing, again 17 s later; one branch per stomp keeps
+him 16-18 u behind, with no suspicion while everyone watches. Climbing on in the wiggle makes him miss; a stomp in the wiggle makes him cling and start
+over. At checkpoint 10 he already jumps down by himself; item 6 adds Mom's shout and the look. For item 6: CatBehaviour ignores a crash while Climbing, so
+the candy has to be handled in CatChase.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

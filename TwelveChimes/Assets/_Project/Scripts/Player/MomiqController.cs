@@ -451,6 +451,14 @@ namespace TwelveChimes.Player
             GameEvents.RaiseCatSwat(this);
         }
 
+        /// <summary>Seconds in the air when he is thrown up at <paramref name="hop"/> u/s and lands <paramref name="drop"/> u lower.</summary>
+        public float FlightTime(float hop, float drop)
+        {
+            float rise = hop * hop / (-2f * tuning.gravity);
+            float fall = Mathf.Max(0f, rise + drop);
+            return hop / -tuning.gravity + Mathf.Sqrt(2f * fall / (-tuning.gravity * tuning.fallGravityMultiplier));
+        }
+
         /// <summary>Let go of the hold. Used by the drop input and by GripSystem when grip runs out.</summary>
         public void Drop()
         {

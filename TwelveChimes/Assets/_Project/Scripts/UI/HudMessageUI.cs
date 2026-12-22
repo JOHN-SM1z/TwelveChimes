@@ -29,6 +29,8 @@ namespace TwelveChimes.UI
         [Tooltip("Shown when the game continues from the save. {0} = the time, {1} = the stage title.")]
         [SerializeField] private string loadedMessage = "Continuing at {0}  ·  {1}";
         [SerializeField] private string catWokeMessage = "Mosh the cat is awake.";
+        [SerializeField] private string catChaseMessage = "Mosh is climbing after you! Keep going up.";
+        [SerializeField] private string catSwatMessage = "Mosh knocked you down!";
 
         private float shownAt = float.NegativeInfinity;
         private bool sticky;
@@ -53,6 +55,8 @@ namespace TwelveChimes.UI
             GameEvents.OnStageChanged += HandleStage;
             GameEvents.OnSaveLoaded += HandleLoaded;
             GameEvents.OnCatWoke += HandleCatWoke;
+            GameEvents.OnCatChase += HandleCatChase;
+            GameEvents.OnCatSwat += HandleCatSwat;
         }
 
         private void OnDisable()
@@ -67,6 +71,8 @@ namespace TwelveChimes.UI
             GameEvents.OnStageChanged -= HandleStage;
             GameEvents.OnSaveLoaded -= HandleLoaded;
             GameEvents.OnCatWoke -= HandleCatWoke;
+            GameEvents.OnCatChase -= HandleCatChase;
+            GameEvents.OnCatSwat -= HandleCatSwat;
         }
 
         private void HandleCaught(Component watcher)
@@ -98,6 +104,9 @@ namespace TwelveChimes.UI
             // At 9 PM he wakes right as the "9:00 PM · Glass belt" message appears: let it finish.
             if (Time.timeSinceLevelLoad > 1f) ShowAfterCurrent(catWokeMessage);
         }
+
+        private void HandleCatChase(Component _) => ShowAfterCurrent(catChaseMessage); // after "11:30 PM"
+        private void HandleCatSwat(Component _) => Show(catSwatMessage);
 
         // The save is loaded before the clock has picked its hour, so wait one frame for it.
         private void HandleLoaded(Component _) => StartCoroutine(ShowLoadedNextFrame());

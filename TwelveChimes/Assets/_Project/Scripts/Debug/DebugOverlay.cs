@@ -25,6 +25,7 @@ namespace TwelveChimes.DebugTools
         [Range(0.01f, 1f)] [SerializeField] private float fpsSmoothing = 0.1f;
 
         private CatBehaviour cat; // found on first use
+        private CatChase chase;
         private StoryCall storyCall;
         private World.DanceMusic dance; // off until 11 PM
         private DanceRing danceRing;
@@ -98,10 +99,13 @@ namespace TwelveChimes.DebugTools
                 sb.AppendLine();
             }
             if (cat == null) cat = FindAnyObjectByType<CatBehaviour>();
+            if (chase == null && cat != null) chase = cat.GetComponent<CatChase>();
             int candiesUp = 0;
             foreach (var c in TwelveChimes.World.CandyOrnament.All) if (!c.Knocked) candiesUp++;
             if (TwelveChimes.World.CandyOrnament.All.Count > 0) sb.AppendLine($"Candies hanging: {candiesUp} of {TwelveChimes.World.CandyOrnament.All.Count}");
-            if (cat != null) sb.AppendLine($"Mosh: {cat.State} {cat.StateTime:0.0}s{(cat.HearsMomiq ? "  hears you" : "")}{(cat.SeesMomiq ? "  SEES you" : "")}  swats {cat.Swats}");
+            if (chase != null && chase.Phase != ChasePhase.Off)
+                sb.AppendLine($"Mosh's chase: {chase.Phase} {chase.PhaseTime:0.0}s{(chase.OnTrunk ? $"  <b>{chase.Gap:0.0} u below you</b> (leaps at {chase.Reach:0})" : "")}  swats {cat.Swats}");
+            else if (cat != null) sb.AppendLine($"Mosh: {cat.State} {cat.StateTime:0.0}s{(cat.HearsMomiq ? "  hears you" : "")}{(cat.SeesMomiq ? "  SEES you" : "")}  swats {cat.Swats}");
 
             sb.AppendLine();
             sb.AppendLine($"F2 next checkpoint   F3 watchers blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +

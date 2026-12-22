@@ -1,0 +1,36 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ecb110854d8f34abf9782a08efbbbf05, type: 3}
+  m_Name: CatChaseTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Watchers.CatChaseTuning
+  startDelay: 1
+  rushTime: 2
+  startBelow: 16
+  climbSpeed: 0.6
+  sideAngle: 60
+  turnSpeed: 40
+  belowAfterFall: 13
+  reach: 6
+  reachMargin: 1.5
+  leapTime: 0.25
+  leapLean: 0.5
+  swatHop: 6
+  landingFromTrunk: 3.6
+  slipAfterSwat: 10
+  slipTime: 0.8
+  scratchEvery: 0.45
+  rushScratchEvery: 0.12
+  scratchVolumeFar: 0.4
+  scratchVolumeNear: 1
+  growlVolume: 0.8
+  slideVolume: 0.6
+  climbSway: 4
