@@ -10,7 +10,8 @@ namespace TwelveChimes.World
     /// An ornament that talks to Momiq once, when he comes close (a trigger zone). Lines appear as
     /// subtitles with a short blip, no voice acting. Humans can't hear ornaments, so talking never
     /// raises suspicion; Momiq can keep moving while he listens.
-    /// If he is caught mid-conversation it stops, and starts again next time he comes by.
+    /// If he is caught mid-conversation it stops, and starts again next time he comes by (or right
+    /// after the respawn, with Tells Again When Caught).
     /// </summary>
     [RequireComponent(typeof(SphereCollider))]
     public class TalkingOrnament : MonoBehaviour
@@ -25,6 +26,12 @@ namespace TwelveChimes.World
         [SerializeField] private Transform hangFrom;
         [Tooltip("Talk again every time Momiq comes back (off = only once, after all lines were heard).")]
         [SerializeField] private bool repeat;
+        [Tooltip("Caught in the middle: start again right after the respawn, even if Momiq is no longer close. For stories he must not miss.")]
+        [SerializeField] private bool tellsAgainWhenCaught;
+        [Tooltip("Stay quiet until this phone call is over, so two people never talk at once. Empty = don't wait.")]
+        [SerializeField] private StoryCall waitForCall;
+        [Tooltip("The same ornament in its old place: switched off when this one is switched on. Empty = none.")]
+        [SerializeField] private GameObject movedFrom;
 
         public bool Heard => heardThisSession || (SaveSystem.Instance?.HasHeardOrnament(SaveId) ?? false);
         public string SaveId => dialogue == null ? null : dialogue.saveId;
@@ -32,6 +39,7 @@ namespace TwelveChimes.World
         public OrnamentDialogue Dialogue => dialogue;
 
         private bool heardThisSession;
+        private bool met; // Momiq came by and hasn't been told everything yet
         private Coroutine routine;
         private Vector3 hangLocalPoint;
         private AudioClip placeholderBlip;
@@ -54,7 +62,11 @@ namespace TwelveChimes.World
             if (dialogue.blip == null) placeholderBlip = MakePlaceholderBlip();
         }
 
-        private void OnEnable() => GameEvents.OnRespawned += HandleRespawned;
+        private void OnEnable()
+        {
+            GameEvents.OnRespawned += HandleRespawned;
+            if (movedFrom != null) movedFrom.SetActive(false);
+        }
 
         private void OnDisable()
         {
@@ -71,7 +83,12 @@ namespace TwelveChimes.World
         private void OnTriggerEnter(Collider other)
         {
             if (!enabled || Talking || (Heard && !repeat)) return;
-            if (other.GetComponent<MomiqController>() == null) return;
+            if (other.GetComponent<MomiqController>() != null) met = true;
+        }
+
+        private void Update()
+        {
+            if (!met || Talking || (waitForCall != null && !waitForCall.Finished)) return;
             routine = StartCoroutine(Talk());
         }
 
@@ -89,12 +106,17 @@ namespace TwelveChimes.World
                 yield return new WaitForSeconds(dialogue.gapBetweenLines);
             }
             routine = null;
+            met = false;
             heardThisSession = true;
             GameEvents.RaiseDialogueFinished(this);
         }
 
         // Caught or fell off: the conversation is interrupted, not counted as heard.
-        private void HandleRespawned() => Stop();
+        private void HandleRespawned()
+        {
+            Stop();
+            if (!tellsAgainWhenCaught) met = false;
+        }
 
         private void Stop()
         {

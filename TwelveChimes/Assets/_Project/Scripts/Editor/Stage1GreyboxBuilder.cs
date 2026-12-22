@@ -345,6 +345,12 @@ namespace TwelveChimes.EditorTools
 
             StoryCall storyCall = BuildStoryCall(storyCallTuning, subtitles, mom.GetComponent<MomBehaviour>(), kid.GetComponent<KidBehaviour>(), garlandButton);
 
+            // ---- Kosmonavt again, near the top: his 1979 secret (Stage 5) ----
+            GameObject kosmonavtHigh = BuildKosmonavtSecret(tree.Find($"Branch_{KosmonavtHighBranch}"), branches[KosmonavtHighBranch], subtitles, storyCall,
+                GameObject.Find("Kosmonavt"), mats["Kosmonavt"], mats["Helmet"]);
+            // Switched on already at 10 PM: at 11 PM Momiq stands right under Branch_36 and would see him pop in.
+            kosmonavtHigh.SetActive(false);
+
             // ---- The song and the tree shake (Stage 5) ----
             GameObject dance = BuildDance(danceTuning, storyCall, garlandButton, momiq);
             BuildDancers(dance, danceTuning, storyCall, momiq, trunk.transform, GameObject.Find("Grandma"), mom, kid, guest,
@@ -367,7 +373,7 @@ namespace TwelveChimes.EditorTools
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
             SetStages(clock, ("Under the tree", 19, 0, 0, new GameObject[0]), ("Lower branches", 20, 0, 2, new[] { mom }),
-                ("Glass belt", 21, 0, 4, new[] { guest, kid }), ("The lights", 22, 0, 6, new[] { garland }),
+                ("Glass belt", 21, 0, 4, new[] { guest, kid }), ("The lights", 22, 0, 6, new[] { garland, kosmonavtHigh }),
                 // Stage 5 has three clock steps: at the top the time itself becomes the pressure.
                 ("The top", 23, 0, 8, new[] { dance }), ("Half an hour left", 23, 30, 9, new GameObject[0]),
                 ("Five minutes left", 23, 55, 10, new GameObject[0]));
@@ -380,7 +386,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1360,23 +1366,65 @@ namespace TwelveChimes.EditorTools
                 EditorUtility.SetDirty(dialogue);
             }
 
-            // Hangs on a string from the underside of the branch.
             Vector3 top = BranchTop(b, KosmonavtDistance);
-            Vector3 underside = top - Vector3.up * (BranchRadius * 2f);
-            Vector3 center = underside - Vector3.up * (StringLength + KosmonavtHeight / 2f);
+            GameObject root = MakeKosmonavt("Kosmonavt", top, StringLength, bodyMat, helmetMat);
+            AddOrnamentDialogue(root, branch, top, KosmonavtZoneRadius, dialogue, subtitles);
+        }
 
-            var root = new GameObject("Kosmonavt") { layer = LayerIgnoreRaycast };
+        // 11 PM: Grandma has hung him near the top (Branch_36 is ~1.95 m up, about as high as she can reach).
+        private const int KosmonavtHighBranch = 36;
+        private const float KosmonavtHighDistance = 5.2f, KosmonavtHighString = 0.5f; // clear of the needles, and of the branch below
+        // The zone covers all of Branch_36 and checkpoint 9 above it, but not someone standing on Branch_35.
+        private const float SecretZoneDistance = 3.2f, SecretZoneUp = 0.7f, SecretZoneRadius = 2.6f;
+
+        private static GameObject BuildKosmonavtSecret(Transform branch, (Vector3 dir, float y, float length) b, SubtitleUI subtitles,
+            StoryCall storyCall, GameObject lowKosmonavt, Material bodyMat, Material helmetMat)
+        {
+            var dialogue = LoadOrCreate<OrnamentDialogue>(SettingsDir + "/Dialogue/Kosmonavt1979.asset", asset =>
+            {
+                asset.saveId = "kosmonavt_1979";
+                asset.speaker = "Kosmonavt";
+                asset.speakerColor = new Color(0.65f, 0.80f, 1f);
+                asset.blipPitch = 1.1f; // a little lower than at 8 PM: this time he is serious
+                asset.startDelay = 1f;
+                asset.lines = new[]
+                {
+                    "You made it, comrade! Zulfiya hung me up here tonight. With her own hands.",
+                    "All my space stories? Invented. But in 1979 I really climbed this tree.",
+                    "Her husband had worked three winters in the north. She wished him home.",
+                    "I touched the star on the twelfth chime. Then I fell. That's how my helmet cracked.",
+                    "In January he knocked on that door. Was it the star, or just a train? I never knew.",
+                    "But I saw her face. So climb, little cotton one. Climb!",
+                };
+            });
+            GameObject root = MakeKosmonavt("Kosmonavt_1979", BranchTop(b, KosmonavtHighDistance), KosmonavtHighString, bodyMat, helmetMat);
+            AddOrnamentDialogue(root, branch, BranchTop(b, SecretZoneDistance) + Vector3.up * SecretZoneUp, SecretZoneRadius, dialogue, subtitles);
+            var talker = root.GetComponent<TalkingOrnament>();
+            SetRef(talker, "waitForCall", storyCall);
+            SetRef(talker, "movedFrom", lowKosmonavt);
+            var so = new SerializedObject(talker);
+            so.FindProperty("tellsAgainWhenCaught").boolValue = true;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return root;
+        }
+
+        // Hangs on a string from the underside of a branch. "top" = the point on top of the branch above him.
+        private static GameObject MakeKosmonavt(string name, Vector3 top, float stringLength, Material bodyMat, Material helmetMat)
+        {
+            Vector3 underside = top - Vector3.up * (BranchRadius * 2f);
+            Vector3 center = underside - Vector3.up * (stringLength + KosmonavtHeight / 2f);
+
+            var root = new GameObject(name) { layer = LayerIgnoreRaycast };
             root.transform.position = center;
             var body = Prim(PrimitiveType.Capsule, "Body", root.transform, center, Quaternion.identity,
                 new Vector3(KosmonavtWidth, KosmonavtHeight / 2f, KosmonavtWidth), LayerIgnoreRaycast, bodyMat);
             var helmet = Prim(PrimitiveType.Sphere, "Helmet", root.transform, center + Vector3.up * (KosmonavtHeight / 2f - 0.15f),
                 Quaternion.identity, Vector3.one * (KosmonavtWidth * 0.9f), LayerIgnoreRaycast, helmetMat);
-            var str = Prim(PrimitiveType.Cylinder, "String", root.transform, underside - Vector3.up * (StringLength / 2f),
-                Quaternion.identity, new Vector3(0.05f, StringLength / 2f, 0.05f), LayerIgnoreRaycast, bodyMat);
+            var str = Prim(PrimitiveType.Cylinder, "String", root.transform, underside - Vector3.up * (stringLength / 2f),
+                Quaternion.identity, new Vector3(0.05f, stringLength / 2f, 0.05f), LayerIgnoreRaycast, bodyMat);
             // Looks only: nothing to stand on, grab or hide behind.
             foreach (var go in new[] { body, helmet, str }) Object.DestroyImmediate(go.GetComponent<Collider>());
-
-            AddOrnamentDialogue(root, branch, top, KosmonavtZoneRadius, dialogue, subtitles);
+            return root;
         }
 
         // An old glass pine cone on a clip. The lines are placeholders, only written when the asset is new.

@@ -346,7 +346,7 @@ localization, splitting the scene. Also not included: the fall-memory replay and
 ## PHASE 5 — Stage 5 "The top" (11 PM), still grey box (APPROVED Dec 22, 2026)
 
 STATUS: approved by John on Dec 22, 2026.
-Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-3 before them).
+Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-4 before them).
 Item 1 done Dec 22, 2026: trunk 150 u, Branch_35-41 (7 u long, top 131.4 u), CP8 on Branch_35 (11:00 PM), CP9 on Branch_37 (11:30 PM),
 CP10 on Branch_41 (11:55 PM), star on Branch_41. The three times are three StageClock stages (stage index 4, 5, 6), so test for "11 PM or
 later" with >= 4. The garland now has 28 bulbs; in Chase a new lit group follows every 14 bulbs (GarlandTuning Chase Repeat), which keeps
@@ -367,6 +367,10 @@ drum is quieter during every warning and look. Grandma claps twice per beat and 
 People's routines end through IRoutine.TryStop (a look is finished first). A save with the call heard loads straight into the dance. Measured over
 170 s: someone looks 51% of the time, 37% without the shake's cover; from the ring Mom and the guest see 82% of Momiq, Laylo 70%; nobody gets
 within Laylo's 80 u close range. For items 5 and 6: GameEvents.RaiseLoudNoise already stops the dance for about 3.5 s and can cost one stomp.
+Item 4 done Dec 22, 2026: Kosmonavt's secret (object "Kosmonavt_1979" under Branch_36, lines in Settings/Dialogue/Kosmonavt1979, about 26 s, save ID
+kosmonavt_1979). He is already switched on at 10 PM (and the one on Branch_00 off), because at 11 PM Momiq stands right below and would see him pop in.
+TalkingOrnament got three optional fields: wait for the phone call, tell again after a catch wherever Momiq is, and "moved from". The zone covers
+all of Branch_36 and checkpoint 9. For item 5: a fast player can still be listening when the chase starts at checkpoint 9.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

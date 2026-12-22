@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f8dbfbbaa0db943c19f13b21ce2795f1, type: 3}
+  m_Name: Kosmonavt1979
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.OrnamentDialogue
+  saveId: kosmonavt_1979
+  speaker: Kosmonavt
+  speakerColor: {r: 0.65, g: 0.8, b: 1, a: 1}
+  lines:
+  - You made it, comrade! Zulfiya hung me up here tonight. With her own hands.
+  - All my space stories? Invented. But in 1979 I really climbed this tree.
+  - Her husband had worked three winters in the north. She wished him home.
+  - I touched the star on the twelfth chime. Then I fell. That's how my helmet cracked.
+  - In January he knocked on that door. Was it the star, or just a train? I never
+    knew.
+  - But I saw her face. So climb, little cotton one. Climb!
+  startDelay: 1
+  secondsPerCharacter: 0.055
+  minLineTime: 2.5
+  gapBetweenLines: 0.35
+  blip: {fileID: 0}
+  blipPitch: 1.1
+  blipPitchJitter: 0.08
+  blipVolume: 0.6
