@@ -60,7 +60,7 @@ namespace TwelveChimes.DebugTools
 
             var garland = TwelveChimes.World.Garland.Instance;
             if (garland != null)
-                sb.AppendLine($"Garland: {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
+                sb.AppendLine($"Garland: {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}{(garland.MomiqInHeat ? " <b>HOT</b>" : "")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
 
             foreach (Watcher w in Watcher.All)
             {

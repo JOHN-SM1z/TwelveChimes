@@ -21,12 +21,17 @@ namespace TwelveChimes.World
 
         private MaterialPropertyBlock block;
         private Vector3 glassScale;
+        private float litTime;
 
         public int StringIndex => stringIndex;
         /// <summary>0 = dark, 1 = fully lit.</summary>
         public float Level { get; private set; }
         public bool IsLit => Level >= LitLevel;
         public Vector3 Position => transform.position;
+        /// <summary>The branch it grows on.</summary>
+        public Transform Branch => transform.parent;
+        /// <summary>Lit for long enough to burn. It is cool again the moment it goes out.</summary>
+        public bool IsHot { get; private set; }
 
         private void Awake()
         {
@@ -45,6 +50,8 @@ namespace TwelveChimes.World
         {
             if (!enabled) return;
             Level = level;
+            litTime = IsLit ? litTime + Time.deltaTime : 0f;
+            IsHot = IsLit && litTime >= tuning.warmUpTime;
             block.SetColor(EmissionId, tuning.litColor * (tuning.emission * level));
             glass.SetPropertyBlock(block);
             glass.transform.localScale = glassScale * (1f + tuning.litSwell * level);

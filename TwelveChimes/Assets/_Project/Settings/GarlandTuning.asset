@@ -15,6 +15,12 @@ MonoBehaviour:
   glowRadius: 2
   litMultiplier: 1.5
   darkMultiplier: 0.5
+  heatRadius: 1.2
+  heatGripDrain: 20
+  warmUpTime: 0.4
+  heatHopSpeed: 5
+  heatHopUp: 3
+  heatHopTime: 0.2
   switchTime: 0.25
   litColor: {r: 1, g: 0.72, b: 0.35, a: 1}
   emission: 1.4

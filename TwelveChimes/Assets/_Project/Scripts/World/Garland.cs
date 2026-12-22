@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TwelveChimes.Core;
 using TwelveChimes.Player;
 using UnityEngine;
 
@@ -9,6 +10,7 @@ namespace TwelveChimes.World
     /// switches it on. Then the ceiling lamp goes off and the bulbs light up. In its light people
     /// notice Momiq faster, in the dark slower (the Watchers ask ExposureOf). Only the part of the
     /// tree that carries the garland counts, so the earlier stages keep their balance.
+    /// Right next to a hot bulb his grip drains (GripSystem), and at 0 he hops away from it.
     /// For now one mode, Steady: string A lit, string B dark.
     /// </summary>
     public class Garland : MonoBehaviour
@@ -39,7 +41,10 @@ namespace TwelveChimes.World
         public bool InSection { get; private set; }
         /// <summary>True while a lit bulb shines on Momiq.</summary>
         public bool MomiqLit { get; private set; }
+        /// <summary>True while a hot bulb burns Momiq.</summary>
+        public bool MomiqInHeat { get; private set; }
 
+        private GripSystem grip;
         private float lampStart, ambientStart, skyStart, roomFade;
         private Material daySky, nightSky;
         private float[] levels, distances;
@@ -64,6 +69,7 @@ namespace TwelveChimes.World
                 return;
             }
             if (momiq == null) momiq = FindAnyObjectByType<MomiqController>();
+            if (momiq != null) grip = momiq.GetComponent<GripSystem>();
             levels = new float[bulbs.Length];
             distances = new float[bulbs.Length];
             nearestFirst = new int[bulbs.Length];
@@ -93,6 +99,7 @@ namespace TwelveChimes.World
         private void OnDisable()
         {
             if (Instance == this) Instance = null;
+            if (grip != null) grip.HeatDrain = 0f;
         }
 
         private void OnDestroy()
@@ -108,7 +115,8 @@ namespace TwelveChimes.World
             if (momiq == null) return;
 
             Vector3 feet = momiq.transform.position;
-            float nearestLit = float.PositiveInfinity;
+            float nearestLit = float.PositiveInfinity, nearestHot = float.PositiveInfinity;
+            GarlandBulb hotBulb = null;
             for (int i = 0; i < bulbs.Length; i++)
             {
                 levels[i] = Mathf.MoveTowards(levels[i], TargetLevel(bulbs[i]), Time.deltaTime / tuning.switchTime);
@@ -123,11 +131,34 @@ namespace TwelveChimes.World
                 if (cast) lights++;
                 bulbs[i].Show(levels[i], cast, tuning);
                 if (bulbs[i].IsLit) nearestLit = Mathf.Min(nearestLit, distances[i]);
+                if (hotBulb == null && bulbs[i].IsHot) { hotBulb = bulbs[i]; nearestHot = distances[i]; }
             }
 
             InSection = feet.y >= sectionBottom;
             MomiqLit = InSection && nearestLit <= tuning.glowRadius;
+            MomiqInHeat = nearestHot <= tuning.heatRadius;
+            if (grip != null) Burn(hotBulb);
             humSource.volume = tuning.humVolume * Mathf.Clamp01(1f - nearestLit / tuning.humRange);
+        }
+
+        private void Burn(GarlandBulb hotBulb)
+        {
+            grip.HeatDrain = MomiqInHeat ? tuning.heatGripDrain : 0f;
+            // Hanging at 0 he simply lets go (GripSystem). Standing, he would otherwise stay there for free.
+            if (!MomiqInHeat || grip.Grip > 0f || momiq.State != MomiqState.Grounded) return;
+            grip.HeatDrain = 0f;
+            momiq.KnockBack(CoolSide(hotBulb), tuning.heatHopSpeed, tuning.heatHopUp, tuning.heatHopTime, 0f);
+            GameEvents.RaiseHeatHop(hotBulb);
+        }
+
+        // Along the branch toward its other bulbs. The middle between them is always cool (Check Branch
+        // Reach tests it), while "straight away from the bulb" could mean the trunk, the needles or a fall.
+        private Vector3 CoolSide(GarlandBulb hotBulb)
+        {
+            Vector3 toOthers = Vector3.zero;
+            foreach (GarlandBulb bulb in bulbs)
+                if (bulb.Branch == hotBulb.Branch) toOthers += bulb.Position - hotBulb.Position;
+            return Vector3.Project(toOthers, hotBulb.Branch.up);
         }
 
         // Steady: string A on, string B off. The other modes come in item 4.

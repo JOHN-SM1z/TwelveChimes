@@ -56,6 +56,49 @@ namespace TwelveChimes.EditorTools
             return sb.ToString();
         }
 
+        private const float MinCoolStretch = 1f; // the plan's rule: every branch keeps this much no bulb can ever heat
+
+        /// <summary>
+        /// Heat check, used by Check Branch Reach. All bulbs count as hot at once, so it holds for every
+        /// light mode: each branch keeps a cool stretch, and no checkpoint is in the heat.
+        /// </summary>
+        public static string HeatReport(out int problems)
+        {
+            problems = 0;
+            var garland = Object.FindAnyObjectByType<Garland>(FindObjectsInactive.Include);
+            if (garland == null) return "";
+            float heat = garland.Tuning.heatRadius;
+            var sb = new StringBuilder();
+            foreach (Transform branch in garland.Bulbs.Select(b => b.Branch).Distinct())
+            {
+                Vector3 root = branch.position - branch.up * branch.lossyScale.y;
+                var needles = branch.GetComponent<NeedleTip>();
+                float run = 0f, best = 0f;
+                for (float d = TrunkMargin; d <= branch.lossyScale.y * 2f; d += FineStep)
+                {
+                    Vector3 feet = root + branch.up * d + Vector3.up * BranchRadius;
+                    if (needles != null && needles.Touches(feet, null)) break;
+                    run = InHeat(garland, feet, heat) ? 0f : run + FineStep;
+                    best = Mathf.Max(best, run);
+                }
+                bool ok = best >= MinCoolStretch;
+                if (!ok) problems++;
+                sb.AppendLine($"{(ok ? "OK  " : "FAIL")} {branch.name}: {best:0.0} u stay cool whatever is lit (need {MinCoolStretch} u)");
+            }
+            foreach (var cp in Object.FindObjectsByType<TwelveChimes.Core.Checkpoint>(FindObjectsSortMode.None).OrderBy(c => c.Order))
+            {
+                if (!InHeat(garland, cp.SpawnPoint.position, heat)) continue;
+                problems++;
+                sb.AppendLine($"FAIL {cp.name}: Momiq would respawn in the heat of a bulb");
+            }
+            return sb.ToString();
+        }
+
+        private const float FineStep = 0.05f;
+
+        private static bool InHeat(Garland garland, Vector3 feet, float heat) =>
+            garland.Bulbs.Any(b => GarlandBulb.DistanceToBody(b.Position, feet, BodyHeight) <= heat);
+
         private static void DarkPart(Transform branch, Garland garland, int litString, float glow, out float share, out float longest)
         {
             float length = branch.lossyScale.y * 2f; // Unity's capsule is 2 units tall

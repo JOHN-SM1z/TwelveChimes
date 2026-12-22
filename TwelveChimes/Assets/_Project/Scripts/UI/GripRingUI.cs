@@ -7,7 +7,7 @@ namespace TwelveChimes.UI
     /// <summary>
     /// A ring that floats beside Momiq and empties as grip drains. Hidden when grip is full
     /// and he is not hanging. When grip is low it turns amber AND pulses, so the warning
-    /// does not rely on colour alone.
+    /// does not rely on colour alone. In the heat of a garland bulb it trembles.
     /// </summary>
     public class GripRingUI : MonoBehaviour
     {
@@ -32,6 +32,9 @@ namespace TwelveChimes.UI
         [Tooltip("Low-grip pulse speed (pulses per second) and size (extra scale).")]
         [SerializeField] private float lowPulseHz = 3f;
         [SerializeField] private float lowPulseScale = 0.15f;
+        [Tooltip("In the heat the ring trembles: how far (share of its size) and how fast.")]
+        [SerializeField] private float heatTremble = 0.12f;
+        [SerializeField] private float heatTrembleSpeed = 14f;
 
         private RectTransform rect;
 
@@ -58,7 +61,8 @@ namespace TwelveChimes.UI
 
         private void LateUpdate()
         {
-            bool show = momiq.State == MomiqState.Hanging || grip.Grip01 < 0.999f;
+            bool hot = grip.HeatDrain > 0f;
+            bool show = hot || momiq.State == MomiqState.Hanging || grip.Grip01 < 0.999f;
             group.alpha = Mathf.MoveTowards(group.alpha, show ? 1f : 0f, fadeSpeed * Time.deltaTime);
 
             bool low = grip.IsLow;
@@ -70,6 +74,11 @@ namespace TwelveChimes.UI
             Vector3 screen = viewCamera.WorldToScreenPoint(momiq.transform.position + worldOffset);
             bool inFront = screen.z > 0f;
             if (!inFront) group.alpha = 0f;
+            if (hot)
+            {
+                float reach = heatTremble * rect.rect.height * rect.lossyScale.y, t = Time.time * heatTrembleSpeed;
+                screen += new Vector3(Mathf.PerlinNoise(t, 0f) - 0.5f, Mathf.PerlinNoise(0f, t) - 0.5f, 0f) * (2f * reach);
+            }
             rect.position = screen;
         }
     }

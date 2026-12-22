@@ -15,6 +15,7 @@ namespace TwelveChimes.EditorTools
     /// to catch it? Uses the game's own grab rules (MomiqController.FindGrab) on
     /// the real colliders, at every point along the branch (lowered by how far the branch bends
     /// with him standing there, and skipping spots in needle tips), every facing and every height of a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
+    /// Also checks the garland's heat: a cool place on every branch, no checkpoint in the heat.
     /// Menu: Tools > Twelve Chimes > Check Branch Reach.
     /// </summary>
     public static class BranchReachChecker
@@ -83,9 +84,14 @@ namespace TwelveChimes.EditorTools
                 bad++;
                 sb.AppendLine($"FAIL {branches[i].name} -> {branches[i + 1].name}: reachable along only {stretch:0.0} u (need {MinReachableStretch} u), and no bauble route");
             }
-            sb.Insert(0, bad == 0
-                ? $"All {branches.Count - 1} branch-to-branch jumps are reachable.\n"
-                : $"{bad} of {branches.Count - 1} branch-to-branch jumps are too hard or impossible.\n");
+            string heat = GarlandChecker.HeatReport(out int heatProblems);
+            sb.Append(heat);
+            // The report starts with "All" only when everything passed: BatchBuildAndCheck relies on it.
+            if (bad == 0 && heatProblems > 0)
+                sb.Insert(0, $"{heatProblems} heat problem(s). The {branches.Count - 1} branch-to-branch jumps are reachable.\n");
+            else sb.Insert(0, bad == 0
+                ? $"All {branches.Count - 1} branch-to-branch jumps are reachable" + (heat.Length > 0 ? ", and every garland branch has a cool place.\n" : ".\n")
+                : $"{bad} of {branches.Count - 1} branch-to-branch jumps are too hard or impossible." + (heatProblems > 0 ? $" Also {heatProblems} heat problem(s).\n" : "\n"));
             return sb.ToString();
         }
 

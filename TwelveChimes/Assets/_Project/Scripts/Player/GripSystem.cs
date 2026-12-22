@@ -6,7 +6,7 @@ namespace TwelveChimes.Player
 {
     /// <summary>
     /// Momiq's grip (0–100). Hanging drains it, hanging while frozen drains it faster,
-    /// standing refills it. At 0 he lets go. This is what turns "freeze when watched"
+    /// standing refills it. Heat (a lit garland bulb) drains it everywhere. At 0 he lets go. This is what turns "freeze when watched"
     /// from a free action into a choice.
     /// </summary>
     [RequireComponent(typeof(MomiqController))]
@@ -23,6 +23,9 @@ namespace TwelveChimes.Player
         public float Grip { get; private set; }
         public float Grip01 => tuning != null && tuning.gripMax > 0f ? Grip / tuning.gripMax : 0f;
         public bool IsLow => tuning != null && Grip <= tuning.gripLowWarning;
+
+        /// <summary>Grip lost per second to heat right now. The Garland sets it; 0 = not in the heat.</summary>
+        public float HeatDrain { get; set; }
 
         /// <summary>Grip as 0–1, sent whenever it changes. For the grip ring.</summary>
         public event Action<float> OnGripChanged;
@@ -47,6 +50,11 @@ namespace TwelveChimes.Player
         private void Update()
         {
             float dt = Time.deltaTime;
+            if (HeatDrain > 0f)
+            {
+                Grip = Mathf.Max(0f, Grip - HeatDrain * dt);
+                if (Grip <= 0f) controller.GrabAllowed = false; // same rule as letting go: no grab with empty hands
+            }
             switch (controller.State)
             {
                 case MomiqState.Hanging:
@@ -55,7 +63,7 @@ namespace TwelveChimes.Player
                     if (Grip <= 0f) RunOutOfGrip();
                     break;
 
-                case MomiqState.Grounded:
+                case MomiqState.Grounded when HeatDrain <= 0f:
                     Grip = Mathf.Min(tuning.gripMax, Grip + tuning.gripRefillStanding * dt);
                     if (!controller.GrabAllowed && Grip >= tuning.gripRegrabMinimum) controller.GrabAllowed = true;
                     break;

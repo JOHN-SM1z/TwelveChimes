@@ -209,7 +209,11 @@ Item 2 done Dec 22, 2026: the garland (Garland, GarlandBulb, GarlandTuning), Ste
 the lamp, the soft light and the sky dim. Two numbers differ from the first plan, because branches are only 2.8 u apart and a 4 u glow
 left no dark spot anywhere: glow is 2 u, and there are 2 bulbs per branch (14 in all), one near the trunk and one far out on opposite
 strings, swapped on every next branch. About half of each branch is dark whichever string is lit (Tools > Twelve Chimes > Check Garland
-Light). Measured: suspicion 45-46/s lit, 15-17/s dark, 0 frozen. For item 3: 1.5 u of heat leaves little cool space, so test about 1.2 u.
+Light). Measured: suspicion 45-46/s lit, 15-17/s dark, 0 frozen.
+Item 3 done Dec 22, 2026: heat. Within 1.2 u of a hot bulb grip falls 20/s and never refills (1.5 u left under 1 u of cool branch and put
+both checkpoints in the heat). Measured: 5 s from full to 0 standing, 32/s hanging frozen. At 0 he hops along the branch to its cool middle
+(GameEvents.OnHeatHop, "Too hot!" message) and can't grab until grip is 20 again. The grip ring trembles in the heat. Check Branch Reach now
+also tests heat with every bulb hot at once: 1.7 u of each branch stay cool, no checkpoint is in heat. Rerun it after changing Heat Radius.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 
@@ -230,7 +234,7 @@ because a frozen Momiq next to a hot bulb slowly loses his grip.
 |---|---|---|
 | Glow: Momiq within 2 u of a lit bulb | suspicion x1.5 | caught in about 1.9 s at mid-range, instead of 2.9 s |
 | Dark: no lit bulb within 2 u | suspicion x0.5 | about 5.7 s, so the dark is worth waiting for |
-| Heat: within 1.5 u of a lit bulb | grip falls 20/s, no refill | 5 s from full grip: just enough for the longest look (5 s) |
+| Heat: within 1.2 u of a lit bulb | grip falls 20/s, no refill | 5 s from full grip: just enough for the longest look (5 s) |
 | Hanging and frozen in the heat | 20 + 12 = 32/s | about 3 s: a bad place to be caught out |
 | Grip reaches 0 while standing in the heat | small hop away from the bulb | the same knock-back as the needle tips |
 | Warm-up after a bulb lights | 0.4 s before it is hot | time to react |

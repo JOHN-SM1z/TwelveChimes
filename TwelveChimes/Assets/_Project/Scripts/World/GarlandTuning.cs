@@ -18,6 +18,20 @@ namespace TwelveChimes.World
         [Tooltip("Suspicion grows this many times as fast in the dark (0.5 = half speed).")]
         [Min(0f)] public float darkMultiplier = 0.5f;
 
+        [Header("Heat (this is what makes a lit spot a bad place to stop)")]
+        [Tooltip("Momiq is in the HEAT when any part of him is within this distance (units) of a hot bulb. Above about 1.4 the cool part of a branch gets shorter than 1 unit. Run Tools > Twelve Chimes > Check Branch Reach after changing it.")]
+        [Min(0f)] public float heatRadius = 1.2f;
+        [Tooltip("Grip lost per second in the heat, on top of hanging. Standing does not refill grip there. 20 = 5 seconds from full.")]
+        [Min(0f)] public float heatGripDrain = 20f;
+        [Tooltip("A bulb is hot only this long (s) after it lights up: time to react.")]
+        [Min(0f)] public float warmUpTime = 0.4f;
+        [Tooltip("Grip at 0 while standing in the heat: he hops along the branch, away from the bulb. Speed (units/s) along the branch.")]
+        [Min(0f)] public float heatHopSpeed = 5f;
+        [Tooltip("Upward speed (units/s) of that hop.")]
+        [Min(0f)] public float heatHopUp = 3f;
+        [Tooltip("Seconds without steering during that hop.")]
+        [Min(0f)] public float heatHopTime = 0.2f;
+
         [Header("Bulbs")]
         [Tooltip("Seconds a bulb takes to light up or go out.")]
         [Min(0.01f)] public float switchTime = 0.25f;
