@@ -1,13 +1,15 @@
 using System;
 using TwelveChimes.Core;
+using TwelveChimes.Watchers;
 using UnityEngine;
 
 namespace TwelveChimes.World
 {
     /// <summary>
     /// The beat of the 11 PM dance: drum, drum, clap, clap, clap, STOMP. It only keeps time and makes the
-    /// sound; TreeShake listens to it. The StageClock switches this object on at 11 PM, but the song waits
-    /// until the sad phone call is over.
+    /// sound; TreeShake, the dancers and Grandma listen to it. The StageClock switches this object on at
+    /// 11 PM, but the song waits until the sad phone call is over. The claps and stomps belong to the
+    /// dancers: until they dance there is only the drum.
     /// </summary>
     [DefaultExecutionOrder(-60)] // the beat first, then the branches (-50), then Momiq: all in the same frame
     public class DanceMusic : MonoBehaviour
@@ -18,6 +20,8 @@ namespace TwelveChimes.World
         [SerializeField] private StoryCall storyCall;
         [Tooltip("The garland's button box: its automatic switching follows the beat while the song plays. Empty = it keeps its own time.")]
         [SerializeField] private GarlandButton garlandButton;
+        [Tooltip("The dancers. Claps and stomps only come while they dance. Empty = always.")]
+        [SerializeField] private DanceRing ring;
         [Tooltip("Plays the beat. 2D: the rhythm must be clear wherever Momiq is.")]
         [SerializeField] private AudioSource source;
         [Tooltip("Sounds. Empty = generated placeholders.")]
@@ -28,6 +32,8 @@ namespace TwelveChimes.World
         private float songTime; // game time, so pausing (a memory card) pauses the song too
         private float quietTime;
         private int lastBeat;
+        private int clapsThisBar, bars;
+        private float hushedUntil;
 
         /// <summary>A clap before the stomp: 1 = the first one.</summary>
         public event Action<int> Clapped;
@@ -36,10 +42,20 @@ namespace TwelveChimes.World
         public bool Playing { get; private set; }
         /// <summary>Stomps so far (for tests and the F1 overlay).</summary>
         public int Stomps { get; private set; }
-        public float TimeToStomp => Playing ? tuning.stompEvery - songTime % tuning.stompEvery : float.PositiveInfinity;
+        public bool StompsOn => Playing && (ring == null || ring.Dancing);
+        public float TimeToStomp => StompsOn ? tuning.stompEvery - songTime % tuning.stompEvery : float.PositiveInfinity;
         public bool WaitingForCall => !Playing && CallPending;
 
-        private float BeatLength => tuning.stompEvery / tuning.beatsPerStomp;
+        public float BeatLength => tuning.stompEvery / tuning.beatsPerStomp;
+        /// <summary>Beats since the song began, with fractions: 4.5 = halfway between the 4th and the 5th beat.</summary>
+        public float Beat => Playing ? songTime / BeatLength : 0f;
+        /// <summary>0 = no claps yet in this bar, 1 = all of them: the stomp comes next.</summary>
+        public float ClapProgress => clapsThisBar / (float)tuning.claps;
+        public bool LandsOnStomp => clapsThisBar == tuning.claps;
+        public bool Hushed => Time.time < hushedUntil;
+        /// <summary>A quieter drum for the next seconds: someone is about to look, and the player must hear it.</summary>
+        public void Hush(float seconds) => hushedUntil = Mathf.Max(hushedUntil, Time.time + seconds);
+
         private bool CallPending => storyCall != null && storyCall.isActiveAndEnabled && !storyCall.Finished;
 
         private void Awake()
@@ -51,7 +67,7 @@ namespace TwelveChimes.World
                 return;
             }
             if (drumClip == null) drumClip = MakePlaceholder("PlaceholderDrum", 0.18f, 150f, 22f, 0.15f);
-            if (clapClip == null) clapClip = MakePlaceholder("PlaceholderClap", 0.12f, 1100f, 45f, 0.85f);
+            if (clapClip == null) clapClip = MakePlaceholder("PlaceholderClap", 0.12f, 700f, 40f, 0.4f); // duller than Grandma's dry claps, so hers stay clear
             if (stompClip == null) stompClip = MakePlaceholder("PlaceholderStomp", 0.6f, 58f, 7f, 0.2f);
         }
 
@@ -79,10 +95,12 @@ namespace TwelveChimes.World
             Playing = true;
             songTime = 0f;
             lastBeat = 0;
-            Stomps = 0;
+            Stomps = clapsThisBar = bars = 0;
             if (garlandButton != null) garlandButton.FollowsMusic = true;
-            source.PlayOneShot(drumClip, tuning.drumVolume);
+            Drum();
         }
+
+        private void Drum() => source.PlayOneShot(drumClip, tuning.drumVolume * (Hushed ? tuning.hushedDrum : 1f));
 
         private void PlayBeat(int beat)
         {
@@ -90,17 +108,27 @@ namespace TwelveChimes.World
             int clap = inBar - (tuning.beatsPerStomp - tuning.claps) + 1;
             if (inBar == 0)
             {
-                Stomps++;
-                source.PlayOneShot(stompClip, tuning.stompVolume);
-                Stomped?.Invoke();
-                if (garlandButton != null && Stomps % tuning.garlandEveryStomps == 0) garlandButton.SwitchOnBeat();
+                bars++;
+                // Only after all its claps: a stomp never comes without its full warning.
+                bool stomp = LandsOnStomp;
+                clapsThisBar = 0;
+                if (stomp)
+                {
+                    Stomps++;
+                    source.PlayOneShot(stompClip, tuning.stompVolume);
+                    Stomped?.Invoke();
+                }
+                else Drum();
+                // Counted in bars, so the lights keep changing while nobody dances.
+                if (garlandButton != null && bars % tuning.garlandEveryStomps == 0) garlandButton.SwitchOnBeat();
             }
-            else if (clap >= 1)
+            else if (clap >= 1 && clap == clapsThisBar + 1 && StompsOn)
             {
+                clapsThisBar++;
                 source.PlayOneShot(clapClip, tuning.clapVolume);
                 Clapped?.Invoke(clap);
             }
-            else source.PlayOneShot(drumClip, tuning.drumVolume);
+            else Drum();
         }
 
         // A hit: a tone that drops and dies away, mixed with noise. Low and long = a stomp on the floor,

@@ -17,6 +17,9 @@ MonoBehaviour:
   clicksPerSecond: 3
   clickJitter: 0.15
   clickVolume: 0.8
+  clapsPerBeat: 2
+  clapVolume: 0.8
+  handSpread: 9
   glanceWarning: 0.6
   warningLift: 0.1
   lookMin: 2

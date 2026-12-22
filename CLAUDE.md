@@ -346,7 +346,7 @@ localization, splitting the scene. Also not included: the fall-memory replay and
 ## PHASE 5 — Stage 5 "The top" (11 PM), still grey box (APPROVED Dec 22, 2026)
 
 STATUS: approved by John on Dec 22, 2026.
-Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1 and 2 before them).
+Progress: item 0 is open (John's Phase 4 play notes; he chose to build items 1-3 before them).
 Item 1 done Dec 22, 2026: trunk 150 u, Branch_35-41 (7 u long, top 131.4 u), CP8 on Branch_35 (11:00 PM), CP9 on Branch_37 (11:30 PM),
 CP10 on Branch_41 (11:55 PM), star on Branch_41. The three times are three StageClock stages (stage index 4, 5, 6), so test for "11 PM or
 later" with >= 4. The garland now has 28 bulbs; in Chase a new lit group follows every 14 bulbs (GarlandTuning Chase Repeat), which keeps
@@ -358,7 +358,15 @@ Item 2 done Dec 22, 2026: the song (DanceMusic, the beat) and the tree shake (Tr
 then 2 s. Branches tremble a little more with each clap; after the stomp they bounce for as long as the 1.2 s cover lasts, and the eye icons
 close. In the shake a moving Momiq's suspicion neither rises nor falls; frozen, it falls as always. Measured with Grandma staring nonstop: six
 jumps on six stomps, no suspicion added, 0.8 s from the stomp to frozen on the next branch. The automatic garland switches on every 2nd stomp
-(GarlandButton.SwitchOnBeat). For item 3: dancers can use DanceMusic.Clapped, Stomped and TimeToStomp; the song has no quieter part yet.
+(GarlandButton.SwitchOnBeat). Dancers use DanceMusic.Clapped, Stomped and TimeToStomp.
+Item 3 done Dec 22, 2026: the dancers (Dancer on Mom, Laylo and the guest; DanceRing on "Dance"; numbers in DanceTuning, Grandma's claps in
+GrandmaTuning). When the song starts the guest gets up, Mom fetches Laylo, and they form the ring about 7 s later; until then there is only the drum.
+Claps and stomps belong to the dancers: a stomp only comes after all three claps, and none come while a crash has them staring. From the shout to the
+end of the look the ring stands still and the looker keeps one arm up; the shouts differ in pitch (guest low, Mom middle, Laylo high and double). The
+drum is quieter during every warning and look. Grandma claps twice per beat and watches the dancers, so from 11 PM she only sees during her look.
+People's routines end through IRoutine.TryStop (a look is finished first). A save with the call heard loads straight into the dance. Measured over
+170 s: someone looks 51% of the time, 37% without the shake's cover; from the ring Mom and the guest see 82% of Momiq, Laylo 70%; nobody gets
+within Laylo's 80 u close range. For items 5 and 6: GameEvents.RaiseLoudNoise already stops the dance for about 3.5 s and can cost one stomp.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

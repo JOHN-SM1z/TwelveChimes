@@ -347,6 +347,8 @@ namespace TwelveChimes.EditorTools
 
             // ---- The song and the tree shake (Stage 5) ----
             GameObject dance = BuildDance(danceTuning, storyCall, garlandButton, momiq);
+            BuildDancers(dance, danceTuning, storyCall, momiq, trunk.transform, GameObject.Find("Grandma"), mom, kid, guest,
+                mats["Grandma"], mats["Mom"], mats["Kid"], mats["Guest"]);
             dance.SetActive(false); // the StageClock switches it on at 11 PM
 
             // ---- Systems ----
@@ -378,7 +380,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1541,6 +1543,86 @@ namespace TwelveChimes.EditorTools
             SetRef(shake, "music", music);
             SetRef(shake, "momiq", momiq);
             return go;
+        }
+
+        // The dance floor: the free floor east of the tree, 67-117 u from the trunk. The ring's outer edge
+        // leaves the dancers' own width to the east wall.
+        private static readonly Vector3 DanceFloor = new Vector3(90f, 0f, -20f);
+        private const float MomShoulder = 76f, MomArm = 36f, KidShoulder = 56f, KidArm = 25f;
+        private const float MomShout = 330f, GuestShout = 215f, KidShout = 560f; // Hz: far apart, so the ear knows who
+
+        private static void BuildDancers(GameObject dance, DanceTuning tuning, StoryCall storyCall, MomiqController momiq, Transform trunk,
+            GameObject grandma, GameObject mom, GameObject kid, GameObject guest, Material grandmaMat, Material momMat, Material kidMat, Material guestMat)
+        {
+            var music = dance.GetComponent<DanceMusic>();
+            var centre = new GameObject("DanceFloor").transform;
+            centre.SetParent(dance.transform, false);
+            centre.position = DanceFloor;
+            var fetch = new GameObject("FetchLayloSpot").transform;
+            fetch.SetParent(dance.transform, false);
+            fetch.position = KitchenSpot; // where Mom always waits: an arm's length from Laylo
+
+            Dancer Make(GameObject person, float shoulder, float width, float arm, float pitch, bool twice, Material mat)
+            {
+                var dancer = person.AddComponent<Dancer>();
+                var voice = person.AddComponent<AudioSource>();
+                voice.playOnAwake = false;
+                voice.spatialBlend = 0f;
+                SetRef(dancer, "tuning", tuning);
+                SetRef(dancer, "music", music);
+                SetRef(dancer, "head", person.transform.Find("Head"));
+                SetRef(dancer, "leftArm", MakeArm("ArmL", person.transform, new Vector3(-width, shoulder, 0f), arm, mat));
+                SetRef(dancer, "rightArm", MakeArm("ArmR", person.transform, new Vector3(width, shoulder, 0f), arm, mat));
+                SetRef(dancer, "treeTarget", trunk);
+                SetRef(dancer, "momiq", momiq);
+                SetRef(dancer, "voiceSource", voice);
+                var so = new SerializedObject(dancer);
+                so.FindProperty("shoutPitch").floatValue = pitch;
+                so.FindProperty("shoutTwice").boolValue = twice;
+                so.ApplyModifiedPropertiesWithoutUndo();
+                return dancer;
+            }
+
+            var ring = dance.AddComponent<DanceRing>();
+            SetRef(ring, "tuning", tuning);
+            SetRef(ring, "music", music);
+            SetRef(ring, "storyCall", storyCall);
+            SetRef(ring, "mom", Make(mom, MomShoulder, MomRadius, MomArm, MomShout, false, momMat));
+            SetRef(ring, "laylo", Make(kid, KidShoulder, KidRadius * 1.2f, KidArm, KidShout, true, kidMat));
+            SetRef(ring, "guest", Make(guest, MomShoulder, MomRadius, MomArm, GuestShout, false, guestMat));
+            SetRef(ring, "centre", centre);
+            SetRef(ring, "fetchSpot", fetch);
+            SetRef(music, "ring", ring);
+
+            // Grandma stays in her chair and claps along: two hands in front of her chest.
+            const float hand = 8f;
+            Transform Hand(string name, float side)
+            {
+                var go = Prim(PrimitiveType.Sphere, name, grandma.transform, new Vector3(side * hand / 2f, 54f, -134f), Quaternion.identity,
+                    Vector3.one * hand, LayerWatcher, grandmaMat);
+                Object.DestroyImmediate(go.GetComponent<Collider>());
+                go.SetActive(false);
+                return go.transform;
+            }
+            var behaviour = grandma.GetComponent<GrandmaBehaviour>();
+            SetRef(behaviour, "dance", music);
+            SetRef(behaviour, "danceTarget", centre);
+            SetRef(behaviour, "leftHand", Hand("HandL", -1f));
+            SetRef(behaviour, "rightHand", Hand("HandR", 1f));
+        }
+
+        // An arm that hangs down from its shoulder point; the Dancer turns that point. Off until the dance.
+        private static Transform MakeArm(string name, Transform person, Vector3 shoulder, float length, Material mat)
+        {
+            const float thickness = 7f;
+            var pivot = new GameObject(name) { layer = LayerWatcher }.transform;
+            pivot.SetParent(person, false);
+            pivot.localPosition = shoulder;
+            var mesh = Prim(PrimitiveType.Capsule, "Mesh", pivot, pivot.TransformPoint(Vector3.down * length / 2f), person.rotation,
+                new Vector3(thickness, length / 2f, thickness), LayerWatcher, mat);
+            Object.DestroyImmediate(mesh.GetComponent<Collider>());
+            pivot.gameObject.SetActive(false);
+            return pivot;
         }
 
         private static void BuildYaltiroq(Transform branch, SubtitleUI subtitles, Material capMat)

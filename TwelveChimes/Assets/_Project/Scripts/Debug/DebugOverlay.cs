@@ -27,6 +27,7 @@ namespace TwelveChimes.DebugTools
         private CatBehaviour cat; // found on first use
         private StoryCall storyCall;
         private World.DanceMusic dance; // off until 11 PM
+        private DanceRing danceRing;
 
         private bool visible;
         public bool IsVisible => visible;
@@ -39,6 +40,7 @@ namespace TwelveChimes.DebugTools
             visible = visibleOnStart;
             storyCall = FindAnyObjectByType<StoryCall>();
             dance = FindAnyObjectByType<World.DanceMusic>(FindObjectsInactive.Include);
+            danceRing = FindAnyObjectByType<DanceRing>(FindObjectsInactive.Include);
         }
 
         private void Update()
@@ -75,19 +77,22 @@ namespace TwelveChimes.DebugTools
             if (storyCall != null) sb.AppendLine($"Phone call: {storyCall.Status}");
 
             if (dance != null && dance.isActiveAndEnabled)
-                sb.AppendLine($"Song: {(dance.WaitingForCall ? "waits for the phone call" : !dance.Playing ? "about to start" : $"stomp in {dance.TimeToStomp:0.0}s")}{(World.TreeShake.HidesMovement ? "  <b>SHAKING: nobody notices you</b>" : "")}");
+                sb.AppendLine($"Song: {(dance.WaitingForCall ? "waits for the phone call" : !dance.Playing ? "about to start" : !dance.StompsOn ? "drum only" : $"stomp in {dance.TimeToStomp:0.0}s")}{(danceRing != null ? $"  dancers: {danceRing.Status}" : "")}{(World.TreeShake.HidesMovement ? "  <b>SHAKING: nobody notices you</b>" : "")}");
 
             foreach (Watcher w in Watcher.All)
             {
                 sb.Append($"{w.DisplayName}: suspicion {w.Suspicion:0}  seen {w.Visibility * 100f:0}%  {w.Alert}");
                 var g = w.GetComponent<GrandmaBehaviour>();
                 if (g != null) sb.Append($"  | {g.Phase} {g.PhaseTimeLeft:0.0}s");
+                var dancer = w.GetComponent<Dancer>();
+                bool dances = dancer != null && dancer.Phase != DancerPhase.Routine;
+                if (dances) sb.Append($"  | {dancer.Phase}{(dancer.TurnedAway ? $" {dancer.PhaseTimeLeft:0.0}s" : "")}");
                 var mom = w.GetComponent<MomBehaviour>();
-                if (mom != null) sb.Append($"  | {mom.Phase}{(mom.Phase == MomPhase.Walking ? "" : $" {mom.PhaseTimeLeft:0.0}s")}  steps {mom.FootstepVolume * 100f:0}%");
+                if (mom != null && !dances) sb.Append($"  | {mom.Phase}{(mom.Phase == MomPhase.Walking ? "" : $" {mom.PhaseTimeLeft:0.0}s")}  steps {mom.FootstepVolume * 100f:0}%");
                 var guest = w.GetComponent<GuestBehaviour>();
-                if (guest != null) sb.Append($"  | {guest.Phase} {guest.PhaseTimeLeft:0.0}s  chatter {guest.ChatterVolume * 100f:0}%");
+                if (guest != null && !dances) sb.Append($"  | {guest.Phase} {guest.PhaseTimeLeft:0.0}s  chatter {guest.ChatterVolume * 100f:0}%");
                 var kid = w.GetComponent<KidBehaviour>();
-                if (kid != null) sb.Append($"  | {kid.Phase}  {kid.DistanceToTree:0} u from the tree  steps {kid.FootstepVolume * 100f:0}%{(float.IsInfinity(kid.TimeToPress) ? "" : $"  button in {Mathf.Max(0f, kid.TimeToPress):0}s")}");
+                if (kid != null && !dances) sb.Append($"  | {kid.Phase}  {kid.DistanceToTree:0} u from the tree  steps {kid.FootstepVolume * 100f:0}%{(float.IsInfinity(kid.TimeToPress) ? "" : $"  button in {Mathf.Max(0f, kid.TimeToPress):0}s")}");
                 var startle = w.GetComponent<StartleReaction>();
                 if (startle != null && startle.Active) sb.Append(startle.Looking ? "  <b>STARTLED: staring at the tree</b>" : "  (startled)");
                 sb.AppendLine();

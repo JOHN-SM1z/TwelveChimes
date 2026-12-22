@@ -22,6 +22,29 @@ MonoBehaviour:
   joltGap: 0.4
   clapTremble: 12
   garlandEveryStomps: 2
+  ringRadius: 25
+  ringStartAngle: 90
+  turnPerBeat: 20
+  ringStopTime: 0.25
+  walkSpeed: 60
+  fetchPause: 0.8
+  hopHeight: 3
+  jumpHeight: 12
+  armLow: 8
+  armDancing: 45
+  armUp: 165
+  armSharpness: 14
+  lookGapMin: 4
+  lookGapMax: 8
+  shoutWarning: 0.6
+  lookMin: 1.5
+  lookMax: 2.5
+  warningTurn: 0.15
+  lookTurnSharpness: 8
+  lookHeightJitter: 10
+  lookReturnTime: 0.5
+  hushedDrum: 0.35
+  shoutVolume: 0.9
   drumVolume: 0.35
   clapVolume: 0.7
   stompVolume: 1

@@ -4,7 +4,7 @@ using UnityEngine.AI;
 
 namespace TwelveChimes.Watchers
 {
-    public enum GuestPhase { Doorbell, Arriving, SittingDown, Chatting, GlanceWarning, Looking, Returning }
+    public enum GuestPhase { Doorbell, Arriving, SittingDown, Chatting, GlanceWarning, Looking, Returning, StandingUp }
 
     /// <summary>
     /// The 9 PM guest. Switched on by the StageClock: the doorbell rings, she walks in from the
@@ -15,7 +15,7 @@ namespace TwelveChimes.Watchers
     /// </summary>
     [RequireComponent(typeof(Watcher))]
     [RequireComponent(typeof(NavMeshAgent))]
-    public class GuestBehaviour : MonoBehaviour
+    public class GuestBehaviour : MonoBehaviour, IRoutine
     {
         [Tooltip("Drag Settings/GuestTuning here.")]
         [SerializeField] private GuestTuning tuning;
@@ -148,6 +148,10 @@ namespace TwelveChimes.Watchers
                     if (t >= 1f) StartChatting();
                     break;
 
+                case GuestPhase.StandingUp:
+                    SetSit(1f - Mathf.SmoothStep(0f, 1f, t));
+                    break;
+
                 case GuestPhase.Chatting:
                     head.rotation = LookRotationTo(chatLookTarget.position);
                     if (t >= 1f) EnterGlanceWarning();
@@ -174,6 +178,21 @@ namespace TwelveChimes.Watchers
                     if (t >= 1f) StartChatting();
                     break;
             }
+        }
+
+        /// <summary>11 PM: she gets up to dance. A look at the tree is finished first.</summary>
+        public bool TryStop(bool atOnce)
+        {
+            if (!atOnce)
+            {
+                if (phase == GuestPhase.Chatting) SetPhase(GuestPhase.StandingUp, tuning.sitTime);
+                bool onHerFeet = phase == GuestPhase.Arriving || (phase == GuestPhase.StandingUp && PhaseTimeLeft <= 0f);
+                if (!onHerFeet) return false;
+            }
+            SetSit(0f);
+            chatterSource.Stop();
+            enabled = false;
+            return true;
         }
 
         private void StartChatting() =>

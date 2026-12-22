@@ -18,6 +18,14 @@ namespace TwelveChimes.Watchers
         [Tooltip("Click volume.")]
         [Range(0f, 1f)] public float clickVolume = 0.8f;
 
+        [Header("Clapping (from 11 PM, instead of knitting; as long as a knitting spell)")]
+        [Tooltip("Claps per beat of the song. 2 = 3.2 claps per second, close to her needle clicks, so the silence is as easy to hear.")]
+        [Range(1, 4)] public int clapsPerBeat = 2;
+        [Tooltip("Clap volume. Softer than the dancers' three claps.")]
+        [Range(0f, 1f)] public float clapVolume = 0.8f;
+        [Tooltip("How far each hand moves out between two claps (units).")]
+        [Min(0f)] public float handSpread = 9f;
+
         [Header("Glance warning (the tell: clicks stop)")]
         [Tooltip("Time (s) between the clicks stopping and her eyes reaching the tree. THIS is the player's cue to freeze.")]
         public float glanceWarning = 0.6f;

@@ -14,12 +14,12 @@ namespace TwelveChimes.Watchers
     /// louder as she comes closer, then the giggle comes just before the glance.
     /// From 10 PM she also breaks off every 12-20 s to press the garland's button: her feet stop,
     /// then the click, then the lights change.
-    /// After the phone call (StoryCall) she runs to the kitchen and stays there.
+    /// After the phone call (StoryCall) she runs to the kitchen and stays there, until Mom fetches her for the dance.
     /// She only notices Momiq during the glance, but from close range and fast (her own Watcher Tuning).
     /// </summary>
     [RequireComponent(typeof(Watcher))]
     [RequireComponent(typeof(NavMeshAgent))]
-    public class KidBehaviour : MonoBehaviour
+    public class KidBehaviour : MonoBehaviour, IRoutine
     {
         [Tooltip("Drag Settings/KidTuning here.")]
         [SerializeField] private KidTuning tuning;
@@ -196,6 +196,14 @@ namespace TwelveChimes.Watchers
             sentAway = true;
             sentAwayAtOnce = atOnce;
             if (started) Leave();
+        }
+
+        /// <summary>11 PM: Mom fetches her from the kitchen.</summary>
+        public bool TryStop(bool atOnce)
+        {
+            if (!atOnce && phase != KidPhase.Gone) return false;
+            enabled = false;
+            return true;
         }
 
         private void Leave()

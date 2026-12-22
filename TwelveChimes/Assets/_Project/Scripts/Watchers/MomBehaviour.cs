@@ -19,7 +19,7 @@ namespace TwelveChimes.Watchers
     /// </summary>
     [RequireComponent(typeof(Watcher))]
     [RequireComponent(typeof(NavMeshAgent))]
-    public class MomBehaviour : MonoBehaviour
+    public class MomBehaviour : MonoBehaviour, IRoutine
     {
         [Tooltip("Drag Settings/MomTuning here.")]
         [SerializeField] private MomTuning tuning;
@@ -185,6 +185,16 @@ namespace TwelveChimes.Watchers
             if (phase != MomPhase.OnCall) return;
             if (phone != null) phone.SetActive(false);
             StartWalk(toTable: false);
+        }
+
+        /// <summary>11 PM: she goes dancing. A look at the tree is finished first.</summary>
+        public bool TryStop(bool atOnce)
+        {
+            if (!atOnce && (phase == MomPhase.GlanceWarning || phase == MomPhase.Looking || phase == MomPhase.Returning)) return false;
+            if (dish != null) dish.SetActive(false);
+            if (phone != null) phone.SetActive(false);
+            enabled = false;
+            return true;
         }
 
         // Whatever she was doing, she heads for the phone. A look at the tree that has already begun
