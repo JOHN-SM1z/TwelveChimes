@@ -1,0 +1,173 @@
+using System.Collections.Generic;
+using TwelveChimes.Player;
+using UnityEngine;
+
+namespace TwelveChimes.World
+{
+    /// <summary>
+    /// The garland of Stage 4 (10 PM). Leave its GameObject switched OFF in the scene: the StageClock
+    /// switches it on. Then the ceiling lamp goes off and the bulbs light up. In its light people
+    /// notice Momiq faster, in the dark slower (the Watchers ask ExposureOf). Only the part of the
+    /// tree that carries the garland counts, so the earlier stages keep their balance.
+    /// For now one mode, Steady: string A lit, string B dark.
+    /// </summary>
+    public class Garland : MonoBehaviour
+    {
+        private const float BodyHeight = 1.8f; // Momiq, feet to hat
+        private static readonly int SkyExposureId = Shader.PropertyToID("_Exposure");
+
+        [Tooltip("Drag Settings/GarlandTuning here.")]
+        [SerializeField] private GarlandTuning tuning;
+        [Tooltip("Momiq. Empty = found automatically.")]
+        [SerializeField] private MomiqController momiq;
+        [Tooltip("All bulbs, from the lowest branch up.")]
+        [SerializeField] private GarlandBulb[] bulbs;
+        [Tooltip("Light and dark count only while Momiq's feet are above this height (units).")]
+        [SerializeField] private float sectionBottom = 92.9f;
+        [Tooltip("The room's main light (the ceiling lamp). It dims at 10 PM.")]
+        [SerializeField] private Light roomLamp;
+        [Tooltip("Plays the bulbs' hum. A 2D AudioSource on this object.")]
+        [SerializeField] private AudioSource humSource;
+        [Tooltip("The hum, a loop. Empty = a generated placeholder.")]
+        [SerializeField] private AudioClip humClip;
+
+        public static Garland Instance { get; private set; }
+        public GarlandTuning Tuning => tuning;
+        public IReadOnlyList<GarlandBulb> Bulbs => bulbs;
+        public float SectionBottom => sectionBottom;
+        /// <summary>True while Momiq is on the garland's part of the tree.</summary>
+        public bool InSection { get; private set; }
+        /// <summary>True while a lit bulb shines on Momiq.</summary>
+        public bool MomiqLit { get; private set; }
+
+        private float lampStart, ambientStart, skyStart, roomFade;
+        private Material daySky, nightSky;
+        private float[] levels, distances;
+        private int[] nearestFirst;
+
+        /// <summary>How much faster (or slower) people notice Momiq because of the light on him. 1 = no garland here.</summary>
+        public static float Exposure
+        {
+            get
+            {
+                if (Instance == null || !Instance.InSection) return 1f;
+                return Instance.MomiqLit ? Instance.tuning.litMultiplier : Instance.tuning.darkMultiplier;
+            }
+        }
+
+        private void Awake()
+        {
+            if (tuning == null || bulbs == null || bulbs.Length == 0 || roomLamp == null || humSource == null)
+            {
+                Debug.LogError("Garland: fill in Tuning, Bulbs, Room Lamp and Hum Source.", this);
+                enabled = false;
+                return;
+            }
+            if (momiq == null) momiq = FindAnyObjectByType<MomiqController>();
+            levels = new float[bulbs.Length];
+            distances = new float[bulbs.Length];
+            nearestFirst = new int[bulbs.Length];
+            for (int i = 0; i < bulbs.Length; i++) nearestFirst[i] = i;
+            lampStart = roomLamp.intensity;
+            ambientStart = RenderSettings.ambientIntensity;
+            daySky = RenderSettings.skybox;
+            if (daySky != null && daySky.HasProperty(SkyExposureId))
+            {
+                // A copy: changing the shared sky material would darken every scene that uses it.
+                skyStart = daySky.GetFloat(SkyExposureId);
+                nightSky = new Material(daySky);
+                RenderSettings.skybox = nightSky;
+            }
+            humSource.clip = humClip != null ? humClip : MakePlaceholderHum();
+            humSource.loop = true;
+            humSource.volume = 0f;
+        }
+
+        private void OnEnable()
+        {
+            if (!enabled) return; // a missing field was reported in Awake
+            Instance = this;
+            humSource.Play();
+        }
+
+        private void OnDisable()
+        {
+            if (Instance == this) Instance = null;
+        }
+
+        private void OnDestroy()
+        {
+            if (nightSky == null) return;
+            if (RenderSettings.skybox == nightSky) RenderSettings.skybox = daySky;
+            Destroy(nightSky);
+        }
+
+        private void Update()
+        {
+            DimRoom();
+            if (momiq == null) return;
+
+            Vector3 feet = momiq.transform.position;
+            float nearestLit = float.PositiveInfinity;
+            for (int i = 0; i < bulbs.Length; i++)
+            {
+                levels[i] = Mathf.MoveTowards(levels[i], TargetLevel(bulbs[i]), Time.deltaTime / tuning.switchTime);
+                distances[i] = GarlandBulb.DistanceToBody(bulbs[i].Position, feet, BodyHeight);
+            }
+            SortByDistance();
+
+            int lights = 0;
+            foreach (int i in nearestFirst)
+            {
+                bool cast = levels[i] > 0f && lights < tuning.realLights;
+                if (cast) lights++;
+                bulbs[i].Show(levels[i], cast, tuning);
+                if (bulbs[i].IsLit) nearestLit = Mathf.Min(nearestLit, distances[i]);
+            }
+
+            InSection = feet.y >= sectionBottom;
+            MomiqLit = InSection && nearestLit <= tuning.glowRadius;
+            humSource.volume = tuning.humVolume * Mathf.Clamp01(1f - nearestLit / tuning.humRange);
+        }
+
+        // Steady: string A on, string B off. The other modes come in item 4.
+        private static float TargetLevel(GarlandBulb bulb) => bulb.StringIndex == 0 ? 1f : 0f;
+
+        private void DimRoom()
+        {
+            if (roomFade >= 1f) return;
+            roomFade = Mathf.Min(1f, roomFade + Time.deltaTime / tuning.roomFadeTime);
+            roomLamp.intensity = lampStart * Mathf.Lerp(1f, tuning.roomLight, roomFade);
+            RenderSettings.ambientIntensity = ambientStart * Mathf.Lerp(1f, tuning.roomAmbient, roomFade);
+            if (nightSky != null) nightSky.SetFloat(SkyExposureId, skyStart * Mathf.Lerp(1f, tuning.skyLight, roomFade));
+        }
+
+        // The order barely changes from frame to frame, so a simple insertion sort is cheapest
+        // (and, unlike Array.Sort with a comparer, makes no garbage).
+        private void SortByDistance()
+        {
+            for (int i = 1; i < nearestFirst.Length; i++)
+            {
+                int bulb = nearestFirst[i], j = i - 1;
+                while (j >= 0 && distances[nearestFirst[j]] > distances[bulb]) { nearestFirst[j + 1] = nearestFirst[j]; j--; }
+                nearestFirst[j + 1] = bulb;
+            }
+        }
+
+        // A soft mains hum, so the prototype needs no audio file. Every tone fits a whole number of
+        // times into the clip, so the loop has no click.
+        private static AudioClip MakePlaceholderHum()
+        {
+            const int sampleRate = 44100;
+            var data = new float[sampleRate];
+            for (int i = 0; i < data.Length; i++)
+            {
+                float t = 2f * Mathf.PI * i / sampleRate;
+                data[i] = 0.5f * Mathf.Sin(100f * t) + 0.25f * Mathf.Sin(200f * t) + 0.12f * Mathf.Sin(400f * t);
+            }
+            AudioClip clip = AudioClip.Create("PlaceholderHum", data.Length, 1, sampleRate, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+    }
+}

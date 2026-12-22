@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TwelveChimes.Core;
 using TwelveChimes.Player;
+using TwelveChimes.World;
 using UnityEngine;
 
 namespace TwelveChimes.Watchers
@@ -95,7 +96,8 @@ namespace TwelveChimes.Watchers
                 if (visibility > 0f && !target.IsFrozen && !Blind)
                 {
                     float stillness = target.IsMoving ? 1f : tuning.stillUnfrozenMultiplier;
-                    rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness * tuning.lightMultiplier;
+                    rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness
+                        * tuning.lightMultiplier * Garland.Exposure; // the 10 PM lights: lit = faster, dark = slower
                 }
             }
 

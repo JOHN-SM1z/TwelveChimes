@@ -36,7 +36,7 @@ namespace TwelveChimes.Watchers
         public float edgeMultiplier = 0.5f;
         [Tooltip("Multiplier when Momiq is visible, standing still but NOT frozen (awake ornaments fidget).")]
         public float stillUnfrozenMultiplier = 0.3f;
-        [Tooltip("Light multiplier. 1 for now; the garland stage will change this.")]
+        [Tooltip("How strongly this person notices anything, in any light. 1 = normal. (The 10 PM garland adds its own Lit / Dark multipliers: Settings/GarlandTuning.)")]
         public float lightMultiplier = 1f;
         [Tooltip("Suspicion lost per second when Momiq is frozen or out of sight.")]
         public float decayRate = 20f;

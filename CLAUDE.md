@@ -205,6 +205,11 @@ Progress: item 0 is open (John's Phase 3 play notes; he chose to build item 1 be
 Item 1 done Dec 22, 2026: Branch_28-34 (7 u long, top 111.8 u), CP6 on Branch_28 starts 10 PM, CP7 on Branch_31, star on
 Branch_34. Sight measured from each person's looking spot: on average 96% (Grandma), 100% (Mom), 90% (guest) and 70% (Laylo)
 of Momiq's body is in view on the new branches, so there is almost no cover up here: the dark has to do that job.
+Item 2 done Dec 22, 2026: the garland (Garland, GarlandBulb, GarlandTuning), Steady mode, switched on by the StageClock at 10 PM;
+the lamp, the soft light and the sky dim. Two numbers differ from the first plan, because branches are only 2.8 u apart and a 4 u glow
+left no dark spot anywhere: glow is 2 u, and there are 2 bulbs per branch (14 in all), one near the trunk and one far out on opposite
+strings, swapped on every next branch. About half of each branch is dark whichever string is lit (Tools > Twelve Chimes > Check Garland
+Light). Measured: suspicion 45-46/s lit, 15-17/s dark, 0 frozen. For item 3: 1.5 u of heat leaves little cool space, so test about 1.2 u.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 
@@ -223,8 +228,8 @@ because a frozen Momiq next to a hot bulb slowly loses his grip.
 
 | Rule | Number | Why |
 |---|---|---|
-| Glow: Momiq within 4 u of a lit bulb | suspicion x1.5 | caught in about 1.9 s at mid-range, instead of 2.9 s |
-| Dark: no lit bulb within 4 u | suspicion x0.5 | about 5.7 s, so the dark is worth waiting for |
+| Glow: Momiq within 2 u of a lit bulb | suspicion x1.5 | caught in about 1.9 s at mid-range, instead of 2.9 s |
+| Dark: no lit bulb within 2 u | suspicion x0.5 | about 5.7 s, so the dark is worth waiting for |
 | Heat: within 1.5 u of a lit bulb | grip falls 20/s, no refill | 5 s from full grip: just enough for the longest look (5 s) |
 | Hanging and frozen in the heat | 20 + 12 = 32/s | about 3 s: a bad place to be caught out |
 | Grip reaches 0 while standing in the heat | small hop away from the bulb | the same knock-back as the needle tips |
@@ -250,7 +255,7 @@ because a frozen Momiq next to a hot bulb slowly loses his grip.
    *Test:* F2 to checkpoint 6. The clock shows 10:00 PM and you can climb to the star.
 
 2. **The garland.** Scripts/World/Garland.cs, GarlandBulb.cs, GarlandTuning.cs + Settings/GarlandTuning.asset.
-   3 bulbs per branch (21 in all), on two strings, A and B, that alternate. Bulbs follow their branch when
+   2 bulbs per branch (14 in all), on two strings, A and B, that alternate. Bulbs follow their branch when
    it bends. They have no colliders, so they never block sight or climbing. At 10 PM the ceiling lamp goes
    off (the main light dims), so the garland is what lights the tree. Real lights only on the 6 bulbs
    nearest to Momiq, no shadows; the others only look bright. Steady mode only: A lit, B dark.

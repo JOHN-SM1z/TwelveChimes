@@ -52,6 +52,13 @@ namespace TwelveChimes.EditorTools
         // A real tree narrows here (the shrink formula gives 4-5.6 u), but a Stage 4 branch needs room
         // for a spot in a hot bulb's reach and a cool one next to it.
         private const float LightsMinBranchLength = 7f;
+        // Garland bulbs: one near the trunk, one far out, on opposite strings, swapped on every other
+        // branch. So one half of a branch is lit and the other dark, and the halves alternate on the
+        // way up. Check Garland Light tests that each branch keeps a dark place.
+        // The far one is not farther out because the needle tip pushes Momiq back from about 4.3 u.
+        private static readonly float[] BulbDistances = { 0.9f, 4.2f }; // along the branch from the trunk
+        private const float BulbSide = 0.9f, BulbUp = 1.2f, BulbDiameter = 0.7f;
+        private const float LightsFirstCheckpoint = 3.1f, LightsMidCheckpoint = 1.9f; // both in the dark half in Steady mode
         // The glass-belt gap. Branch_23 sits 6.2 u above Branch_22 (no jump reaches that) and far
         // round the trunk. A side branch (BaubleHanger, not on the climbing path) reaches out over
         // the gap, and the glass bauble hanging from it is the only way up: catch its cap from
@@ -117,6 +124,7 @@ namespace TwelveChimes.EditorTools
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
             var candyTuning = LoadOrCreate<CandyTuning>(SettingsDir + "/CandyTuning.asset");
+            var garlandTuning = LoadOrCreate<GarlandTuning>(SettingsDir + "/GarlandTuning.asset");
             var startleTuning = LoadOrCreate<StartleTuning>(SettingsDir + "/StartleTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null) return "Missing " + ControlsPath;
@@ -147,7 +155,11 @@ namespace TwelveChimes.EditorTools
                 ["Candy"] = Mat("GB_Candy", new Color(0.92f, 0.30f, 0.45f)),
                 ["Wrapper"] = Mat("GB_CandyWrapper", new Color(0.95f, 0.85f, 0.40f)),
                 ["Cap"] = Mat("GB_BaubleCap", new Color(0.80f, 0.70f, 0.35f)),
+                ["Bulb"] = Mat("GB_GarlandBulb", new Color(0.30f, 0.24f, 0.18f)),
             };
+            // The bulbs glow through this material, each with its own strength (GarlandBulb sets it).
+            mats["Bulb"].EnableKeyword("_EMISSION");
+            mats["Bulb"].globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
 
             Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
             Sprite eyeOpen = MakeSprite("UI_EyeOpen", 128, 64, EyeOpenAlpha);
@@ -212,8 +224,12 @@ namespace TwelveChimes.EditorTools
             // Right before the bauble gap, near the trunk, so a missed swing is retried from here.
             MakeCheckpoint($"CP5_Branch{GlassBeltMidBranch}", cps, BranchTop(branches[GlassBeltMidBranch], 1.5f), 5);
             // The lights: its first branch starts Stage 4 (10 PM); one more halfway up.
-            MakeCheckpoint($"CP6_Branch{LightsFirstBranch}", cps, BranchTop(branches[LightsFirstBranch], 3f), 6);
-            MakeCheckpoint($"CP7_Branch{LightsMidBranch}", cps, BranchTop(branches[LightsMidBranch], 3f), 7);
+            MakeCheckpoint($"CP6_Branch{LightsFirstBranch}", cps, BranchTop(branches[LightsFirstBranch], LightsFirstCheckpoint), 6);
+            MakeCheckpoint($"CP7_Branch{LightsMidBranch}", cps, BranchTop(branches[LightsMidBranch], LightsMidCheckpoint), 7);
+
+            // ---- The garland (Stage 4, 10 PM) ----
+            GameObject garland = BuildGarland(tree, branches, garlandTuning, momiqTuning.hangDrop, light, mats["Bulb"], mats["Trunk"]);
+            garland.SetActive(false); // the StageClock switches it on at 10 PM
 
             // ---- Glass bauble: the way from Branch_22 up to Branch_23 ----
             BuildBauble("Bauble_00", tree.Find("BaubleHanger"), hanger, baubleTuning,
@@ -311,7 +327,7 @@ namespace TwelveChimes.EditorTools
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
             SetStages(clock, ("Under the tree", 19, 0, new GameObject[0]), ("Lower branches", 20, 2, new[] { mom }),
-                ("Glass belt", 21, 4, new[] { guest, kid }), ("The lights", 22, 6, new GameObject[0]));
+                ("Glass belt", 21, 4, new[] { guest, kid }), ("The lights", 22, 6, new[] { garland }));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -321,7 +337,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1034,6 +1050,74 @@ namespace TwelveChimes.EditorTools
             SetRef(ornament, "thread", thread);
             SetRef(ornament, "voice", audio);
             SetRef(ornament, "momiq", momiq);
+        }
+
+        private static GameObject BuildGarland(Transform tree, List<(Vector3 dir, float y, float length)> branches,
+            GarlandTuning tuning, float hangDrop, Light roomLamp, Material bulbMat, Material wireMat)
+        {
+            var bulbs = new List<GarlandBulb>();
+            for (int i = LightsFirstBranch; i < BranchCount; i++)
+            {
+                var (dir, y, length) = branches[i];
+                Transform branch = tree.Find($"Branch_{i:00}");
+                // The side the spiral turns toward: farthest from the branch below, so this branch's
+                // bulbs shine as little as possible on someone standing down there.
+                Vector3 side = Vector3.Cross(dir, Vector3.up);
+                for (int k = 0; k < BulbDistances.Length; k++)
+                {
+                    Vector3 onBranch = dir * (TrunkRadius + BulbDistances[k]) + Vector3.up * y;
+                    Vector3 position = onBranch + side * BulbSide + Vector3.up * BulbUp;
+
+                    // A child of the branch, so it bends with it. Undo the branch's stretched scale
+                    // here, so everything below this object keeps its normal shape.
+                    var root = new GameObject($"Bulb_{i:00}_{(k == 0 ? "Near" : "Far")}") { layer = LayerIgnoreRaycast };
+                    root.transform.SetParent(branch, false);
+                    root.transform.SetPositionAndRotation(position, branch.rotation);
+                    Vector3 s = branch.localScale;
+                    root.transform.localScale = new Vector3(1f / s.x, 1f / s.y, 1f / s.z);
+
+                    var glass = Prim(PrimitiveType.Sphere, "Glass", root.transform, position, branch.rotation,
+                        Vector3.one * BulbDiameter, LayerIgnoreRaycast, bulbMat);
+                    var renderer = glass.GetComponent<Renderer>();
+                    renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    Vector3 toBulb = position - onBranch;
+                    var stem = Prim(PrimitiveType.Cylinder, "Wire", root.transform, onBranch + toBulb / 2f,
+                        Quaternion.FromToRotation(Vector3.up, toBulb), new Vector3(0.08f, toBulb.magnitude / 2f, 0.08f), LayerIgnoreRaycast, wireMat);
+                    // Looks only: nothing to stand on, grab or hide behind.
+                    Object.DestroyImmediate(glass.GetComponent<Collider>());
+                    Object.DestroyImmediate(stem.GetComponent<Collider>());
+
+                    var lamp = new GameObject("Light").AddComponent<Light>();
+                    lamp.transform.SetParent(root.transform, false);
+                    lamp.type = LightType.Point;
+                    lamp.shadows = LightShadows.None;
+                    lamp.enabled = false;
+
+                    var bulb = root.AddComponent<GarlandBulb>();
+                    SetInt(bulb, "stringIndex", (i + k) % 2);
+                    SetRef(bulb, "glass", renderer);
+                    SetRef(bulb, "pointLight", lamp);
+                    bulbs.Add(bulb);
+                }
+            }
+
+            var go = new GameObject("Garland");
+            var hum = go.AddComponent<AudioSource>();
+            hum.playOnAwake = false;
+            hum.spatialBlend = 0f;
+            var garland = go.AddComponent<Garland>();
+            SetRef(garland, "tuning", tuning);
+            SetRef(garland, "roomLamp", roomLamp);
+            SetRef(garland, "humSource", hum);
+            var so = new SerializedObject(garland);
+            var list = so.FindProperty("bulbs");
+            list.arraySize = bulbs.Count;
+            for (int i = 0; i < bulbs.Count; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = bulbs[i];
+            // Above Momiq's feet on the last branch below, under his feet when he hangs from the first one.
+            so.FindProperty("sectionBottom").floatValue = (branches[LightsFirstBranch - 1].y + BranchRadius
+                + branches[LightsFirstBranch].y - hangDrop) / 2f;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return go;
         }
 
         private static void AddStartle(GameObject person, StartleTuning tuning)

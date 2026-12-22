@@ -58,6 +58,10 @@ namespace TwelveChimes.DebugTools
             if (CheckpointManager.Instance != null && CheckpointManager.Instance.Current != null)
                 sb.AppendLine($"Checkpoint: {CheckpointManager.Instance.Current.name} (order {CheckpointManager.Instance.Current.Order})");
 
+            var garland = TwelveChimes.World.Garland.Instance;
+            if (garland != null)
+                sb.AppendLine($"Garland: {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
+
             foreach (Watcher w in Watcher.All)
             {
                 sb.Append($"{w.DisplayName}: suspicion {w.Suspicion:0}  seen {w.Visibility * 100f:0}%  {w.Alert}");
