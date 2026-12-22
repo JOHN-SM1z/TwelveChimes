@@ -223,6 +223,11 @@ her loop so that the click comes every 12-20 s (KidTuning): feet stop, 0.6 s lat
 (Steady > Blink > Chase > Fade). The blackout counts from the last bulb to go out: one that had just lit stays on up to 0.5 s (flash
 safety). She doesn't glance for 2 s after a click; her next glance usually comes about 6 s after it, one lap later. For item 6: when
 Laylo leaves, call Garland.SwitchMode every 10 s (GarlandButton.Press adds the click).
+Item 6 done Dec 22, 2026: the phone call (StoryCall + StoryCallTuning; lines in Settings/Dialogue/PhoneCall and YaltiroqLegend, a new
+StoryDialogue asset type with a speaker per line). 2 s after checkpoint 7 the phone rings until Mom answers at the table (a look already begun
+is finished first; no new look starts), head down for the ~16 s call. Then Laylo runs to the kitchen (1.7 s) and her Watcher switches off, the
+garland goes automatic (GarlandButton.Automatic, every 10 s, GarlandTuning Auto Switch Gap), and Yaltiroq calls up. A respawn restarts the part he was hearing.
+The two parts are saved separately in SaveSystem's heardOrnaments list (still v2), so item 7 can add v3 for memory ornaments.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

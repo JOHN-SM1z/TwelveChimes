@@ -26,6 +26,7 @@ MonoBehaviour:
   chaseStep: 0.8
   fadePeriod: 6
   blackoutTime: 0.6
+  autoSwitchGap: 10
   clickVolume: 0.9
   switchTime: 0.25
   litColor: {r: 1, g: 0.72, b: 0.35, a: 1}

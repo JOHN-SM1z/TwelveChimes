@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 namespace TwelveChimes.Watchers
 {
-    public enum KidPhase { Waiting, Running, Giggle, Glancing, ToButton, Pressing }
+    public enum KidPhase { Waiting, Running, Giggle, Glancing, ToButton, Pressing, Leaving, Gone }
 
     /// <summary>
     /// The running kid (Laylo). She runs a loop round the tree and the table, fast, on the room's
@@ -14,6 +14,7 @@ namespace TwelveChimes.Watchers
     /// louder as she comes closer, then the giggle comes just before the glance.
     /// From 10 PM she also breaks off every 12-20 s to press the garland's button: her feet stop,
     /// then the click, then the lights change.
+    /// After the phone call (StoryCall) she runs to the kitchen and stays there.
     /// She only notices Momiq during the glance, but from close range and fast (her own Watcher Tuning).
     /// </summary>
     [RequireComponent(typeof(Watcher))]
@@ -30,6 +31,8 @@ namespace TwelveChimes.Watchers
         [SerializeField] private Transform treeTarget;
         [Tooltip("The garland's button box. Empty = she never presses it.")]
         [SerializeField] private GarlandButton garlandButton;
+        [Tooltip("Where she goes after the phone call (out of sight, on the NavMesh).")]
+        [SerializeField] private Transform kitchenSpot;
         [Tooltip("Momiq. Empty = found automatically.")]
         [SerializeField] private MomiqController momiq;
         [Tooltip("Plays her footsteps and giggle.")]
@@ -52,6 +55,7 @@ namespace TwelveChimes.Watchers
         private Vector3 lookPoint;
         private float nextPressTime = float.PositiveInfinity; // infinity = the button doesn't work yet
         private bool pressed;
+        private bool started, sentAway, sentAwayAtOnce;
 
         public KidPhase Phase => phase;
         public float PhaseTimeLeft => Mathf.Max(0f, phaseStart + phaseDuration - Time.time);
@@ -67,9 +71,9 @@ namespace TwelveChimes.Watchers
         {
             agent = GetComponent<NavMeshAgent>();
             watcher = GetComponent<Watcher>();
-            if (tuning == null || head == null || treeTarget == null || voiceSource == null || loop == null || loop.Length < 2)
+            if (tuning == null || head == null || treeTarget == null || kitchenSpot == null || voiceSource == null || loop == null || loop.Length < 2)
             {
-                Debug.LogError("KidBehaviour: fill in Tuning, Head, Tree Target, Voice Source and at least 2 Loop points.", this);
+                Debug.LogError("KidBehaviour: fill in Tuning, Head, Tree Target, Kitchen Spot, Voice Source and at least 2 Loop points.", this);
                 enabled = false;
                 return;
             }
@@ -87,7 +91,9 @@ namespace TwelveChimes.Watchers
                 enabled = false;
                 return;
             }
+            started = true;
             agent.speed = tuning.runSpeed;
+            if (sentAway) { Leave(); return; } // a loaded save: the call was before
             agent.autoBraking = false; // she runs through her loop points, not stopping at each
             target = NearestLoopPoint();
             nextGlanceTime = Time.time + tuning.startDelay + Random.Range(tuning.glanceGapMin, Mathf.Max(tuning.glanceGapMin, tuning.glanceGapMax));
@@ -150,6 +156,12 @@ namespace TwelveChimes.Watchers
                     }
                     break;
 
+                case KidPhase.Leaving:
+                    head.localRotation = Quaternion.identity;
+                    PlaySteps();
+                    if (FlatDistance(transform.position, kitchenSpot.position) <= tuning.waypointReach) StayInKitchen();
+                    break;
+
                 case KidPhase.Giggle:
                     // Skidding to a stop (the agent brakes), turning toward the tree; not looking yet.
                     transform.rotation = Quaternion.Slerp(transform.rotation, FlatLookRotation(lookPoint),
@@ -174,10 +186,46 @@ namespace TwelveChimes.Watchers
             }
         }
 
+        /// <summary>
+        /// The story: she leaves the room for good. <paramref name="atOnce"/> = she is already in the
+        /// kitchen (a loaded save), instead of running there.
+        /// </summary>
+        public void RunToKitchen(bool atOnce)
+        {
+            if (sentAway) return;
+            sentAway = true;
+            sentAwayAtOnce = atOnce;
+            if (started) Leave();
+        }
+
+        private void Leave()
+        {
+            if (sentAwayAtOnce)
+            {
+                agent.Warp(kitchenSpot.position);
+                StayInKitchen();
+                return;
+            }
+            agent.autoBraking = true;
+            agent.isStopped = false;
+            agent.updateRotation = true;
+            agent.SetDestination(kitchenSpot.position);
+            nextStepTime = Time.time;
+            SetPhase(KidPhase.Leaving, 0f);
+        }
+
+        private void StayInKitchen()
+        {
+            agent.isStopped = true;
+            head.localRotation = Quaternion.identity;
+            SetPhase(KidPhase.Gone, 0f);
+            watcher.enabled = false; // one watcher fewer, also for the HUD's eyes
+        }
+
         // The countdown starts when the garland comes on, and stops if it ever goes away.
         private void PlanPress()
         {
-            bool works = garlandButton != null && garlandButton.Works;
+            bool works = !sentAway && garlandButton != null && garlandButton.Works;
             if (!works) nextPressTime = float.PositiveInfinity;
             else if (float.IsPositiveInfinity(nextPressTime)) nextPressTime = Time.time + RandomPressGap();
         }

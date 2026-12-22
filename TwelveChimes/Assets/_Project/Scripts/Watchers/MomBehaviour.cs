@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 namespace TwelveChimes.Watchers
 {
-    public enum MomPhase { InKitchen, Walking, AtTable, GlanceWarning, Looking, Returning, ReadingPhone }
+    public enum MomPhase { InKitchen, Walking, AtTable, GlanceWarning, Looking, Returning, ReadingPhone, OnCall }
 
     /// <summary>
     /// Mom's loop: waits in the kitchen (out of sight) → walks to the table → busy at the table
@@ -15,6 +15,7 @@ namespace TwelveChimes.Watchers
     /// She walks on the baked NavMesh (NavMeshAgent), so furniture can move later without code.
     /// From 9 PM (Busy) she carries dishes out more often, and once stops at the table to read a
     /// phone message and smile: the story beat, and a safe window because she looks down.
+    /// The 10 PM call (StoryCall): she goes straight to the table, without a glance, and talks head down.
     /// </summary>
     [RequireComponent(typeof(Watcher))]
     [RequireComponent(typeof(NavMeshAgent))]
@@ -60,12 +61,15 @@ namespace TwelveChimes.Watchers
         private Quaternion fromBody, fromHead;
         private Vector3 lookPoint;
         private int busyTableVisits;
+        private bool phoneRinging; // the story call: from the first ring until she hangs up
 
         public MomPhase Phase => phase;
         public float PhaseTimeLeft => Mathf.Max(0f, phaseStart + phaseDuration - Time.time);
         public float PhaseElapsed => Time.time - phaseStart;
         /// <summary>True from the busy stage (9 PM) on: shorter kitchen breaks, dishes, the phone message.</summary>
         public bool Busy => StageClock.Instance != null && StageClock.Instance.StageIndex >= tuning.busyFromStage;
+        /// <summary>True while she is on the story call at the table, looking down.</summary>
+        public bool OnCall => phase == MomPhase.OnCall;
         public bool CarryingDish => dish != null && dish.activeSelf;
         /// <summary>How loud her steps are right now (0–1), from her distance to the tree.</summary>
         public float FootstepVolume => Mathf.Lerp(tuning.footstepVolumeNear, tuning.footstepVolumeFar,
@@ -104,6 +108,7 @@ namespace TwelveChimes.Watchers
 
         private void Update()
         {
+            if (phoneRinging) GoToPhone();
             float t = Mathf.Clamp01(PhaseElapsed / Mathf.Max(phaseDuration, 0.01f));
 
             switch (phase)
@@ -128,6 +133,12 @@ namespace TwelveChimes.Watchers
                         if (phone != null) phone.SetActive(false);
                         StartWalk(toTable: false);
                     }
+                    break;
+
+                case MomPhase.OnCall:
+                    // Head down like with the message, until StoryCall says HangUp.
+                    TurnBodyTowards(tableLookTarget.position, 1f - Mathf.Exp(-tuning.lookTurnSharpness * Time.deltaTime));
+                    head.localRotation = Quaternion.Euler(tuning.phoneHeadDown, 0f, 0f);
                     break;
 
                 case MomPhase.Walking:
@@ -164,6 +175,46 @@ namespace TwelveChimes.Watchers
             }
         }
 
+        /// <summary>The phone rings: she goes to the table and answers. Check OnCall for "she picked up".</summary>
+        public void AnswerPhone() => phoneRinging = true;
+
+        /// <summary>The call is over (or was interrupted): back to her routine.</summary>
+        public void HangUp()
+        {
+            phoneRinging = false;
+            if (phase != MomPhase.OnCall) return;
+            if (phone != null) phone.SetActive(false);
+            StartWalk(toTable: false);
+        }
+
+        // Whatever she was doing, she heads for the phone. A look at the tree that has already begun
+        // is finished first: cutting it short would break the rule that her steps stop before a look.
+        private void GoToPhone()
+        {
+            switch (phase)
+            {
+                case MomPhase.AtTable:
+                case MomPhase.ReadingPhone:
+                    PickUp();
+                    break;
+                case MomPhase.InKitchen:
+                    StartWalk(toTable: true);
+                    if (dish != null) dish.SetActive(false);
+                    break;
+                case MomPhase.Walking when !headingToTable:
+                    StartWalk(toTable: true);
+                    if (dish != null) dish.SetActive(false);
+                    break;
+            }
+            glanceAtRemaining = -1f;
+        }
+
+        private void PickUp()
+        {
+            if (phone != null) phone.SetActive(true);
+            SetPhase(MomPhase.OnCall, 0f);
+        }
+
         private void StartWalk(bool toTable)
         {
             headingToTable = toTable;
@@ -193,6 +244,7 @@ namespace TwelveChimes.Watchers
                 SetPhase(MomPhase.InKitchen, Random.Range(min, Mathf.Max(min, max)));
                 return;
             }
+            if (phoneRinging) { PickUp(); return; }
             if (Busy && ++busyTableVisits == tuning.phoneOnVisit)
             {
                 if (phone != null) phone.SetActive(true);

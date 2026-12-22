@@ -25,9 +25,24 @@ namespace TwelveChimes.World
 
         private Vector3 capUp;
         private float capDownUntil = float.NegativeInfinity;
+        private bool automatic;
+        private float nextAutoSwitch;
 
         /// <summary>True while there is a lit garland to switch.</summary>
         public bool Works => enabled && Garland.Instance != null;
+        /// <summary>
+        /// On = nobody is at the button any more (Laylo left): the garland switches by itself, with the
+        /// same click and blackout.
+        /// </summary>
+        public bool Automatic
+        {
+            get => automatic;
+            set
+            {
+                if (value && !automatic) nextAutoSwitch = Time.time + tuning.autoSwitchGap;
+                automatic = value;
+            }
+        }
         public Vector3 StandSpot => standSpot.position;
 
         private void Awake()
@@ -44,6 +59,7 @@ namespace TwelveChimes.World
 
         private void Update()
         {
+            if (automatic && Works && Time.time >= nextAutoSwitch) Switch();
             cap.localPosition = Time.time < capDownUntil ? capUp + Vector3.down * capTravel : capUp;
         }
 
@@ -51,6 +67,12 @@ namespace TwelveChimes.World
         {
             if (!Works) return;
             capDownUntil = Time.time + capDownTime;
+            Switch();
+        }
+
+        private void Switch()
+        {
+            nextAutoSwitch = Time.time + tuning.autoSwitchGap;
             clickSource.PlayOneShot(clickClip, tuning.clickVolume);
             Garland.Instance.SwitchMode();
         }

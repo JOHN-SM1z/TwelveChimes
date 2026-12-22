@@ -25,6 +25,7 @@ namespace TwelveChimes.Core
             public int stage;           // 0 = Stage 1 (7 PM)
             public int checkpointOrder; // the best checkpoint reached
             public string checkpointName;
+            // IDs of heard dialogues: ornaments, and since Phase 4 also story scenes (same list, so old saves still fit).
             public string[] heardOrnaments = Array.Empty<string>();
             public string savedAt;      // local time, only for people reading the file
         }
@@ -45,7 +46,15 @@ namespace TwelveChimes.Core
         private readonly HashSet<string> heardOrnaments = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
 
-        public bool HasHeardOrnament(string saveId) => heardOrnaments.Contains(saveId);
+        public bool HasHeardOrnament(string saveId) => HasHeard(saveId);
+        /// <summary>Was this dialogue (an ornament's or a story scene's) heard to the end?</summary>
+        public bool HasHeard(string saveId) => !string.IsNullOrEmpty(saveId) && heardOrnaments.Contains(saveId);
+
+        /// <summary>Remembers a dialogue as heard and saves at the end of the frame.</summary>
+        public void MarkHeard(string saveId)
+        {
+            if (!string.IsNullOrWhiteSpace(saveId) && heardOrnaments.Add(saveId)) dirty = true;
+        }
 
         private void Awake()
         {
@@ -104,9 +113,7 @@ namespace TwelveChimes.Core
 
         private void RecordHeardOrnament(Component source)
         {
-            if (source is TalkingOrnament ornament && !string.IsNullOrWhiteSpace(ornament.SaveId)
-                && heardOrnaments.Add(ornament.SaveId))
-                dirty = true;
+            if (source is TalkingOrnament ornament) MarkHeard(ornament.SaveId);
         }
 
         private void LateUpdate()

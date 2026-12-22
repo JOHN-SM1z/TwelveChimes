@@ -45,6 +45,8 @@ namespace TwelveChimes.World
         [Header("Switching to the next mode (Laylo presses the button)")]
         [Tooltip("After the click the whole garland stays dark this long (s): a short gift, everything is dark and cool.")]
         [Min(0.5f)] public float blackoutTime = 0.6f;
+        [Tooltip("After Laylo has left (the phone call), the garland switches by itself every this many seconds.")]
+        [Min(2f)] public float autoSwitchGap = 10f;
         [Tooltip("Volume of the button's click.")]
         [Range(0f, 1f)] public float clickVolume = 0.9f;
 

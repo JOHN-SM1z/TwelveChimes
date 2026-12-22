@@ -125,6 +125,7 @@ namespace TwelveChimes.EditorTools
             var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
             var candyTuning = LoadOrCreate<CandyTuning>(SettingsDir + "/CandyTuning.asset");
             var garlandTuning = LoadOrCreate<GarlandTuning>(SettingsDir + "/GarlandTuning.asset");
+            var storyCallTuning = LoadOrCreate<StoryCallTuning>(SettingsDir + "/StoryCallTuning.asset");
             var startleTuning = LoadOrCreate<StartleTuning>(SettingsDir + "/StartleTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null) return "Missing " + ControlsPath;
@@ -314,6 +315,8 @@ namespace TwelveChimes.EditorTools
 
             BuildYaltiroq(tree.Find("Branch_24"), subtitles, mats["Cap"]);
 
+            BuildStoryCall(storyCallTuning, subtitles, mom.GetComponent<MomBehaviour>(), kid.GetComponent<KidBehaviour>(), garlandButton);
+
             // ---- Systems ----
             var systems = new GameObject("Systems");
             var manager = systems.AddComponent<CheckpointManager>();
@@ -340,7 +343,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -557,6 +560,7 @@ namespace TwelveChimes.EditorTools
             new Vector2(-138f, 55f), new Vector2(-138f, 172f), new Vector2(15f, 172f), // round the table
             new Vector2(50f, 100f),                                                    // back to the tree
         };
+        private static readonly Vector3 KidKitchenSpot = new Vector3(245f, 0f, 45f); // behind the wall, out of Mom's way
         private const float KidRadius = 8f, KidHeight = 75f, KidEyeHeight = 69f;     // ~1.25 m tall, eyes ~1.15 m
         private const float KidViewDistance = 200f, KidBaseRate = 40f, KidCloseDistance = 80f, KidCloseMultiplier = 2.5f, KidFarDistance = 160f;
 
@@ -570,6 +574,10 @@ namespace TwelveChimes.EditorTools
                 loop[i].SetParent(points, false);
                 loop[i].position = new Vector3(KidLoop[i].x, 0f, KidLoop[i].y);
             }
+
+            var kitchen = new GameObject("KitchenSpot").transform; // where she hides after the phone call
+            kitchen.SetParent(points, false);
+            kitchen.position = KidKitchenSpot;
 
             Vector3 start = loop[0].position;
             var kid = new GameObject("Laylo") { layer = LayerWatcher };
@@ -607,6 +615,7 @@ namespace TwelveChimes.EditorTools
             SetRef(watcher, "target", momiq);
             var behaviour = kid.AddComponent<KidBehaviour>();
             SetRef(behaviour, "tuning", kidTuning);
+            SetRef(behaviour, "kitchenSpot", kitchen);
             SetRef(behaviour, "head", head);
             SetRef(behaviour, "treeTarget", trunk);
             SetRef(behaviour, "momiq", momiq);
@@ -1331,6 +1340,53 @@ namespace TwelveChimes.EditorTools
             foreach (var go in new[] { body, helmet, str }) Object.DestroyImmediate(go.GetComponent<Collider>());
 
             AddOrnamentDialogue(root, branch, top, KosmonavtZoneRadius, dialogue, subtitles);
+        }
+
+        // The 10 PM phone call. The lines are placeholders: they are only written when the asset is new,
+        // so rewritten lines survive a rebuild.
+        private static void BuildStoryCall(StoryCallTuning tuning, SubtitleUI subtitles, MomBehaviour mom, KidBehaviour kid, GarlandButton button)
+        {
+            Color momColor = new Color(0.65f, 0.85f, 0.7f), dadColor = new Color(0.65f, 0.75f, 0.95f);
+            Color kidColor = new Color(1f, 0.65f, 0.8f), yaltiroqColor = new Color(1f, 0.72f, 0.8f);
+            StoryDialogue.Line Says(string who, Color color, float pitch, string text, bool muffled = true) =>
+                new StoryDialogue.Line { speaker = who, color = color, pitch = pitch, text = text, muffled = muffled };
+
+            var call = LoadOrCreate<StoryDialogue>(SettingsDir + "/Dialogue/PhoneCall.asset", asset =>
+            {
+                asset.saveId = "phone_call";
+                asset.lines = new[]
+                {
+                    Says("Mom", momColor, 1.25f, "Rustam? Are you at the airport?"),
+                    Says("Dad (phone)", dadColor, 0.7f, "Nodira... they cancelled the flight. There's too much snow."),
+                    Says("Mom", momColor, 1.25f, "Cancelled? But Laylo has been waiting all day."),
+                    Says("Dad (phone)", dadColor, 0.7f, "I know. I'm still at the airport. Tell her I'm sorry."),
+                    Says("Laylo", kidColor, 1.7f, "Papa isn't coming?"),
+                };
+            });
+            var legend = LoadOrCreate<StoryDialogue>(SettingsDir + "/Dialogue/YaltiroqLegend.asset", asset =>
+            {
+                asset.saveId = "yaltiroq_legend";
+                asset.lines = new[]
+                {
+                    Says("Yaltiroq", yaltiroqColor, 1.55f, "Hey! You up there! Did you hear that?", false),
+                    Says("Yaltiroq", yaltiroqColor, 1.55f, "He isn't coming. The star, the wish... it's a lie, cotton man.", false),
+                    Says("Yaltiroq", yaltiroqColor, 1.55f, "Come down before you fall.", false),
+                };
+            });
+
+            var go = new GameObject("PhoneCall");
+            var audio = go.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f;
+            var story = go.AddComponent<StoryCall>();
+            SetRef(story, "tuning", tuning);
+            SetRef(story, "call", call);
+            SetRef(story, "legend", legend);
+            SetRef(story, "subtitles", subtitles);
+            SetRef(story, "mom", mom);
+            SetRef(story, "kid", kid);
+            SetRef(story, "garlandButton", button);
+            SetRef(story, "voiceSource", audio);
         }
 
         private static void BuildYaltiroq(Transform branch, SubtitleUI subtitles, Material capMat)

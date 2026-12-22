@@ -25,6 +25,7 @@ namespace TwelveChimes.DebugTools
         [Range(0.01f, 1f)] [SerializeField] private float fpsSmoothing = 0.1f;
 
         private CatBehaviour cat; // found on first use
+        private StoryCall storyCall;
 
         private bool visible;
         public bool IsVisible => visible;
@@ -32,7 +33,11 @@ namespace TwelveChimes.DebugTools
         private GUIStyle style;
         private readonly StringBuilder sb = new StringBuilder();
 
-        private void Start() => visible = visibleOnStart;
+        private void Start()
+        {
+            visible = visibleOnStart;
+            storyCall = FindAnyObjectByType<StoryCall>();
+        }
 
         private void Update()
         {
@@ -61,6 +66,8 @@ namespace TwelveChimes.DebugTools
             var garland = TwelveChimes.World.Garland.Instance;
             if (garland != null)
                 sb.AppendLine($"Garland: {(garland.Blackout ? "<b>BLACKOUT</b>" : garland.Mode.ToString())}, {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}{(garland.MomiqInHeat ? " <b>HOT</b>" : "")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
+
+            if (storyCall != null) sb.AppendLine($"Phone call: {storyCall.Status}");
 
             foreach (Watcher w in Watcher.All)
             {
