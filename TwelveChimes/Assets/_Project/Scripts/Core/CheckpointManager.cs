@@ -29,6 +29,8 @@ namespace TwelveChimes.Core
         private bool respawning;
 
         public Checkpoint Current { get; private set; }
+        /// <summary>True while the screen fades out and in for a respawn.</summary>
+        public bool Respawning => respawning;
 
         private void Awake()
         {

@@ -15,7 +15,8 @@ namespace TwelveChimes.EditorTools
     /// to catch it? Uses the game's own grab rules (MomiqController.FindGrab) on
     /// the real colliders, at every point along the branch (lowered by how far the branch bends
     /// with him standing there, and skipping spots in needle tips), every facing and every height of a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
-    /// Also checks the garland's heat: a cool place on every branch, no checkpoint in the heat.
+    /// Also checks that every memory ornament's side branch can be reached from the climbing path,
+    /// and the garland's heat: a cool place on every branch, no checkpoint in the heat.
     /// Menu: Tools > Twelve Chimes > Check Branch Reach.
     /// </summary>
     public static class BranchReachChecker
@@ -84,10 +85,29 @@ namespace TwelveChimes.EditorTools
                 bad++;
                 sb.AppendLine($"FAIL {branches[i].name} -> {branches[i + 1].name}: reachable along only {stretch:0.0} u (need {MinReachableStretch} u), and no bauble route");
             }
+            // The detours: a memory's side branch needs one main branch it can be reached from.
+            int badMemories = 0;
+            foreach (var memory in Object.FindObjectsByType<MemoryOrnament>(FindObjectsSortMode.None))
+            {
+                var side = memory.Branch != null ? memory.Branch.GetComponent<CapsuleCollider>() : null;
+                string way = null;
+                if (side != null)
+                    foreach (var b in branches)
+                    {
+                        float stretch = ReachableStretch(b, side, tuning, jumpHeight, out float from, out float to);
+                        if (stretch < MinReachableStretch) continue;
+                        way = $"reachable from {b.name} along {stretch:0.0} u ({from:0.0}–{to:0.0} u from the trunk end)";
+                        break;
+                    }
+                if (way == null) badMemories++;
+                sb.AppendLine(way != null ? $"OK   {memory.name}: {way}" : $"FAIL {memory.name}: its side branch can't be reached from any branch");
+            }
             string heat = GarlandChecker.HeatReport(out int heatProblems);
             sb.Append(heat);
             // The report starts with "All" only when everything passed: BatchBuildAndCheck relies on it.
-            if (bad == 0 && heatProblems > 0)
+            if (bad == 0 && badMemories > 0)
+                sb.Insert(0, $"{badMemories} memory ornament(s) can't be reached. The {branches.Count - 1} branch-to-branch jumps are reachable.\n");
+            else if (bad == 0 && heatProblems > 0)
                 sb.Insert(0, $"{heatProblems} heat problem(s). The {branches.Count - 1} branch-to-branch jumps are reachable.\n");
             else sb.Insert(0, bad == 0
                 ? $"All {branches.Count - 1} branch-to-branch jumps are reachable" + (heat.Length > 0 ? ", and every garland branch has a cool place.\n" : ".\n")

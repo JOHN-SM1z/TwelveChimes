@@ -41,6 +41,9 @@ namespace TwelveChimes.Core
         /// <summary>Something crashed down by the tree (a knocked candy). Arguments: where it landed, and the point on the tree it fell from.</summary>
         public static event Action<Vector3, Vector3> OnLoudNoise;
 
+        /// <summary>Momiq touched a memory ornament and its card has closed. The argument is the MemoryOrnament.</summary>
+        public static event Action<Component> OnMemoryFound;
+
         public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
         public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
         public static void RaiseGripEmpty() => OnGripEmpty?.Invoke();
@@ -57,6 +60,8 @@ namespace TwelveChimes.Core
         public static void RaiseCatWoke(Component cat) => OnCatWoke?.Invoke(cat);
         public static void RaiseCatSwat(Component momiq) => OnCatSwat?.Invoke(momiq);
         public static void RaiseLoudNoise(Vector3 where, Vector3 from) => OnLoudNoise?.Invoke(where, from);
+
+        public static void RaiseMemoryFound(Component ornament) => OnMemoryFound?.Invoke(ornament);
 
         // Static events survive between Play sessions when "Reload Domain" is off in
         // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
@@ -79,6 +84,7 @@ namespace TwelveChimes.Core
             OnCatWoke = null;
             OnCatSwat = null;
             OnLoudNoise = null;
+            OnMemoryFound = null;
         }
     }
 }

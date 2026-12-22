@@ -64,6 +64,7 @@ namespace TwelveChimes.DebugTools
             public readonly List<string> stages = new List<string>();
             public string startedFrom; // null = a fresh start at 7 PM
             public readonly List<string> dialoguesHeard = new List<string>();
+            public readonly List<string> memoriesFound = new List<string>();
             public int catchesBeforeFirstWarningFreeze;
             public int bestCheckpoint;
             public readonly Dictionary<string, int> catchesBy = new Dictionary<string, int>();
@@ -93,6 +94,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnSaveLoaded += HandleSaveLoaded;
             GameEvents.OnDialogueStarted += HandleDialogueStarted;
             GameEvents.OnDialogueFinished += HandleDialogueFinished;
+            GameEvents.OnMemoryFound += HandleMemoryFound;
             GameEvents.OnCatWoke += HandleCatWoke;
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
@@ -113,6 +115,7 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnSaveLoaded -= HandleSaveLoaded;
             GameEvents.OnDialogueStarted -= HandleDialogueStarted;
             GameEvents.OnDialogueFinished -= HandleDialogueFinished;
+            GameEvents.OnMemoryFound -= HandleMemoryFound;
             GameEvents.OnCatWoke -= HandleCatWoke;
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
@@ -186,6 +189,12 @@ namespace TwelveChimes.DebugTools
         {
             stats.dialoguesHeard.Add(ornament.name);
             Write("dialogue_end", ornament.name);
+        }
+
+        private void HandleMemoryFound(Component ornament)
+        {
+            stats.memoriesFound.Add(ornament.name);
+            Write("memory_found", ornament.name);
         }
 
         private void HandleCatWoke(Component cat) => Write("cat_woke", "");
@@ -325,6 +334,7 @@ namespace TwelveChimes.DebugTools
                 sb.AppendLine($"Time to checkpoint {order}:   {T(stats.timeToCheckpoint.TryGetValue(order, out float reached) ? reached : -1f)}");
             sb.AppendLine($"Started from:           {stats.startedFrom ?? "the beginning (no save)"}");
             sb.AppendLine($"Ornaments heard out:    {(stats.dialoguesHeard.Count > 0 ? string.Join(", ", stats.dialoguesHeard) : "none")}");
+            sb.AppendLine($"Memories found:         {(stats.memoriesFound.Count > 0 ? string.Join(", ", stats.memoriesFound) : "none")}");
             sb.AppendLine($"Stages started:         {(stats.stages.Count > 0 ? string.Join(", ", stats.stages) : "only the first")}");
             sb.AppendLine($"Time to the star:       {T(stats.timeToGoal)}");
             sb.AppendLine();

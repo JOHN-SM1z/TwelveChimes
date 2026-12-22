@@ -27,11 +27,12 @@ namespace TwelveChimes.Core
             public string checkpointName;
             // IDs of heard dialogues: ornaments, and since Phase 4 also story scenes (same list, so old saves still fit).
             public string[] heardOrnaments = Array.Empty<string>();
+            public string[] foundMemories = Array.Empty<string>(); // IDs of touched memory ornaments (since v3)
             public string savedAt;      // local time, only for people reading the file
         }
 
         // Raise when the file layout changes, and migrate older data in ReadFile.
-        public const int CurrentVersion = 2;
+        public const int CurrentVersion = 3;
 
         [Tooltip("File name inside Application.persistentDataPath.")]
         [SerializeField] private string fileName = "save.json";
@@ -44,6 +45,7 @@ namespace TwelveChimes.Core
         public SaveData Loaded { get; private set; }
 
         private readonly HashSet<string> heardOrnaments = new HashSet<string>(StringComparer.Ordinal);
+        private readonly HashSet<string> foundMemories = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
 
         public bool HasHeardOrnament(string saveId) => HasHeard(saveId);
@@ -55,6 +57,8 @@ namespace TwelveChimes.Core
         {
             if (!string.IsNullOrWhiteSpace(saveId) && heardOrnaments.Add(saveId)) dirty = true;
         }
+
+        public bool HasFoundMemory(string saveId) => !string.IsNullOrEmpty(saveId) && foundMemories.Contains(saveId);
 
         private void Awake()
         {
@@ -74,6 +78,7 @@ namespace TwelveChimes.Core
             GameEvents.OnCheckpoint += MarkDirty;
             GameEvents.OnStageChanged += MarkDirty;
             GameEvents.OnDialogueFinished += RecordHeardOrnament;
+            GameEvents.OnMemoryFound += RecordMemory;
         }
 
         private void OnDisable()
@@ -81,6 +86,7 @@ namespace TwelveChimes.Core
             GameEvents.OnCheckpoint -= MarkDirty;
             GameEvents.OnStageChanged -= MarkDirty;
             GameEvents.OnDialogueFinished -= RecordHeardOrnament;
+            GameEvents.OnMemoryFound -= RecordMemory;
         }
 
         private void Start()
@@ -102,6 +108,7 @@ namespace TwelveChimes.Core
                 Debug.LogWarning($"SaveSystem: checkpoint {data.checkpointOrder} is gone from the scene; using {target.name} instead.", this);
 
             heardOrnaments.UnionWith(data.heardOrnaments);
+            foundMemories.UnionWith(data.foundMemories);
             Loaded = data;
             CheckpointManager.Instance.RestoreTo(target);
             GameEvents.RaiseSaveLoaded(target);
@@ -114,6 +121,12 @@ namespace TwelveChimes.Core
         private void RecordHeardOrnament(Component source)
         {
             if (source is TalkingOrnament ornament) MarkHeard(ornament.SaveId);
+        }
+
+        private void RecordMemory(Component source)
+        {
+            if (source is MemoryOrnament memory && !string.IsNullOrWhiteSpace(memory.Story.saveId)
+                && foundMemories.Add(memory.Story.saveId)) dirty = true;
         }
 
         private void LateUpdate()
@@ -134,6 +147,7 @@ namespace TwelveChimes.Core
                 checkpointOrder = manager.Current.Order,
                 checkpointName = manager.Current.name,
                 heardOrnaments = new List<string>(heardOrnaments).ToArray(),
+                foundMemories = new List<string>(foundMemories).ToArray(),
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
 
@@ -178,6 +192,7 @@ namespace TwelveChimes.Core
                 if (data == null || string.IsNullOrEmpty(data.scene)) throw new Exception("the file is empty or not a save");
                 if (data.version > CurrentVersion) throw new Exception($"it is from a newer version of the game (v{data.version})");
                 data.heardOrnaments ??= Array.Empty<string>();
+                data.foundMemories ??= Array.Empty<string>(); // v1 and v2 saves have none
                 data.version = CurrentVersion;
                 return data;
             }

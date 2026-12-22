@@ -228,6 +228,11 @@ StoryDialogue asset type with a speaker per line). 2 s after checkpoint 7 the ph
 is finished first; no new look starts), head down for the ~16 s call. Then Laylo runs to the kitchen (1.7 s) and her Watcher switches off, the
 garland goes automatic (GarlandButton.Automatic, every 10 s, GarlandTuning Auto Switch Gap), and Yaltiroq calls up. A respawn restarts the part he was hearing.
 The two parts are saved separately in SaveSystem's heardOrnaments list (still v2), so item 7 can add v3 for memory ornaments.
+Item 7 done Dec 22, 2026: the 1968 memory (MemoryOrnament, MemoryCardUI, MemoryTuning; story in Settings/Dialogue/Memory1968, asset type MemoryStory).
+A glowing pine cone on a dead-end side branch "MemoryBranch_1968", reached from Branch_09 (checkpoint 3) near the trunk. Touching it pauses the game
+(time and sound) for ~18 s; Jump skips after 1 s; nobody's suspicion rises for 1 s afterwards. It counts as found when the card closes.
+SaveSystem is v3 (foundMemories); v1 and v2 saves still load. Check Branch Reach also tests that each memory's side branch can be reached.
+Still open in Phase 4: item 0 (John's play notes), the 10 PM profiling, preview 0.4.0 and the report.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing
 the Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 

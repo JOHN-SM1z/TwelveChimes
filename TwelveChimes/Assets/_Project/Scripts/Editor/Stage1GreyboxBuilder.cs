@@ -80,6 +80,14 @@ namespace TwelveChimes.EditorTools
         // trunk. Run Tools > Twelve Chimes > Check Branch Reach after changing these.
         private static readonly float[] AngleSteps = { 14f, 16f, 15f, 17f, 13f };
         private const float FirstBranchLength = 14f, BranchLengthShrink = 0.3f;
+        // The first memory (1968): a side branch level with Branch_10, on the other side of Branch_09, so it
+        // leads nowhere. Checkpoint 3 is on Branch_09, and a fall from the detour lands on Branch_08.
+        private const int MemoryFromBranch = 9;
+        private const float MemoryBranchTurn = -20f;    // its angle past Branch_09 (degrees)
+        private const float MemoryBranchLength = 9f;
+        private const float MemoryDistance = 5.5f;      // along the side branch from the trunk
+        private const float MemorySide = 0.5f, MemoryUp = 0.8f; // clipped to the side, so he can walk past
+        private const float MemoryWidth = 0.8f, MemoryLength = 1.3f;
         private static readonly Vector3 MomiqStart = new Vector3(20f, 0f, -15f);
 
         [MenuItem("Tools/Twelve Chimes/Build Stage 1 Grey Box")]
@@ -126,6 +134,7 @@ namespace TwelveChimes.EditorTools
             var candyTuning = LoadOrCreate<CandyTuning>(SettingsDir + "/CandyTuning.asset");
             var garlandTuning = LoadOrCreate<GarlandTuning>(SettingsDir + "/GarlandTuning.asset");
             var storyCallTuning = LoadOrCreate<StoryCallTuning>(SettingsDir + "/StoryCallTuning.asset");
+            var memoryTuning = LoadOrCreate<MemoryTuning>(SettingsDir + "/MemoryTuning.asset");
             var startleTuning = LoadOrCreate<StartleTuning>(SettingsDir + "/StartleTuning.asset");
             var controls = AssetDatabase.LoadAssetAtPath<InputActionAsset>(ControlsPath);
             if (controls == null) return "Missing " + ControlsPath;
@@ -201,6 +210,11 @@ namespace TwelveChimes.EditorTools
             float hangerY = branches[BaubleGapBranch].y + BranchStep;
             var hanger = MakeBranch("BaubleHanger", tree, gapStartAngle + BaubleHangerTurn, hangerY, BaubleHangerLength,
                 true, branchTuning, mats);
+
+            float memoryAngle = FirstBranchAngle + MemoryBranchTurn;
+            for (int i = 0; i < MemoryFromBranch; i++) memoryAngle += AngleSteps[i % AngleSteps.Length];
+            var memoryBranch = MakeBranch("MemoryBranch_1968", tree, memoryAngle, branches[MemoryFromBranch].y + BranchStep,
+                MemoryBranchLength, true, branchTuning, mats);
 
             // ---- Gifts: the stairs from the floor up to the first branch (tops at 3.5, 7, 10.5) ----
             var gifts = new GameObject("Gifts").transform;
@@ -310,6 +324,10 @@ namespace TwelveChimes.EditorTools
             BuildMirror(momiq, momiqGo.GetComponent<MomiqInput>(), fade.transform.parent, baubleTuning, disc, mats["Glass"].GetColor("_BaseColor"));
             fade.transform.SetAsLastSibling(); // the respawn fade stays on top of everything
 
+            // ---- The first memory ornament (1968) and its card, over everything else ----
+            MemoryCardUI card = BuildMemoryCard(fade.transform.parent, momiqGo.GetComponent<MomiqInput>());
+            BuildMemory1968(tree.Find("MemoryBranch_1968"), memoryBranch, memoryTuning, card, momiq, mats["Cap"]);
+
             // ---- Kosmonavt, the first talking ornament (Stage 2, under the first branch) ----
             BuildKosmonavt(tree.Find("Branch_00"), branches[0], subtitles, mats["Kosmonavt"], mats["Helmet"]);
 
@@ -343,7 +361,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 8 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt, Yaltiroq, Mosh, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1340,6 +1358,106 @@ namespace TwelveChimes.EditorTools
             foreach (var go in new[] { body, helmet, str }) Object.DestroyImmediate(go.GetComponent<Collider>());
 
             AddOrnamentDialogue(root, branch, top, KosmonavtZoneRadius, dialogue, subtitles);
+        }
+
+        // An old glass pine cone on a clip. The lines are placeholders, only written when the asset is new.
+        private static void BuildMemory1968(Transform branch, (Vector3 dir, float y, float length) b, MemoryTuning tuning,
+            MemoryCardUI card, MomiqController momiq, Material clipMat)
+        {
+            var story = LoadOrCreate<MemoryStory>(SettingsDir + "/Dialogue/Memory1968.asset", asset =>
+            {
+                asset.saveId = "memory_1968";
+                asset.year = 1968;
+                asset.title = "The first New Year in this flat";
+                StoryDialogue.Line Says(string text) => new StoryDialogue.Line
+                    { speaker = "Zulfiya", color = new Color(0.8f, 0.72f, 0.95f), pitch = 1.4f, text = text };
+                asset.lines = new[]
+                {
+                    Says("My own flat, at last. The walls still smell of paint."),
+                    Says("The tree is small, and there is one box of ornaments for it."),
+                    Says("A glass pine cone. And you, a little cotton Qorbobo."),
+                    Says("You go at the bottom, Momiq. So you never fall."),
+                    Says("Look after us from down there, will you?"),
+                };
+            });
+
+            var glass = Mat("GB_Memory", new Color(0.62f, 0.42f, 0.18f));
+            glass.SetFloat("_Smoothness", 0.8f);
+            glass.EnableKeyword("_EMISSION"); // MemoryOrnament sets the strength
+            glass.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+
+            Vector3 side = Vector3.Cross(Vector3.up, b.dir).normalized;
+            Vector3 clipPoint = BranchTop(b, MemoryDistance) + side * MemorySide;
+            var root = new GameObject("Memory_1968") { layer = LayerIgnoreRaycast };
+            root.transform.position = clipPoint;
+            var cone = Prim(PrimitiveType.Capsule, "PineCone", root.transform, clipPoint + Vector3.up * MemoryUp, Quaternion.identity,
+                new Vector3(MemoryWidth, MemoryLength / 2f, MemoryWidth), LayerIgnoreRaycast, glass);
+            var clip = Prim(PrimitiveType.Cube, "Clip", root.transform, clipPoint, Quaternion.LookRotation(b.dir),
+                new Vector3(0.25f, 0.4f, 0.4f), LayerIgnoreRaycast, clipMat);
+            Object.DestroyImmediate(cone.GetComponent<Collider>());
+            Object.DestroyImmediate(clip.GetComponent<Collider>());
+
+            var memory = root.AddComponent<MemoryOrnament>();
+            SetRef(memory, "tuning", tuning);
+            SetRef(memory, "story", story);
+            SetRef(memory, "card", card);
+            SetRef(memory, "body", cone.GetComponent<Renderer>());
+            SetRef(memory, "branch", branch);
+            SetRef(memory, "momiq", momiq);
+        }
+
+        private static MemoryCardUI BuildMemoryCard(Transform canvas, MomiqInput input)
+        {
+            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            var root = UiNode("MemoryCard", canvas, Vector2.zero);
+            Stretch(root);
+            var group = root.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = 0f;
+            group.blocksRaycasts = false;
+            Image Panel(string name, Transform parent, Vector2 size, Color color)
+            {
+                var image = UiNode(name, parent, size).gameObject.AddComponent<Image>();
+                image.color = color;
+                image.raycastTarget = false;
+                return image;
+            }
+            Text Line(string name, Transform parent, Vector2 size, float y, int fontSize, Color color)
+            {
+                var text = UiNode(name, parent, size).gameObject.AddComponent<Text>();
+                text.rectTransform.anchoredPosition = new Vector2(0f, y);
+                text.font = font;
+                text.fontSize = fontSize;
+                text.alignment = TextAnchor.MiddleCenter;
+                text.color = color;
+                text.raycastTarget = false;
+                return text;
+            }
+
+            var dim = Panel("Dim", root, Vector2.zero, new Color(0f, 0f, 0f, 0.85f)); // hides the paused game's own subtitles
+            Stretch(dim.rectTransform);
+            var card = Panel("Card", root, new Vector2(1100f, 560f), new Color(0.42f, 0.42f, 0.42f));
+            card.rectTransform.anchoredPosition = new Vector2(0f, 90f);
+            var picture = Panel("Picture", card.transform, new Vector2(1100f, 560f), Color.white);
+            picture.enabled = false;
+            var year = Line("Year", card.transform, new Vector2(1000f, 220f), 40f, 190, new Color(0.92f, 0.9f, 0.85f));
+            var title = Line("Title", card.transform, new Vector2(1000f, 70f), -110f, 40, new Color(0.92f, 0.9f, 0.85f));
+            foreach (Text t in new[] { year, title }) t.gameObject.AddComponent<Outline>(); // readable on a painted picture too
+            var line = Line("Line", root, new Vector2(1500f, 110f), -290f, 38, Color.white);
+            line.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var hint = Line("SkipHint", root, new Vector2(900f, 50f), -440f, 26, new Color(0.7f, 0.7f, 0.7f));
+            hint.text = "Space / A: skip";
+
+            var audio = root.gameObject.AddComponent<AudioSource>();
+            audio.playOnAwake = false;
+            audio.spatialBlend = 0f;
+            var ui = root.gameObject.AddComponent<MemoryCardUI>();
+            SetRef(ui, "input", input);
+            SetRef(ui, "yearText", year);
+            SetRef(ui, "titleText", title);
+            SetRef(ui, "lineText", line);
+            SetRef(ui, "picture", picture);
+            SetRef(ui, "voice", audio);
+            return ui;
         }
 
         // The 10 PM phone call. The lines are placeholders: they are only written when the asset is new,

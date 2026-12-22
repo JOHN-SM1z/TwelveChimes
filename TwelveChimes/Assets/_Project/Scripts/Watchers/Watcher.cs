@@ -158,6 +158,9 @@ namespace TwelveChimes.Watchers
             graceUntil = Time.time + tuning.graceAfterRespawn;
         }
 
+        /// <summary>Suspicion can't rise for the next seconds (after a pause, so the player can find his place again).</summary>
+        public void HoldOff(float seconds) => graceUntil = Mathf.Max(graceUntil, Time.time + seconds);
+
         public static void ResetAll()
         {
             foreach (Watcher w in all) w.ResetSuspicion();

@@ -67,6 +67,9 @@ namespace TwelveChimes.DebugTools
             if (garland != null)
                 sb.AppendLine($"Garland: {(garland.Blackout ? "<b>BLACKOUT</b>" : garland.Mode.ToString())}, {(!garland.InSection ? "Momiq is below it" : garland.MomiqLit ? "<b>LIT</b>" : "DARK")}{(garland.MomiqInHeat ? " <b>HOT</b>" : "")}   suspicion x{TwelveChimes.World.Garland.Exposure:0.0#}");
 
+            int found = 0;
+            foreach (var memory in World.MemoryOrnament.All) if (memory.Found) found++;
+            sb.AppendLine($"Memories found: {found} of {World.MemoryOrnament.All.Count}");
             if (storyCall != null) sb.AppendLine($"Phone call: {storyCall.Status}");
 
             foreach (Watcher w in Watcher.All)

@@ -189,7 +189,7 @@ namespace TwelveChimes.Core
         }
 
         // A soft voice-like tone. With a wobble it sounds like talking behind a wall.
-        private static AudioClip MakePlaceholderVoice(float length, float frequency, float wobble)
+        public static AudioClip MakePlaceholderVoice(float length, float frequency, float wobble)
         {
             var data = new float[(int)(SampleRate * length)];
             for (int i = 0; i < data.Length; i++)

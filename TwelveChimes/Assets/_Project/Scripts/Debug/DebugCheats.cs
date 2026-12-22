@@ -35,6 +35,7 @@ namespace TwelveChimes.DebugTools
         {
             Keyboard kb = Keyboard.current;
             if (kb == null || !overlay.IsVisible) return;
+            if (UI.MemoryCardUI.IsOpen) return; // the game is paused: skipping or changing the speed now would break the pause
 
             if (kb.f2Key.wasPressedThisFrame)
             {
