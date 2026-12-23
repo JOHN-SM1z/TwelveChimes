@@ -84,7 +84,7 @@ namespace TwelveChimes.UI
             {
                 Icon icon = icons[i];
                 if (icon.watcher == null) { Destroy(icon.root.gameObject); icons.RemoveAt(i); continue; }
-                bool present = icon.watcher.isActiveAndEnabled;
+                bool present = icon.watcher.isActiveAndEnabled && !Watcher.EveryoneAtTheTv; // no eyes at all: nobody is looking
                 if (icon.root.gameObject.activeSelf != present) icon.root.gameObject.SetActive(present);
                 if (!present) continue;
 

@@ -80,6 +80,10 @@ namespace TwelveChimes.DebugTools
             if (dance != null && dance.isActiveAndEnabled)
                 sb.AppendLine($"Song: {(dance.WaitingForCall ? "waits for the phone call" : !dance.Playing ? "about to start" : !dance.StompsOn ? "drum only" : $"stomp in {dance.TimeToStomp:0.0}s")}{(danceRing != null ? $"  dancers: {danceRing.Status}" : "")}{(World.TreeShake.HidesMovement ? "  <b>SHAKING: nobody notices you</b>" : "")}");
 
+            var finale = Finale.Instance;
+            if (finale != null && finale.Phase != FinalePhase.Waiting)
+                sb.AppendLine($"Midnight: <b>{finale.Phase}</b>, chime {finale.Count} of {Finale.Chimes}{(finale.TimeToNext > 0f ? $", {finale.TimeToNext:0.0}s to {(finale.StarListens ? "the end" : "the next")}" : "")}");
+
             foreach (Watcher w in Watcher.All)
             {
                 sb.Append($"{w.DisplayName}: suspicion {w.Suspicion:0}  seen {w.Visibility * 100f:0}%  {w.Alert}");
@@ -99,7 +103,9 @@ namespace TwelveChimes.DebugTools
                 sb.AppendLine();
             }
             if (cat == null) cat = FindAnyObjectByType<CatBehaviour>();
-            if (chase == null && cat != null) chase = cat.GetComponent<CatChase>();
+            // Two chases, never at the same time: 11:30 PM and midnight.
+            if (cat != null && (chase == null || chase.Phase == ChasePhase.Off))
+                foreach (CatChase c in cat.GetComponents<CatChase>()) if (chase == null || c.Phase != ChasePhase.Off) chase = c;
             int candiesUp = 0;
             foreach (var c in TwelveChimes.World.CandyOrnament.All) if (!c.Knocked) candiesUp++;
             if (TwelveChimes.World.CandyOrnament.All.Count > 0) sb.AppendLine($"Candies hanging: {candiesUp} of {TwelveChimes.World.CandyOrnament.All.Count}");
@@ -109,7 +115,7 @@ namespace TwelveChimes.DebugTools
 
             sb.AppendLine();
             sb.AppendLine($"F2 next checkpoint   F3 watchers blind: {(Watcher.Blind ? "<b>ON</b>" : "off")}   " +
-                          $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs   F6 start over   F7 garland");
+                          $"F4 speed: {Time.timeScale:0.0#}x   F5 open logs   F6 start over   F7 garland   F8 next chime");
             if (PlaytestLogger.Instance != null && PlaytestLogger.Instance.FilePath != null)
                 sb.AppendLine($"Log: {System.IO.Path.GetFileName(PlaytestLogger.Instance.FilePath)}");
 

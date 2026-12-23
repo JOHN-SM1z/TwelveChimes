@@ -9,7 +9,8 @@ namespace TwelveChimes.DebugTools
     /// Debug keys for testing and for rescuing a stuck playtester. They only work while the
     /// F1 overlay is open, so a tester can't trigger them by accident.
     /// F2 next checkpoint · F3 watchers blind on/off · F4 half speed on/off · F5 open the log folder ·
-    /// F6 delete the save and start over at 7 PM · F7 next garland light mode (from 10 PM).
+    /// F6 delete the save and start over at 7 PM · F7 next garland light mode (from 10 PM) ·
+    /// F8 the next chime strikes now (from 11:59 PM).
     /// Every use is written to the playtest log.
     /// </summary>
     public class DebugCheats : MonoBehaviour
@@ -63,6 +64,8 @@ namespace TwelveChimes.DebugTools
                 World.Garland.Instance.NextMode();
                 GameEvents.RaiseDebugAction("garland_mode_" + World.Garland.Instance.Mode);
             }
+            if (kb.f8Key.wasPressedThisFrame && Finale.Instance != null && Finale.Instance.SkipToNextChime())
+                GameEvents.RaiseDebugAction("next_chime");
             if (kb.f6Key.wasPressedThisFrame && SaveSystem.Instance != null)
             {
                 GameEvents.RaiseDebugAction("start_over");

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TwelveChimes.Watchers
 {
-    public enum GrandmaPhase { Knitting, GlanceWarning, Looking, Returning, Clapping }
+    public enum GrandmaPhase { Knitting, GlanceWarning, Looking, Returning, Clapping, WatchingTv }
 
     /// <summary>
     /// Grandma's loop: Knitting (looks at her lap, needles click) → Glance warning (clicks
@@ -52,6 +52,7 @@ namespace TwelveChimes.Watchers
         private StartleReaction startle;
         private Watcher watcher;
         private bool clapsAlong;
+        private Transform tvScreen;
         private int lastClap;
         private Vector3 leftHandMeets, rightHandMeets;
         private float handsApart; // 0 = together, 1 = fully apart
@@ -105,6 +106,10 @@ namespace TwelveChimes.Watchers
                     if (t >= 1f) EnterGlanceWarning();
                     break;
 
+                case GrandmaPhase.WatchingTv:
+                    head.rotation = Quaternion.Slerp(head.rotation, LookRotationTo(tvScreen.position), 1f - Mathf.Exp(-tuning.lookTurnSharpness * Time.deltaTime));
+                    break;
+
                 case GrandmaPhase.Knitting:
                     if (dance != null && dance.Playing) { StartClapping(); break; }
                     head.rotation = LookRotationTo(lapTarget.position);
@@ -129,6 +134,14 @@ namespace TwelveChimes.Watchers
                     if (t >= 1f) EnterKnitting();
                     break;
             }
+        }
+
+        /// <summary>11:59 PM: she stays in her chair and looks at the screen from now on.</summary>
+        public void WatchTv(Transform screen)
+        {
+            tvScreen = screen;
+            SetPhase(GrandmaPhase.WatchingTv, 0f);
+            watcher.Attentive = false;
         }
 
         // The song has begun: she puts the knitting away and claps for as long as she would have knitted.

@@ -56,6 +56,9 @@ namespace TwelveChimes.World
         /// <summary>A quieter drum for the next seconds: someone is about to look, and the player must hear it.</summary>
         public void Hush(float seconds) => hushedUntil = Mathf.Max(hushedUntil, Time.time + seconds);
 
+        /// <summary>The song is over for good (11:59 PM: only the chimes ring).</summary>
+        public void Stop() => enabled = false;
+
         private bool CallPending => storyCall != null && storyCall.isActiveAndEnabled && !storyCall.Finished;
 
         private void Awake()

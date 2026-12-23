@@ -66,7 +66,7 @@ namespace TwelveChimes.Watchers
         // Stop, and from "after" seconds on look at the point for "seconds".
         private void Stare(Vector3 point, float after, float seconds)
         {
-            if (!enabled) return;
+            if (!enabled || Watcher.EveryoneAtTheTv) return;
             lookPoint = point;
             delay = after;
             lookTime = seconds;

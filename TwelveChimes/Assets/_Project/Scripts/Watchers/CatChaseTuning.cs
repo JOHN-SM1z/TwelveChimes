@@ -3,7 +3,7 @@ using UnityEngine;
 namespace TwelveChimes.Watchers
 {
     /// <summary>
-    /// Numbers for Mosh's chase up the tree at 11:30 PM (CatChase). How he wiggles and flicks his tail
+    /// Numbers for Mosh's chase up the tree at 11:30 PM (CatChase), and in a second asset for his last one at midnight. How he wiggles and flicks his tail
     /// comes from CatTuning, so the warning looks the same as on the floor.
     /// </summary>
     [CreateAssetMenu(fileName = "CatChaseTuning", menuName = "Twelve Chimes/Cat Chase Tuning")]
@@ -44,6 +44,11 @@ namespace TwelveChimes.Watchers
         [Min(0f)] public float slipAfterSwat = 10f;
         [Tooltip("Seconds of that slip.")]
         [Min(0.05f)] public float slipTime = 0.8f;
+
+        [Tooltip("After a miss he slips down this far (units), so he needs a moment before he can leap again. 0 = he tries again at once.")]
+        [Min(0f)] public float slipAfterMiss = 0f;
+        [Tooltip("A leap misses if Momiq is in the air at that moment. For the finale: on the last branch there is no higher one to climb to.")]
+        public bool jumpEscapes = false;
 
         [Header("Getting rid of him")]
         [Tooltip("A candy crashing down keeps him on the floor this long (s). Then he runs up the trunk again.")]

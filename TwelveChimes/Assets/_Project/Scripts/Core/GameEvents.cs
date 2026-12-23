@@ -52,6 +52,15 @@ namespace TwelveChimes.Core
         /// <summary>Momiq touched a memory ornament and its card has closed. The argument is the MemoryOrnament.</summary>
         public static event Action<Component> OnMemoryFound;
 
+        /// <summary>11:59 PM: the finale starts, or starts again after a miss. The argument is the Finale.</summary>
+        public static event Action<Component> OnMidnight;
+        /// <summary>A chime struck. The argument is its number, 1 to 12.</summary>
+        public static event Action<int> OnChime;
+        /// <summary>The twelfth chime faded and the star was not touched.</summary>
+        public static event Action OnChimesMissed;
+        /// <summary>Momiq touched the star before the twelfth chime.</summary>
+        public static event Action OnStarTooEarly;
+
         public static void RaiseCaught(Component watcher) => OnCaught?.Invoke(watcher);
         public static void RaiseCheckpoint(Component checkpoint) => OnCheckpoint?.Invoke(checkpoint);
         public static void RaiseGripEmpty() => OnGripEmpty?.Invoke();
@@ -75,6 +84,11 @@ namespace TwelveChimes.Core
         public static void RaiseEveryoneLooks(Vector3 at, float delay, float seconds) => OnEveryoneLooks?.Invoke(at, delay, seconds);
 
         public static void RaiseMemoryFound(Component ornament) => OnMemoryFound?.Invoke(ornament);
+
+        public static void RaiseMidnight(Component finale) => OnMidnight?.Invoke(finale);
+        public static void RaiseChime(int number) => OnChime?.Invoke(number);
+        public static void RaiseChimesMissed() => OnChimesMissed?.Invoke();
+        public static void RaiseStarTooEarly() => OnStarTooEarly?.Invoke();
 
         // Static events survive between Play sessions when "Reload Domain" is off in
         // Enter Play Mode settings; clearing them stops ghosts of the last session reacting.
@@ -102,6 +116,10 @@ namespace TwelveChimes.Core
             OnLoudNoise = null;
             OnEveryoneLooks = null;
             OnMemoryFound = null;
+            OnMidnight = null;
+            OnChime = null;
+            OnChimesMissed = null;
+            OnStarTooEarly = null;
         }
     }
 }

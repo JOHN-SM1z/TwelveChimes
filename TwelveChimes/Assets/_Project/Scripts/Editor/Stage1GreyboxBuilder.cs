@@ -26,7 +26,7 @@ namespace TwelveChimes.EditorTools
     /// to the scene are lost; tuning assets are kept (only created if missing).
     /// Menu: Tools > Twelve Chimes > Build Stage 1 Grey Box.
     /// </summary>
-    public static class Stage1GreyboxBuilder
+    public static partial class Stage1GreyboxBuilder
     {
         private const string Root = "Assets/_Project";
         private const string ScenePath = Root + "/Scenes/Stage1_UnderTree.unity";
@@ -46,12 +46,12 @@ namespace TwelveChimes.EditorTools
         private const float TrunkRadius = 1.8f, TrunkHeight = 150f; // a 2.5 m tree in a 2.67 m room
         // Branch_00..19 (top 66.4 u) hold Stages 1-2; Branch_20..27 (top 92.2 u) are Stage 3,
         // the "Glass belt" at 9 PM. Branch_28..34 (top 111.8 u) are Stage 4, "The lights" at 10 PM.
-        // Branch_35..41 (top 131.4 u) are Stage 5, "The top" at 11 PM. The trunk above them is kept for
-        // the midnight finale: 6 more branches fit (to 148.2 u).
-        private const int BranchCount = 42;
+        // Branch_35..41 (top 131.4 u) are Stage 5, "The top" at 11 PM. Branch_42..47 (top 148.2 u) are the
+        // midnight finale: no garland up there, only the cat and the clock. The star is the tip of the tree.
+        private const int BranchCount = 48;
         private const int GlassBeltFirstBranch = 20, GlassBeltMidBranch = 22;
         private const int LightsFirstBranch = 28, LightsMidBranch = 31;
-        private const int TopFirstBranch = 35, TopChaseBranch = 37, TopLastBranch = BranchCount - 1;
+        private const int TopFirstBranch = 35, TopChaseBranch = 37, TopLastBranch = 41;
         // A real tree narrows here (the shrink formula gives 4-5.6 u), but a branch with garland bulbs needs room
         // for a spot in a hot bulb's reach and a cool one next to it.
         private const float LightsMinBranchLength = 7f;
@@ -248,10 +248,12 @@ namespace TwelveChimes.EditorTools
             MakeCheckpoint($"CP6_Branch{LightsFirstBranch}", cps, BranchTop(branches[LightsFirstBranch], LightsFirstCheckpoint), 6);
             MakeCheckpoint($"CP7_Branch{LightsMidBranch}", cps, BranchTop(branches[LightsMidBranch], LightsMidCheckpoint), 7);
             // The top: its first branch starts Stage 5 (11 PM); the second one is where Mosh's chase will
-            // start; the last one ends the stage, and the midnight finale will start there.
+            // start; the last one ends the stage. The midnight finale starts there too (its checkpoint is in the
+            // same place, see Stage1GreyboxBuilder.Finale.cs).
             MakeCheckpoint($"CP8_Branch{TopFirstBranch}", cps, BranchTop(branches[TopFirstBranch], TopCheckpoint), 8);
             Checkpoint chaseCp = MakeCheckpoint($"CP9_Branch{TopChaseBranch}", cps, BranchTop(branches[TopChaseBranch], TopCheckpoint), 9);
             Checkpoint topCp = MakeCheckpoint($"CP10_Branch{TopLastBranch}", cps, BranchTop(branches[TopLastBranch], TopCheckpoint), 10);
+            Checkpoint midnightCp = BuildMidnightCheckpoint(cps, topCp);
 
             // ---- The garland (from 10 PM, on the Stage 4 and 5 branches) ----
             GameObject garland = BuildGarland(tree, branches, garlandTuning, momiqTuning.hangDrop, light, mats["Bulb"], mats["Trunk"]);
@@ -261,12 +263,8 @@ namespace TwelveChimes.EditorTools
             BuildBauble("Bauble_00", tree.Find("BaubleHanger"), hanger, baubleTuning,
                 mats["Glass"], mats["Cap"], mats["Trunk"]);
 
-            // ---- Star (placeholder goal) on top of the last branch ----
-            var last = branches[BranchCount - 1];
-            var star = Prim(PrimitiveType.Sphere, "Star", tree, BranchTop(last, 4f) + Vector3.up * 1.2f, Quaternion.identity,
-                Vector3.one * 3f, LayerIgnoreRaycast, mats["Star"], "Goal");
-            star.GetComponent<SphereCollider>().isTrigger = true;
-            star.AddComponent<Goal>();
+            // ---- The star, on the tip of the tree ----
+            GameObject star = BuildStar(tree);
 
             // ---- Momiq ----
             GameObject momiqGo = BuildMomiq(momiqTuning, controls, mats["Momiq"], mats["Nose"]);
@@ -282,6 +280,7 @@ namespace TwelveChimes.EditorTools
             // ---- Kitchen door, table and Mom (Stage 2 watcher) ----
             BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
             GameObject mom = BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"], mats["Momiq"], mats["Trunk"]);
+            Television tv = BuildTelevision(room); // before the bake: people walk round its cabinet
             BakeRoomNavMesh(room.gameObject);
             mom.SetActive(false); // the StageClock switches her on at 8 PM
             GameObject guest = BuildGuest(watcherTuning, guestTuning, momiq, trunk.transform, mats["Guest"], mats["Chair"]);
@@ -365,6 +364,9 @@ namespace TwelveChimes.EditorTools
             BuildChaseMeter(chase, fade.transform.parent, white, disc, MakeSprite("UI_Cat", 96, 96, CatFaceAlpha));
             // ---- Soat, the clock ornament, by the 11:55 PM checkpoint. He has hung there all evening. ----
             BuildSoat(tree, branches[TopLastBranch], subtitles, storyCall, chase, mats["Cap"], mats["Trunk"]);
+
+            // ---- The midnight finale: the TV, the twelve chimes, Mosh's last chase (Stage1GreyboxBuilder.Finale.cs) ----
+            BuildFinale(momiq, topCp, midnightCp, star, tv, storyCall, chase, garlandButton, dance, subtitles, trunk.transform, tree, fade.transform.parent, white, disc);
             fade.transform.SetAsLastSibling();
             card.transform.SetAsLastSibling(); // the memory card stays over everything
 
@@ -387,7 +389,7 @@ namespace TwelveChimes.EditorTools
                 ("Glass belt", 21, 0, 4, new[] { guest, kid }), ("The lights", 22, 0, 6, new[] { garland, kosmonavtHigh }),
                 // Stage 5 has three clock steps: at the top the time itself becomes the pressure.
                 ("The top", 23, 0, 8, new[] { dance }), ("Half an hour left", 23, 30, 9, new GameObject[0]),
-                ("Five minutes left", 23, 55, 10, new GameObject[0]));
+                ("Five minutes left", 23, 55, 10, new GameObject[0]), ("Twelve chimes", 23, 59, MidnightOrder, new GameObject[0]));
             var logger = systems.AddComponent<PlaytestLogger>();
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
@@ -397,7 +399,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {last.y:0.0} u), 3 gifts, 11 checkpoints, star, {CandySpots.Length} candies, {(BranchCount - LightsFirstBranch) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, 12 checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1095,17 +1097,29 @@ namespace TwelveChimes.EditorTools
 
         private static readonly Color MomNameColor = new Color(0.65f, 0.85f, 0.7f); // in subtitles
 
-        private static CatChase BuildChase(CatBehaviour mosh, CatChaseTuning tuning, MomiqController momiq, Transform trunk, Transform tree,
-            Checkpoint startsAt, Checkpoint endsAt, TalkingOrnament storyFirst, CandyOrnament candy, Dancer mom, SubtitleUI subtitles)
+        // What both chases need: the one at 11:30 PM and the last one at midnight.
+        private static CatChase AddChase(CatBehaviour mosh, CatChaseTuning tuning, MomiqController momiq, Transform trunk, Transform tree, Checkpoint startsAt)
         {
             var chase = mosh.gameObject.AddComponent<CatChase>();
             SetRef(chase, "tuning", tuning);
             SetRef(chase, "momiq", momiq);
             SetRef(chase, "trunk", trunk);
             SetRef(chase, "startsAt", startsAt);
+            SetRef(chase, "voice", mosh.GetComponent<AudioSource>());
+            var so = new SerializedObject(chase);
+            var arr = so.FindProperty("branches");
+            arr.arraySize = BranchCount;
+            for (int i = 0; i < BranchCount; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = tree.Find($"Branch_{i:00}");
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return chase;
+        }
+
+        private static CatChase BuildChase(CatBehaviour mosh, CatChaseTuning tuning, MomiqController momiq, Transform trunk, Transform tree,
+            Checkpoint startsAt, Checkpoint endsAt, TalkingOrnament storyFirst, CandyOrnament candy, Dancer mom, SubtitleUI subtitles)
+        {
+            CatChase chase = AddChase(mosh, tuning, momiq, trunk, tree, startsAt);
             SetRef(chase, "endsAt", endsAt);
             SetRef(chase, "storyFirst", storyFirst);
-            SetRef(chase, "voice", mosh.GetComponent<AudioSource>());
             SetRef(chase, "candy", candy);
             SetRef(chase, "mom", mom);
             SetRef(chase, "subtitles", subtitles);
@@ -1114,11 +1128,6 @@ namespace TwelveChimes.EditorTools
                 asset.saveId = "mosh_get_down";
                 asset.lines = new[] { new StoryDialogue.Line { speaker = "Mom", color = MomNameColor, text = "Mosh, get down!" } };
             }));
-            var so = new SerializedObject(chase);
-            var arr = so.FindProperty("branches");
-            arr.arraySize = BranchCount;
-            for (int i = 0; i < BranchCount; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = tree.Find($"Branch_{i:00}");
-            so.ApplyModifiedPropertiesWithoutUndo();
             return chase;
         }
 
@@ -1249,7 +1258,7 @@ namespace TwelveChimes.EditorTools
             GarlandTuning tuning, float hangDrop, Light roomLamp, Material bulbMat, Material wireMat)
         {
             var bulbs = new List<GarlandBulb>();
-            for (int i = LightsFirstBranch; i < BranchCount; i++)
+            for (int i = LightsFirstBranch; i <= TopLastBranch; i++)
             {
                 var (dir, y, length) = branches[i];
                 Transform branch = tree.Find($"Branch_{i:00}");

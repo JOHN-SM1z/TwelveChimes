@@ -107,6 +107,9 @@ namespace TwelveChimes.Core
             return true;
         }
 
+        /// <summary>Back to the current checkpoint, although nobody caught him (the last chime was missed).</summary>
+        public void Retry() => StartRespawn();
+
         private void HandleCaught(Component watcher) => StartRespawn();
         private void HandleFellOff() => StartRespawn();
 

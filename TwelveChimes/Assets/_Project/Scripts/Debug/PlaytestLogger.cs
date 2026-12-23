@@ -59,7 +59,7 @@ namespace TwelveChimes.DebugTools
         /// <summary>Running totals for the summary file.</summary>
         private class Stats
         {
-            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks, stompsHanging, catSwats;
+            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks, stompsHanging, catSwats, midnightTries;
             public int freezes, freezesInWarning, freezesJustAfterLook, freezesLateInLook, freezesWhileKnitting;
             public float firstWarningFreeze = -1f, timeToGoal = -1f, maxHeight;
             public readonly SortedDictionary<int, float> timeToCheckpoint = new SortedDictionary<int, float>();
@@ -107,6 +107,9 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnNeedlePrick += HandleNeedle;
             GameEvents.OnHeatHop += HandleHeat;
             GameEvents.OnStompGrip += HandleStomp;
+            GameEvents.OnMidnight += HandleMidnight;
+            GameEvents.OnChimesMissed += HandleChimesMissed;
+            GameEvents.OnStarTooEarly += HandleTooEarly;
             momiq.FrozenChanged += HandleFrozen;
             momiq.StateChanged += HandleState;
         }
@@ -132,6 +135,9 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnNeedlePrick -= HandleNeedle;
             GameEvents.OnHeatHop -= HandleHeat;
             GameEvents.OnStompGrip -= HandleStomp;
+            GameEvents.OnMidnight -= HandleMidnight;
+            GameEvents.OnChimesMissed -= HandleChimesMissed;
+            GameEvents.OnStarTooEarly -= HandleTooEarly;
             if (momiq != null)
             {
                 momiq.FrozenChanged -= HandleFrozen;
@@ -232,6 +238,11 @@ namespace TwelveChimes.DebugTools
             StartFrameRateStage();
             Write("stage", what);
         }
+
+        // How many tries the finale takes tells us whether the last chase is fair.
+        private void HandleMidnight(Component _) { stats.midnightTries++; Write("midnight_start", $"try {stats.midnightTries}"); }
+        private void HandleChimesMissed() => Write("chimes_missed", "");
+        private void HandleTooEarly() => Write("star_too_early", "");
 
         private void HandleGoal()
         {
@@ -371,6 +382,7 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Needle pricks:          {stats.needlePricks}");
             sb.AppendLine($"Stomps while hanging:   {stats.stompsHanging}");
             sb.AppendLine($"Knocked down by Mosh:   {stats.catSwats}");
+            if (stats.midnightTries > 0) sb.AppendLine($"Tries at midnight:      {stats.midnightTries}");
             sb.AppendLine($"Branch grabs:           {stats.hangs}");
             sb.AppendLine();
             sb.AppendLine($"Freezes:                {stats.freezes}");

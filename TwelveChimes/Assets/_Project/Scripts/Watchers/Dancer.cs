@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 namespace TwelveChimes.Watchers
 {
-    public enum DancerPhase { Routine, Walking, Dancing, Shouting, Looking, Returning }
+    public enum DancerPhase { Routine, Walking, Dancing, Shouting, Looking, Returning, WatchingTv }
 
     /// <summary>
     /// Mom, Laylo or the guest at 11 PM. DanceRing takes them out of their routine, brings them to the
@@ -89,6 +89,7 @@ namespace TwelveChimes.Watchers
         /// <summary>Ends the everyday routine. Ask every frame until it says yes.</summary>
         public bool TakeOver(bool atOnce)
         {
+            if (Phase != DancerPhase.Routine) return true;
             if (!ready || !routine.TryStop(atOnce)) return false;
             watcher.enabled = true; // Laylo's was off while she was in the kitchen
             watcher.Attentive = false;
@@ -99,6 +100,8 @@ namespace TwelveChimes.Watchers
         public void WalkTo(Vector3 spot)
         {
             walkTarget = spot;
+            // Taken out of the ring in the middle of a hop: the NavMesh is on the floor.
+            if (!agent.enabled) transform.position = new Vector3(transform.position.x, ringSpot.y, transform.position.z);
             agent.enabled = true;
             agent.autoBraking = true;
             agent.updateRotation = true;
@@ -114,6 +117,14 @@ namespace TwelveChimes.Watchers
             MoveWithRing(spot, centre);
             if (atOnce) transform.SetPositionAndRotation(spot, FlatLookRotation(spot, centre));
             SetPhase(DancerPhase.Dancing, 0f);
+        }
+
+        /// <summary>11:59 PM: stands here and looks at the screen from now on. <paramref name="atOnce"/> = is there right away.</summary>
+        public void WatchTv(Vector3 spot, Vector3 screen, bool atOnce)
+        {
+            JoinRing(spot, screen, atOnce);
+            lookPoint = screen;
+            SetPhase(DancerPhase.WatchingTv, 0f);
         }
 
         public void MoveWithRing(Vector3 spot, Vector3 centre)
@@ -169,6 +180,11 @@ namespace TwelveChimes.Watchers
                     head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.identity, turn);
                     break;
 
+                case DancerPhase.WatchingTv:
+                    transform.rotation = Quaternion.Slerp(transform.rotation, FlatLookRotation(transform.position, lookPoint), turn);
+                    head.rotation = Quaternion.Slerp(head.rotation, HeadRotationTo(lookPoint), turn);
+                    break;
+
                 case DancerPhase.Shouting:
                     // A small turn that points where the look will go. Not seeing yet.
                     float lift = tuning.warningTurn * Mathf.SmoothStep(0f, 1f, t);
@@ -204,7 +220,7 @@ namespace TwelveChimes.Watchers
         private void StepToTheBeat()
         {
             float hop = 0f;
-            if (!TurnedAway && !Startled)
+            if (!TurnedAway && !Startled && Phase != DancerPhase.WatchingTv)
                 hop = Mathf.Sin(Mathf.PI * Mathf.Repeat(music.Beat, 1f)) * (music.LandsOnStomp ? tuning.jumpHeight : tuning.hopHeight);
             Vector3 flat = transform.position;
             flat.y = ringSpot.y;

@@ -20,7 +20,7 @@ namespace TwelveChimes.UI
         [SerializeField] private string caughtMessage = "{0} saw you move. Back to the last checkpoint.";
         [SerializeField] private string checkpointMessage = "Checkpoint";
         [SerializeField] private string gripEmptyMessage = "Grip lost!";
-        [SerializeField] private string goalMessage = "You touched the star! This preview ends here.";
+        [SerializeField] private string goalMessage = "You touched the star!";
         [SerializeField] private string needleMessage = "Ouch! Needles.";
         [SerializeField] private string heatMessage = "Too hot! Rest away from lit bulbs.";
         [SerializeField] private string stompMessage = "The stomp shook your grip. Don't hang on the beat.";
@@ -28,6 +28,10 @@ namespace TwelveChimes.UI
         [SerializeField] private string stageMessage = "{0}  ·  {1}";
         [Tooltip("Shown when the game continues from the save. {0} = the time, {1} = the stage title.")]
         [SerializeField] private string loadedMessage = "Continuing at {0}  ·  {1}";
+        [Tooltip("The star was touched before the twelfth chime.")]
+        [SerializeField] private string tooEarlyMessage = "Not yet. The star listens on the twelfth chime.";
+        [Tooltip("The twelfth chime.")]
+        [SerializeField] private string starListensMessage = "The star is listening. Jump and touch it!";
         [SerializeField] private string catWokeMessage = "Mosh the cat is awake.";
         [SerializeField] private string catChaseMessage = "Mosh is climbing after you! Keep going up.";
         [SerializeField] private string catSwatMessage = "Mosh knocked you down!";
@@ -57,6 +61,8 @@ namespace TwelveChimes.UI
             GameEvents.OnCatWoke += HandleCatWoke;
             GameEvents.OnCatChase += HandleCatChase;
             GameEvents.OnCatSwat += HandleCatSwat;
+            GameEvents.OnStarTooEarly += HandleTooEarly;
+            GameEvents.OnChime += HandleChime;
         }
 
         private void OnDisable()
@@ -73,6 +79,8 @@ namespace TwelveChimes.UI
             GameEvents.OnCatWoke -= HandleCatWoke;
             GameEvents.OnCatChase -= HandleCatChase;
             GameEvents.OnCatSwat -= HandleCatSwat;
+            GameEvents.OnStarTooEarly -= HandleTooEarly;
+            GameEvents.OnChime -= HandleChime;
         }
 
         private void HandleCaught(Component watcher)
@@ -107,6 +115,8 @@ namespace TwelveChimes.UI
 
         private void HandleCatChase(Component _) => ShowAfterCurrent(catChaseMessage); // after "11:30 PM"
         private void HandleCatSwat(Component _) => Show(catSwatMessage);
+        private void HandleTooEarly() => Show(tooEarlyMessage);
+        private void HandleChime(int number) { if (number == Finale.Chimes) Show(starListensMessage); }
 
         // The save is loaded before the clock has picked its hour, so wait one frame for it.
         private void HandleLoaded(Component _) => StartCoroutine(ShowLoadedNextFrame());

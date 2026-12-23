@@ -124,6 +124,13 @@ namespace TwelveChimes.World
             if (!tellsAgainWhenCaught) met = false;
         }
 
+        /// <summary>No more talking for now, also not what he was still waiting to say.</summary>
+        public void Quiet()
+        {
+            Stop();
+            met = false;
+        }
+
         private void Stop()
         {
             if (routine == null) return;

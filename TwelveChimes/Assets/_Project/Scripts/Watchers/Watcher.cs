@@ -43,6 +43,8 @@ namespace TwelveChimes.Watchers
         private float graceUntil;
         private bool caughtRaised; // raise Caught once per catch, not every tick until the respawn
 
+        /// <summary>The twelve chimes: everyone looks at the TV and nobody notices anything on the tree. Set by the Finale.</summary>
+        public static bool EveryoneAtTheTv { get; set; }
         public string DisplayName => displayName;
         /// <summary>
         /// False while the person is busy and not watching (Mom walking, at the table, in the kitchen).
@@ -125,7 +127,7 @@ namespace TwelveChimes.Watchers
         private bool TryGetViewFactors(out float distanceMult, out float edgeMult, out float visibility)
         {
             distanceMult = edgeMult = visibility = 0f;
-            if (!Attentive && !Startled) return false;
+            if (EveryoneAtTheTv || !Attentive && !Startled) return false;
             Vector3 eye = eyes.position;
             Vector3 chest = target.transform.position + Vector3.up * SamplePointHeights[1];
             Vector3 toTarget = chest - eye;

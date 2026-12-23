@@ -529,6 +529,75 @@ new guests, real music and dance animation, final art, menus, assist options, St
 - **The shake may feel bad.** Only the branches move, never the camera, so nobody gets motion sick.
 - **Nobody has tested the climb by hand.** Phase 5 would stand on three untested phases. That is why item 0 matters.
 
+## PHASE 6 — The midnight finale (11:59 PM), still grey box (STARTED Dec 23, 2026 [John])
+
+STATUS: on Dec 23, 2026 John asked Claude to build what is left and to move on to the next item without asking.
+So the choices below were made by Claude from the spec; John or Abduraim can change any of them.
+The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
+Phase 1 core comes first. Still NO final art, Steam or localization.
+Progress:
+Item 1 done Dec 23, 2026 [John]: Branch_42-47 (7 u long, top 148.2 u, needle tips, no bulbs), checkpoint 11 "CP11_Midnight" at the same place as checkpoint 10 (its box is off:
+only the finale, F2 or a save reaches it), StageClock stage "Twelve chimes" 11:59 PM (stage index 7). The star is a mesh (Art/Meshes/TreeStar) at 153 u: out of reach standing on
+Branch_47, in reach with one jump. All 47 jumps are reachable. The setup of this phase is in Stage1GreyboxBuilder.Finale.cs (the builder class is now partial).
+Item 2 done Dec 23, 2026 [John]: the TV (World/Television) on the east wall at (146, 62, -80). The conductor is Core/Finale + Settings/FinaleTuning: it starts 1 s after Soat has
+finished, or when Momiq climbs on above Branch_41 (Soat is then quiet). The song stops, the garland stays in Steady, Mom calls, the dancers walk to the TV, Grandma turns her head
+from her chair. From then on Watcher.EveryoneAtTheTv is true: nobody sees anything, crashes startle nobody, and the eye icons are gone.
+Item 3 done Dec 23, 2026 [John]: the chimes (placeholder bell), ChimesUI (11 dots and a star, each fills up until it strikes), StarGlow (brighter with every chime), the
+ornaments counting along (Settings/Dialogue/TwelveChimes: one line per chime, empty = silence). Goal only answers in the 4.5 s after the 12th; earlier it says "Not yet". Missed:
+Soat takes the blame and the chimes start again from checkpoint 11. F8 strikes the next chime (while F1 is open).
+Item 4 done Dec 23, 2026 [John]: a second CatChase on Mosh with Settings/FinaleCatTuning. It has no Ends At, so only the star ends it. New in CatChaseTuning: Slip After Miss and Jump
+Escapes (0 and off for 11:30 PM, which plays exactly as before: swatted after 22.4 s standing still). Measured: standing still he is swatted about every 9 s, one branch each time, 5 times before
+the last chime. A fast climber reaches the top in 5 s, then has to dodge three leaps by jumping before the star listens.
+
+### What the spec PDF asks for at 11:59 PM
+- The twelve chimes begin and every human turns to the TV. Nobody watches the tree: the only free minute of the game.
+- Only the cat is behind him (the final boss). Momiq touches the star on the twelfth chime.
+- At the chimes the music stops and only the chimes ring.
+- Ending: at 12:07 AM the doorbell rings, Dad found another way home. In the joy nobody looks at the tree. Next morning
+  Laylo finds Momiq at the very top, and nobody can explain it. Grandma smiles: "Just like 1979."
+  The game never says whether the wish brought Dad home.
+
+### The idea in one line
+All evening the danger was being seen. Now nobody looks, and freezing no longer helps: only the clock and the cat count.
+
+### The rules (starting numbers, all in Settings assets)
+
+| Rule | Number | Why |
+|---|---|---|
+| Lead-in: the song stops, everyone goes to the TV | 6 s | time to understand what changed |
+| Chimes | 12, one every 4.5 s | about a minute in all (SPEC_ADDENDUM C11) |
+| The star listens | for 4.5 s from the 12th chime | long enough for one more try at the jump |
+| Touching it earlier | nothing happens, a short message | arriving first is not enough, he has to hold out |
+| Mosh comes back | on the first chime, 16 u below | the same start as at 11:30 PM |
+| Mosh climbs | 1.2 u/s (0.6 at 11:30 PM) | first leap after about 37 s if Momiq climbs at a normal pace |
+| Each chime | Mosh clings on for 1 s | the same lesson as the stomps |
+| A leap misses | if Momiq is in the air | on the last branch there is no higher branch to escape to |
+| After a miss / a hit | Mosh slips 5 u / 10 u | 2-3 leaps at the top before the 12th chime |
+| The 12th chime is missed | the chimes start again from checkpoint 11 | no game over, as everywhere |
+
+### Build ONLY these, in this order, one at a time
+
+1. **The last branches.** Branch_42 to Branch_47 (top 148.2 u), same rules, but no garland bulbs: up here only the cat
+   matters. The star moves to the very tip of the tree. Checkpoint 11 is at the same place as checkpoint 10. All level checks must pass.
+2. **Everyone turns to the TV.** A TV on the east wall. When Soat has finished (or Momiq climbs on), it is 11:59 PM: the song
+   stops, Mom calls, everybody goes to the TV and nobody looks at the tree any more.
+3. **The twelve chimes.** Bell, a row of 12 dots with the star at the end, a star that shines brighter with each chime,
+   Soat counting along, Yaltiroq changing his mind. The star only answers on the 12th.
+4. **Mosh's last chase**, with the numbers above.
+5. **The ending.** 12:07 AM, the doorbell, Dad; the next morning, Laylo, Grandma's last line. Then a new evening can start.
+6. **Laylo's wish at 7 PM.** The opening from the spec: she whispers to Momiq under the tree that she wants Dad home.
+   Without it the ending has nothing to answer.
+
+After each item: test, note it here, commit. At the end: preview 0.6.0 with a report.
+
+**Not in Phase 6:** final art and animation, real music and voices, the other memory ornaments, menus, assist options.
+
+### Choices made by Claude (easy to change)
+1. Missing the 12th chime starts the chimes again. In the story Soat miscounted: "It wasn't midnight yet!"
+2. The ending is shown in the room with the grey-box people and subtitles, not only as text.
+3. Grandpa is not mentioned beyond what Kosmonavt already tells (open question in SPEC_ADDENDUM C11).
+4. The TV shows a plain clock face. What Uzbek TV really shows at midnight is still to be checked with the family.
+
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
 - Tunable numbers in ScriptableObjects (Settings/MomiqTuning.asset, WatcherTuning.asset)

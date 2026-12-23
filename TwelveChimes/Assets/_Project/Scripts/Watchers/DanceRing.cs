@@ -31,14 +31,14 @@ namespace TwelveChimes.Watchers
         private const float LoadedWindow = 0.5f; // switched on this soon after the scene started = a loaded save
 
         private Dancer[] dancers; // in ring order, a third of a circle apart
-        private bool loaded, gathering, inRing;
+        private bool loaded, gathering, inRing, atTheTv;
         private float angle, turning, nextLookIn;
         private Dancer lastLooker;
 
         /// <summary>They are dancing right now: claps and stomps can happen.</summary>
         public bool Dancing => inRing && !AnyoneStartled;
         /// <summary>For the F1 overlay.</summary>
-        public string Status => inRing ? (Looker != null ? $"{Looker.DisplayName}: {Looker.Phase}" : $"next look in {Mathf.Max(0f, nextLookIn):0.0}s")
+        public string Status => atTheTv ? "at the TV" : inRing ? (Looker != null ? $"{Looker.DisplayName}: {Looker.Phase}" : $"next look in {Mathf.Max(0f, nextLookIn):0.0}s")
             : gathering ? "gathering" : "not yet";
         public Dancer Looker
         {
@@ -73,8 +73,30 @@ namespace TwelveChimes.Watchers
 
         private void Start() => loaded = Time.timeSinceLevelLoad < LoadedWindow;
 
+        /// <summary>11:59 PM: whatever they are doing, all three go to the TV. <paramref name="atOnce"/> = a loaded save: they are there already.</summary>
+        public void GoToTheTv(Television tv, bool atOnce)
+        {
+            if (atTheTv) return;
+            StopAllCoroutines(); // they may still have been on the way to the dance
+            atTheTv = true;
+            inRing = false;
+            for (int i = 0; i < dancers.Length; i++) StartCoroutine(GoToTheTv(dancers[i], tv.WatchSpot(i), tv.Screen.position, atOnce));
+        }
+
+        private IEnumerator GoToTheTv(Dancer dancer, Vector3 spot, Vector3 screen, bool atOnce)
+        {
+            while (!dancer.TakeOver(atOnce)) yield return null;
+            if (!atOnce)
+            {
+                dancer.WalkTo(spot);
+                while (!dancer.Arrived) yield return null;
+            }
+            dancer.WatchTv(spot, screen, atOnce);
+        }
+
         private void Update()
         {
+            if (atTheTv) return;
             if (!inRing)
             {
                 if (gathering) return;

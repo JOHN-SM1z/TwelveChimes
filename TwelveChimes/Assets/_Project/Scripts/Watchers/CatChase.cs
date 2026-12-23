@@ -15,6 +15,8 @@ namespace TwelveChimes.Watchers
     /// Close enough, he wiggles and leaps: a hit knocks Momiq down one branch, and Mosh slips back.
     /// A crashing candy sends him down for a while. At the last checkpoint Mom shouts him down, and
     /// everyone looks at the tree: one more time to freeze.
+    /// A second one, with its own numbers, is his last chase during the twelve chimes. It has no end checkpoint:
+    /// he keeps coming until the star is touched, and he clings on at every chime instead of every stomp.
     /// Goes on Mosh next to CatBehaviour, which lends him out and draws him on the trunk.
     /// </summary>
     [RequireComponent(typeof(CatBehaviour))]
@@ -29,7 +31,7 @@ namespace TwelveChimes.Watchers
         [SerializeField] private Transform[] branches;
         [Tooltip("Reaching this checkpoint starts the chase.")]
         [SerializeField] private Checkpoint startsAt;
-        [Tooltip("Reaching this checkpoint ends it.")]
+        [Tooltip("Reaching this checkpoint ends it: Mom shouts him down. Empty = only the star ends it (then Mom and Scolding are not needed).")]
         [SerializeField] private Checkpoint endsAt;
         [Tooltip("He waits while this ornament still has something to tell, unless Momiq climbs on. Empty = he doesn't wait.")]
         [SerializeField] private TalkingOrnament storyFirst;
@@ -69,7 +71,7 @@ namespace TwelveChimes.Watchers
             get
             {
                 Checkpoint current = CheckpointManager.Instance != null ? CheckpointManager.Instance.Current : null;
-                return current != null && current.Order >= endsAt.Order && Phase == ChasePhase.Off && !mom.Startled
+                return current != null && endsAt != null && current.Order >= endsAt.Order && Phase == ChasePhase.Off && !mom.Startled
                     && (storyFirst == null || !storyFirst.HasMoreToTell);
             }
         }
@@ -85,15 +87,19 @@ namespace TwelveChimes.Watchers
         private Vector3 side = Vector3.forward;  // from the trunk toward him
         private bool starTouched, shouted;
 
+        // The whole tree shakes from a stomp, or a chime strikes: he can only cling on.
+        private static bool HoldsOn => TreeShake.HidesMovement || Finale.ChimeRings;
+
         private float StartHeight => startsAt.SpawnPoint.position.y;
 
         private void Awake()
         {
             cat = GetComponent<CatBehaviour>();
-            if (tuning == null || momiq == null || trunk == null || startsAt == null || endsAt == null || branches == null || branches.Length < 2
-                || mom == null || subtitles == null || scolding == null || scolding.lines == null || scolding.lines.Length == 0)
+            bool scolds = endsAt != null;
+            if (tuning == null || momiq == null || trunk == null || startsAt == null || branches == null || branches.Length < 2
+                || scolds && (mom == null || subtitles == null || scolding == null || scolding.lines == null || scolding.lines.Length == 0))
             {
-                Debug.LogError("CatChase: fill in Tuning, Momiq, Trunk, Branches, Starts At, Ends At, Mom, Scolding (with one line) and Subtitles.", this);
+                Debug.LogError("CatChase: fill in Tuning, Momiq, Trunk, Branches and Starts At. With Ends At also Mom, Scolding (with one line) and Subtitles.", this);
                 enabled = false;
                 return;
             }
@@ -142,7 +148,12 @@ namespace TwelveChimes.Watchers
             var manager = CheckpointManager.Instance;
             if (manager == null || manager.Current == null) return;
             int order = manager.Current.Order;
-            bool over = starTouched || order >= endsAt.Order;
+            bool over = starTouched || endsAt != null && order >= endsAt.Order;
+            if (over && OnTrunk && endsAt == null)
+            {
+                LeaveTrunk();
+                cat.JumpDown(side);
+            }
             if (over && !OnTrunk) SetPhase(ChasePhase.Off); // still busy with the candy: nobody to shout at
             else if (over && Phase != ChasePhase.Scolded)
             {
@@ -161,7 +172,7 @@ namespace TwelveChimes.Watchers
             {
                 case ChasePhase.Waiting:
                     // Kosmonavt's story is worth more than a head start. But climbing on without listening starts the chase.
-                    bool climbedOn = momiq.State == MomiqState.Grounded && momiq.transform.position.y > StartHeight + NextBranchHeight;
+                    bool climbedOn = storyFirst != null && momiq.State == MomiqState.Grounded && momiq.transform.position.y > StartHeight + NextBranchHeight;
                     if (!climbedOn && storyFirst != null && storyFirst.HasMoreToTell) readyAt = Time.time + tuning.startDelay;
                     if (Time.time < readyAt && !climbedOn) break;
                     if (OnTrunk) SetPhase(ChasePhase.Climbing);
@@ -190,7 +201,7 @@ namespace TwelveChimes.Watchers
                     break;
 
                 case ChasePhase.Climbing:
-                    if (TreeShake.HidesMovement) { SetPhase(ChasePhase.Clinging); break; }
+                    if (HoldsOn) { SetPhase(ChasePhase.Clinging); break; }
                     top += tuning.climbSpeed * Time.deltaTime;
                     side = Vector3.RotateTowards(side, FreeSide(), tuning.turnSpeed * Mathf.Deg2Rad * Time.deltaTime, 0f);
                     Claws(tuning.scratchEvery, Mathf.InverseLerp(tuning.startBelow, tuning.reach, Gap));
@@ -204,11 +215,11 @@ namespace TwelveChimes.Watchers
                     break;
 
                 case ChasePhase.Clinging:
-                    if (!TreeShake.HidesMovement) SetPhase(ChasePhase.Climbing);
+                    if (!HoldsOn) SetPhase(ChasePhase.Climbing);
                     break;
 
                 case ChasePhase.Wiggling:
-                    if (TreeShake.HidesMovement) SetPhase(ChasePhase.Clinging); // saved by the stomp: he has to wiggle again
+                    if (HoldsOn) SetPhase(ChasePhase.Clinging); // saved by the stomp or the chime: he has to wiggle again
                     else if (Gap < 0f) FollowDown();
                     else if (PhaseTime >= cat.Tuning.wiggleTime)
                     {
@@ -224,9 +235,10 @@ namespace TwelveChimes.Watchers
                     lean = tuning.leapLean * l;
                     if (l < 1f) break;
                     float away = momiq.transform.position.y - moveFrom;
-                    bool hit = away >= 0f && away <= tuning.reach + tuning.reachMargin;
+                    bool jumpedOver = tuning.jumpEscapes && momiq.State == MomiqState.Airborne;
+                    bool hit = away >= 0f && away <= tuning.reach + tuning.reachMargin && !jumpedOver;
                     if (hit) SwatDown();
-                    SlipTo(hit ? moveFrom - tuning.slipAfterSwat : moveFrom);
+                    SlipTo(moveFrom - (hit ? tuning.slipAfterSwat : tuning.slipAfterMiss));
                     break;
 
                 case ChasePhase.Slipping:
