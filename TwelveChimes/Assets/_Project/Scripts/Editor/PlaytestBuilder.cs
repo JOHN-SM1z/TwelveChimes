@@ -57,7 +57,7 @@ namespace TwelveChimes.EditorTools
 
         public static void BatchBuildPhase4Windows() => BatchBuild(BuildTarget.StandaloneWindows64, Phase4Folder, Phase4Version);
 
-        private const string Phase5Folder = "Phase5", Phase5Version = "0.5.0";
+        private const string Phase5Folder = "Phase5", Phase5Version = "0.5.1";
 
         [MenuItem("Tools/Twelve Chimes/Build Phase 5 Preview/Mac")]
         private static void BuildPhase5MacFromMenu() => ShowResult(BuildTarget.StandaloneOSX, Phase5Folder, Phase5Version);
