@@ -1,0 +1,40 @@
+# What is left · December 23, 2026
+
+Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_ADDENDUM.md` and the test reports. The game can be finished from the first jump to the ending, with the keyboard alone.
+
+## 1. Missing, or only a stand-in
+
+| What | Now |
+|---|---|
+| **Sounds** | All 50 sound slots are empty. The game makes simple beeps, clicks and knocks itself. |
+| **Voices** | 94 lines of text, none recorded. |
+| **Music** | None, only the drum for the dance. |
+| **Pictures and shapes** | Only Momiq is real art. Room, tree, ornaments, people and Mosh are plain shapes in one colour. |
+| **People and Mosh** | No animation. They slide and turn. |
+| **Languages** | English only. Planned: English, Uzbek, Russian. |
+| **Length** | Planned: 2 to 3 hours. A script climbs the whole tree in about 4 minutes, plus the stories. A first-time player may need 30 to 60 minutes (a guess). |
+| **Guests** | 1 of 3 (planned that way until the launch plan is chosen). |
+| **Story scenes** | The wish, the phone call and the ending. Planned: about 8. |
+| **Steam** | Nothing yet: no store page, achievements or cloud saves. |
+| **Texts** | All lines, names and years are drafts for Abduraim. |
+
+## 2. Built, but never played by hand
+
+- The glass bauble and the mirror (9 PM), Laylo and the guest
+- Lights and heat (10 PM), the dance and both cat chases (11 PM)
+- The room detour at 8 PM, which every player must take
+- The twelve chimes and the ending
+- Menus, changed keys, assist options, the twelve memories and the album
+- The new catching and the hint line (December 23)
+
+Scripts say that all of it works. They can't say whether it is fun.
+
+## 3. Only people can do this
+
+1. **Play the evening once** and write down what feels wrong (John, then Abduraim).
+2. **The playtest until January 31:** five people who don't know the game, with the Phase 1 build and `Playtest/PLAYTEST_KIT.md`.
+3. **Try it on a Windows PC** with a screen and sound, if possible with a GTX 1060, and with a real gamepad.
+4. **Record** Grandma's knitting needles and the family's voices.
+5. **Ask the family** what Uzbek TV shows at midnight, and check the lines, names and years.
+6. **Decide:** launch on December 2, 2027 with less, or in December 2028 with everything · is Grandpa alive · is the wall carpet too safe.
+7. **Steam:** account and fee ($100), tax form, store page by April 30, 2027.

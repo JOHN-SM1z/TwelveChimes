@@ -791,8 +791,20 @@ After a fall, a drop, a needle or a swat he doesn't: then only holding Grab save
 2. Jump on the bauble means "leap at the right moment": he swings on by himself and leaps when the flight would get him up (Player/SwingLeap, "Leap Wait"). A still bauble is still too far, so the swing is needed. He also reaches further for its cap.
 3. One hint line at the bottom (UI/ControlHintsUI, setup in Stage1GreyboxBuilder.Hints.cs) says what is needed until the player has done it once: jumping, freezing, hanging, the way over the tinsel, the bauble. It names the keys that are really set.
 Playtest/CONTROLS_CARD.md is for the Phase 1 build and stays as it is.
-Measured with only W A S D, the mouse and Space: 1,130 of 1,131 jumps in nine careless ways got up (before: 2 of 15); the bauble 20 of 20 at any moment of the swing (before: 2 of 25). One climb from the floor to Branch_12 (32 s), from
+Measured with only W A S D, the mouse and Space: 1,130 of 1,131 jumps in nine careless ways got up (before: 2 of 15); the bauble 20 of 20 at any moment of the swing (before: 2 of 25). One climb from the floor to Branch_12 (32 s), the whole detour (nobody watching), from
 Branch_16 to the star, and midnight up to the ending: no jump had to be repeated. All level checks pass. The 11:30 PM chase: first hit after 23.9 s standing still. Midnight: jumping away from every leap works (7 leaps, no hit).
+
+What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
+
+### The realism plan, in the order the player will notice it
+Everything is made by code in the Editor (shapes, textures, sounds), so nothing is downloaded or bought and both computers build the same. One piece at a time, each tested and committed.
+The rules of the game (who sees what, grip, distances, colliders) stay the same. 60 FPS at 1080p stays the target.
+2. **Momiq's weight:** speeding up and slowing down, turning, landing, reaching for a hold instead of snapping to it, and the sounds of his steps, jumps and hands.
+3. **Light and lens:** a closed room at night with a warm lamp, a window with snow, shadows, blur in the distance, glow around lights.
+4. **The tree:** needles, bark, glass baubles that reflect, a garland that lights them.
+5. **The room:** parquet, wallpaper, the carpet's pattern, wrapped gifts, a laid table.
+6. **People and Mosh:** real shapes with arms, legs and clothes that move, instead of capsules.
+7. **Sound and music:** the room, the snow outside, a music box theme that grows with the climb.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
