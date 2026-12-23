@@ -91,7 +91,7 @@ namespace TwelveChimes.Watchers
                 dancer.WalkTo(spot);
                 while (!dancer.Arrived) yield return null;
             }
-            dancer.WatchTv(spot, screen, atOnce);
+            dancer.Watch(spot, screen, atOnce);
         }
 
         private void Update()

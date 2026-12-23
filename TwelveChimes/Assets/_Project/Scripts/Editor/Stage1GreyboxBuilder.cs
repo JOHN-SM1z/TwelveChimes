@@ -367,6 +367,8 @@ namespace TwelveChimes.EditorTools
 
             // ---- The midnight finale: the TV, the twelve chimes, Mosh's last chase (Stage1GreyboxBuilder.Finale.cs) ----
             BuildFinale(momiq, topCp, midnightCp, star, tv, storyCall, chase, garlandButton, dance, subtitles, trunk.transform, tree, fade.transform.parent, white, disc);
+            // ---- The story scenes: Laylo's wish at 7 PM and the ending (Stage1GreyboxBuilder.Story.cs) ----
+            BuildStoryScenes(momiq, camGo.GetComponent<CinemachineBrain>(), subtitles, fade.transform.parent, tree, tv, GameObject.Find("Grandma"), mom, kid, guest, mats["Kid"]);
             fade.transform.SetAsLastSibling();
             card.transform.SetAsLastSibling(); // the memory card stays over everything
 
@@ -399,7 +401,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, 12 checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, 12 checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, the wish + the ending with Dad, Momiq.";
         }
 
         // ================= Scene pieces =================

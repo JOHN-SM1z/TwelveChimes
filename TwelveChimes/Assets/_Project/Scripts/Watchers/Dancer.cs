@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 namespace TwelveChimes.Watchers
 {
-    public enum DancerPhase { Routine, Walking, Dancing, Shouting, Looking, Returning, WatchingTv }
+    public enum DancerPhase { Routine, Walking, Dancing, Shouting, Looking, Returning, Watching }
 
     /// <summary>
     /// Mom, Laylo or the guest at 11 PM. DanceRing takes them out of their routine, brings them to the
@@ -50,6 +50,7 @@ namespace TwelveChimes.Watchers
         private bool ready;
         private float phaseStart, phaseDuration;
         private Vector3 walkTarget, ringSpot, ringCentre, lookPoint;
+        private float walkSpeed;
         private Quaternion fromBody, fromHead;
         private float lookSeconds, callingUntil = float.NegativeInfinity;
 
@@ -97,9 +98,11 @@ namespace TwelveChimes.Watchers
             return true;
         }
 
-        public void WalkTo(Vector3 spot)
+        /// <summary><paramref name="speed"/> 0 = the usual walking speed.</summary>
+        public void WalkTo(Vector3 spot, float speed = 0f)
         {
             walkTarget = spot;
+            walkSpeed = speed > 0f ? speed : tuning.walkSpeed;
             // Taken out of the ring in the middle of a hop: the NavMesh is on the floor.
             if (!agent.enabled) transform.position = new Vector3(transform.position.x, ringSpot.y, transform.position.z);
             agent.enabled = true;
@@ -119,12 +122,12 @@ namespace TwelveChimes.Watchers
             SetPhase(DancerPhase.Dancing, 0f);
         }
 
-        /// <summary>11:59 PM: stands here and looks at the screen from now on. <paramref name="atOnce"/> = is there right away.</summary>
-        public void WatchTv(Vector3 spot, Vector3 screen, bool atOnce)
+        /// <summary>From midnight on: stands here and looks at a point (the TV, Dad, the star). <paramref name="atOnce"/> = is there right away.</summary>
+        public void Watch(Vector3 spot, Vector3 point, bool atOnce)
         {
-            JoinRing(spot, screen, atOnce);
-            lookPoint = screen;
-            SetPhase(DancerPhase.WatchingTv, 0f);
+            JoinRing(spot, point, atOnce);
+            lookPoint = point;
+            SetPhase(DancerPhase.Watching, 0f);
         }
 
         public void MoveWithRing(Vector3 spot, Vector3 centre)
@@ -171,7 +174,7 @@ namespace TwelveChimes.Watchers
                     return;
 
                 case DancerPhase.Walking:
-                    if (!Startled) agent.speed = tuning.walkSpeed; // a startle sets it to 0 and back to the routine's speed
+                    if (!Startled) agent.speed = walkSpeed; // a startle sets it to 0 and back to the routine's speed
                     head.localRotation = Quaternion.identity;
                     break;
 
@@ -180,7 +183,7 @@ namespace TwelveChimes.Watchers
                     head.localRotation = Quaternion.Slerp(head.localRotation, Quaternion.identity, turn);
                     break;
 
-                case DancerPhase.WatchingTv:
+                case DancerPhase.Watching:
                     transform.rotation = Quaternion.Slerp(transform.rotation, FlatLookRotation(transform.position, lookPoint), turn);
                     head.rotation = Quaternion.Slerp(head.rotation, HeadRotationTo(lookPoint), turn);
                     break;
@@ -220,7 +223,7 @@ namespace TwelveChimes.Watchers
         private void StepToTheBeat()
         {
             float hop = 0f;
-            if (!TurnedAway && !Startled && Phase != DancerPhase.WatchingTv)
+            if (!TurnedAway && !Startled && Phase != DancerPhase.Watching)
                 hop = Mathf.Sin(Mathf.PI * Mathf.Repeat(music.Beat, 1f)) * (music.LandsOnStomp ? tuning.jumpHeight : tuning.hopHeight);
             Vector3 flat = transform.position;
             flat.y = ringSpot.y;

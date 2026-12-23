@@ -549,6 +549,14 @@ Item 4 done Dec 23, 2026 [John]: a second CatChase on Mosh with Settings/FinaleC
 Escapes (0 and off for 11:30 PM, which plays exactly as before: swatted after 22.4 s standing still). Measured: standing still he is swatted about every 9 s, one branch each time, 5 times before
 the last chime. A fast climber reaches the top in 5 s, then has to dodge three leaps by jumping before the star listens.
 
+Item 5 done Dec 23, 2026 [John]: the ending (Core/Ending; places and cameras are empty objects under "StoryScenes", lines in Settings/Dialogue/EndingDoor and EndingMorning). Touching the star on
+the 12th chime: "Happy New Year!", then 12:07 AM seen over Momiq's shoulder from the top (doorbell, hall light, Dad, Laylo runs to him), then the next morning (garland and TV off, daylight, guest gone), Grandma's
+"Just like 1979." and a last card with the memories found. Jump goes on to the next line (not in the first second). SaveSystem is v4: at the last card the evening is over, found memories stay, and
+finishedEvenings counts up; quitting earlier shows the ending's evening again. Dad's name (Rustam) and all lines are placeholders for Abduraim to change.
+Item 6 done Dec 23, 2026 [John]: Laylo's wish (Core/OpeningWish, Settings/Dialogue/LayloWish), only on a new evening, about 20 s, 4 s when skipped with Jump. She is her own object "Laylo_7PM"
+(StoryActor: walks and looks, no Watcher). Nobody's suspicion rises meanwhile. After it the HUD says what to do. Both scenes share Core/Cutscene (MomiqInput.Blocked, camera at a marker, StoryScreenUI).
+Cheat keys do nothing during a scene. The setup of items 5 and 6 is in Stage1GreyboxBuilder.Story.cs.
+
 ### What the spec PDF asks for at 11:59 PM
 - The twelve chimes begin and every human turns to the TV. Nobody watches the tree: the only free minute of the game.
 - Only the cat is behind him (the final boss). Momiq touches the star on the twelfth chime.

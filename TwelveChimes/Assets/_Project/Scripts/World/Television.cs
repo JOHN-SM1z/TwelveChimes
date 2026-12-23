@@ -58,6 +58,15 @@ namespace TwelveChimes.World
             SetClock(0);
         }
 
+        public void SwitchOff()
+        {
+            clock.SetActive(false);
+            block.SetColor(EmissionId, Color.black);
+            screen.SetPropertyBlock(block);
+            glow.enabled = false;
+            enabled = false;
+        }
+
         /// <summary>The first chime is twelve o'clock; before it, it is one minute to twelve.</summary>
         public void SetClock(int chimes) => minuteHand.localRotation = Quaternion.AngleAxis(chimes > 0 ? 0f : OneMinuteToTwelve, Vector3.forward);
 

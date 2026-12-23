@@ -243,7 +243,8 @@ namespace TwelveChimes.Watchers
 
         // Placeholder sounds so the prototype needs no audio files. Drag real recordings into
         // Doorbell Clip and the Chatter Source's clip later.
-        private static AudioClip MakePlaceholderDoorbell()
+        /// <summary>Ding-dong. The ending rings the same bell.</summary>
+        public static AudioClip MakePlaceholderDoorbell()
         {
             const float length = 1.6f, secondNoteAt = 0.55f;
             int samples = Mathf.CeilToInt(SampleRate * length);

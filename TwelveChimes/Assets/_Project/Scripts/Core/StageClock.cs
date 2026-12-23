@@ -89,6 +89,9 @@ namespace TwelveChimes.Core
             if (announce) GameEvents.RaiseStageChanged(this);
         }
 
+        /// <summary>Only the text on the screen, for the ending (12:07 AM). No stage starts.</summary>
+        public void ShowTime(int hour, int minute) { if (clockText != null) clockText.text = FormatTime(hour, minute); }
+
         /// <summary>19, 0 → "7:00 PM".</summary>
         public static string FormatTime(int hour, int minute)
         {

@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace TwelveChimes.Watchers
 {
-    public enum GrandmaPhase { Knitting, GlanceWarning, Looking, Returning, Clapping, WatchingTv }
+    public enum GrandmaPhase { Knitting, GlanceWarning, Looking, Returning, Clapping, Watching }
 
     /// <summary>
     /// Grandma's loop: Knitting (looks at her lap, needles click) → Glance warning (clicks
@@ -52,7 +52,7 @@ namespace TwelveChimes.Watchers
         private StartleReaction startle;
         private Watcher watcher;
         private bool clapsAlong;
-        private Transform tvScreen;
+        private Vector3 watchPoint;
         private int lastClap;
         private Vector3 leftHandMeets, rightHandMeets;
         private float handsApart; // 0 = together, 1 = fully apart
@@ -106,8 +106,8 @@ namespace TwelveChimes.Watchers
                     if (t >= 1f) EnterGlanceWarning();
                     break;
 
-                case GrandmaPhase.WatchingTv:
-                    head.rotation = Quaternion.Slerp(head.rotation, LookRotationTo(tvScreen.position), 1f - Mathf.Exp(-tuning.lookTurnSharpness * Time.deltaTime));
+                case GrandmaPhase.Watching:
+                    head.rotation = Quaternion.Slerp(head.rotation, LookRotationTo(watchPoint), 1f - Mathf.Exp(-tuning.lookTurnSharpness * Time.deltaTime));
                     break;
 
                 case GrandmaPhase.Knitting:
@@ -136,11 +136,11 @@ namespace TwelveChimes.Watchers
             }
         }
 
-        /// <summary>11:59 PM: she stays in her chair and looks at the screen from now on.</summary>
-        public void WatchTv(Transform screen)
+        /// <summary>From midnight on: she stays in her chair and looks at a point (the TV, Dad, the star).</summary>
+        public void Watch(Vector3 point)
         {
-            tvScreen = screen;
-            SetPhase(GrandmaPhase.WatchingTv, 0f);
+            watchPoint = point;
+            SetPhase(GrandmaPhase.Watching, 0f);
             watcher.Attentive = false;
         }
 

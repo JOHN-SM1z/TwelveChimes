@@ -155,7 +155,7 @@ namespace TwelveChimes.Core
             if (Garland.Instance != null) Garland.Instance.SetMode(GarlandMode.Steady);
             television.ShowClock();
             dancers.GoToTheTv(television, atOnce: loaded);
-            grandma.WatchTv(television.Screen);
+            grandma.Watch(television.Screen.position);
             Restart();
             Say(callToTv, 0);
         }

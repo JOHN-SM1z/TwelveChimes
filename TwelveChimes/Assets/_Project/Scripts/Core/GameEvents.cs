@@ -52,6 +52,8 @@ namespace TwelveChimes.Core
         /// <summary>Momiq touched a memory ornament and its card has closed. The argument is the MemoryOrnament.</summary>
         public static event Action<Component> OnMemoryFound;
 
+        /// <summary>7 PM: Laylo has whispered her wish, the climb begins.</summary>
+        public static event Action OnWishMade;
         /// <summary>11:59 PM: the finale starts, or starts again after a miss. The argument is the Finale.</summary>
         public static event Action<Component> OnMidnight;
         /// <summary>A chime struck. The argument is its number, 1 to 12.</summary>
@@ -85,6 +87,7 @@ namespace TwelveChimes.Core
 
         public static void RaiseMemoryFound(Component ornament) => OnMemoryFound?.Invoke(ornament);
 
+        public static void RaiseWishMade() => OnWishMade?.Invoke();
         public static void RaiseMidnight(Component finale) => OnMidnight?.Invoke(finale);
         public static void RaiseChime(int number) => OnChime?.Invoke(number);
         public static void RaiseChimesMissed() => OnChimesMissed?.Invoke();
@@ -116,6 +119,7 @@ namespace TwelveChimes.Core
             OnLoudNoise = null;
             OnEveryoneLooks = null;
             OnMemoryFound = null;
+            OnWishMade = null;
             OnMidnight = null;
             OnChime = null;
             OnChimesMissed = null;

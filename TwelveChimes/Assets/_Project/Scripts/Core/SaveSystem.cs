@@ -28,11 +28,12 @@ namespace TwelveChimes.Core
             // IDs of heard dialogues: ornaments, and since Phase 4 also story scenes (same list, so old saves still fit).
             public string[] heardOrnaments = Array.Empty<string>();
             public string[] foundMemories = Array.Empty<string>(); // IDs of touched memory ornaments (since v3)
+            public int finishedEvenings; // how often the star was touched (since v4)
             public string savedAt;      // local time, only for people reading the file
         }
 
         // Raise when the file layout changes, and migrate older data in ReadFile.
-        public const int CurrentVersion = 3;
+        public const int CurrentVersion = 4;
 
         [Tooltip("File name inside Application.persistentDataPath.")]
         [SerializeField] private string fileName = "save.json";
@@ -47,6 +48,7 @@ namespace TwelveChimes.Core
         private readonly HashSet<string> heardOrnaments = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> foundMemories = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
+        private int finishedEvenings;
 
         public bool HasHeardOrnament(string saveId) => HasHeard(saveId);
         /// <summary>Was this dialogue (an ornament's or a story scene's) heard to the end?</summary>
@@ -109,6 +111,9 @@ namespace TwelveChimes.Core
 
             heardOrnaments.UnionWith(data.heardOrnaments);
             foundMemories.UnionWith(data.foundMemories);
+            finishedEvenings = data.finishedEvenings;
+            // A new evening after the ending: only the memories came along. Nothing to continue.
+            if (data.checkpointOrder == 0 && heardOrnaments.Count == 0) return;
             Loaded = data;
             CheckpointManager.Instance.RestoreTo(target);
             GameEvents.RaiseSaveLoaded(target);
@@ -140,14 +145,30 @@ namespace TwelveChimes.Core
         {
             var manager = CheckpointManager.Instance;
             if (manager == null || manager.Current == null) return;
+            Write(StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0, manager.Current.Order, manager.Current.name);
+        }
+
+        /// <summary>The ending is over: the next start is a new evening at 7 PM. The found memories stay.</summary>
+        public void FinishEvening()
+        {
+            finishedEvenings++;
+            heardOrnaments.Clear();
+            Write(0, 0, "");
+            dirty = false;
+            enabled = false; // nothing of the old evening may be saved over it
+        }
+
+        private void Write(int stage, int checkpointOrder, string checkpointName)
+        {
             var data = new SaveData
             {
                 scene = SceneManager.GetActiveScene().name,
-                stage = StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0,
-                checkpointOrder = manager.Current.Order,
-                checkpointName = manager.Current.name,
+                stage = stage,
+                checkpointOrder = checkpointOrder,
+                checkpointName = checkpointName,
                 heardOrnaments = new List<string>(heardOrnaments).ToArray(),
                 foundMemories = new List<string>(foundMemories).ToArray(),
+                finishedEvenings = finishedEvenings,
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
 

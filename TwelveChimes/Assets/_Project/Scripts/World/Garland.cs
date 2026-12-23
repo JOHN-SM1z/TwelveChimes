@@ -248,6 +248,17 @@ namespace TwelveChimes.World
             return targets[i] = want;
         }
 
+        /// <summary>The next morning: every bulb dark, and the room as bright as before 10 PM.</summary>
+        public void SwitchOffForGood()
+        {
+            foreach (GarlandBulb bulb in bulbs) bulb.Show(0f, false, tuning);
+            humSource.Stop();
+            roomLamp.intensity = lampStart;
+            RenderSettings.ambientIntensity = ambientStart;
+            if (nightSky != null) nightSky.SetFloat(SkyExposureId, skyStart);
+            enabled = false;
+        }
+
         private void DimRoom()
         {
             if (roomFade >= 1f) return;

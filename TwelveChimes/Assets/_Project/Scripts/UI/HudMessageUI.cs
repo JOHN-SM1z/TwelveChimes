@@ -28,6 +28,8 @@ namespace TwelveChimes.UI
         [SerializeField] private string stageMessage = "{0}  ·  {1}";
         [Tooltip("Shown when the game continues from the save. {0} = the time, {1} = the stage title.")]
         [SerializeField] private string loadedMessage = "Continuing at {0}  ·  {1}";
+        [Tooltip("What the player has to do, right after Laylo's wish.")]
+        [SerializeField] private string wishMessage = "Climb the tree. Touch the star on the twelfth chime.";
         [Tooltip("The star was touched before the twelfth chime.")]
         [SerializeField] private string tooEarlyMessage = "Not yet. The star listens on the twelfth chime.";
         [Tooltip("The twelfth chime.")]
@@ -37,7 +39,7 @@ namespace TwelveChimes.UI
         [SerializeField] private string catSwatMessage = "Mosh knocked you down!";
 
         private float shownAt = float.NegativeInfinity;
-        private bool sticky;
+        private bool over; // the star was touched: nothing more to say
         private int stageShownFrame = -1; // a new stage starts on a checkpoint: its message beats "Checkpoint"
         private string queued; // waits for the current message to finish instead of cutting it off
 
@@ -63,6 +65,7 @@ namespace TwelveChimes.UI
             GameEvents.OnCatSwat += HandleCatSwat;
             GameEvents.OnStarTooEarly += HandleTooEarly;
             GameEvents.OnChime += HandleChime;
+            GameEvents.OnWishMade += HandleWish;
         }
 
         private void OnDisable()
@@ -81,6 +84,7 @@ namespace TwelveChimes.UI
             GameEvents.OnCatSwat -= HandleCatSwat;
             GameEvents.OnStarTooEarly -= HandleTooEarly;
             GameEvents.OnChime -= HandleChime;
+            GameEvents.OnWishMade -= HandleWish;
         }
 
         private void HandleCaught(Component watcher)
@@ -94,7 +98,7 @@ namespace TwelveChimes.UI
             if (Time.frameCount != stageShownFrame) Show(checkpointMessage);
         }
         private void HandleGripEmpty() => Show(gripEmptyMessage);
-        private void HandleGoal() { Show(goalMessage); sticky = true; }
+        private void HandleGoal() { Show(goalMessage); over = true; }
         private void HandleNeedle(Component _) => Show(needleMessage);
         private void HandleHeat(Component _) => Show(heatMessage);
         private void HandleStomp() => Show(stompMessage);
@@ -115,6 +119,7 @@ namespace TwelveChimes.UI
 
         private void HandleCatChase(Component _) => ShowAfterCurrent(catChaseMessage); // after "11:30 PM"
         private void HandleCatSwat(Component _) => Show(catSwatMessage);
+        private void HandleWish() => Show(wishMessage);
         private void HandleTooEarly() => Show(tooEarlyMessage);
         private void HandleChime(int number) { if (number == Finale.Chimes) Show(starListensMessage); }
 
@@ -130,7 +135,7 @@ namespace TwelveChimes.UI
 
         private void Show(string message)
         {
-            if (sticky) return;
+            if (over) return;
             text.text = message;
             shownAt = Time.time;
         }
@@ -149,7 +154,7 @@ namespace TwelveChimes.UI
                 queued = null;
             }
             float age = Time.time - shownAt;
-            float alpha = sticky ? 1f : Mathf.Clamp01((showTime - age) / Mathf.Max(fadeTime, 0.01f));
+            float alpha = Mathf.Clamp01((showTime - age) / Mathf.Max(fadeTime, 0.01f));
             Color c = text.color;
             c.a = alpha;
             text.color = c;

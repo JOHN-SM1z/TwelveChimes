@@ -30,6 +30,10 @@ namespace TwelveChimes.Player
         /// <summary>Held to look into a nearby glass bauble (mirror view).</summary>
         public bool MirrorHeld { get; private set; }
         public bool PausePressed { get; private set; }
+        /// <summary>A story scene is on: everything reads as "not pressed" except Pause and Skip.</summary>
+        public bool Blocked { get; set; }
+        /// <summary>Jump, also while Blocked: story scenes go on with it.</summary>
+        public bool SkipPressed { get; private set; }
 
         private void Awake()
         {
@@ -74,6 +78,12 @@ namespace TwelveChimes.Player
             FreezeHeld = freeze.IsPressed();
             MirrorHeld = mirror.IsPressed();
             PausePressed = pause.WasPressedThisFrame();
+            SkipPressed = JumpPressed;
+            if (Blocked)
+            {
+                Move = Look = Vector2.zero;
+                RunHeld = JumpPressed = GrabPressed = GrabHeld = FreezeHeld = MirrorHeld = false;
+            }
 
             if (!lockCursor) return;
             if (PausePressed) SetCursorLocked(false);
