@@ -99,7 +99,8 @@ namespace TwelveChimes.Watchers
                 {
                     float stillness = target.IsMoving ? 1f : tuning.stillUnfrozenMultiplier;
                     rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness
-                        * tuning.lightMultiplier * Garland.Exposure; // the 10 PM lights: lit = faster, dark = slower
+                        * tuning.lightMultiplier * GameSettings.Current.suspicion // the assist in the menu
+                        * Garland.Exposure; // the 10 PM lights: lit = faster, dark = slower
                 }
             }
 

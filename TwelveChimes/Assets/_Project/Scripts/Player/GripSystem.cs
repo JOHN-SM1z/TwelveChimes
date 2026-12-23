@@ -6,7 +6,7 @@ namespace TwelveChimes.Player
 {
     /// <summary>
     /// Momiq's grip (0–100). Hanging drains it, hanging while frozen drains it faster,
-    /// standing refills it. Heat (a lit garland bulb) drains it everywhere. At 0 he lets go. This is what turns "freeze when watched"
+    /// standing refills it. An assist in the menu makes every loss smaller. Heat (a lit garland bulb) drains it everywhere. At 0 he lets go. This is what turns "freeze when watched"
     /// from a free action into a choice.
     /// </summary>
     [RequireComponent(typeof(MomiqController))]
@@ -26,6 +26,8 @@ namespace TwelveChimes.Player
 
         /// <summary>Grip lost per second to heat right now. The Garland sets it; 0 = not in the heat.</summary>
         public float HeatDrain { get; set; }
+
+        private static float Assist => GameSettings.Current.gripLoss;
 
         /// <summary>Grip as 0–1, sent whenever it changes. For the grip ring.</summary>
         public event Action<float> OnGripChanged;
@@ -52,14 +54,14 @@ namespace TwelveChimes.Player
             float dt = Time.deltaTime;
             if (HeatDrain > 0f)
             {
-                Grip = Mathf.Max(0f, Grip - HeatDrain * dt);
+                Grip = Mathf.Max(0f, Grip - HeatDrain * Assist * dt);
                 if (Grip <= 0f) controller.GrabAllowed = false; // same rule as letting go: no grab with empty hands
             }
             switch (controller.State)
             {
                 case MomiqState.Hanging:
                     float drain = controller.IsFrozen ? tuning.gripDrainHangingFrozen : tuning.gripDrainHanging;
-                    Grip = Mathf.Max(0f, Grip - drain * dt);
+                    Grip = Mathf.Max(0f, Grip - drain * Assist * dt);
                     if (Grip <= 0f) RunOutOfGrip();
                     break;
 
@@ -73,7 +75,7 @@ namespace TwelveChimes.Player
 
         private void HandleStateChanged(MomiqState state)
         {
-            if (state == MomiqState.Climbing) Grip = Mathf.Max(0f, Grip - tuning.gripClimbUpCost);
+            if (state == MomiqState.Climbing) Grip = Mathf.Max(0f, Grip - tuning.gripClimbUpCost * Assist);
         }
 
         private void RunOutOfGrip()
@@ -91,7 +93,7 @@ namespace TwelveChimes.Player
         /// <summary>Take grip away at once (needle tips). If he is hanging and it hits 0, he lets go.</summary>
         public void LoseGrip(float amount)
         {
-            Grip = Mathf.Max(0f, Grip - amount);
+            Grip = Mathf.Max(0f, Grip - amount * Assist);
             if (Grip <= 0f && controller.State == MomiqState.Hanging) RunOutOfGrip();
             Report();
         }

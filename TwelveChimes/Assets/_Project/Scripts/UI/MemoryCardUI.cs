@@ -22,6 +22,10 @@ namespace TwelveChimes.UI
         [SerializeField] private Text titleText;
         [Tooltip("The current line, under the picture.")]
         [SerializeField] private Text lineText;
+        [Tooltip("Says which key skips.")]
+        [SerializeField] private Text hintText;
+        [Tooltip("{0} = the key and the button for Jump.")]
+        [SerializeField] private string skipHint = "{0}: skip";
         [Tooltip("The painted picture. Hidden while a memory has none.")]
         [SerializeField] private Image picture;
         [Tooltip("Plays the chime and the short voice sounds. A 2D AudioSource on this object.")]
@@ -36,7 +40,7 @@ namespace TwelveChimes.UI
         private CanvasGroup group;
         private AudioClip chimeClip, voiceClip;
         private float timeScaleBefore = 1f, openTime;
-        private bool skipped;
+        private bool skipped, silentBefore;
         private MemoryTuning tuning;
 
         public string CurrentLine => IsOpen ? lineText.text : "";
@@ -45,7 +49,7 @@ namespace TwelveChimes.UI
         {
             group = GetComponent<CanvasGroup>();
             group.alpha = 0f;
-            if (input == null || yearText == null || titleText == null || lineText == null || picture == null || voice == null)
+            if (input == null || yearText == null || titleText == null || lineText == null || hintText == null || picture == null || voice == null)
             {
                 Debug.LogError("MemoryCardUI: fill in every field.", this);
                 enabled = false;
@@ -70,13 +74,15 @@ namespace TwelveChimes.UI
             IsOpen = true;
             skipped = false;
             openTime = 0f;
-            timeScaleBefore = Time.timeScale;
+            timeScaleBefore = Time.timeScale; // already 0 when the photo album opened it
+            silentBefore = AudioListener.pause;
             Time.timeScale = 0f;
             AudioListener.pause = true;
 
             yearText.text = story.year.ToString();
             titleText.text = story.title;
             lineText.text = "";
+            hintText.text = string.Format(skipHint, input.Keys.Hint("Jump"));
             picture.sprite = story.picture;
             picture.enabled = story.picture != null;
             voice.pitch = 1f;
@@ -108,7 +114,7 @@ namespace TwelveChimes.UI
             IsOpen = false;
             group.alpha = 0f;
             Time.timeScale = timeScaleBefore;
-            AudioListener.pause = false;
+            AudioListener.pause = silentBefore;
         }
 
         private IEnumerator Fade(float target)
@@ -130,7 +136,7 @@ namespace TwelveChimes.UI
         {
             float step = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
             openTime += step;
-            if (openTime >= tuning.skipAfter && input.JumpPressed) skipped = true;
+            if (openTime >= tuning.skipAfter && input.SkipPressed) skipped = true;
             return step;
         }
 

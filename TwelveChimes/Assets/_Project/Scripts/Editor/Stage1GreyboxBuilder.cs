@@ -84,14 +84,6 @@ namespace TwelveChimes.EditorTools
         // trunk. Run Tools > Twelve Chimes > Check Branch Reach after changing these.
         private static readonly float[] AngleSteps = { 14f, 16f, 15f, 17f, 13f };
         private const float FirstBranchLength = 14f, BranchLengthShrink = 0.3f;
-        // The first memory (1968): a side branch level with Branch_10, on the other side of Branch_09, so it
-        // leads nowhere. Checkpoint 3 is on Branch_09, and a fall from the detour lands on Branch_08.
-        private const int MemoryFromBranch = 9;
-        private const float MemoryBranchTurn = -20f;    // its angle past Branch_09 (degrees)
-        private const float MemoryBranchLength = 9f;
-        private const float MemoryDistance = 5.5f;      // along the side branch from the trunk
-        private const float MemorySide = 0.5f, MemoryUp = 0.8f; // clipped to the side, so he can walk past
-        private const float MemoryWidth = 0.8f, MemoryLength = 1.3f;
         private static readonly Vector3 MomiqStart = new Vector3(20f, 0f, -15f);
 
         [MenuItem("Tools/Twelve Chimes/Build Stage 1 Grey Box")]
@@ -217,10 +209,7 @@ namespace TwelveChimes.EditorTools
             var hanger = MakeBranch("BaubleHanger", tree, gapStartAngle + BaubleHangerTurn, hangerY, BaubleHangerLength,
                 true, branchTuning, mats);
 
-            float memoryAngle = FirstBranchAngle + MemoryBranchTurn;
-            for (int i = 0; i < MemoryFromBranch; i++) memoryAngle += AngleSteps[i % AngleSteps.Length];
-            var memoryBranch = MakeBranch("MemoryBranch_1968", tree, memoryAngle, branches[MemoryFromBranch].y + BranchStep,
-                MemoryBranchLength, true, branchTuning, mats);
+            var memoryBranches = BuildMemoryBranches(tree, branches, branchTuning, mats); // Stage1GreyboxBuilder.Memories.cs
 
             // ---- Gifts: the stairs from the floor up to the first branch (tops at 3.5, 7, 10.5) ----
             var gifts = new GameObject("Gifts").transform;
@@ -321,6 +310,7 @@ namespace TwelveChimes.EditorTools
             var composer = vcamGo.AddComponent<CinemachineRotationComposer>();
             composer.TargetOffset = new Vector3(0f, 1.2f, 0f);
             vcamGo.AddComponent<CinemachineInputAxisController>(); // its Reset adds the default mouse/right-stick look bindings
+            vcamGo.AddComponent<LookSettings>();
             // Pull the camera in front of branches/trunk/furniture so Momiq stays visible.
             var deoccluder = vcamGo.AddComponent<CinemachineDeoccluder>();
             deoccluder.CollideAgainst = (1 << LayerClimbable) | (1 << LayerObstacle);
@@ -335,9 +325,9 @@ namespace TwelveChimes.EditorTools
             BuildMirror(momiq, momiqGo.GetComponent<MomiqInput>(), fade.transform.parent, baubleTuning, disc, mats["Glass"].GetColor("_BaseColor"));
             fade.transform.SetAsLastSibling(); // the respawn fade stays on top of everything
 
-            // ---- The first memory ornament (1968) and its card, over everything else ----
+            // ---- The memory ornaments and their card, over everything else ----
             MemoryCardUI card = BuildMemoryCard(fade.transform.parent, momiqGo.GetComponent<MomiqInput>());
-            BuildMemory1968(tree.Find("MemoryBranch_1968"), memoryBranch, memoryTuning, card, momiq, mats["Cap"]);
+            BuildMemories(tree, memoryBranches, memoryTuning, card, momiq, mats["Cap"]);
 
             // ---- Kosmonavt, the first talking ornament (Stage 2, under the first branch) ----
             BuildKosmonavt(tree.Find("Branch_00"), branches[0], subtitles, mats["Kosmonavt"], mats["Helmet"]);
@@ -371,6 +361,8 @@ namespace TwelveChimes.EditorTools
             BuildStoryScenes(momiq, camGo.GetComponent<CinemachineBrain>(), subtitles, fade.transform.parent, tree, tv, GameObject.Find("Grandma"), mom, kid, guest, mats["Kid"]);
             fade.transform.SetAsLastSibling();
             card.transform.SetAsLastSibling(); // the memory card stays over everything
+            // ---- Title and pause menu, on a canvas of their own (Stage1GreyboxBuilder.Menu.cs) ----
+            BuildMenu(momiqGo.GetComponent<MomiqInput>(), camGo.GetComponent<CinemachineBrain>(), fade.GetComponentInParent<Canvas>(), card, memoryTuning);
 
             // ---- Systems ----
             var systems = new GameObject("Systems");
@@ -401,7 +393,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, 12 checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, 1 memory, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, the wish + the ending with Dad, Momiq.";
+            return $"Built {ScenePath}: {BranchCount} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, 12 checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, {Memories.Length} memories, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, the wish + the ending with Dad, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -888,15 +880,18 @@ namespace TwelveChimes.EditorTools
             // Subtitles (talking ornaments), just above the message line.
             var sub = UiNode("Subtitle", canvasGo.transform, new Vector2(1500f, 110f)).gameObject.AddComponent<Text>();
             sub.rectTransform.anchorMin = sub.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            sub.rectTransform.anchoredPosition = new Vector2(0f, 215f);
+            sub.rectTransform.pivot = new Vector2(0.5f, 0f); // big subtitles grow upward, away from the message line
+            sub.rectTransform.anchoredPosition = new Vector2(0f, 185f);
             sub.font = font;
             sub.fontSize = 36;
-            sub.alignment = TextAnchor.MiddleCenter;
+            sub.alignment = TextAnchor.LowerCenter;
             sub.horizontalOverflow = HorizontalWrapMode.Wrap;
+            sub.verticalOverflow = VerticalWrapMode.Overflow;
             sub.color = Color.white;
             sub.raycastTarget = false;
             var subOutline = sub.gameObject.AddComponent<Outline>();
             subOutline.effectDistance = new Vector2(2f, -2f);
+            sub.gameObject.AddComponent<SubtitleSize>();
             subtitles = sub.gameObject.AddComponent<SubtitleUI>();
 
             // Message line, bottom centre.
@@ -1623,52 +1618,6 @@ namespace TwelveChimes.EditorTools
             return root;
         }
 
-        // An old glass pine cone on a clip. The lines are placeholders, only written when the asset is new.
-        private static void BuildMemory1968(Transform branch, (Vector3 dir, float y, float length) b, MemoryTuning tuning,
-            MemoryCardUI card, MomiqController momiq, Material clipMat)
-        {
-            var story = LoadOrCreate<MemoryStory>(SettingsDir + "/Dialogue/Memory1968.asset", asset =>
-            {
-                asset.saveId = "memory_1968";
-                asset.year = 1968;
-                asset.title = "The first New Year in this flat";
-                StoryDialogue.Line Says(string text) => new StoryDialogue.Line
-                    { speaker = "Zulfiya", color = new Color(0.8f, 0.72f, 0.95f), pitch = 1.4f, text = text };
-                asset.lines = new[]
-                {
-                    Says("My own flat, at last. The walls still smell of paint."),
-                    Says("The tree is small, and there is one box of ornaments for it."),
-                    Says("A glass pine cone. And you, a little cotton Qorbobo."),
-                    Says("You go at the bottom, Momiq. So you never fall."),
-                    Says("Look after us from down there, will you?"),
-                };
-            });
-
-            var glass = Mat("GB_Memory", new Color(0.62f, 0.42f, 0.18f));
-            glass.SetFloat("_Smoothness", 0.8f);
-            glass.EnableKeyword("_EMISSION"); // MemoryOrnament sets the strength
-            glass.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
-
-            Vector3 side = Vector3.Cross(Vector3.up, b.dir).normalized;
-            Vector3 clipPoint = BranchTop(b, MemoryDistance) + side * MemorySide;
-            var root = new GameObject("Memory_1968") { layer = LayerIgnoreRaycast };
-            root.transform.position = clipPoint;
-            var cone = Prim(PrimitiveType.Capsule, "PineCone", root.transform, clipPoint + Vector3.up * MemoryUp, Quaternion.identity,
-                new Vector3(MemoryWidth, MemoryLength / 2f, MemoryWidth), LayerIgnoreRaycast, glass);
-            var clip = Prim(PrimitiveType.Cube, "Clip", root.transform, clipPoint, Quaternion.LookRotation(b.dir),
-                new Vector3(0.25f, 0.4f, 0.4f), LayerIgnoreRaycast, clipMat);
-            Object.DestroyImmediate(cone.GetComponent<Collider>());
-            Object.DestroyImmediate(clip.GetComponent<Collider>());
-
-            var memory = root.AddComponent<MemoryOrnament>();
-            SetRef(memory, "tuning", tuning);
-            SetRef(memory, "story", story);
-            SetRef(memory, "card", card);
-            SetRef(memory, "body", cone.GetComponent<Renderer>());
-            SetRef(memory, "branch", branch);
-            SetRef(memory, "momiq", momiq);
-        }
-
         private static MemoryCardUI BuildMemoryCard(Transform canvas, MomiqInput input)
         {
             Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
@@ -1707,8 +1656,9 @@ namespace TwelveChimes.EditorTools
             foreach (Text t in new[] { year, title }) t.gameObject.AddComponent<Outline>(); // readable on a painted picture too
             var line = Line("Line", root, new Vector2(1500f, 110f), -290f, 38, Color.white);
             line.horizontalOverflow = HorizontalWrapMode.Wrap;
+            line.verticalOverflow = VerticalWrapMode.Overflow;
+            line.gameObject.AddComponent<SubtitleSize>();
             var hint = Line("SkipHint", root, new Vector2(900f, 50f), -440f, 26, new Color(0.7f, 0.7f, 0.7f));
-            hint.text = "Space / A: skip";
 
             var audio = root.gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
@@ -1718,6 +1668,7 @@ namespace TwelveChimes.EditorTools
             SetRef(ui, "yearText", year);
             SetRef(ui, "titleText", title);
             SetRef(ui, "lineText", line);
+            SetRef(ui, "hintText", hint);
             SetRef(ui, "picture", picture);
             SetRef(ui, "voice", audio);
             return ui;

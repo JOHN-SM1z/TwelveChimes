@@ -1,3 +1,4 @@
+using TwelveChimes.Core;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -15,7 +16,7 @@ namespace TwelveChimes.Player
 
         [Tooltip("Drag Settings/MomiqControls here.")]
         [SerializeField] private InputActionAsset controls;
-        [Tooltip("Hide and lock the mouse while playing. Esc frees it, clicking the game locks it again.")]
+        [Tooltip("Hide and lock the mouse while playing. A menu frees it, clicking the game locks it again.")]
         [SerializeField] private bool lockCursor = true;
 
         private InputAction move, look, run, jump, grab, freeze, mirror, pause;
@@ -32,8 +33,29 @@ namespace TwelveChimes.Player
         public bool PausePressed { get; private set; }
         /// <summary>A story scene is on: everything reads as "not pressed" except Pause and Skip.</summary>
         public bool Blocked { get; set; }
-        /// <summary>Jump, also while Blocked: story scenes go on with it.</summary>
+        /// <summary>Jump, also while Blocked or in a menu: story scenes and memories go on with it.</summary>
         public bool SkipPressed { get; private set; }
+
+        /// <summary>A menu is open: Momiq doesn't move, and the mouse is free.</summary>
+        public bool MenuOpen
+        {
+            get => menuOpen;
+            set
+            {
+                if (menuOpen && !value) menuClosedFrame = Time.frameCount;
+                menuOpen = value;
+                SetCursorLocked(!value && lockCursor);
+            }
+        }
+        /// <summary>Also true in the frame it closes: the press that chose "Resume" must not make Momiq jump.</summary>
+        public bool InMenu => menuOpen || menuClosedFrame == Time.frameCount;
+
+        /// <summary>Which keys are set, and changing them.</summary>
+        public KeyBindings Keys { get; private set; }
+
+        private bool menuOpen;
+        private int menuClosedFrame = -1;
+        private bool freezeOn; // for "press once" instead of "hold"
 
         private void Awake()
         {
@@ -53,19 +75,24 @@ namespace TwelveChimes.Player
             freeze = map.FindAction("Freeze", true);
             mirror = map.FindAction("Mirror", true);
             pause = map.FindAction("Pause", true);
+            Keys = new KeyBindings(map);
         }
 
         private void OnEnable()
         {
             controls?.FindActionMap(MapName)?.Enable();
             SetCursorLocked(lockCursor);
+            GameEvents.OnRespawned += LetGoOfFreeze;
         }
 
         private void OnDisable()
         {
             controls?.FindActionMap(MapName)?.Disable();
             SetCursorLocked(false);
+            GameEvents.OnRespawned -= LetGoOfFreeze;
         }
+
+        private void LetGoOfFreeze() => freezeOn = false;
 
         private void Update()
         {
@@ -75,19 +102,20 @@ namespace TwelveChimes.Player
             JumpPressed = jump.WasPressedThisFrame();
             GrabPressed = grab.WasPressedThisFrame();
             GrabHeld = grab.IsPressed();
-            FreezeHeld = freeze.IsPressed();
+            if (freeze.WasPressedThisFrame() && !InMenu && !Blocked) freezeOn = !freezeOn;
+            FreezeHeld = GameSettings.Current.freezeByPress ? freezeOn : freeze.IsPressed();
             MirrorHeld = mirror.IsPressed();
             PausePressed = pause.WasPressedThisFrame();
             SkipPressed = JumpPressed;
-            if (Blocked)
+            if (Blocked) freezeOn = false;
+            if (Blocked || InMenu)
             {
                 Move = Look = Vector2.zero;
                 RunHeld = JumpPressed = GrabPressed = GrabHeld = FreezeHeld = MirrorHeld = false;
             }
 
-            if (!lockCursor) return;
-            if (PausePressed) SetCursorLocked(false);
-            else if (Cursor.lockState != CursorLockMode.Locked && Mouse.current != null
+            if (!lockCursor || menuOpen) return;
+            if (Cursor.lockState != CursorLockMode.Locked && Mouse.current != null
                      && Mouse.current.leftButton.wasPressedThisFrame) SetCursorLocked(true);
         }
 

@@ -16,5 +16,7 @@ namespace TwelveChimes.World
         public string title;
         [Tooltip("The painted picture, later. Empty = a plain grey card.")]
         public Sprite picture;
+        [Tooltip("Shown in the photo album until it is found. The level builder writes it, because it knows where the ornament hangs.")]
+        public string hint;
     }
 }

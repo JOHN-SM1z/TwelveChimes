@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c151ca1098bc149e8a6998b57f0abf31, type: 3}
+  m_Name: Memory1980
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.MemoryStory
+  saveId: memory_1980
+  lines:
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: Everyone is at the table tonight. Everyone!
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: He keeps his fur hat by the door. "Just in case," he says. I hid it.
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: The cosmonaut's helmet is still cracked. I like it that way.
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: He asks why I say good night to the tree now.
+    pitch: 1.4
+    muffled: 1
+  secondsPerCharacter: 0.055
+  minLineTime: 2.2
+  gapBetweenLines: 0.4
+  year: 1980
+  title: Everyone at the table
+  picture: {fileID: 0}
+  hint: Not found yet. It hangs where the evening is at 8 PM.

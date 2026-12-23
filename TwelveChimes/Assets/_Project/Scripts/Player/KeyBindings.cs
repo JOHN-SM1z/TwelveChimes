@@ -1,0 +1,138 @@
+using System.Collections;
+using System.Collections.Generic;
+using TwelveChimes.Core;
+using UnityEngine.InputSystem;
+
+namespace TwelveChimes.Player
+{
+    /// <summary>
+    /// The player's own keys. Changed keys are laid over the MomiqControls asset (never written into it) and kept in
+    /// the settings file. If a key is already used for something else, the two swap, so nothing is left without a key.
+    /// </summary>
+    public class KeyBindings
+    {
+        public readonly struct Key
+        {
+            public readonly string Name;
+            public readonly InputAction Action;
+            public readonly int Index; // which of the action's bindings
+
+            public Key(string name, InputAction action, int index) { Name = name; Action = action; Index = index; }
+        }
+
+        // What the actions are called in the menu.
+        private static readonly Dictionary<string, string> Names = new Dictionary<string, string>
+        {
+            ["Move up"] = "Walk forward", ["Move down"] = "Walk back", ["Move left"] = "Walk left", ["Move right"] = "Walk right",
+            ["Mirror"] = "Look into a glass ball",
+        };
+
+        private const string KeyboardGroup = "Keyboard&Mouse", GamepadGroup = "Gamepad";
+
+        private readonly InputActionMap map;
+
+        public KeyBindings(InputActionMap actions)
+        {
+            map = actions;
+            // Also removes keys that an earlier Play session in the Editor left on the asset.
+            if (string.IsNullOrEmpty(GameSettings.Current.keys)) map.RemoveAllBindingOverrides();
+            else map.LoadBindingOverridesFromJson(GameSettings.Current.keys);
+        }
+
+        /// <summary>Every key the player can change. Looking around and the pause key stay as they are.</summary>
+        public List<Key> List(bool gamepad)
+        {
+            var keys = new List<Key>();
+            foreach (InputAction action in map.actions)
+            {
+                if (action.name == "Look" || action.name == "Pause") continue;
+                int nth = 0;
+                for (int i = 0; i < action.bindings.Count; i++)
+                {
+                    InputBinding binding = action.bindings[i];
+                    if (binding.isComposite || !InGroup(binding, gamepad)) continue;
+                    nth++;
+                    string name = binding.isPartOfComposite ? $"{action.name} {binding.name}" : action.name;
+                    if (Names.TryGetValue(name, out string nice)) name = nice;
+                    if (nth > 1 && !binding.isPartOfComposite) name += " (second key)";
+                    // A whole stick can't be exchanged for a button.
+                    if (gamepad && action.name == "Move") continue;
+                    keys.Add(new Key(name, action, i));
+                }
+            }
+            return keys;
+        }
+
+        public string Shown(Key key) => Shown(key.Action, key.Index);
+
+        private static string Shown(InputAction action, int index)
+        {
+            bool mouse = action.bindings[index].effectivePath.StartsWith("<Mouse>");
+            return mouse ? "Mouse " + action.GetBindingDisplayString(index, InputBinding.DisplayStringOptions.DontUseShortDisplayNames).ToLowerInvariant()
+                : action.GetBindingDisplayString(index); // "Mouse right button" says more than "RMB"
+        }
+
+        /// <summary>"Space / A": the keyboard key and the gamepad button for an action, as they are set now.</summary>
+        public string Hint(string actionName)
+        {
+            InputAction action = map.FindAction(actionName, true);
+            string keyboard = null, gamepad = null;
+            for (int i = 0; i < action.bindings.Count; i++)
+            {
+                if (keyboard == null && InGroup(action.bindings[i], false)) keyboard = Shown(action, i);
+                if (gamepad == null && InGroup(action.bindings[i], true)) gamepad = Shown(action, i);
+            }
+            return $"{keyboard} / {gamepad}";
+        }
+
+        /// <summary>Waits for a key press and sets it. Esc leaves everything as it was.</summary>
+        public IEnumerator Change(Key key, bool gamepad)
+        {
+            string before = key.Action.bindings[key.Index].effectivePath;
+            bool wasOn = map.enabled;
+            map.Disable(); // the Input System only changes keys of actions that are off
+            InputActionRebindingExtensions.RebindingOperation wait = key.Action.PerformInteractiveRebinding(key.Index)
+                .WithCancelingThrough("<Keyboard>/escape")
+                .WithControlsExcluding("<Mouse>/position").WithControlsExcluding("<Mouse>/delta").WithControlsExcluding("<Mouse>/scroll")
+                .WithControlsExcluding("<Pointer>/position").WithControlsExcluding("<Pointer>/delta")
+                .WithControlsExcluding("<Keyboard>/anyKey").WithControlsExcluding("<Gamepad>/start");
+            if (gamepad) wait.WithControlsHavingToMatchPath("<Gamepad>");
+            else wait.WithControlsHavingToMatchPath("<Keyboard>").WithControlsHavingToMatchPath("<Mouse>");
+            wait.Start();
+            while (!wait.completed && !wait.canceled) yield return null;
+            bool changed = wait.completed;
+            wait.Dispose();
+            if (changed)
+            {
+                Swap(key, before, gamepad);
+                Save();
+            }
+            if (wasOn) map.Enable();
+        }
+
+        public void Reset()
+        {
+            map.RemoveAllBindingOverrides();
+            Save();
+        }
+
+        private void Swap(Key changed, string oldPath, bool gamepad)
+        {
+            string newPath = changed.Action.bindings[changed.Index].effectivePath;
+            foreach (Key other in List(gamepad))
+            {
+                if (other.Action == changed.Action && other.Index == changed.Index) continue;
+                if (other.Action.bindings[other.Index].effectivePath == newPath) other.Action.ApplyBindingOverride(other.Index, oldPath);
+            }
+        }
+
+        private void Save()
+        {
+            GameSettings.Current.keys = map.SaveBindingOverridesAsJson();
+            GameSettings.Apply();
+        }
+
+        private static bool InGroup(InputBinding binding, bool gamepad) =>
+            !binding.isComposite && binding.groups != null && binding.groups.Contains(gamepad ? GamepadGroup : KeyboardGroup);
+    }
+}

@@ -57,7 +57,11 @@ namespace TwelveChimes.Core
         [Tooltip("One chime. Empty = a generated placeholder.")]
         [SerializeField] private AudioClip chimeClip;
 
+        [Header("The star")]
+        [SerializeField] private Transform star;
+
         private const float NextBranchHeight = 1.5f; // standing this far above the checkpoint = on a higher branch
+        private const float StarAboveFeet = 1.5f;
 
         public static Finale Instance { get; private set; }
         public FinaleTuning Tuning => tuning;
@@ -90,7 +94,7 @@ namespace TwelveChimes.Core
         {
             if (tuning == null || momiq == null || lastStop == null || midnight == null || storyCall == null || chase == null || soat == null
                 || music == null || dancers == null || grandma == null || television == null || garlandButton == null || callToTv == null
-                || countingAlong == null || miscounted == null || subtitles == null || bell == null || voice == null)
+                || star == null || countingAlong == null || miscounted == null || subtitles == null || bell == null || voice == null)
             {
                 Debug.LogError("Finale: fill in every field except Chime Clip.", this);
                 enabled = false;
@@ -122,9 +126,9 @@ namespace TwelveChimes.Core
         {
             if (Phase == FinalePhase.Waiting)
             {
-                quietTime = CanBegin() ? quietTime + Time.deltaTime : 0f;
-                // A loaded save: Mosh's chase already counts from here, so nothing may wait.
-                if (quietTime >= (loaded ? 0f : tuning.startDelay)) Begin();
+                if (!CanBegin()) { quietTime = 0f; return; }
+                quietTime += Time.deltaTime;
+                if (quietTime >= (loaded ? 0f : tuning.startDelay)) Begin(); // a loaded save goes straight on
                 return;
             }
             // While the screen fades out and in, the clock waits for him.
@@ -212,6 +216,18 @@ namespace TwelveChimes.Core
             if (Phase != FinalePhase.LeadIn && Phase != FinalePhase.Chiming) return false;
             time = ChimeAt(Count + 1);
             return true;
+        }
+
+        /// <summary>"Skip this climb" in the menu, at midnight: Momiq is at the star and the last chime has struck.</summary>
+        public void SkipToTheStar()
+        {
+            if (!Running || star == null) return;
+            StopAllCoroutines(); // also the end of a missed try
+            time = LastChimeAt;
+            Count = Chimes - 1;
+            Strike();
+            // His feet this far below its middle: the star touches him, as after a jump.
+            momiq.Teleport(star.position + Vector3.down * StarAboveFeet, momiq.transform.rotation);
         }
 
         private void Say(StoryDialogue dialogue, int index)

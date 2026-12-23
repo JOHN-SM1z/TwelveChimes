@@ -61,7 +61,8 @@ namespace TwelveChimes.Core
         [SerializeField] private string title = "Twelve Chimes";
         [Tooltip("{0} = memories found, {1} = memories in the game.")]
         [SerializeField] private string memoriesLine = "Memories found: {0} of {1}";
-        [SerializeField] private string againHint = "Space / A: a new evening";
+        [Tooltip("{0} = the key and the button for Jump.")]
+        [SerializeField] private string againHint = "{0}: back to the title";
 
         [Header("Sound")]
         [Tooltip("Empty = the generated ding-dong of the 9 PM guest.")]
@@ -133,7 +134,7 @@ namespace TwelveChimes.Core
             foreach (MemoryOrnament memory in MemoryOrnament.All) if (memory.Found) found++;
             // Saved here, not earlier: whoever quits during the ending may see it again.
             if (SaveSystem.Instance != null) SaveSystem.Instance.FinishEvening();
-            screen.Show(title, string.Format(memoriesLine, found, MemoryOrnament.All.Count), againHint);
+            screen.Show(title, string.Format(memoriesLine, found, MemoryOrnament.All.Count), string.Format(againHint, input.Keys.Hint("Jump")));
             yield return null; // the press that ended Grandma's line must not also start the new evening
             while (!GoesOn) yield return null;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);

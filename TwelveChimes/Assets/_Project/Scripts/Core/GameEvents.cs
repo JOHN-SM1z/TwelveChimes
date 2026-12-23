@@ -23,6 +23,8 @@ namespace TwelveChimes.Core
         public static event Action OnRespawned;
         /// <summary>A debug key was used (skip, god mode...). Logged so playtest numbers stay honest.</summary>
         public static event Action<string> OnDebugAction;
+        /// <summary>An assist from the menu was used or changed (for the playtest log).</summary>
+        public static event Action<string> OnAssistUsed;
         /// <summary>Momiq touched needle tips at a branch end. The argument is the tip.</summary>
         public static event Action<Component> OnNeedlePrick;
         /// <summary>Grip ran out while standing next to a hot bulb and Momiq hopped away. The argument is the bulb.</summary>
@@ -70,6 +72,7 @@ namespace TwelveChimes.Core
         public static void RaiseGoalReached() => OnGoalReached?.Invoke();
         public static void RaiseRespawned() => OnRespawned?.Invoke();
         public static void RaiseDebugAction(string what) => OnDebugAction?.Invoke(what);
+        public static void RaiseAssistUsed(string what) => OnAssistUsed?.Invoke(what);
         public static void RaiseNeedlePrick(Component tip) => OnNeedlePrick?.Invoke(tip);
         public static void RaiseHeatHop(Component bulb) => OnHeatHop?.Invoke(bulb);
         public static void RaiseStompGrip() => OnStompGrip?.Invoke();
@@ -105,6 +108,7 @@ namespace TwelveChimes.Core
             OnGoalReached = null;
             OnRespawned = null;
             OnDebugAction = null;
+            OnAssistUsed = null;
             OnNeedlePrick = null;
             OnHeatHop = null;
             OnStompGrip = null;

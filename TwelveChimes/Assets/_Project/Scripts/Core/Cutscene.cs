@@ -30,12 +30,12 @@ namespace TwelveChimes.Core
         /// <summary>A story scene is on: the player can't steer Momiq.</summary>
         public static bool Playing { get; private set; }
 
-        private MomiqInput input;
+        protected MomiqInput input;
         private AudioClip murmurClip, chirpClip;
         private float startedAt;
 
         /// <summary>Jump, but not in the first moment of a scene.</summary>
-        protected bool GoesOn => input.SkipPressed && Time.time - startedAt > DeafAtStart;
+        protected bool GoesOn => input.SkipPressed && !input.InMenu && Time.time - startedAt > DeafAtStart;
 
         protected bool SharedFieldsFilled => momiq != null && cameraBrain != null && screen != null && subtitles != null && voice != null;
 

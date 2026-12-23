@@ -238,6 +238,7 @@ namespace TwelveChimes.EditorTools
             SetRef(finale, "grandma", GameObject.Find("Grandma").GetComponent<GrandmaBehaviour>());
             SetRef(finale, "television", tv);
             SetRef(finale, "garlandButton", button);
+            SetRef(finale, "star", star.transform);
             SetRef(finale, "callToTv", toTheTv);
             SetRef(finale, "countingAlong", counting);
             SetRef(finale, "miscounted", miscounted);

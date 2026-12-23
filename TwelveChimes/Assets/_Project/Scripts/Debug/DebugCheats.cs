@@ -37,6 +37,7 @@ namespace TwelveChimes.DebugTools
             Keyboard kb = Keyboard.current;
             if (kb == null || !overlay.IsVisible) return;
             if (UI.MemoryCardUI.IsOpen) return; // the game is paused: skipping or changing the speed now would break the pause
+            if (UI.MenuUI.IsOpen) return;
             if (Cutscene.Playing) return; // a story scene has Momiq and the camera: Jump goes on
 
             if (kb.f2Key.wasPressedThisFrame)
@@ -71,6 +72,7 @@ namespace TwelveChimes.DebugTools
             {
                 GameEvents.RaiseDebugAction("start_over");
                 SaveSystem.Instance.DeleteSave();
+                UI.MenuUI.SkipTitle = true;
                 // Reloading the scene puts everything back as at 7 PM (Mom away, clock, checkpoints).
                 UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
             }

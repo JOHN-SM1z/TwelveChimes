@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c151ca1098bc149e8a6998b57f0abf31, type: 3}
+  m_Name: Memory2018
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.MemoryStory
+  saveId: memory_2018
+  lines:
+  - speaker: Nodira
+    color: {r: 0.65, g: 0.85, b: 0.7, a: 1}
+    text: Don't let her put him in her mouth! He is fifty years old!
+    pitch: 1.25
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: Let her. He survived her father.
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: She is telling him something. She can't even talk yet.
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: And he listens. I know that look.
+    pitch: 1.4
+    muffled: 1
+  secondsPerCharacter: 0.055
+  minLineTime: 2.2
+  gapBetweenLines: 0.4
+  year: 2018
+  title: Laylo's first tree
+  picture: {fileID: 0}
+  hint: Not found yet. It hangs where the evening is at 10 PM.

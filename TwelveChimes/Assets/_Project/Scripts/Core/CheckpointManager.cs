@@ -92,19 +92,27 @@ namespace TwelveChimes.Core
         }
 
         /// <summary>
-        /// Debug (F2): make the next checkpoint up the current one and move Momiq there.
+        /// "Skip this climb" in the menu, and F2: make the next checkpoint up the current one and move Momiq there.
         /// Returns false if there is no higher checkpoint.
         /// </summary>
         public bool SkipToNextCheckpoint()
         {
             if (respawning) return false;
-            Checkpoint next = null;
-            foreach (Checkpoint cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
-                if ((Current == null || cp.Order > Current.Order) && (next == null || cp.Order < next.Order)) next = cp;
+            Checkpoint next = Next();
             if (next == null) return false;
             Reach(next);
             StartRespawn();
             return true;
+        }
+
+        public bool HasNext => Next() != null;
+
+        private Checkpoint Next()
+        {
+            Checkpoint next = null;
+            foreach (Checkpoint cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
+                if ((Current == null || cp.Order > Current.Order) && (next == null || cp.Order < next.Order)) next = cp;
+            return next;
         }
 
         /// <summary>Back to the current checkpoint, although nobody caught him (the last chime was missed).</summary>

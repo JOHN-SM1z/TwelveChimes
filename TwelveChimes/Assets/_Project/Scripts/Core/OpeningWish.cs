@@ -1,5 +1,6 @@
 using System.Collections;
 using TwelveChimes.Watchers;
+using TwelveChimes.UI;
 using TwelveChimes.World;
 using UnityEngine;
 
@@ -42,14 +43,15 @@ namespace TwelveChimes.Core
             enabled = false;
         }
 
-        private void Start()
+        private IEnumerator Start()
         {
             var save = SaveSystem.Instance;
             var manager = CheckpointManager.Instance;
             bool newEvening = (save == null || save.Loaded == null && !save.HasHeard(wish.saveId)) && (manager == null || manager.Current == null || manager.Current.Order == 0);
-            if (!newEvening) return;
+            if (!newEvening) yield break;
+            while (MenuUI.IsOpen) yield return null; // the title
             screen.Cover(); // from the very first frame
-            StartCoroutine(Play());
+            yield return Play();
         }
 
         private void Update()

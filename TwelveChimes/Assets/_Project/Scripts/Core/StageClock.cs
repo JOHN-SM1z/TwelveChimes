@@ -76,6 +76,13 @@ namespace TwelveChimes.Core
             return found;
         }
 
+        /// <summary>"11:30 PM, The top": where the evening is at a checkpoint (for the menu).</summary>
+        public string Describe(int checkpointOrder)
+        {
+            Stage stage = stages[StageFor(checkpointOrder)];
+            return $"{FormatTime(stage.hour, stage.minute)}, {stage.title}";
+        }
+
         private void GoTo(int index, bool announce)
         {
             // Switch on everyone from the stages passed on the way (skipping a stage still brings its people).

@@ -45,6 +45,7 @@ namespace TwelveChimes.World
 
         private bool heardThisSession;
         private bool met; // Momiq came by and hasn't been told everything yet
+        private bool quiet;
         private Coroutine routine;
         private Vector3 hangLocalPoint;
         private AudioClip placeholderBlip;
@@ -87,7 +88,7 @@ namespace TwelveChimes.World
 
         private void OnTriggerEnter(Collider other)
         {
-            if (!enabled || Talking || (Heard && !repeat)) return;
+            if (!enabled || quiet || Talking || (Heard && !repeat)) return;
             if (other.GetComponent<MomiqController>() != null) met = true;
         }
 
@@ -124,9 +125,10 @@ namespace TwelveChimes.World
             if (!tellsAgainWhenCaught) met = false;
         }
 
-        /// <summary>No more talking for now, also not what he was still waiting to say.</summary>
+        /// <summary>His moment is over: nothing more this evening, also not when Momiq comes back.</summary>
         public void Quiet()
         {
+            quiet = true;
             Stop();
             met = false;
         }

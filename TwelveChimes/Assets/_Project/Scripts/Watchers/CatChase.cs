@@ -51,7 +51,7 @@ namespace TwelveChimes.Watchers
         [Tooltip("Claws sliding down the bark. Empty = a generated placeholder.")]
         [SerializeField] private AudioClip slideClip;
 
-        private const float RushFromHeight = 40f;    // his nose when his tail still touches the floor
+        private const float LowestPlace = 40f;       // his nose when his tail still touches the floor
         private const float NextBranchHeight = 1.5f; // standing this far above the checkpoint = on a higher branch
         private const float LeapOver = 1f;           // the top of his head ends just above Momiq's feet
         private const float UnderFeet = 0.3f;        // a branch top this far below Momiq's feet is not the one he stands on
@@ -161,6 +161,8 @@ namespace TwelveChimes.Watchers
                 SetPhase(ChasePhase.Scolded);
             }
             if (over && !OnTrunk || order < startsAt.Order) return;
+            // His last chase belongs to the chimes. (Its checkpoint can be reached before them by jumping ahead with F2.)
+            if (endsAt == null && (Finale.Instance == null || !Finale.Instance.Running)) return;
             if (Phase == ChasePhase.Off) Wait();
             if (!manager.Respawning) Step(); // no swats while the screen fades
             if (OnTrunk) Draw();
@@ -202,12 +204,12 @@ namespace TwelveChimes.Watchers
 
                 case ChasePhase.Climbing:
                     if (HoldsOn) { SetPhase(ChasePhase.Clinging); break; }
+                    if (Gap < 0f) { FollowDown(); break; }
                     top += tuning.climbSpeed * Time.deltaTime;
                     side = Vector3.RotateTowards(side, FreeSide(), tuning.turnSpeed * Mathf.Deg2Rad * Time.deltaTime, 0f);
                     Claws(tuning.scratchEvery, Mathf.InverseLerp(tuning.startBelow, tuning.reach, Gap));
-                    if (Gap >= 0f) ClosestGap = Mathf.Min(ClosestGap, Gap);
-                    if (Gap < 0f) FollowDown();
-                    else if (Gap <= tuning.reach)
+                    ClosestGap = Mathf.Min(ClosestGap, Mathf.Max(0f, Gap));
+                    if (Gap <= tuning.reach)
                     {
                         Play(growlClip, tuning.growlVolume);
                         SetPhase(ChasePhase.Wiggling);
@@ -220,7 +222,7 @@ namespace TwelveChimes.Watchers
 
                 case ChasePhase.Wiggling:
                     if (HoldsOn) SetPhase(ChasePhase.Clinging); // saved by the stomp or the chime: he has to wiggle again
-                    else if (Gap < 0f) FollowDown();
+                    else if (Gap < 0f) SetPhase(ChasePhase.Climbing); // Momiq fell past him
                     else if (PhaseTime >= cat.Tuning.wiggleTime)
                     {
                         cat.PlayPounceSound();
@@ -263,7 +265,7 @@ namespace TwelveChimes.Watchers
             OnTrunk = true;
             side = FreeSide();
             lean = 0f;
-            Move(ChasePhase.Rushing, RushFromHeight, toHeight);
+            Move(ChasePhase.Rushing, LowestPlace, Mathf.Max(LowestPlace, toHeight));
             ClosestGap = tuning.startBelow;
             GameEvents.RaiseCatChase(this);
         }
@@ -291,16 +293,19 @@ namespace TwelveChimes.Watchers
             subtitles.Hide(this);
         }
 
-        // Momiq fell past him. Wait until he has landed, then slide down below him.
+        // Momiq fell past him. Wait until he has landed, then slide down below him. Near the floor there is no room for
+        // a cat below Momiq: then Mosh clings on as low as he fits, until Momiq comes past him again.
         private void FollowDown()
         {
-            if (momiq.State != MomiqState.Airborne) SlipTo(momiq.transform.position.y - tuning.belowAfterFall);
+            if (momiq.State == MomiqState.Airborne) return;
+            float below = Mathf.Max(LowestPlace, momiq.transform.position.y - tuning.belowAfterFall);
+            if (below < top) SlipTo(below);
         }
 
         private void SlipTo(float height)
         {
             Play(slideClip, tuning.slideVolume);
-            Move(ChasePhase.Slipping, top, height);
+            Move(ChasePhase.Slipping, top, Mathf.Max(LowestPlace, height));
         }
 
         private void Move(ChasePhase phase, float from, float to)

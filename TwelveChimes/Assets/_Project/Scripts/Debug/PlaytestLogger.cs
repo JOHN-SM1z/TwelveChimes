@@ -66,6 +66,7 @@ namespace TwelveChimes.DebugTools
             public readonly List<string> stages = new List<string>();
             public string startedFrom; // null = a fresh start at 7 PM
             public readonly List<string> dialoguesHeard = new List<string>();
+            public readonly List<string> assists = new List<string>();
             public readonly List<string> memoriesFound = new List<string>();
             public int catchesBeforeFirstWarningFreeze;
             public int bestCheckpoint;
@@ -104,6 +105,8 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnRespawned += HandleRespawned;
             GameEvents.OnDebugAction += HandleDebug;
+            GameEvents.OnAssistUsed += HandleAssist;
+            GameSettings.OnChanged += NoteAssists;
             GameEvents.OnNeedlePrick += HandleNeedle;
             GameEvents.OnHeatHop += HandleHeat;
             GameEvents.OnStompGrip += HandleStomp;
@@ -132,6 +135,8 @@ namespace TwelveChimes.DebugTools
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnDebugAction -= HandleDebug;
+            GameEvents.OnAssistUsed -= HandleAssist;
+            GameSettings.OnChanged -= NoteAssists;
             GameEvents.OnNeedlePrick -= HandleNeedle;
             GameEvents.OnHeatHop -= HandleHeat;
             GameEvents.OnStompGrip -= HandleStomp;
@@ -152,6 +157,7 @@ namespace TwelveChimes.DebugTools
         {
             grandma = FindAnyObjectByType<GrandmaBehaviour>();
             if (csv != null) Write("session_start", $"{Application.version} {Application.platform} {DateTime.Now:yyyy-MM-dd HH:mm}");
+            NoteAssists();
         }
 
         private void Update()
@@ -159,7 +165,7 @@ namespace TwelveChimes.DebugTools
             if (csv == null) return;
             // The first stage starts without an event (a new game, or a loaded save).
             if (!frameRateStarted && StageClock.Instance != null && StageClock.Instance.Current != null) StartFrameRateStage();
-            frameRate.AddFrame(Time.unscaledDeltaTime);
+            if (!UI.MenuUI.IsOpen) frameRate.AddFrame(Time.unscaledDeltaTime);
             stats.maxHeight = Mathf.Max(stats.maxHeight, momiq.transform.position.y);
             if (sampleInterval > 0f && Time.time >= nextSample)
             {
@@ -183,6 +189,28 @@ namespace TwelveChimes.DebugTools
         private void HandleFellOff() { stats.fallsOff++; Write("fell_off", ""); }
         private void HandleRespawned() { stats.respawns++; Write("respawned", ""); }
         private void HandleDebug(string what) { stats.debugUses++; Write("debug", what); }
+
+        // Times and catches mean something else with an assist on.
+        private void HandleAssist(string what)
+        {
+            stats.assists.Add($"{what} at {Now:0} s");
+            Write("assist", what);
+        }
+
+        private string assistsNow = "";
+        private void NoteAssists()
+        {
+            GameSettings.Data s = GameSettings.Current;
+            var ci = CultureInfo.InvariantCulture;
+            string now = "";
+            if (s.suspicion < 1f) now += $" suspicion x{s.suspicion.ToString("0.##", ci)}";
+            if (s.gripLoss < 1f) now += $" grip loss x{s.gripLoss.ToString("0.##", ci)}";
+            if (s.freezeByPress) now += " freeze by press";
+            if (now == assistsNow) return;
+            assistsNow = now;
+            HandleAssist(now == "" ? "all off" : now.Trim());
+        }
+
         private void HandleStomp() { stats.stompsHanging++; Write("stomp_grip", ""); }
         private void HandleHeat(Component bulb) => Write("heat_hop", bulb != null ? bulb.name : "");
         private void HandleNeedle(Component tip) { stats.needlePricks++; Write("needle_prick", tip != null ? tip.name : ""); }
@@ -372,6 +400,7 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Started from:           {stats.startedFrom ?? "the beginning (no save)"}");
             sb.AppendLine($"Ornaments heard out:    {(stats.dialoguesHeard.Count > 0 ? string.Join(", ", stats.dialoguesHeard) : "none")}");
             sb.AppendLine($"Memories found:         {(stats.memoriesFound.Count > 0 ? string.Join(", ", stats.memoriesFound) : "none")}");
+            sb.AppendLine($"Assists used:           {(stats.assists.Count > 0 ? string.Join(", ", stats.assists) : "none")}");
             sb.AppendLine($"Stages started:         {(stats.stages.Count > 0 ? string.Join(", ", stats.stages) : "only the first")}");
             sb.AppendLine($"Time to the star:       {T(stats.timeToGoal)}");
             sb.AppendLine();

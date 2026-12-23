@@ -152,6 +152,12 @@ namespace TwelveChimes.Core
         public void FinishEvening()
         {
             finishedEvenings++;
+            StartNewEvening();
+        }
+
+        /// <summary>The next start is 7 PM again, and the found memories stay. Load the scene afterwards.</summary>
+        public void StartNewEvening()
+        {
             heardOrnaments.Clear();
             Write(0, 0, "");
             dirty = false;

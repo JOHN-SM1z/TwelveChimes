@@ -556,6 +556,9 @@ finishedEvenings counts up; quitting earlier shows the ending's evening again. D
 Item 6 done Dec 23, 2026 [John]: Laylo's wish (Core/OpeningWish, Settings/Dialogue/LayloWish), only on a new evening, about 20 s, 4 s when skipped with Jump. She is her own object "Laylo_7PM"
 (StoryActor: walks and looks, no Watcher). Nobody's suspicion rises meanwhile. After it the HUD says what to do. Both scenes share Core/Cutscene (MomiqInput.Blocked, camera at a marker, StoryScreenUI).
 Cheat keys do nothing during a scene. The setup of items 5 and 6 is in Stage1GreyboxBuilder.Story.cs.
+Fixed after a code review, Dec 23, 2026 [John]: Mosh never goes lower than 40 u (with Momiq on the floor he went through it and swatted him from below), Soat is quiet for good once
+the finale has begun, and after skipping ahead with F2 the last chase and a loaded save both wait for the finale. The first chase is unchanged (swatted after 22.5 s standing still).
+There is no separate preview 0.6.0: preview 0.7.0 has Phases 6 and 7 together.
 
 ### What the spec PDF asks for at 11:59 PM
 - The twelve chimes begin and every human turns to the TV. Nobody watches the tree: the only free minute of the game.
@@ -605,6 +608,50 @@ After each item: test, note it here, commit. At the end: preview 0.6.0 with a re
 2. The ending is shown in the room with the grey-box people and subtitles, not only as text.
 3. Grandpa is not mentioned beyond what Kosmonavt already tells (open question in SPEC_ADDENDUM C11).
 4. The TV shows a plain clock face. What Uzbek TV really shows at midnight is still to be checked with the family.
+
+## PHASE 7 — Menus, assist options and the twelve memories, still grey box (STARTED Dec 23, 2026 [John])
+
+STATUS: on Dec 23, 2026 John asked Claude to keep building the full project and to move on without asking. The choices below were made by
+Claude from the spec; John or Abduraim can change any of them. The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate
+(SPEC_ADDENDUM C8), fixing the Phase 1 core comes first. Still NO final art, Steam or localization.
+Progress:
+Items 1-6 done Dec 23, 2026 [John]. The menu is one script (UI/MenuUI, rows in UI/MenuRow, setup in Stage1GreyboxBuilder.Menu.cs) on its own canvas "Menu": every page is a list made from one row template,
+so a new choice is one line of code. The game now starts with the title, also in the Editor: press Continue or New evening. While a menu is open time and sound stand still, MomiqInput.InMenu is true and
+the camera holds still (Player/LookSettings on "Momiq Camera"). After the ending's last card the title comes back. Losing the window's focus pauses the finished app.
+Item 2: Core/GameSettings (settings.json next to the save; call Apply after changing something). Subtitle size goes to every Text with SubtitleSize.
+Item 3: numbers in Settings/MenuTuning. Measured: suspicion 9.7 / 5.9 / 3.1 per s, hanging grip 8.0 / 5.3 / 2.6 per s, a needle prick 30 / 20 / 10. "Skip this climb" goes to the next checkpoint (skipped stories
+still play first, as with F2); once the chimes run it goes to the star and the ending. The playtest summary lists the assists used.
+Item 4: Player/KeyBindings. Changed keys lie over MomiqControls (never written into the asset); a key that is already used swaps places. Walking with the gamepad stick, looking and Esc / Start can't be changed.
+Hints on the screen come from KeyBindings.Hint, so never write a key name into a text.
+Item 5: Stage1GreyboxBuilder.Memories.cs has one table with year, branch, title and lines. From Branch_03 1972, 06 1980, 09 1968, 12 1986, 15 1992, 18 1997, 20 2000, 25 2008, 29 2018, 32 2021, 35 2025, 37 1979. Check Branch Reach
+tests all twelve. The lines are placeholders for Abduraim (the family's names, the years and the feeling are what matters); the assets in Settings/Dialogue/Memory<year> are only written when they are new.
+Item 6: the album is a menu page; a found memory plays again on the same card.
+For tests: the finished app started with -testrun shows no title and keeps running behind other windows.
+
+### What the spec PDF asks for
+- Assist options: slower suspicion, more grip and a skip-this-climb button keep the story open to every player.
+- Full gamepad support and remappable keys. Accessibility: subtitles, remapping, assist options, warnings that don't rely on colour alone.
+- Twelve memory ornaments, one for each chime, from 1968 to today, about 20 s each. Finding all twelve fills Grandma's photo album in the menu.
+
+### Build ONLY these, in this order, one at a time
+
+1. **Title and pause menu.** Title over a still picture of the tree: Continue (with the hour), New evening, Settings, Album, Quit. Esc / Start pauses
+   the game (time and sound): Resume, Settings, Album, Skip this climb, New evening, Quit. Works with mouse, keyboard and gamepad alike.
+   A new evening keeps the found memories. *Test:* press Play: the title. Esc in the middle of a jump: everything stands still, and Resume goes on.
+2. **Settings,** kept in their own file (settings.json), so a new evening never touches them: volume, look speed, look up/down reversed, subtitle size, full screen.
+3. **Assist options.** Suspicion: normal, slower (60%), very slow (30%). Grip loss: normal, less (66%), much less (33%). Freeze: hold or press once.
+   Skip this climb: on to the next checkpoint; from 11:59 PM it goes straight to the star and the ending. The playtest log notes which assists were on.
+4. **Keys.** Every key and gamepad button can be changed, and set back. Hints on the screen name the key that is really set.
+5. **The other eleven memories:** 1972, 1979, 1980, 1986, 1992, 1997, 2000, 2008, 2018, 2021, 2025 (years from SPEC_ADDENDUM C11). Same system as 1968: a dead-end side
+   branch each, spread over 7 PM to 11 PM, none in the finale. The 1979 one hangs above Kosmonavt's secret, so it doesn't give it away. All level checks must pass.
+6. **Grandma's photo album** in both menus: twelve pages. Found ones can be seen again; the others show only the hour in which they hang.
+
+After each item: test, note it here, commit. At the end: preview 0.7.0 with a report.
+
+### Choices made by Claude (easy to change)
+1. The assists change numbers only, never the story, and nobody is told off for using them.
+2. The stories follow the family line in SPEC_ADDENDUM C11. Whether Grandpa is still alive stays open: no memory says so.
+3. All menu pages are one simple list. The look (paper, photos, handwriting) waits for the art.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.

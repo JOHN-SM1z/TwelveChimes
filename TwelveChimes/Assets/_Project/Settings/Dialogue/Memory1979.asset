@@ -1,0 +1,43 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c151ca1098bc149e8a6998b57f0abf31, type: 3}
+  m_Name: Memory1979
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.MemoryStory
+  saveId: memory_1979
+  lines:
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: Three winters now. The north keeps him, and his letters come late.
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: I know it's silly to ask a star. I asked it anyway.
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: In the morning the cosmonaut lay on the carpet, his helmet cracked.
+    pitch: 1.4
+    muffled: 1
+  - speaker: Zulfiya
+    color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
+    text: And there was silver paint on the star. So high up. How?
+    pitch: 1.4
+    muffled: 1
+  secondsPerCharacter: 0.055
+  minLineTime: 2.2
+  gapBetweenLines: 0.4
+  year: 1979
+  title: The third winter
+  picture: {fileID: 0}
+  hint: Not found yet. It hangs where the evening is at 11 PM.
