@@ -34,6 +34,10 @@ To build again: **Tools → Twelve Chimes → Build Phase 7 Preview → Mac** or
 - **The finished Mac app, started from its ZIP with a save at midnight:** the chimes began, Mosh climbed and hit Momiq four times, and the log shows no errors. Nobody played: Momiq only stood there.
 - **Speed in that run,** on an Apple M1 in a 1920 × 1080 window in the background: 57 FPS on average, slowest 1% 56 FPS, over 48 seconds. The runs for preview 0.5.1 gave 59 and 56 at 11 PM. The ending's speed is not measured.
 
+### Windows startup follow-up
+
+The published 0.7.1 Windows ZIP extracted and launched on a fresh GitHub-hosted Windows runner. The player reached the scene, started Laylo's wish and logged gameplay after five seconds. See the [startup run](https://github.com/JOHN-SM1z/TwelveChimes/actions/runs/51315026038).
+
 ### Mac release follow-up
 
 - The actual 0.7.1 Mac app opened normally. The **Full screen** row displayed **On** after entering fullscreen and **Off** after returning to windowed mode.
@@ -43,7 +47,7 @@ To build again: **Tools → Twelve Chimes → Build Phase 7 Preview → Mac** or
 ## Not verified
 
 - **Nobody has played it from start to finish by hand.** Every run used scripts, prepared saves or skipped climbs.
-- **The Windows build has not been started.** It was built on the Mac without errors, and the ZIP passed its integrity check.
+- **Interactive Windows play.** The published ZIP started on a hosted Windows runner in headless mode. Rendering, physical input and target-PC performance still need a PC playtest.
 - **A real gamepad.** All gamepad tests used a virtual one, including the PlayStation triggers.
 - **All sounds by ear,** above all whether the warnings can be heard through the drum.
 - **Speed on a GTX 1060-class PC.**
