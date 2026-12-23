@@ -1,0 +1,76 @@
+name: Windows preview startup
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Published preview version (without the v)
+        required: true
+        type: string
+        default: '0.7.1'
+
+permissions:
+  contents: read
+
+jobs:
+  launch:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    env:
+      PREVIEW_VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Download and launch the published preview
+        shell: pwsh
+        run: |
+          $version = $env:PREVIEW_VERSION
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            throw 'Enter a preview version such as 0.7.1.'
+          }
+          $zip = "TwelveChimes-$version-Windows.zip"
+          gh release download "v$version" --repo $env:GITHUB_REPOSITORY --pattern $zip
+          if ($LASTEXITCODE -ne 0) { throw "Could not download $zip." }
+          $root = Join-Path $env:RUNNER_TEMP 'twelve-chimes-preview'
+          Expand-Archive -LiteralPath $zip -DestinationPath $root
+          $exe = @(Get-ChildItem -LiteralPath $root -Filter 'Twelve Chimes.exe' -File -Recurse)
+          if ($exe.Count -ne 1) { throw "Expected one game executable, found $($exe.Count)." }
+
+          $log = Join-Path $env:RUNNER_TEMP 'TwelveChimesPlayer.log'
+          $sessions = Join-Path $env:USERPROFILE 'AppData\LocalLow\DefaultCompany\TwelveChimes\Playtests'
+          $args = "-batchmode -nographics -testrun -logFile `"$log`""
+          $player = Start-Process -FilePath $exe[0].FullName -WorkingDirectory $exe[0].DirectoryName -ArgumentList $args -PassThru
+
+          try {
+            $deadline = (Get-Date).AddSeconds(70)
+            do {
+              $player.Refresh()
+              if ($player.HasExited) {
+                throw "The preview exited before the startup check completed (code $($player.ExitCode))."
+              }
+              $session = Get-ChildItem -LiteralPath $sessions -Filter 'play_*.csv' -ErrorAction SilentlyContinue |
+                Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+              if ($session) {
+                $events = Import-Csv -LiteralPath $session.FullName
+                $launch = $events | Where-Object {
+                  $_.event -eq 'session_start' -and $_.detail.StartsWith("$version WindowsPlayer ")
+                }
+                $opening = $events | Where-Object { $_.event -eq 'dialogue_start' -and $_.detail -eq 'OpeningWish' }
+                $sample = $events | Where-Object { $_.event -eq 'sample' -and [double]$_.time_s -ge 5 }
+                if ($launch -and $opening -and $sample) { break }
+              }
+              Start-Sleep -Seconds 1
+            } until ((Get-Date) -gt $deadline)
+            if (-not ($launch -and $opening -and $sample)) {
+              throw 'The player did not log the opening and a gameplay sample.'
+            }
+            if (Select-String -LiteralPath $log -Pattern 'NullReferenceException|MissingReferenceException|DllNotFoundException|TypeLoadException|Crash!!!' -Quiet) {
+              throw 'The player log contains a managed exception or crash.'
+            }
+            Write-Host "Windows preview $version loaded Stage1_UnderTree and ran the opening."
+            Write-Host 'The hosted runner uses headless rendering. Graphics, input and performance require a PC playtest.'
+          }
+          finally {
+            if (-not $player.HasExited) { Stop-Process -Id $player.Id }
+            if (Test-Path -LiteralPath $log) { Get-Content -LiteralPath $log -Tail 100 }
+            if ($session) { Get-Content -LiteralPath $session.FullName -Tail 15 }
+          }
