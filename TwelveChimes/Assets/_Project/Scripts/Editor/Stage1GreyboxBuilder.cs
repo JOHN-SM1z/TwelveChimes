@@ -37,9 +37,13 @@ namespace TwelveChimes.EditorTools
         private const string ControlsPath = SettingsDir + "/MomiqControls.inputactions";
 
         private const int LayerClimbable = 8, LayerWatcher = 9, LayerMomiq = 10, LayerObstacle = 11;
+        private const int LayerCameraOccluder = 12;
         private const int LayerIgnoreRaycast = 2, LayerUI = 5;
         private static readonly (int index, string name)[] Layers =
-            { (LayerClimbable, "Climbable"), (LayerWatcher, "Watcher"), (LayerMomiq, "Momiq"), (LayerObstacle, "Obstacle") };
+        {
+            (LayerClimbable, "Climbable"), (LayerWatcher, "Watcher"), (LayerMomiq, "Momiq"), (LayerObstacle, "Obstacle"),
+            (LayerCameraOccluder, "Camera Occluder"),
+        };
         private static readonly string[] Tags = { "Branch", "Bauble", "Checkpoint", "Goal" };
 
         // ---- Grey-box layout (world units, room at 60x scale) ----
@@ -313,7 +317,7 @@ namespace TwelveChimes.EditorTools
             vcamGo.AddComponent<LookSettings>();
             // Pull the camera in front of branches/trunk/furniture so Momiq stays visible.
             var deoccluder = vcamGo.AddComponent<CinemachineDeoccluder>();
-            deoccluder.CollideAgainst = (1 << LayerClimbable) | (1 << LayerObstacle);
+            deoccluder.CollideAgainst = (1 << LayerClimbable) | (1 << LayerObstacle) | (1 << LayerCameraOccluder);
             deoccluder.AvoidObstacles.Enabled = true;
             deoccluder.AvoidObstacles.CameraRadius = 0.2f;
 
@@ -1519,10 +1523,10 @@ namespace TwelveChimes.EditorTools
         }
 
         // A twig of the trunk on the side Momiq climbs up on: in view from the checkpoint, and out of the way of Mosh's
-        // lane and of the next branch the finale will need, which are both on the other side. Close to the trunk and above
-        // Momiq's head, because the camera doesn't avoid him: nearer to the checkpoint he would cover Momiq when it turns.
+        // lane and of the next branch the finale will need, which are both on the other side.
         private const float SoatTurn = 55f, SoatTwigLength = 0.8f, SoatTwigUp = 3.3f; // degrees round the trunk, u out, u above the branch
         private const float SoatString = 0.4f, SoatDiameter = 0.9f, SoatThickness = 0.2f;
+        private const float SoatFaceSpacing = 0.02f; // offset between the rim, face and hands
         private const float SoatZoneRadius = 2.4f; // the branch from the trunk to the star
         private const float FiveToTwelveHour = 357.5f, FiveToTwelveMinute = 330f; // the hands, degrees clockwise from the top
 
@@ -1569,6 +1573,7 @@ namespace TwelveChimes.EditorTools
             parts.AddRange(ClockFace("Back", root.transform, center, -front, faceMat, handMat));
             // Looks only: nothing to stand on, grab or hide behind.
             foreach (GameObject part in parts) Object.DestroyImmediate(part.GetComponent<Collider>());
+            AddSoatCameraOccluder(root.transform.Find("Rim"));
 
             AddOrnamentDialogue(root, null, BranchTop(b, TopCheckpoint), SoatZoneRadius, dialogue, subtitles);
             var talker = root.GetComponent<TalkingOrnament>();
@@ -1579,10 +1584,22 @@ namespace TwelveChimes.EditorTools
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 
+        private static void AddSoatCameraOccluder(Transform rim)
+        {
+            var occluder = new GameObject("Camera Occluder") { layer = LayerCameraOccluder };
+            occluder.transform.SetParent(rim, false);
+            var bounds = occluder.AddComponent<BoxCollider>();
+            // Include the raised hands on both sides. Cinemachine casts against this volume,
+            // while the collision override keeps it out of gameplay contacts.
+            bounds.size = new Vector3(1f, 1f + (5f * SoatFaceSpacing / SoatThickness), 1f);
+            bounds.excludeLayers = ~0;
+        }
+
         // One side of Soat: a pale face, a mark at twelve, and his two hands at five to twelve as seen from "outward".
         private static IEnumerable<GameObject> ClockFace(string name, Transform root, Vector3 center, Vector3 outward, Material faceMat, Material handMat)
         {
-            const float faceSize = 0.86f, layer = 0.02f; // face width as a share of the rim; how far each part stands out from the one below
+            const float faceSize = 0.86f; // face width as a share of the rim
+            const float layer = SoatFaceSpacing;
             Vector3 surface = center + outward * (SoatThickness / 2f);
             yield return Prim(PrimitiveType.Cylinder, name + "Face", root, surface, Quaternion.FromToRotation(Vector3.up, outward),
                 new Vector3(SoatDiameter * faceSize, layer, SoatDiameter * faceSize), LayerIgnoreRaycast, faceMat);
