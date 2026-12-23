@@ -2,13 +2,13 @@
 
 **The room detour at 8 PM is now the only way up, but nobody has played it by hand yet.** Branch_13 to 15 are gone (John's decision, December 23, 2026). Momiq walks out along Laylo's tinsel to Grandma's glass cabinet, climbs the books, crosses the wall carpet and comes back to the tree on a second tinsel. Everything except Momiq is still grey box.
 
-This is a test build for John and Abduraim, not a preview to share. The January 31, 2027 playtest still uses the Phase 1 build and its [playtest kit](PLAYTEST_KIT.md).
+**Download:** [Twelve Chimes 0.8.0 on GitHub](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.8.0), for Mac and Windows. Anybody can play it (John published it on December 23, 2026), but it is not for the January 31 testers. The January 31, 2027 playtest still uses the Phase 1 build and its [playtest kit](PLAYTEST_KIT.md).
 
 ## The build (December 23, 2026)
 
-- On John's Mac: `TwelveChimes/Builds/Phase8_2026-12-23/Mac/Twelve Chimes.app` (123 MB)
+- On John's Mac: `TwelveChimes/Builds/Phase8_2026-12-23/Mac/Twelve Chimes.app` (123 MB, 52 MB as a ZIP)
 - It was made again after the detour became the only way. An older copy, from before 7:28 PM that day, still has Branch_13 to 15.
-- For Windows: `TwelveChimes/Builds/Phase8_2026-12-23/TwelveChimes-0.8.0-Windows.zip` (43 MB, 106 MB unpacked), from the same version as the Mac app. Unpack the whole ZIP, then start `Twelve Chimes.exe` in the folder. Both builds are only on John's Mac: they are not on GitHub.
+- For Windows: `TwelveChimes/Builds/Phase8_2026-12-23/TwelveChimes-0.8.0-Windows.zip` (43 MB, 106 MB unpacked), from the same version as the Mac app. Unpack the whole ZIP, then start `Twelve Chimes.exe` in the folder.
 - To build again: **Tools → Twelve Chimes → Build Phase 8 Preview → Mac** or **Windows**.
 
 ## How to try the detour
@@ -37,7 +37,7 @@ To bring the old branches back, set `DetourIsTheOnlyWay` to `false` in `Stage1Gr
 
 ## Decisions for you
 
-1. **Is the detour fun?** Every player has to take it now, so please play it before anybody else gets this build.
+1. **Is the detour fun?** Every player has to take it now, and the build is public, so please play it soon.
 2. **Is the carpet too safe?** With suspicion at half speed (0.5, the number in the plan) nobody can catch Momiq there, even if he never freezes. By calculation, 0.7 would let Grandma's longest looks catch him. It is **Carpet Suspicion** in `Settings/DetourTuning`.
 
 ## How it was tested
@@ -66,5 +66,5 @@ All of this was done by scripts with a virtual gamepad in the Unity Editor.
 - **Whether it is fun,** and whether a player finds the way without help.
 - **The detour in the finished app,** and the speed while walking on it.
 - **All sounds by ear,** above all the ring of the glasses.
-- **The Windows build has not been started.** It was built on the Mac without errors, its level has the same branches, checkpoint and message as the Mac app, and the ZIP passed its integrity check.
+- **The Windows build on a screen.** GitHub's [startup check](https://github.com/JOHN-SM1z/TwelveChimes/actions/runs/51357721349) downloaded the published ZIP on a Windows machine, started it and reached Laylo's wish without errors. That machine has no screen or sound, so picture, sound, keys and speed are still untested.
 - **A real gamepad** and a GTX 1060-class PC.
