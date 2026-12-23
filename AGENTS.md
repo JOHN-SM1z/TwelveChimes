@@ -11,5 +11,5 @@ This repository contains the existing Unity 6.3 LTS project in `TwelveChimes/`. 
 ## Unity checks
 
 - Open `Assets/_Project/Scenes/Stage1_UnderTree.unity` for gameplay checks. Use **Tools → Twelve Chimes → Check Branch Reach** after changing branches or grab behavior.
-- The grey-box builder regenerates the scene. Run destructive rebuilds in an isolated copy unless a scene replacement is part of the task.
+- Never edit `Stage1_UnderTree.unity` by hand: the grey-box builder overwrites it. After pulling, run **Tools → Twelve Chimes → Build Stage 1 Grey Box**, and **Tools → Twelve Chimes → Check Branch Reach** if the level changed (rule 6 under "Taking turns" in `CLAUDE.md`).
 - Record how each feature was verified and distinguish automated checks from hands-on and target-hardware checks.
