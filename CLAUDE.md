@@ -794,12 +794,21 @@ Playtest/CONTROLS_CARD.md is for the Phase 1 build and stays as it is.
 Measured with only W A S D, the mouse and Space: 1,130 of 1,131 jumps in nine careless ways got up (before: 2 of 15); the bauble 20 of 20 at any moment of the swing (before: 2 of 25). One climb from the floor to Branch_12 (32 s), the whole detour (nobody watching), from
 Branch_16 to the star, and midnight up to the ending: no jump had to be repeated. All level checks pass. The 11:30 PM chase: first hit after 23.9 s standing still. Midnight: jumping away from every leap works (7 leaps, no hit).
 
+Item 2, Momiq's weight and his sounds, done Dec 23, 2026 [John] (by script and film strips, not yet played by hand):
+1. Slower to start, stop and turn (MomiqTuning: acceleration 20, deceleration 26, turn speed 600; top speeds and jump are unchanged). He pulls himself to a hold in 0.06-0.2 s instead of being there at once
+(MomiqController.Reaching, "Reach ..." in MomiqTuning), and the climb-up takes 0.6 s (0.45 before).
+2. Player/MomiqWeight, picture only: leans into speeding up, braking and turns, his knees give on landing, his legs swing when he catches a branch. At the end of a climb he crouches on the branch instead of floating above it.
+3. Player/MomiqSounds + Settings/MomiqSoundTuning: steps, jumps, landings and hands sound different on wood, branches, cardboard, tinsel and cloth (World/Surface says what a thing is made of); his wire creaks when his grip runs low.
+Core/SoundLab makes sounds from numbers; real recordings go into the "Recordings" list. The setup of Phase 9's look and sound is Stage1GreyboxBuilder.Realism.cs: it runs last and must never move or resize what the rules use.
+Measured: 297 of 297 careless jumps, 11 of 11 leaps off the bauble, floor to Branch_12 (16 jumps), the detour, Branch_22 to 28 and 35 to 41 without a repeated jump; 11:30 PM first hit after 23.9 s; midnight won with 0 hits.
+For test scripts: from 9 PM Mosh swats Momiq on Branch_00-05, so test jumps there in a fresh session at 7 PM.
+
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
 ### The realism plan, in the order the player will notice it
 Everything is made by code in the Editor (shapes, textures, sounds), so nothing is downloaded or bought and both computers build the same. One piece at a time, each tested and committed.
 The rules of the game (who sees what, grip, distances, colliders) stay the same. 60 FPS at 1080p stays the target.
-2. **Momiq's weight:** speeding up and slowing down, turning, landing, reaching for a hold instead of snapping to it, and the sounds of his steps, jumps and hands.
+2. **Momiq's weight and sounds:** done, see above.
 3. **Light and lens:** a closed room at night with a warm lamp, a window with snow, shadows, blur in the distance, glow around lights.
 4. **The tree:** needles, bark, glass baubles that reflect, a garland that lights them.
 5. **The room:** parquet, wallpaper, the carpet's pattern, wrapped gifts, a laid table.

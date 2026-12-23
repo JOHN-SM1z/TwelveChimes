@@ -7,6 +7,7 @@ namespace TwelveChimes.Player
     {
         private static readonly int MoveState = Animator.StringToHash("Move");
         private static readonly int SpeedId = Animator.StringToHash("Speed");
+        private const float StepDown = 0.24f; // where in its cycle a foot touches the ground
         private const float PlantStart = 0.31f;
         private const float WalkPlantEnd = 0.62f;
         private const float RunPlantEnd = 0.47f;
@@ -25,9 +26,15 @@ namespace TwelveChimes.Player
         private MomiqTuning movement;
         private MomiqAnimationTuning tuning;
         private FootPlant left, right;
+        private MomiqWeight weight;
+        private int leftSteps, rightSteps;
 
-        public void Set(MomiqController owner, MomiqTuning movementTuning, MomiqAnimationTuning animationTuning)
+        /// <summary>A foot has come down (the argument: how fast he goes, u/s).</summary>
+        public event System.Action<float> Stepped;
+
+        public void Set(MomiqController owner, MomiqTuning movementTuning, MomiqAnimationTuning animationTuning, MomiqWeight bodyWeight)
         {
+            weight = bodyWeight;
             controller = owner;
             movement = movementTuning;
             tuning = animationTuning;
@@ -35,6 +42,34 @@ namespace TwelveChimes.Player
         }
 
         private void OnAnimatorIK(int layer)
+        {
+            Vector3 leftFoot = animator.GetIKPosition(AvatarIKGoal.LeftFoot), rightFoot = animator.GetIKPosition(AvatarIKGoal.RightFoot);
+            PlantFeet(layer);
+            float dip = controller.State == MomiqState.Grounded ? weight.Dip : 0f;
+            if (dip < 0.001f) return;
+            // The hips sink and the soles stay where they are: the knees have to bend.
+            animator.bodyPosition += Vector3.down * dip;
+            Hold(AvatarIKGoal.LeftFoot, leftFoot, dip);
+            Hold(AvatarIKGoal.RightFoot, rightFoot, dip);
+        }
+
+        private void Hold(AvatarIKGoal foot, Vector3 at, float dip)
+        {
+            float needed = Mathf.Clamp01(dip / 0.05f);
+            if (animator.GetIKPositionWeight(foot) >= needed) return;
+            animator.SetIKPosition(foot, at);
+            animator.SetIKPositionWeight(foot, needed);
+        }
+
+        private void CountSteps(AnimatorStateInfo state, float speed)
+        {
+            int l = Mathf.FloorToInt(state.normalizedTime + 1f - StepDown), r = Mathf.FloorToInt(state.normalizedTime + 1.5f - StepDown);
+            if (l > leftSteps || r > rightSteps) Stepped?.Invoke(speed);
+            leftSteps = l;
+            rightSteps = r;
+        }
+
+        private void PlantFeet(int layer)
         {
             AnimatorStateInfo state = animator.GetCurrentAnimatorStateInfo(layer);
             Collider ground = controller.GroundCollider;
@@ -49,6 +84,7 @@ namespace TwelveChimes.Player
                 return;
             }
 
+            CountSteps(state, speed);
             float runBlend = Mathf.InverseLerp(movement.walkSpeed, movement.runSpeed, speed);
             float end = Mathf.Lerp(WalkPlantEnd, RunPlantEnd, runBlend);
             float weight = Mathf.InverseLerp(movement.movingSpeedThreshold, movement.walkSpeed, speed);

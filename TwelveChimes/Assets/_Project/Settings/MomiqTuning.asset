@@ -14,10 +14,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Player.MomiqTuning
   walkSpeed: 4
   runSpeed: 6.5
-  acceleration: 30
-  deceleration: 40
+  acceleration: 20
+  deceleration: 26
   airControl: 0.6
-  turnSpeed: 720
+  turnSpeed: 600
   movingSpeedThreshold: 0.2
   jumpHeight: 2.2
   gravity: -25
@@ -47,7 +47,7 @@ MonoBehaviour:
   holdEndMargin: 0.5
   ledgeClimbInset: 0.6
   hangStickThreshold: 0.5
-  climbUpDuration: 0.45
+  climbUpDuration: 0.6
   climbRiseFraction: 0.6
   gripMax: 100
   gripDrainHanging: 8

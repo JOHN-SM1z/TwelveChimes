@@ -402,6 +402,9 @@ namespace TwelveChimes.EditorTools
             SetRef(logger, "momiq", momiq);
             SetRef(logger, "grip", grip);
 
+            // ---- Phase 9: how it all looks and sounds. Never moves or resizes anything that counts in the game. ----
+            BuildRealism(momiqGo); // Stage1GreyboxBuilder.Realism.cs
+
             // ---- Save ----
             PrefabUtility.SaveAsPrefabAssetAndConnect(momiqGo, PrefabPath, InteractionMode.AutomatedAction);
             EditorSceneManager.SaveScene(scene, ScenePath);

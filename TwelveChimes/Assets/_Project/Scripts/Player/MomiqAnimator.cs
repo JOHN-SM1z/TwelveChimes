@@ -45,6 +45,9 @@ namespace TwelveChimes.Player
 
         private Animator animator;
         private Transform model;
+        private MomiqWeight weight;
+        private Transform leftFoot, rightFoot;
+        private float crouched; // how far the model is lowered so that a crouching Momiq has his feet on the ground
         private int current;
         private float airTime;
         private bool jumped;
@@ -79,8 +82,12 @@ namespace TwelveChimes.Player
             animator.applyRootMotion = false; // the game moves him, the clips play in place
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             model.gameObject.AddComponent<MomiqHands>().Set(this, animationTuning);
-            model.gameObject.AddComponent<MomiqFeet>().Set(controller, tuning, animationTuning);
+            weight = model.gameObject.AddComponent<MomiqWeight>();
+            weight.Set(controller, animationTuning);
+            model.gameObject.AddComponent<MomiqFeet>().Set(controller, tuning, animationTuning, weight);
 
+            leftFoot = animator.GetBoneTransform(HumanBodyBones.LeftFoot);
+            rightFoot = animator.GetBoneTransform(HumanBodyBones.RightFoot);
             if (standIn != null) standIn.SetActive(false);
             if (freezeVisual != null) freezeVisual.UseRenderers(model.GetComponentsInChildren<Renderer>());
             current = MoveState;
@@ -90,6 +97,7 @@ namespace TwelveChimes.Player
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            weight.Tick(dt);
             UpdateGrip(dt);
             bool hanging = controller.State == MomiqState.Hanging;
             if (!hanging) ShimmyBlend = 0f;
@@ -112,6 +120,21 @@ namespace TwelveChimes.Player
                 case MomiqState.Climbing: airTime = 0f; ShowClimb(); break;
             }
             jumped &= controller.State == MomiqState.Airborne;
+        }
+
+        // At the end of a climb the clip draws him curled up in the air above the branch, because it was made for a wide
+        // ledge. Here he crouches on the branch and stands up from there.
+        private void LateUpdate()
+        {
+            if (leftFoot == null || rightFoot == null || Time.deltaTime <= 0f || controller.IsFrozen && crouched <= 0f) return;
+            float target = 0f;
+            if (controller.State == MomiqState.Climbing && controller.ClimbProgress > tuning.climbRiseFraction * 0.7f)
+            {
+                float soles = Mathf.Min(leftFoot.position.y, rightFoot.position.y) - animationTuning.ankleHeight;
+                target = Mathf.Clamp(soles - controller.transform.position.y, 0f, animationTuning.crouchMax);
+            }
+            crouched = Mathf.MoveTowards(crouched, target, animationTuning.crouchSpeed * Time.deltaTime);
+            if (crouched > 0f) model.position += Vector3.down * crouched; // UpdateGrip puts it back next frame
         }
 
         private void ShowSteps(float dt)
@@ -174,8 +197,15 @@ namespace TwelveChimes.Player
             ISwingHold swing = Hold != null && Hold.IsValid ? Hold.Swing : null;
             Vector3 hangOffset = swing != null ? animationTuning.capBodyOffset : animationTuning.hangBodyOffset;
             model.localPosition = Vector3.Lerp(Vector3.down * animationTuning.sink, hangOffset, Grip);
-            model.localRotation = Quaternion.identity;
-            if (swing == null) return;
+            model.localRotation = Quaternion.Slerp(weight.Lean, Quaternion.identity, Grip);
+            if (swing == null)
+            {
+                if (Hold == null || !Hold.IsValid) return;
+                // His legs swing under the branch: he turns around his hands.
+                Vector3 hands = Hold.PointAt(Hold.ClosestT(model.position));
+                model.RotateAround(hands, visualRoot.right, -weight.Swing * Grip);
+                return;
+            }
             // On a bauble the game keeps him upright beside the glass. He is drawn lying against it,
             // and he leans with it as it swings.
             Vector3 cap = Hold.PointAt(0f);

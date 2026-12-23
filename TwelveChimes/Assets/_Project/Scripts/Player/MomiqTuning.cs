@@ -16,13 +16,13 @@ namespace TwelveChimes.Player
         [Tooltip("Running speed (Run held) in units per second.")]
         public float runSpeed = 6.5f;
         [Tooltip("How fast Momiq speeds up (units/s²). Higher = snappier.")]
-        public float acceleration = 30f;
+        public float acceleration = 20f;
         [Tooltip("How fast Momiq slows down when you let go (units/s²).")]
-        public float deceleration = 40f;
+        public float deceleration = 26f;
         [Tooltip("Fraction of ground control you keep in the air (0 = none, 1 = full).")]
         [Range(0f, 1f)] public float airControl = 0.6f;
         [Tooltip("How fast Momiq turns to face where he walks (degrees per second).")]
-        public float turnSpeed = 720f;
+        public float turnSpeed = 600f;
         [Tooltip("Below this horizontal speed Momiq counts as standing still (for watchers).")]
         public float movingSpeedThreshold = 0.2f;
 
@@ -69,6 +69,10 @@ namespace TwelveChimes.Player
         public float swingGrabHorizontal = 3f;
         [Tooltip("Jump pressed on a swinging bauble: he waits for the moment that throws him onto a branch, at most this long (s), then leaps anyway.")]
         public float leapWait = 4f;
+        [Tooltip("How fast he pulls himself to a hold he has just caught (u/s), and the shortest and longest time that takes (s).")]
+        public float reachSpeed = 9f;
+        public float reachTimeMin = 0.06f;
+        public float reachTimeMax = 0.2f;
         [Tooltip("Capsules steeper than this (|dot with up|) are not grabbable, e.g. the trunk.")]
         [Range(0f, 1f)] public float maxGrabbableSlope = 0.6f;
         [Tooltip("After dropping from a hold, grabbing is blocked for this long (s).")]
@@ -104,7 +108,7 @@ namespace TwelveChimes.Player
 
         [Header("Climbing up")]
         [Tooltip("Time (s) of the climb from hanging onto the top of a branch.")]
-        public float climbUpDuration = 0.45f;
+        public float climbUpDuration = 0.6f;
         [Tooltip("Part of the climb (0–1) spent rising before moving onto the top.")]
         [Range(0.1f, 0.9f)] public float climbRiseFraction = 0.6f;
 

@@ -70,5 +70,44 @@ namespace TwelveChimes.Player
         public Vector3 capBodyOffset = new Vector3(0f, 0.62f, 0.29f);
         [Tooltip("How far (degrees) he leans over the glass.")]
         public float capLean = 44f;
+
+        [Header("Standing up at the end of a climb")]
+        [Tooltip("How high his ankles are above his soles (u).")]
+        public float ankleHeight = 0.16f;
+        [Tooltip("How far he may be lowered onto the branch (u), and how fast (u/s).")]
+        public float crouchMax = 0.7f;
+        public float crouchSpeed = 12f;
+
+        [Header("Weight: leaning")]
+        [Tooltip("Lean (degrees) per u/s² of speeding up or braking.")]
+        public float leanPerPush = 0.45f;
+        [Tooltip("Lean forward (degrees) per u/s of speed.")]
+        public float leanPerSpeed = 0.7f;
+        [Tooltip("Lean into a turn (degrees) per u/s of speed at one full turn per second.")]
+        public float leanPerTurn = 1.6f;
+        [Tooltip("In the air: tips forward (degrees) per u/s of falling.")]
+        public float leanPerFall = 0.7f;
+        public float leanMax = 12f;
+        [Tooltip("How slowly the lean follows (s).")]
+        [Min(0.01f)] public float leanTime = 0.09f;
+
+        [Header("Weight: landing")]
+        [Tooltip("Landing slower than this (u/s) doesn't bend his knees; at the second number they bend as far as they can.")]
+        public float landSoft = 3f;
+        public float landHard = 20f;
+        [Tooltip("How fast his hips sink after the hardest landing (u/s).")]
+        public float landPush = 9f;
+        public float landDipMax = 0.34f;
+        [Tooltip("How quickly he straightens up again (swings per second), and how much it is damped (1 = no bounce).")]
+        public float landBounce = 2.6f;
+        public float landDamping = 0.75f;
+
+        [Header("Weight: hanging")]
+        [Tooltip("How hard his legs swing (degrees/s per u/s he arrives with).")]
+        public float hangSwingPush = 42f;
+        public float hangSwingRate = 1.1f;
+        public float hangSwingDamping = 0.22f;
+        public float hangSwingMax = 32f;
+        public float shimmySway = 60f;
     }
 }

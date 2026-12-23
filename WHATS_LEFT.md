@@ -6,7 +6,7 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 
 | What | Now |
 |---|---|
-| **Sounds** | All 50 sound slots are empty. The game makes simple beeps, clicks and knocks itself. |
+| **Sounds** | All 50 sound slots are empty. The game makes its own simple sounds. Momiq's steps, jumps, landings and hands are made this way too (new, December 23). |
 | **Voices** | 94 lines of text, none recorded. |
 | **Music** | None, only the drum for the dance. |
 | **Pictures and shapes** | Only Momiq is real art. Room, tree, ornaments, people and Mosh are plain shapes in one colour. |
@@ -25,7 +25,7 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 - The room detour at 8 PM, which every player must take
 - The twelve chimes and the ending
 - Menus, changed keys, assist options, the twelve memories and the album
-- The new catching and the hint line (December 23)
+- The new catching, the hint line and Momiq's new weight (December 23)
 
 Scripts say that all of it works. They can't say whether it is fun.
 

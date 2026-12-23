@@ -44,6 +44,12 @@ namespace TwelveChimes.Player
         private bool caughtByJump;
         private float caughtTime = float.NegativeInfinity;
 
+        // He pulls himself to a hold over a moment instead of being there at once.
+        private Vector3 reachFrom;
+        private Quaternion reachFromRotation;
+        private float reachTime;
+        private bool climbAfterReach;
+
         private float freezeHeldTime;
         private float freezeReleasedTime;
 
@@ -60,6 +66,7 @@ namespace TwelveChimes.Player
         // Leaving a swinging bauble: he flies with its speed (air steering can't brake that back
         // down to walking speed), and that one bauble can't be re-grabbed for a moment.
         private Vector3 swingVelocity;
+        private Vector3 lastBeside;
         private float launchSpeed;
         private bool leapWanted; // Jump was pressed on a swing: he leaps as soon as the leap gets him somewhere
         private Vector3 leapToward;
@@ -421,9 +428,16 @@ namespace TwelveChimes.Player
             // While hanging or climbing, the hold places Momiq directly; the CharacterController
             // would otherwise push him out of the branch he is holding.
             controller.enabled = false;
+            reachFrom = transform.position;
+            reachFromRotation = transform.rotation;
+            reachTime = Mathf.Clamp(Vector3.Distance(reachFrom, hold.HangFeetPosition(holdT, tuning)) / tuning.reachSpeed, tuning.reachTimeMin, tuning.reachTimeMax);
+            climbAfterReach = false;
+            lastBeside = hold.HangFeetPosition(holdT, tuning);
             SnapToHold();
             SetState(MomiqState.Hanging);
         }
+
+        private bool Reaching => Time.time - caughtTime < reachTime;
 
         // ---------------- Hanging ----------------
 
@@ -432,14 +446,19 @@ namespace TwelveChimes.Player
             if (hold == null || !hold.IsValid) { Drop(); return; }
             if (hold.Swing != null) { UpdateSwinging(dt); return; }
 
-            if (!IsFrozen)
+            if (Reaching)
+            {
+                climbAfterReach |= input.JumpPressed;
+                movedThisFrame = true;
+            }
+            else if (!IsFrozen)
             {
                 Vector2 stick = input.Move;
                 Vector3 facing = -hold.Outward;
                 Vector3 right = Vector3.Cross(Vector3.up, facing);
 
                 bool stillPushing = StillPushingAsCaught(stick);
-                if (stick.y > tuning.hangStickThreshold || input.JumpPressed || stillPushing && caughtByJump) { StartClimbUp(); return; }
+                if (stick.y > tuning.hangStickThreshold || input.JumpPressed || climbAfterReach || stillPushing && caughtByJump) { StartClimbUp(); return; }
                 if (stick.y < -tuning.hangStickThreshold && !stillPushing || LetGoPressed) { Drop(); return; }
 
                 float length = hold.Length;
@@ -503,9 +522,11 @@ namespace TwelveChimes.Player
                     movedThisFrame = true;
                 }
             }
-            Vector3 before = transform.position;
+            // The swing's own speed: while he still reaches for the cap, his own position moves differently.
+            Vector3 beside = hold.HangFeetPosition(holdT, tuning);
+            swingVelocity = Reaching ? Vector3.zero : (beside - lastBeside) / dt;
+            lastBeside = beside;
             SnapToHold();
-            swingVelocity = (transform.position - before) / dt;
         }
 
         private void LetGo(bool jump)
@@ -522,8 +543,15 @@ namespace TwelveChimes.Player
 
         private void SnapToHold()
         {
-            transform.position = hold.HangFeetPosition(holdT, tuning);
-            transform.rotation = Quaternion.LookRotation(-hold.Outward, Vector3.up);
+            Vector3 at = hold.HangFeetPosition(holdT, tuning);
+            Quaternion facing = Quaternion.LookRotation(-hold.Outward, Vector3.up);
+            if (Reaching)
+            {
+                float p = Mathf.SmoothStep(0f, 1f, (Time.time - caughtTime) / reachTime);
+                at = Vector3.Lerp(reachFrom, at, p);
+                facing = Quaternion.Slerp(reachFromRotation, facing, p);
+            }
+            transform.SetPositionAndRotation(at, facing);
         }
 
         /// <summary>Where his hands are on the branch while hanging (his feet position otherwise).</summary>
