@@ -30,9 +30,15 @@ To build again: **Tools → Twelve Chimes → Build Phase 7 Preview → Mac** or
 - **Scripted Play-mode runs in the Unity Editor** with a virtual keyboard, mouse and gamepad: every menu page, pausing in mid-air and during a scene, all settings and assists, changing and swapping keys, the album, all twelve memories by a real jump and grab, the wish, the chimes, a missed twelfth chime, and the ending.
 - **The assists, measured:** suspicion rises by 9.7, 5.9 or 3.1 per second, and hanging costs 8.0, 5.3 or 2.6 grip per second.
 - **Both cat chases, standing still:** at 11:30 PM the first hit comes after 22.4 s. At midnight there are 5 hits before the twelfth chime.
-- **Each of the 11 corrections** was repeated in the Unity Editor the way the problem was reported, except the two listed under "Not verified". The last runs left no errors in the Console.
+- **Nine of the 11 corrections** were checked through scripted Unity Editor tests. The other two were checked in macOS players, as described below. The last Editor runs left no errors in the Console.
 - **The finished Mac app, started from its ZIP with a save at midnight:** the chimes began, Mosh climbed and hit Momiq four times, and the log shows no errors. Nobody played: Momiq only stood there.
 - **Speed in that run,** on an Apple M1 in a 1920 × 1080 window in the background: 57 FPS on average, slowest 1% 56 FPS, over 48 seconds. The runs for preview 0.5.1 gave 59 and 56 at 11 PM. The ending's speed is not measured.
+
+### Mac release follow-up
+
+- The actual 0.7.1 Mac app opened normally. The **Full screen** row displayed **On** after entering fullscreen and **Off** after returning to windowed mode.
+- In the released app, **New evening** played Laylo's wish and returned control at 7 PM. Keyboard walking, jumping, pausing and resuming worked. This was a short opening check.
+- In a standalone Mac acceptance build from the same source, a test fixture opened the 1968 memory during gameplay. Minimizing the window fired the real macOS focus-loss callback. The memory finished in the background, then the pause menu opened with game time and audio paused. The fixture and its test data stayed outside the project checkout.
 
 ## Not verified
 
@@ -41,7 +47,7 @@ To build again: **Tools → Twelve Chimes → Build Phase 7 Preview → Mac** or
 - **A real gamepad.** All gamepad tests used a virtual one, including the PlayStation triggers.
 - **All sounds by ear,** above all whether the warnings can be heard through the drum.
 - **Speed on a GTX 1060-class PC.**
-- **Two corrections in the finished app:** the "Full screen" row, and leaving the window while a memory plays. The code is changed, but the first cannot be tested in the Editor, and the second was only imitated there.
+- **Phase 1 playtest gate.** Zero of five first-time sessions have been completed. Use the original build and the scoring table in the [playtest kit](PLAYTEST_KIT.md#4-scoring).
 
 ## Keys for testing
 
