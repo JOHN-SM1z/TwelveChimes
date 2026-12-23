@@ -144,7 +144,7 @@ namespace TwelveChimes.EditorTools
 
             var mats = new Dictionary<string, Material>
             {
-                ["Floor"] = Mat("GB_Floor", new Color(0.55f, 0.42f, 0.30f)),
+                ["Floor"] = Mat("GB_Floor", new Color(0.36f, 0.25f, 0.16f)),
                 ["Trunk"] = Mat("GB_Trunk", new Color(0.32f, 0.24f, 0.16f)),
                 ["Branch"] = Mat("GB_Branch", new Color(0.22f, 0.48f, 0.27f)),
                 ["GiftA"] = Mat("GB_GiftRed", new Color(0.75f, 0.18f, 0.16f)),
@@ -403,7 +403,7 @@ namespace TwelveChimes.EditorTools
             SetRef(logger, "grip", grip);
 
             // ---- Phase 9: how it all looks and sounds. Never moves or resizes anything that counts in the game. ----
-            BuildRealism(momiqGo); // Stage1GreyboxBuilder.Realism.cs
+            BuildRealism(momiqGo, camGo); // Stage1GreyboxBuilder.Realism.cs
 
             // ---- Save ----
             PrefabUtility.SaveAsPrefabAssetAndConnect(momiqGo, PrefabPath, InteractionMode.AutomatedAction);

@@ -803,6 +803,16 @@ Core/SoundLab makes sounds from numbers; real recordings go into the "Recordings
 Measured: 297 of 297 careless jumps, 11 of 11 leaps off the bauble, floor to Branch_12 (16 jumps), the detour, Branch_22 to 28 and 35 to 41 without a repeated jump; 11:30 PM first hit after 23.9 s; midnight won with 0 hits.
 For test scripts: from 9 PM Mosh swats Momiq on Branch_00-05, so test jumps there in a fresh session at 7 PM.
 
+Item 3, light and lens, done Dec 23, 2026 [John] (pictures and scripts, not yet played by hand): a closed room with a ceiling, a ceiling lamp, a floor lamp beside Grandma, and a window with snow and lit houses.
+World/RoomLight + Settings/RoomLightTuning (evening, 10 PM and morning) own all light that isn't a bulb; Garland tells it when it gets dark. World/LensFocus blurs what is far behind Momiq. The look (glow, colours, edges)
+is Settings/RoomLook. Setup: Stage1GreyboxBuilder.Light.cs. From 10 PM a soft light shines on Momiq only, so the player always finds him; it changes nothing about who sees him.
+To get a new default from the code, delete the .asset and rebuild. Glass reflects the room because "Realtime Reflection Probes" is on in the PC quality level.
+Item 4, the tree, done Dec 23, 2026 [John] (pictures and scripts, not yet played by hand): bark, needles, cotton wool, side twigs with glass ornaments on the sides nobody climbs, real bulbs, and new shapes for the
+talking ornaments, the candies and the memories (pine cones). Setup: Stage1GreyboxBuilder.Tree.cs. BranchLook, TrunkLook and TreeFoliage grow their shapes when the scene opens (HideAndDontSave), so no big files are saved.
+The red tuft at a branch's end is the needle tip. Whatever is between the camera and Momiq dissolves (shader TreeLit). All colliders, distances and rules are the old ones.
+Editor/TextureLab paints the textures once into Art/Textures; delete a .png and rebuild to paint it again. World/MeshLab makes shapes from numbers.
+Measured with the new tree: floor to Branch_12, 108 of 108 careless jumps, the detour, 28 to 34 and 35 to 41 without a repeated jump; 11:30 PM first hit after 23.9 s; midnight won. About 10 ms per frame at 1080p on the M1 without vsync.
+
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
 ### The realism plan, in the order the player will notice it

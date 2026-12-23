@@ -1,0 +1,51 @@
+using TwelveChimes.Core;
+using TwelveChimes.Player;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace TwelveChimes.World
+{
+    /// <summary>
+    /// Keeps Momiq sharp and lets the room behind him go soft, as a camera does that looks at something 3 cm tall: the
+    /// people become blurred giants. In the story scenes everything is sharp. Who is watching stays readable: the eye
+    /// icons are drawn over the picture. It also tells the tree's needles where he is, so they never hide him.
+    /// </summary>
+    public class LensFocus : MonoBehaviour
+    {
+        [Tooltip("The volume with the Depth Of Field effect (Look).")]
+        [SerializeField] private Volume look;
+        [SerializeField] private Transform momiq;
+        [Tooltip("The blur begins this far behind Momiq (units) and is full at the second number.")]
+        [SerializeField, Min(0f)] private float softFrom = 22f;
+        [SerializeField, Min(1f)] private float softFull = 170f;
+
+        [Tooltip("Needles and ornaments between the camera and Momiq dissolve this far around him (units).")]
+        [SerializeField, Min(0f)] private float seeThrough = 2.1f;
+
+        private static readonly int SeeThroughId = Shader.PropertyToID("_SeeThrough");
+        private DepthOfField focus;
+
+        private void Start()
+        {
+            // The volume's own copy (profile, not sharedProfile): playing must not change the asset.
+            if (look != null && momiq != null && look.profile.TryGet(out focus)) return;
+            Debug.LogError("LensFocus: fill in Look (with Depth Of Field) and Momiq.", this);
+            enabled = false;
+        }
+
+        private void OnDisable() => Shader.SetGlobalVector(SeeThroughId, Vector4.zero);
+
+        private void LateUpdate()
+        {
+            Vector4 middle = momiq.position + Vector3.up * 0.9f;
+            middle.w = Cutscene.Playing ? 0f : seeThrough;
+            Shader.SetGlobalVector(SeeThroughId, middle);
+            focus.active = !Cutscene.Playing;
+            if (!focus.active) return;
+            float distance = Vector3.Distance(transform.position, momiq.position);
+            focus.gaussianStart.value = distance + softFrom;
+            focus.gaussianEnd.value = distance + softFull;
+        }
+    }
+}

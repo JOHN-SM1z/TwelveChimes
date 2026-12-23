@@ -256,6 +256,7 @@ namespace TwelveChimes.World
             roomLamp.intensity = lampStart;
             RenderSettings.ambientIntensity = ambientStart;
             if (nightSky != null) nightSky.SetFloat(SkyExposureId, skyStart);
+            if (RoomLight.Instance != null) RoomLight.Instance.SetMorning();
             enabled = false;
         }
 
@@ -266,6 +267,7 @@ namespace TwelveChimes.World
             roomLamp.intensity = lampStart * Mathf.Lerp(1f, tuning.roomLight, roomFade);
             RenderSettings.ambientIntensity = ambientStart * Mathf.Lerp(1f, tuning.roomAmbient, roomFade);
             if (nightSky != null) nightSky.SetFloat(SkyExposureId, skyStart * Mathf.Lerp(1f, tuning.skyLight, roomFade));
+            if (RoomLight.Instance != null) RoomLight.Instance.SetNight(roomFade);
         }
 
         // The order barely changes from frame to frame, so a simple insertion sort is cheapest

@@ -1,0 +1,157 @@
+// Needles, twigs, cotton, glass ornaments and tinsel on the tree. Lit like everything else, and also:
+// - it dissolves where it would hide Momiq from the camera, and right in front of the lens,
+// - it moves a little by itself, and a lot while the family's stomps shake the tree (vertex colour alpha = how loose it is),
+// - light shines through needles (Through).
+Shader "TwelveChimes/TreeLit"
+{
+    Properties
+    {
+        [MainTexture] _BaseMap ("Texture", 2D) = "white" {}
+        [MainColor] _BaseColor ("Colour", Color) = (1, 1, 1, 1)
+        _Smoothness ("Smoothness", Range(0, 1)) = 0.3
+        _Metallic ("Metallic", Range(0, 1)) = 0
+        _Through ("Light shines through", Range(0, 1)) = 0
+        [HDR] _EmissionColor ("Glow", Color) = (0, 0, 0, 1)
+        _Loose ("Looseness when the mesh says nothing", Range(0, 1)) = 1
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Hide", Float) = 2
+    }
+    SubShader
+    {
+        Tags { "RenderType" = "Opaque" "RenderPipeline" = "UniversalPipeline" "Queue" = "Geometry" }
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseMap_ST;
+            half4 _BaseColor, _EmissionColor;
+            half _Smoothness, _Metallic, _Through, _Loose, _Cull;
+        CBUFFER_END
+        float4 _SeeThrough;  // Momiq's middle, and how wide the view of him stays free (0 = nothing dissolves)
+        float _TreeShake;    // 0..1, set by TreeShake
+
+        float3 Sway(float3 p, half loose)
+        {
+            float t = _Time.y;
+            float3 slow = float3(sin(t * 0.9 + p.y * 0.21 + p.x * 0.13), sin(t * 1.3 + p.x * 0.19 + p.z * 0.17), cos(t * 0.8 + p.y * 0.18 + p.z * 0.12)) * 0.03;
+            float3 wild = float3(sin(t * 23 + p.y * 0.5 + p.z * 0.3), sin(t * 29 + p.x * 0.4 + p.y * 0.3), cos(t * 21 + p.y * 0.4 + p.x * 0.3)) * float3(0.12, 0.22, 0.12);
+            return p + (slow + wild * _TreeShake) * loose;
+        }
+
+        // Dissolves in a fine pattern, so nothing needs to be transparent.
+        void Dissolve(float3 p, float2 pixel)
+        {
+            if (_SeeThrough.w <= 0) return;
+            float3 eye = _WorldSpaceCameraPos, to = _SeeThrough.xyz - eye;
+            float far = length(to), along = dot(p - eye, to / far);
+            float keep = smoothstep(0.7, 2.6, distance(p, eye));
+            if (along > 0 && along < far - 0.35)
+            {
+                float side = length(p - eye - to / far * along), hole = _SeeThrough.w * saturate(0.35 + along / far);
+                keep = min(keep, smoothstep(hole * 0.75, hole * 1.35, side));
+            }
+            float grain = frac(52.9829189 * frac(dot(floor(pixel), float2(0.06711056, 0.00583715))));
+            clip(keep - grain * 0.98 - 0.01);
+        }
+        ENDHLSL
+
+        Pass
+        {
+            Name "ForwardLit"
+            Tags { "LightMode" = "UniversalForward" }
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_BOX_PROJECTION
+            #pragma multi_compile_fragment _ _REFLECTION_PROBE_ATLAS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            #pragma multi_compile _ _LIGHT_LAYERS
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct Attributes { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; half4 c : COLOR; };
+            struct Varyings { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; half3 c : COLOR; float fog : TEXCOORD3; };
+
+            Varyings Vert(Attributes v)
+            {
+                Varyings o;
+                o.ws = Sway(TransformObjectToWorld(v.p.xyz), v.c.a * _Loose);
+                o.cs = TransformWorldToHClip(o.ws);
+                o.n = TransformObjectToWorldNormal(v.n);
+                o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
+                o.c = v.c.rgb;
+                o.fog = ComputeFogFactor(o.cs.z);
+                return o;
+            }
+
+            half4 Frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                Dissolve(i.ws, i.cs.xy);
+                InputData d = (InputData)0;
+                d.positionWS = i.ws;
+                d.positionCS = i.cs;
+                d.normalWS = SafeNormalize(i.n) * ((front || _Through > 0) ? 1 : -1);
+                d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws);
+                #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
+                d.shadowCoord = TransformWorldToShadowCoord(i.ws);
+                #endif
+                d.fogCoord = InitializeInputDataFog(float4(i.ws, 1), i.fog);
+                d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.cs);
+                d.bakedGI = SampleSH(d.normalWS);
+                d.shadowMask = half4(1, 1, 1, 1);
+                SurfaceData s = (SurfaceData)0;
+                s.albedo = _BaseColor.rgb * i.c * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
+                s.metallic = _Metallic;
+                s.smoothness = _Smoothness;
+                s.occlusion = 1;
+                s.alpha = 1;
+                s.emission = _EmissionColor.rgb;
+                Light sun = GetMainLight(d.shadowCoord);
+                s.emission += s.albedo * sun.color * (saturate(-dot(d.normalWS, sun.direction)) * _Through * 0.6 * sun.shadowAttenuation);
+                half4 c = UniversalFragmentPBR(d, s);
+                c.rgb = MixFog(c.rgb, d.fogCoord);
+                return half4(min(c.rgb, 24), 1); // right next to a bulb the light would be endless, and one such dot glows over half the screen
+            }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "ShadowCaster"
+            Tags { "LightMode" = "ShadowCaster" }
+            ColorMask 0
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+            float3 _LightDirection;
+            float4 Vert(float4 p : POSITION, float3 n : NORMAL, half4 c : COLOR) : SV_POSITION
+            {
+                float3 ws = Sway(TransformObjectToWorld(p.xyz), c.a * _Loose);
+                return ApplyShadowClamping(TransformWorldToHClip(ApplyShadowBias(ws, TransformObjectToWorldNormal(n), _LightDirection)));
+            }
+            half4 Frag() : SV_Target { return 0; }
+            ENDHLSL
+        }
+
+        Pass
+        {
+            Name "DepthOnly"
+            Tags { "LightMode" = "DepthOnly" }
+            ColorMask R
+            Cull [_Cull]
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            struct V { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; };
+            V Vert(float4 p : POSITION, half4 c : COLOR) { V o; o.ws = Sway(TransformObjectToWorld(p.xyz), c.a * _Loose); o.cs = TransformWorldToHClip(o.ws); return o; }
+            half4 Frag(V i) : SV_Target { Dissolve(i.ws, i.cs.xy); return i.cs.z; }
+            ENDHLSL
+        }
+    }
+}

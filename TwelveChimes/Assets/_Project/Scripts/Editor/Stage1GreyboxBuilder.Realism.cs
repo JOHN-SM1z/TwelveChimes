@@ -9,8 +9,10 @@ namespace TwelveChimes.EditorTools
     // pictures and sounds: no collider, layer or position that the game's rules depend on is changed here.
     public static partial class Stage1GreyboxBuilder
     {
-        private static void BuildRealism(GameObject momiq)
+        private static void BuildRealism(GameObject momiq, GameObject camera)
         {
+            BuildLight(camera, momiq.transform); // Stage1GreyboxBuilder.Light.cs
+            DressTree(GameObject.Find("Tree").transform); // Stage1GreyboxBuilder.Tree.cs
             NameSurfaces();
             BuildMomiqSounds(momiq);
         }

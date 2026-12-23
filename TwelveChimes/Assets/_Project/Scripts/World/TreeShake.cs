@@ -28,6 +28,9 @@ namespace TwelveChimes.World
         public bool Shaking => Time.time < shakeUntil;
         public float ShakeTimeLeft => Mathf.Max(0f, shakeUntil - Time.time);
 
+        private static readonly int ShakeId = Shader.PropertyToID("_TreeShake");
+        private float looks; // 0-1: how much the picture of the tree shakes
+
         private void Awake()
         {
             if (tuning != null && music != null) return;
@@ -46,6 +49,8 @@ namespace TwelveChimes.World
         private void OnDisable()
         {
             if (instance == this) instance = null;
+            looks = 0f;
+            Shader.SetGlobalFloat(ShakeId, 0f);
             if (music == null) return;
             music.Clapped -= HandleClap;
             music.Stomped -= HandleStomp;
@@ -63,6 +68,9 @@ namespace TwelveChimes.World
             // One push would die out long before the shake is over. The branches must keep moving for
             // as long as he is hidden, or the player can't see when to stop.
             if (Shaking && Time.time >= nextJolt && ShakeTimeLeft >= tuning.joltGap * 0.5f) Jolt();
+            // Needles, twigs and glass shake along (TreeLit shader) for exactly as long.
+            looks = Mathf.MoveTowards(looks, Shaking ? 1f : 0f, Time.deltaTime * (Shaking ? 12f : 2.5f));
+            Shader.SetGlobalFloat(ShakeId, looks);
         }
 
         private void HandleClap(int number) => Kick(tuning.clapTremble * number / tuning.claps);
