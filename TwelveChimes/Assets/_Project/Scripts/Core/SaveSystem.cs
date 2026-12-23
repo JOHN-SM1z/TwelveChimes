@@ -104,7 +104,7 @@ namespace TwelveChimes.Core
                 return;
             }
 
-            Checkpoint target = FindCheckpoint(data.checkpointOrder);
+            Checkpoint target = FindCheckpoint(data.checkpointOrder, data.checkpointName);
             if (target == null || CheckpointManager.Instance == null) return;
             if (target.Order != data.checkpointOrder)
                 Debug.LogWarning($"SaveSystem: checkpoint {data.checkpointOrder} is gone from the scene; using {target.name} instead.", this);
@@ -233,11 +233,16 @@ namespace TwelveChimes.Core
         }
 
         // The saved checkpoint, or if the scene changed since, the highest one below it.
-        private static Checkpoint FindCheckpoint(int order)
+        private static Checkpoint FindCheckpoint(int order, string checkpointName)
         {
             Checkpoint best = null;
             foreach (Checkpoint cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
-                if (cp.Order <= order && (best == null || cp.Order > best.Order)) best = cp;
+            {
+                if (cp.Order > order) continue;
+                // Two can share an Order (Part Way). The later one only counts if the save names it.
+                if (cp.Order == order && cp.PartWay > 0 && cp.name != checkpointName) continue;
+                if (best == null || cp.IsBeyond(best)) best = cp;
+            }
             return best;
         }
     }

@@ -119,7 +119,7 @@ namespace TwelveChimes.EditorTools
             else if (bad == 0 && heatProblems > 0)
                 sb.Insert(0, $"{heatProblems} heat problem(s). The {branches.Count - 1} branch-to-branch jumps are reachable.\n");
             else sb.Insert(0, bad == 0
-                ? $"All {branches.Count - 1} branch-to-branch jumps are reachable" + (heat.Length > 0 ? ", and every garland branch has a cool place.\n" : ".\n")
+                ? $"All {branches.Count - 1} branch-to-branch steps are reachable (every way that isn't a jump is named below)" + (heat.Length > 0 ? ", and every garland branch has a cool place.\n" : ".\n")
                 : $"{bad} of {branches.Count - 1} branch-to-branch jumps are too hard or impossible." + (heatProblems > 0 ? $" Also {heatProblems} heat problem(s).\n" : "\n"));
             return sb.ToString();
         }

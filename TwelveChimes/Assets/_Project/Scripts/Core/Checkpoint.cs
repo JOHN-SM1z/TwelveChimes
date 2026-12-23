@@ -5,7 +5,7 @@ namespace TwelveChimes.Core
 {
     /// <summary>
     /// A trigger box. When Momiq walks into it, it becomes his respawn point, but only if
-    /// its Order is higher than the current one, so falling past an old checkpoint never
+    /// it is further up than the current one, so falling past an old checkpoint never
     /// sends him backwards.
     /// </summary>
     [RequireComponent(typeof(BoxCollider))]
@@ -13,10 +13,16 @@ namespace TwelveChimes.Core
     {
         [Tooltip("Higher = further up the climb. The highest one touched wins.")]
         [SerializeField] private int order;
+        [Tooltip("0 = a normal checkpoint. 1 = one added between this Order and the next: it beats the one with the same Order. " +
+                 "So the others keep their numbers, which the clock, the stories and old saves rely on.")]
+        [SerializeField] private int partWay;
         [Tooltip("Where Momiq's feet are placed on respawn. Empty = this object's position.")]
         [SerializeField] private Transform spawnPoint;
 
         public int Order => order;
+        public int PartWay => partWay;
+        /// <summary>Further up the climb than the other one.</summary>
+        public bool IsBeyond(Checkpoint other) => order != other.order ? order > other.order : partWay > other.partWay;
         public Transform SpawnPoint => spawnPoint != null ? spawnPoint : transform;
 
         private void Reset()

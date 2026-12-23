@@ -27,6 +27,9 @@ namespace TwelveChimes.Watchers
         [Tooltip("If Momiq falls past him, he slides down to this far below Momiq (units).")]
         [Min(1f)] public float belowAfterFall = 13f;
 
+        [Tooltip("Momiq is on the tree only this close to the trunk's middle (units). Out on the room detour Mosh can't reach him from the trunk.")]
+        [Min(1f)] public float treeRadius = 16f;
+
         [Header("The swat")]
         [Tooltip("He wiggles, then leaps, when Momiq is this close above him (units).")]
         [Min(1f)] public float reach = 6f;

@@ -46,8 +46,12 @@ namespace TwelveChimes.World
         [Tooltip("Falling off the detour, this far below where he left it (units), counts as falling off: back to the last checkpoint " +
                  "instead of climbing from the gifts again.")]
         [Range(2f, 30f)] public float fallReturnDrop = 6f;
-        [Tooltip("Only this far from the trunk's middle or more (units). Nearer, the branches below may still catch him.")]
+        [Tooltip("Nearer to the trunk's middle than this (units) he is at the tree: if a branch is below, it is an ordinary fall.")]
         public float fallReturnAwayFromTrunk = 16f;
+
+        [Header("Finding the way")]
+        [Tooltip("Seconds Momiq stands where the branches stop until the message about the tinsel comes.")]
+        [Range(0f, 10f)] public float branchesEndHintAfter = 1.5f;
 
         [Header("Crystal glasses")]
         [Tooltip("A glass rings when Momiq's body comes this close to it (units). He can't walk through it.")]

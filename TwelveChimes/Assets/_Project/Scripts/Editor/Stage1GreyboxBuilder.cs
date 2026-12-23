@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using TwelveChimes.Core;
 using TwelveChimes.DebugTools;
 using TwelveChimes.Player;
@@ -234,6 +235,7 @@ namespace TwelveChimes.EditorTools
             MakeCheckpoint("CP2_Branch00", cps, BranchTop(branches[0], 8f), 2);
             const int cp3Branch = 9;
             MakeCheckpoint("CP3_Branch09", cps, BranchTop(branches[cp3Branch], 5f), 3);
+            BuildDetourCheckpoint(cps, branches[DetourToBranch]); // Phase 8: the end of the detour (Stage1GreyboxBuilder.Detour.cs)
             // Glass belt: reaching its first branch starts Stage 3 (9 PM); one more halfway up.
             MakeCheckpoint($"CP4_Branch{GlassBeltFirstBranch}", cps, BranchTop(branches[GlassBeltFirstBranch], 4f), 4);
             // Right before the bauble gap, near the trunk, so a missed swing is retried from here.
@@ -400,7 +402,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
-            return $"Built {ScenePath}: {BranchCount} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, 12 checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, {Memories.Length} memories, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, the wish + the ending with Dad, Momiq.";
+            return $"Built {ScenePath}: {Enumerable.Range(0, BranchCount).Count(i => !LeftOutForDetour(i))} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, {cps.childCount} checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, {Memories.Length} memories, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, the wish + the ending with Dad, Momiq.";
         }
 
         // ================= Scene pieces =================
@@ -1110,11 +1112,9 @@ namespace TwelveChimes.EditorTools
             SetRef(chase, "trunk", trunk);
             SetRef(chase, "startsAt", startsAt);
             SetRef(chase, "voice", mosh.GetComponent<AudioSource>());
-            var so = new SerializedObject(chase);
-            var arr = so.FindProperty("branches");
-            arr.arraySize = BranchCount;
-            for (int i = 0; i < BranchCount; i++) arr.GetArrayElementAtIndex(i).objectReferenceValue = tree.Find($"Branch_{i:00}");
-            so.ApplyModifiedPropertiesWithoutUndo();
+            // Only the branches that exist, lowest first: the chase counts on the order, not on the numbers.
+            SetRefs(chase, "branches", Enumerable.Range(0, BranchCount).Where(i => !LeftOutForDetour(i))
+                .Select(i => (Object)tree.Find($"Branch_{i:00}")).ToArray());
             return chase;
         }
 
@@ -1902,6 +1902,13 @@ namespace TwelveChimes.EditorTools
         {
             var so = new SerializedObject(target);
             so.FindProperty(field).stringValue = value;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+
+        private static void SetFloat(Object target, string field, float value)
+        {
+            var so = new SerializedObject(target);
+            so.FindProperty(field).floatValue = value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

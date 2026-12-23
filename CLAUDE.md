@@ -686,10 +686,9 @@ later everyone looks for 2.5 s (GameEvents.OnEveryoneLooks: Mosh doesn't come an
 walking and 3.7 s running without a ring; nobody gets through in a straight line, not even jumping; freezing after a ring: no suspicion; moving on: caught in 2-3.5 s.
 Fixed on the way: a startled Grandma looked up but noticed nothing while she was knitting (0% of the stare), also for falling candies. Watcher now checks what
 people see in LateUpdate, after StartleReaction has turned the head. So every crash is now as dangerous as it was meant to be.
-Item 3 done Dec 23, 2026 [John], except removing Branch_13-15 (checked by script, not yet played by hand): five lying books (1.6 u per step) lead from the
+Item 3 done Dec 23, 2026 [John] (Branch_13-15 were removed later that day, see below; checked by script, not yet played by hand): five lying books (1.6 u per step) lead from the
 counter to the first glass shelf (52 u). Photo albums stand along its back, with a gap at the tinsel's height (z = -10) where memory 1992 glows; four
-more crystal glasses stand on the way to it. Branch_13-15 stay until item 4 is played and approved: without them nobody can get past Branch_12 unless
-the whole detour works. Check Branch Reach now also tests the detour hop by hop (DetourSteps in BranchReachChecker: add new parts there).
+more crystal glasses stand on the way to it. Check Branch Reach now also tests the detour hop by hop (DetourSteps in BranchReachChecker: add new parts there).
 Measured: up the books 4.9 s walking, 3.6 s running; from there to the memory 10 s without a ring. Fixed: slipping off the shelf onto the counter (8 u)
 counted as falling off; now a fall that ends on another part of the detour doesn't.
 Item 4 done Dec 23, 2026 [John] (checked by script and a code review, not yet played by hand): two open shelves on the cabinet's south side (52 u and 63.2 u) and the wall
@@ -700,14 +699,23 @@ Measured: the whole way from Branch_12 to Branch_16 takes 74 s walking and 49 s 
 (the sixth time only the test script got stuck); never freezing he was caught within 6-9 s, 3 of 3 times. But on the carpet alone x0.5 means that nobody can catch him: he crosses it without
 freezing (6 of 6, highest suspicion 67). By calculation 0.7 would let Grandma's longest looks catch him. Abduraim's number, so it is still 0.5: decide after playing.
 Fixed after the review: grabbing a row from the wall side hung him inside the wall, unseen by everybody (GrabHold now takes the free side; no hold on the tree changes).
-Branch_13-15 are still there: they go as soon as somebody has played the detour and likes it.
-Item 5 done Dec 23, 2026 [John] (by script, not yet played by hand). To make the detour the only way, set DetourIsTheOnlyWay to true in Stage1GreyboxBuilder.Detour.cs and rebuild: Branch_13-15
-go, and Check Branch Reach accepts the detour instead. Tried once: all checks pass, trips and the jump on to Branch_17 work. It is still false, until somebody has played the detour.
+Item 5 done Dec 23, 2026 [John] (by script, not yet played by hand).
 Somebody sees Momiq 31-48% of the time everywhere on the detour at 8 PM (40% on Branch_12) and 33-60% at 9 PM; no spot is unseen. The three rows of glasses moved to z -16, -21 and -26,
 because the books hid the back of the counter from Grandma. After a ring, moving on: caught in 6 of 12 tries within 3.5 s (87-99 suspicion in the others); at the far back still never.
 From 9 PM Laylo ducks under both tinsels, because they cross her loop round the tree and the garland's button stands under the second one (Watchers/DuckUnderTinsel, numbers under
 "Ducking" in KidTuning). Only her body and head get lower; her route, speed and glances are the same. Measured: her head never touches a tinsel at 9 or 10 PM (before: every time she passed).
-Test build 0.8.0 made Dec 23, 2026 (Mac only). See [the report](Playtest/PHASE8_PREVIEW.md) for how to try the detour, what was tested and what is not verified.
+Test build 0.8.0 made Dec 23, 2026 (Mac only), made again after the detour became the only way. See [the report](Playtest/PHASE8_PREVIEW.md) for how to try the detour, what was tested and what is not verified.
+The detour is the only way up since Dec 23, 2026 [John] (his decision, before anybody has played it by hand): Branch_13-15 are left out, the other branches keep their numbers. To bring
+them back, set DetourIsTheOnlyWay to false in Stage1GreyboxBuilder.Detour.cs and rebuild (tried: all level checks pass both ways). The checkpoint, the gap rule and the message below then switch off too.
+1. Checkpoint "CP3b_Branch16" at the end of the detour, so it never has to be done twice. It has Order 3 like CP3_Branch09 and Part Way 1 (Checkpoint.IsBeyond), so no other checkpoint, hour, story or
+old save changes its number. The save tells the two apart by name. For another checkpoint in between: same Order, higher Part Way.
+2. Falling down the tree past the gap (below 52.5 u, from above it) counts as falling off, at every hour: back to the last checkpoint (DetourFall, field Gap Height). Without it one missed jump from
+Branch_31 meant the gifts, 12 branches and the whole detour again. So Momiq can no longer drop down on purpose for a missed memory; he can walk back over Tinsel_ToTree. During the chimes such a fall starts them again.
+Slipping off the tinsels near the tree also sends him back now, unless a branch is below.
+3. On Branch_12 (or the dead end above it) a message says once that the tinsel leads across the room (World/BranchesEndHint).
+Fixed after a review: Mosh's chases had empty entries for the missing branches (an error every frame while Momiq was between about 53 and 61 u), and on the trunk Mosh could hit Momiq at the carpet, 80 u away. Now
+he lets go of the tree when Momiq is more than 16 u from the trunk (CatChaseTuning Tree Radius) and comes back when he is on the tree again. The 11:30 PM chase is unchanged (first hit after 23.3 s standing still).
+For test scripts: MomiqController.Teleport from high up to below the gap looks like a fall and sends him back.
 
 ### The idea in one line
 At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree
@@ -738,7 +746,7 @@ and, like the gifts, left out of the bake. No chandelier: the tree stands where 
 | Strand | about 55 u, about 14 s walking, radius 0.8 | Grandma looks at least once per crossing: freeze on it |
 | Sag | 0.8 u hanging free, up to 1.5 u more under Momiq, most in the middle | the middle is the scary part |
 | Sideways sway | up to 0.4 u at the middle while he runs, less walking, none standing | felt, but it never throws him off |
-| Falling off the detour | 6 u below where he left it, 16 u or more from the trunk | back to the last checkpoint instead of climbing from the gifts again |
+| Falling off the detour | 6 u below where he left it; nearer than 16 u to the trunk only if no branch is below | back to the last checkpoint instead of climbing from the gifts again |
 | Crystal glass | rings, everyone looks for 2.5 s | the candy rule |
 | On the carpet | suspicion x0.5 | camouflage |
 | Height gained | 11.2 u (Branch_12 to Branch_16) | the same as the branches it replaces |

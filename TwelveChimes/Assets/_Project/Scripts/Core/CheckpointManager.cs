@@ -73,7 +73,7 @@ namespace TwelveChimes.Core
 
         public void Reach(Checkpoint checkpoint)
         {
-            if (Current != null && checkpoint.Order <= Current.Order) return;
+            if (Current != null && !checkpoint.IsBeyond(Current)) return;
             Current = checkpoint;
             GameEvents.RaiseCheckpoint(checkpoint);
         }
@@ -111,7 +111,7 @@ namespace TwelveChimes.Core
         {
             Checkpoint next = null;
             foreach (Checkpoint cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None))
-                if ((Current == null || cp.Order > Current.Order) && (next == null || cp.Order < next.Order)) next = cp;
+                if ((Current == null || cp.IsBeyond(Current)) && (next == null || next.IsBeyond(cp))) next = cp;
             return next;
         }
 

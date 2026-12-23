@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TwelveChimes.Core;
 using TwelveChimes.Player;
 using TwelveChimes.Watchers;
 using TwelveChimes.World;
@@ -17,13 +18,15 @@ namespace TwelveChimes.EditorTools
     {
         private const int DetourFromBranch = 12, DetourToBranch = 16;
         /// <summary>
-        /// The plan (CLAUDE.md, Phase 8): the detour is the only way up from Branch_12 to Branch_16, so Branch_13-15 go.
-        /// They stay until somebody has played the detour by hand and likes it. Then set this to true and rebuild.
+        /// The detour is the only way up from Branch_12 to Branch_16: Branch_13-15 are left out (John's decision, Dec 23, 2026).
+        /// To bring them back, set this to false and rebuild.
         /// </summary>
-        public static readonly bool DetourIsTheOnlyWay = false;
+        public static readonly bool DetourIsTheOnlyWay = true;
         private static bool LeftOutForDetour(int branch) => DetourIsTheOnlyWay && branch > DetourFromBranch && branch < DetourToBranch;
         // Where the tinsel is tied on, along Branch_12 from the trunk: before its needles.
         private const float DetourTieDistance = 5f;
+        private const int DetourCheckpointOrder = 3;         // the last checkpoint before the detour (Branch_09)
+        private const float DetourCheckpointDistance = 4f;   // from the trunk, along Branch_16
         // The tinsel's direction, in degrees from +X toward +Z like the branches. At this angle Momiq stays clear of
         // Branch_12's needles and of the 1986 memory branch above, also in the middle of a jump.
         private const float DetourStrandAngle = 187f;
@@ -86,13 +89,31 @@ namespace TwelveChimes.EditorTools
             var shelfEdge = new Vector3(EndShelfFrontX - r, EndShelfTops[1] - r, (EndShelfMinZ + CabinetMinZ) / 2f);
             Transform backRoot = BuildStrand("Tinsel_ToTree", root, tree.Find($"Branch_{DetourToBranch:00}"), backTie, cabinet, shelfEdge, tuning, momiq, tinsel);
 
-            // ---- Falling off it, away from the tree: back to the last checkpoint ----
+            // ---- Falling off it, or down the tree through the gap: back to the last checkpoint ----
             var fall = root.gameObject.AddComponent<DetourFall>();
             SetRef(fall, "tuning", tuning);
             SetRefs(fall, "parts", new Object[] { strandRoot, cabinet, carpet, backRoot });
             SetRef(fall, "trunk", trunk);
             SetRef(fall, "momiq", momiq);
+            if (!DetourIsTheOnlyWay) return root.gameObject;
+            SetFloat(fall, "gapHeight", BranchTop(back, DetourTieDistance).y - tuning.fallReturnDrop);
+
+            // ---- Where the branches stop: a message about the tinsel ----
+            var hint = root.gameObject.AddComponent<BranchesEndHint>();
+            SetRef(hint, "tuning", tuning);
+            SetRefs(hint, "lastBranches", new Object[] { tree.Find($"Branch_{DetourFromBranch:00}"), tree.Find("MemoryBranch_1986") });
+            SetRef(hint, "wayOn", strandRoot);
+            SetRef(hint, "momiq", momiq);
             return root.gameObject;
+        }
+
+        // The whole detour is behind him: he never has to do it twice. It shares its Order with the checkpoint before (Part Way),
+        // so the later ones keep their numbers. The second tinsel ends inside its box.
+        private static void BuildDetourCheckpoint(Transform parent, (Vector3 dir, float y, float length) back)
+        {
+            if (!DetourIsTheOnlyWay) return;
+            Checkpoint cp = MakeCheckpoint($"CP{DetourCheckpointOrder}b_Branch{DetourToBranch}", parent, BranchTop(back, DetourCheckpointDistance), DetourCheckpointOrder);
+            SetInt(cp, "partWay", 1);
         }
 
         // Laylo ducks under both strands. After BuildDetour, because it needs them.

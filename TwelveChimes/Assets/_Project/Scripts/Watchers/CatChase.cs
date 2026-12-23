@@ -95,6 +95,17 @@ namespace TwelveChimes.Watchers
 
         private float StartHeight => startsAt.SpawnPoint.position.y;
 
+        // Out on the room detour he is as high as a branch, but the whole room away from Mosh's paws.
+        private bool MomiqOnTree
+        {
+            get
+            {
+                Vector3 away = momiq.transform.position - trunk.position;
+                away.y = 0f;
+                return away.magnitude <= tuning.treeRadius;
+            }
+        }
+
         private void Awake()
         {
             cat = GetComponent<CatBehaviour>();
@@ -173,6 +184,11 @@ namespace TwelveChimes.Watchers
 
         private void Step()
         {
+            if (!MomiqOnTree && Phase is ChasePhase.Climbing or ChasePhase.Clinging or ChasePhase.Wiggling)
+            {
+                LetGo();
+                return;
+            }
             switch (Phase)
             {
                 case ChasePhase.Waiting:
@@ -186,11 +202,14 @@ namespace TwelveChimes.Watchers
 
                 case ChasePhase.Away:
                     // Back to where he was, but never closer than at the start of the chase.
-                    if (PhaseTime >= tuning.candyTime) RunUp(Mathf.Min(top, momiq.transform.position.y - tuning.startBelow));
+                    if (PhaseTime < tuning.candyTime) break;
+                    if (!MomiqOnTree) SetPhase(ChasePhase.Lost);
+                    else RunUp(Mathf.Min(top, momiq.transform.position.y - tuning.startBelow));
                     break;
 
                 case ChasePhase.Lost:
-                    // Back as soon as Momiq is high enough for a cat to fit below him.
+                    // Back as soon as Momiq is on the tree and high enough for a cat to fit below him.
+                    if (!MomiqOnTree) break;
                     if (cat.State == CatState.Pounce || momiq.State == MomiqState.Airborne) break; // he is still falling, or Momiq is
                     if (momiq.transform.position.y >= LowestPlace + tuning.belowAfterFall) RunUp(momiq.transform.position.y - tuning.startBelow);
                     break;
