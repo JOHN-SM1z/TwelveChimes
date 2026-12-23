@@ -79,7 +79,9 @@ namespace TwelveChimes.Watchers
             nextCheckTime = Time.time + Random.Range(0f, tuning.checkInterval);
         }
 
-        private void Update()
+        // Late, when every head has its final pose for this frame. In Update a startled person's own routine had
+        // just turned the head back to the knitting, so the stare noticed nothing.
+        private void LateUpdate()
         {
             if (target == null || Time.time < nextCheckTime) return;
             float interval = tuning.checkInterval;

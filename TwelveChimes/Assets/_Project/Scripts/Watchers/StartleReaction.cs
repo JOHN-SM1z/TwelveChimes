@@ -6,11 +6,12 @@ namespace TwelveChimes.Watchers
 {
     /// <summary>
     /// Makes a person react to a loud noise (GameEvents.OnLoudNoise, e.g. a candy crashing down), or to
-    /// Mom shouting at Mosh in the tree (GameEvents.OnEveryoneLooks):
+    /// Mom shouting at Mosh in the tree or a crystal glass ringing (GameEvents.OnEveryoneLooks):
     /// they stop where they are, and after a short delay stare at the tree where the noise came
     /// from, seeing like any other look, then go back to their routine. Their own behaviour script
     /// keeps running underneath; this only takes over the head, the walking and the watching.
     /// </summary>
+    [DefaultExecutionOrder(-5)] // turns the head before the Watcher checks what it sees
     [RequireComponent(typeof(Watcher))]
     public class StartleReaction : MonoBehaviour
     {
