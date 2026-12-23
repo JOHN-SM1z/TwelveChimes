@@ -663,6 +663,71 @@ After each item: test, note it here, commit. At the end: preview 0.7.0 with a re
 2. The stories follow the family line in SPEC_ADDENDUM C11. Whether Grandpa is still alive stays open: no memory says so.
 3. All menu pages are one simple list. The look (paper, photos, handwriting) waits for the art.
 
+## PHASE 8 — The room detour (8 PM), still grey box (APPROVED Dec 23, 2026 [Abduraim])
+
+STATUS: approved by Abduraim on Dec 23, 2026. Abduraim's Claude builds it. That Claude can't run Unity, so Abduraim pulls, rebuilds
+(rule 6) and plays each item before the next one starts. The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate
+(SPEC_ADDENDUM C8), fixing the Phase 1 core comes first. Still NO final art, Steam or localization.
+Progress: nothing built yet.
+
+### The idea in one line
+At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree
+higher up. Like Only Up, it is a long, exposed way with a long fall, but every new object also has a stealth twist.
+Why 8 PM: the longest and plainest stretch (Branch_00-19, all alike), only Grandma and Mom watch, and no phone call, heat, dance or cat.
+
+### Where
+A new wall west of the tree (east face at x = -87, from z = -110 to 30) with the glass cabinet (a stenka, 27 u deep, front at
+x = -60, from z = -50 to 40) and, in item 4, the wall carpet. Laylo's loop (nearest at x = -45, and along z = 55) stays clear.
+The wall is on the Obstacle layer, so the NavMesh bake keeps people off it; the cabinet is Climbable (its edges can be grabbed)
+and, like the gifts, left out of the bake. No chandelier: the tree stands where it would hang, 12 u under the ceiling.
+
+### The route (the only way from Branch_12 to Branch_16; Branch_13-15 are removed in item 3)
+1. Laylo's tinsel: a thick strand tied onto Branch_12, 5 u out from the trunk (before the needles), runs about 55 u west to the
+   cabinet's counter (top at 44 u). Its direction (187 degrees) keeps Momiq clear of Branch_12's needles and of the 1986 memory
+   branch above, also mid-jump. Walk it like a branch; it sags under him (most in the middle) and sways sideways while he moves.
+   Hold Grab while falling to catch it. Falling off it away from the tree counts as falling off: back to the last checkpoint.
+2. The cabinet: glass shelves with crystal glasses. Bump one and it rings: everyone looks (item 2). Stacked books and photo albums
+   lead up to the first glass shelf; the 1992 memory moves among the albums (item 3).
+3. The carpet beside the cabinet: thick woven rows to climb (2.8 u apart). On it people notice Momiq at half speed, because
+   Qorbobo is red and white like the carpet (item 4).
+4. A second strand from the top of the carpet back to Branch_16 (item 4).
+
+### The rules (starting numbers, in Settings/DetourTuning.asset)
+
+| Rule | Number | Why |
+|---|---|---|
+| Strand | about 55 u, about 14 s walking, radius 0.8 | Grandma looks at least once per crossing: freeze on it |
+| Sag | 0.8 u hanging free, up to 1.5 u more under Momiq, most in the middle | the middle is the scary part |
+| Sideways sway | up to 0.4 u at the middle while he runs, less walking, none standing | felt, but it never throws him off |
+| Falling off the detour | 6 u below where he left it, 16 u or more from the trunk | back to the last checkpoint instead of climbing from the gifts again |
+| Crystal glass | rings, everyone looks for 2.5 s | the candy rule |
+| On the carpet | suspicion x0.5 | camouflage |
+| Height gained | 11.2 u (Branch_12 to Branch_16) | the same as the branches it replaces |
+
+### Build ONLY these, in this order, one at a time
+
+1. **The wall, the cabinet and the first strand.** Setup in Stage1GreyboxBuilder.Detour.cs (rule 5). Scripts/World/TinselStrand.cs
+   (moves the strand's capsule pieces), DetourFall.cs (falling off) and DetourTuning.cs. Branch_13-15 stay for now, so the strand is a
+   dead end to try. *Test:* F2 to checkpoint 3, climb to Branch_12, walk out onto the tinsel to the cabinet and back.
+   Then judge: is walking a long, swaying strand fun? If not, retune before item 2.
+2. **The crystal glasses that ring.**
+3. **The shelf climb.** Branch_13-15 removed; memory 1992 moves to the albums; Check Branch Reach learns the route.
+4. **The carpet, its camouflage rule, and the strand back to Branch_16.**
+5. **Checks:** who sees Momiq on the detour, Laylo's loop, all level checks, a test build.
+
+After each item: Abduraim tests it in Play mode, then commit. **Not in Phase 8:** the chandelier, a second detour, final art.
+
+### Decided by Abduraim, Dec 23, 2026
+1. The room detour first; the wilder tree (tinsel ropes, icicles, paper chain, balloon) can come later.
+2. The detour is the only way up from Branch_12 to Branch_16.
+3. At 8 PM.
+
+### Risks
+- **No Unity for this Claude.** Expect a few rounds of errors per item.
+- **Long walks can be boring.** The strand's length is a number; shorten it if the crossing drags.
+- **Two people at once (rule 1).** The detour lives in its own files and one line in the builder.
+- **Removing Branch_13-15** moves memory 1992 and changes what Check Branch Reach tests.
+
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
 - Tunable numbers in ScriptableObjects (Settings/MomiqTuning.asset, WatcherTuning.asset)
