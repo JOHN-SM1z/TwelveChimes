@@ -623,9 +623,16 @@ Item 3: numbers in Settings/MenuTuning. Measured: suspicion 9.7 / 5.9 / 3.1 per 
 still play first, as with F2); once the chimes run it goes to the star and the ending. The playtest summary lists the assists used.
 Item 4: Player/KeyBindings. Changed keys lie over MomiqControls (never written into the asset); a key that is already used swaps places. Walking with the gamepad stick, looking and Esc / Start can't be changed.
 Hints on the screen come from KeyBindings.Hint, so never write a key name into a text.
-Item 5: Stage1GreyboxBuilder.Memories.cs has one table with year, branch, title and lines. From Branch_03 1972, 06 1980, 09 1968, 12 1986, 15 1992, 18 1997, 20 2000, 25 2008, 29 2018, 32 2021, 35 2025, 37 1979. Check Branch Reach
+Item 5: Stage1GreyboxBuilder.Memories.cs has one table with year, branch, title and lines. From Branch_03 1972, 09 1968, 12 1986, 15 1992, 18 1997, 20 2000, 25 2008, 29 2018, 32 2021, 35 2025, 37 1979, 40 1980.
+1979 and 1980 stay dark until Kosmonavt has told his secret (MemoryOrnament, field Told First). Check Branch Reach
 tests all twelve. The lines are placeholders for Abduraim (the family's names, the years and the feeling are what matters); the assets in Settings/Dialogue/Memory<year> are only written when they are new.
 Item 6: the album is a menu page; a found memory plays again on the same card.
+Fixed after a code review, Dec 23, 2026 [John], all 11 findings: Esc or B while a memory plays again from the album no longer works on the menu behind it; a new key counts only once it is let go (B used to leave the
+page), and PlayStation triggers swap places like all others; changing Freeze from "hold" to "press once" no longer freezes Momiq; the "Full screen" row follows the real window; leaving the window during a memory pauses the game
+when the memory ends; "Skip this climb" is also there at 11:59 PM while skipped stories are still being told, and then goes to the star without them; memory 1980 moved from Branch_06 to Branch_40, because it gave Kosmonavt's
+secret away; standing on 1979's side branch no longer starts the chase. In the chase, if Momiq falls so far that Mosh has no room below him (under 53 u), Mosh lets go of the tree (ChasePhase.Lost) and runs up again once Momiq
+is high enough: he used to guard the trunk there and swat him for ever. Both chases measured again standing still: first hit after 22.4 s at 11:30 PM, 5 hits before the last chime at midnight, as before.
+Previews: 0.7.0 and the corrected 0.7.1 are on https://github.com/JOHN-SM1z/TwelveChimes/releases for anybody to play (not for the Jan 31 testers).
 For tests: the finished app started with -testrun shows no title and keeps running behind other windows.
 
 ### What the spec PDF asks for

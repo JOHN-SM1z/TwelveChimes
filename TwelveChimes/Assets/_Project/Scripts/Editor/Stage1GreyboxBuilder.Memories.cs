@@ -23,12 +23,13 @@ namespace TwelveChimes.EditorTools
         private struct MemoryPlace
         {
             public int year, fromBranch;
+            public bool afterKosmonavt; // dark until he has told his secret
             public string title;
             public (string who, string text)[] lines;
         }
 
-        // Up the tree they go from 1968 to today. Only 1979 is higher up: Kosmonavt tells his secret about that year under
-        // Branch_36, and the memory must not give it away. None above Branch_41: at midnight nobody has time for memories.
+        // Up the tree they go from the first years to today. Only 1979 and 1980 are higher up: Kosmonavt tells his secret about
+        // that winter under Branch_36, and neither memory may give it away. None above Branch_41: at midnight nobody has time for memories.
         private static readonly MemoryPlace[] Memories =
         {
             new MemoryPlace { year = 1972, fromBranch = 3, title = "The clock that ticks", lines = new[]
@@ -37,13 +38,6 @@ namespace TwelveChimes.EditorTools
                 ("Zulfiya", "He says every house needs someone who worries about the time."),
                 ("Zulfiya", "At midnight we laughed until the neighbours knocked."),
                 ("Zulfiya", "Then the neighbours came in, too."),
-            } },
-            new MemoryPlace { year = 1980, fromBranch = 6, title = "Everyone at the table", lines = new[]
-            {
-                ("Zulfiya", "Everyone is at the table tonight. Everyone!"),
-                ("Zulfiya", "He keeps his fur hat by the door. \"Just in case,\" he says. I hid it."),
-                ("Zulfiya", "The cosmonaut's helmet is still cracked. I like it that way."),
-                ("Zulfiya", "He asks why I say good night to the tree now."),
             } },
             new MemoryPlace { year = 1968, fromBranch = 9, title = "The first New Year in this flat", lines = new[]
             {
@@ -110,12 +104,19 @@ namespace TwelveChimes.EditorTools
                 ("Rustam", "I promise."),
                 ("Zulfiya", "I looked at the tree. We both heard it."),
             } },
-            new MemoryPlace { year = 1979, fromBranch = 37, title = "The third winter", lines = new[]
+            new MemoryPlace { year = 1979, fromBranch = 37, afterKosmonavt = true, title = "The third winter", lines = new[]
             {
                 ("Zulfiya", "Three winters now. The north keeps him, and his letters come late."),
                 ("Zulfiya", "I know it's silly to ask a star. I asked it anyway."),
                 ("Zulfiya", "In the morning the cosmonaut lay on the carpet, his helmet cracked."),
                 ("Zulfiya", "And there was silver paint on the star. So high up. How?"),
+            } },
+            new MemoryPlace { year = 1980, fromBranch = 40, afterKosmonavt = true, title = "Everyone at the table", lines = new[]
+            {
+                ("Zulfiya", "Everyone is at the table tonight. Everyone!"),
+                ("Zulfiya", "He keeps his fur hat by the door. \"Just in case,\" he says. I hid it."),
+                ("Zulfiya", "The cosmonaut's helmet is still cracked. I like it that way."),
+                ("Zulfiya", "He asks why I say good night to the tree now."),
             } },
         };
 
@@ -134,19 +135,19 @@ namespace TwelveChimes.EditorTools
         }
 
         private static void BuildMemories(Transform tree, List<(Vector3 dir, float y, float length)> side, MemoryTuning tuning,
-            MemoryCardUI card, MomiqController momiq, Material clipMat)
+            MemoryCardUI card, MomiqController momiq, TalkingOrnament kosmonavt, Material clipMat)
         {
             var glass = Mat("GB_Memory", new Color(0.62f, 0.42f, 0.18f));
             glass.SetFloat("_Smoothness", 0.8f);
             glass.EnableKeyword("_EMISSION"); // MemoryOrnament sets the strength
             glass.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             for (int i = 0; i < Memories.Length; i++)
-                BuildMemory(Memories[i], tree.Find("MemoryBranch_" + Memories[i].year), side[i], tuning, card, momiq, glass, clipMat);
+                BuildMemory(Memories[i], tree.Find("MemoryBranch_" + Memories[i].year), side[i], tuning, card, momiq, kosmonavt, glass, clipMat);
         }
 
         // An old glass ornament on a clip. (All the same shape until the art is made.)
         private static void BuildMemory(MemoryPlace place, Transform branch, (Vector3 dir, float y, float length) b, MemoryTuning tuning,
-            MemoryCardUI card, MomiqController momiq, Material glass, Material clipMat)
+            MemoryCardUI card, MomiqController momiq, TalkingOrnament kosmonavt, Material glass, Material clipMat)
         {
             var story = LoadOrCreate<MemoryStory>($"{SettingsDir}/Dialogue/Memory{place.year}.asset", asset =>
             {
@@ -156,7 +157,7 @@ namespace TwelveChimes.EditorTools
                 asset.lines = System.Array.ConvertAll(place.lines, l => MemoryLine(l.who, l.text));
             });
             // Follows the place on the tree, so it is written every time.
-            string hint = "Not found yet. It hangs where the evening is at " + HourAt(place.fromBranch) + ".";
+            string hint = "Not found yet. It hangs where the evening is at " + HourAt(place.fromBranch) + "." + (place.afterKosmonavt ? " First listen to Kosmonavt." : "");
             if (story.hint != hint) { story.hint = hint; EditorUtility.SetDirty(story); }
 
             Vector3 side = Vector3.Cross(Vector3.up, b.dir).normalized;
@@ -177,6 +178,7 @@ namespace TwelveChimes.EditorTools
             SetRef(memory, "body", cone.GetComponent<Renderer>());
             SetRef(memory, "branch", branch);
             SetRef(memory, "momiq", momiq);
+            if (place.afterKosmonavt) SetRef(memory, "toldFirst", kosmonavt);
         }
 
         private static StoryDialogue.Line MemoryLine(string who, string text)

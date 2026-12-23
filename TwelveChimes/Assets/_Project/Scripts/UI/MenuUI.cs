@@ -67,6 +67,8 @@ namespace TwelveChimes.UI
         private string askText, askNote;
         private bool gamepadKeys;
         private float timeScaleBefore = 1f;
+        private bool away; // another window is in front
+        private bool shownFullScreen;
         private int handledFrame = -1; // Esc is both "back" for the menu and "pause" for the game: once per press
 
         /// <summary>For tests: what is on the page.</summary>
@@ -100,16 +102,17 @@ namespace TwelveChimes.UI
 
         private void Update()
         {
+            // Also when he left during a memory and it has ended behind the other window.
+            if (away && !IsOpen && !MemoryCardUI.IsOpen) { Open(Page.Pause); return; }
+            // The screen changes a moment after the row was pressed (or with the window's own button).
+            if (IsOpen && shownFullScreen != Screen.fullScreen) { shownFullScreen = Screen.fullScreen; RefreshRows(); }
             if (!input.PausePressed || handledFrame == Time.frameCount || MemoryCardUI.IsOpen || !group.interactable) return;
             if (IsOpen) Back();
             else Open(Page.Pause);
         }
 
         // Another window is in front: don't let him be caught meanwhile.
-        private void OnApplicationFocus(bool focused)
-        {
-            if (!focused && !Application.isEditor && !TestRun && enabled && !IsOpen && !MemoryCardUI.IsOpen) Open(Page.Pause);
-        }
+        private void OnApplicationFocus(bool focused) => away = !focused && !Application.isEditor && !TestRun;
 
         private void Open(Page first)
         {
@@ -130,6 +133,7 @@ namespace TwelveChimes.UI
         private void Close()
         {
             IsOpen = false;
+            away = false; // whoever chose "Resume" is here
             Time.timeScale = timeScaleBefore;
             AudioListener.pause = false;
             canvas.enabled = false;
@@ -193,9 +197,13 @@ namespace TwelveChimes.UI
         {
             heading.text = "Paused";
             Do("Resume", StageClock.Instance.Describe(CheckpointManager.Instance.Current.Order), Close);
-            if (!Cutscene.Playing && (CheckpointManager.Instance.HasNext || Finale.Instance != null && Finale.Instance.Running))
-                Do("Skip this climb", "On to the next checkpoint. The story goes on as usual.", () =>
-                    Ask("Skip this climb?", "On to the next checkpoint", () => { Close(); StartCoroutine(SkipClimb()); }));
+            bool toCheckpoint = CheckpointManager.Instance.HasNext;
+            if (!Cutscene.Playing && (toCheckpoint || Finale.Instance != null && Finale.Instance.CanSkip))
+            {
+                string where = toCheckpoint ? "On to the next checkpoint" : "Straight to the star, on the twelfth chime";
+                Do("Skip this climb", where + ". The story goes on as usual.", () =>
+                    Ask("Skip this climb?", where, () => { Close(); StartCoroutine(SkipClimb()); }));
+            }
             Do("New evening", "Start again at 7:00 PM", AskNewEvening);
             Common();
         }
@@ -251,8 +259,7 @@ namespace TwelveChimes.UI
             group.interactable = false; // the new key must not also press a row
             noteText.text = gamepadKeys ? $"{key.Name}: press the new button (Esc: leave it)" : $"{key.Name}: press the new key (Esc: leave it)";
             yield return input.Keys.Change(key, gamepadKeys);
-            // The chosen key is still down: give it a moment, or it would press the row again.
-            yield return new WaitForSecondsRealtime(0.25f);
+            yield return null; // letting go of the mouse is a click, too
             group.interactable = true;
             RefreshRows();
             int row = rows.FindIndex(r => r.Text.StartsWith(key.Name));

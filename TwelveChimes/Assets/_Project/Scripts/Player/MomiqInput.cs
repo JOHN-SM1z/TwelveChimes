@@ -102,12 +102,14 @@ namespace TwelveChimes.Player
             JumpPressed = jump.WasPressedThisFrame();
             GrabPressed = grab.WasPressedThisFrame();
             GrabHeld = grab.IsPressed();
-            if (freeze.WasPressedThisFrame() && !InMenu && !Blocked) freezeOn = !freezeOn;
-            FreezeHeld = GameSettings.Current.freezeByPress ? freezeOn : freeze.IsPressed();
+            bool byPress = GameSettings.Current.freezeByPress;
+            // Nothing is remembered while "hold" is set: switching to "press" must not freeze him by itself.
+            if (!byPress || Blocked) freezeOn = false;
+            else if (freeze.WasPressedThisFrame() && !InMenu) freezeOn = !freezeOn;
+            FreezeHeld = byPress ? freezeOn : freeze.IsPressed();
             MirrorHeld = mirror.IsPressed();
             PausePressed = pause.WasPressedThisFrame();
             SkipPressed = JumpPressed;
-            if (Blocked) freezeOn = false;
             if (Blocked || InMenu)
             {
                 Move = Look = Vector2.zero;

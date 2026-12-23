@@ -91,13 +91,26 @@ namespace TwelveChimes.Core
         // Caught or fell off: that part is interrupted, not counted as heard, and starts again.
         private void HandleRespawned()
         {
-            if (routine == null) return;
+            if (Interrupt()) Begin();
+        }
+
+        /// <summary>The player skipped on to the star: not another word this evening.</summary>
+        public void Quiet()
+        {
+            reached = true;
+            Interrupt();
+            Status = "skipped";
+        }
+
+        private bool Interrupt()
+        {
+            if (routine == null) return false;
             StopCoroutine(routine);
             routine = null;
             voiceSource.Stop();
             subtitles.Hide(this);
             mom.HangUp();
-            Begin();
+            return true;
         }
 
         private void Begin()

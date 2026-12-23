@@ -71,6 +71,8 @@ namespace TwelveChimes.Core
         public bool StarListens => Phase == FinalePhase.StarListens;
         /// <summary>From 11:59 PM until the star is touched.</summary>
         public bool Running => Phase != FinalePhase.Waiting && Phase != FinalePhase.Won;
+        /// <summary>"Skip this climb" can go to the star: from 11:59 PM on, also while skipped stories are still being told.</summary>
+        public bool CanSkip => Running || Phase == FinalePhase.Waiting && CheckpointManager.Instance != null && CheckpointManager.Instance.Current == midnight;
         /// <summary>Seconds until the next chime (after the twelfth: until the star stops listening).</summary>
         public float TimeToNext => Phase == FinalePhase.StarListens ? tuning.listenTime - (time - LastChimeAt)
             : Phase == FinalePhase.LeadIn || Phase == FinalePhase.Chiming ? ChimeAt(Count + 1) - time : 0f;
@@ -128,7 +130,7 @@ namespace TwelveChimes.Core
             {
                 if (!CanBegin()) { quietTime = 0f; return; }
                 quietTime += Time.deltaTime;
-                if (quietTime >= (loaded ? 0f : tuning.startDelay)) Begin(); // a loaded save goes straight on
+                if (quietTime >= (loaded ? 0f : tuning.startDelay)) Begin(atOnce: loaded); // a loaded save goes straight on
                 return;
             }
             // While the screen fades out and in, the clock waits for him.
@@ -149,7 +151,8 @@ namespace TwelveChimes.Core
             return soat.Heard || climbedOn || manager.Current == midnight;
         }
 
-        private void Begin()
+        // At once = they are at the TV already.
+        private void Begin(bool atOnce)
         {
             soat.Quiet();
             CheckpointManager.Instance.Reach(midnight);
@@ -158,7 +161,7 @@ namespace TwelveChimes.Core
             garlandButton.Automatic = false;
             if (Garland.Instance != null) Garland.Instance.SetMode(GarlandMode.Steady);
             television.ShowClock();
-            dancers.GoToTheTv(television, atOnce: loaded);
+            dancers.GoToTheTv(television, atOnce);
             grandma.Watch(television.Screen.position);
             Restart();
             Say(callToTv, 0);
@@ -221,8 +224,14 @@ namespace TwelveChimes.Core
         /// <summary>"Skip this climb" in the menu, at midnight: Momiq is at the star and the last chime has struck.</summary>
         public void SkipToTheStar()
         {
-            if (!Running || star == null) return;
+            if (!CanSkip || star == null) return;
             StopAllCoroutines(); // also the end of a missed try
+            if (Phase == FinalePhase.Waiting)
+            {
+                storyCall.Quiet();
+                if (chase.StoryFirst != null) chase.StoryFirst.Quiet();
+                Begin(atOnce: true);
+            }
             time = LastChimeAt;
             Count = Chimes - 1;
             Strike();

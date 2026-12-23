@@ -1,7 +1,9 @@
 using System.Collections;
 using System.Collections.Generic;
 using TwelveChimes.Core;
+using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 
 namespace TwelveChimes.Player
 {
@@ -28,6 +30,8 @@ namespace TwelveChimes.Player
         };
 
         private const string KeyboardGroup = "Keyboard&Mouse", GamepadGroup = "Gamepad";
+
+        private const float LetGoTime = 3f; // a trigger that never quite comes back must not block the menu
 
         private readonly InputActionMap map;
 
@@ -85,17 +89,23 @@ namespace TwelveChimes.Player
             return $"{keyboard} / {gamepad}";
         }
 
-        /// <summary>Waits for a key press and sets it. Esc leaves everything as it was.</summary>
+        /// <summary>Waits for a key press, sets it, and waits until it is let go. Esc leaves everything as it was.</summary>
         public IEnumerator Change(Key key, bool gamepad)
         {
             string before = key.Action.bindings[key.Index].effectivePath;
             bool wasOn = map.enabled;
+            InputControl chosen = Keyboard.current?.escapeKey;
             map.Disable(); // the Input System only changes keys of actions that are off
             InputActionRebindingExtensions.RebindingOperation wait = key.Action.PerformInteractiveRebinding(key.Index)
                 .WithCancelingThrough("<Keyboard>/escape")
                 .WithControlsExcluding("<Mouse>/position").WithControlsExcluding("<Mouse>/delta").WithControlsExcluding("<Mouse>/scroll")
                 .WithControlsExcluding("<Pointer>/position").WithControlsExcluding("<Pointer>/delta")
-                .WithControlsExcluding("<Keyboard>/anyKey").WithControlsExcluding("<Gamepad>/start");
+                .WithControlsExcluding("<Keyboard>/anyKey").WithControlsExcluding("<Gamepad>/start")
+                // PlayStation pads report each trigger twice. Only the one the game itself uses, or swapping wouldn't find it.
+                .WithControlsExcluding("<Gamepad>/leftTriggerButton").WithControlsExcluding("<Gamepad>/rightTriggerButton")
+                // Otherwise the Input System doesn't know that the chosen key is down, and can't tell when it is let go.
+                .WithMatchingEventsBeingSuppressed(false)
+                .OnComplete(done => chosen = done.selectedControl); // forgotten right after this
             if (gamepad) wait.WithControlsHavingToMatchPath("<Gamepad>");
             else wait.WithControlsHavingToMatchPath("<Keyboard>").WithControlsHavingToMatchPath("<Mouse>");
             wait.Start();
@@ -107,6 +117,8 @@ namespace TwelveChimes.Player
                 Swap(key, before, gamepad);
                 Save();
             }
+            // Still down, it would press the menu too: B goes back, W moves up.
+            for (float t = 0f; t < LetGoTime && chosen is ButtonControl button && button.isPressed; t += Time.unscaledDeltaTime) yield return null;
             if (wasOn) map.Enable();
         }
 

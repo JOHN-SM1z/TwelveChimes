@@ -23,6 +23,8 @@ namespace TwelveChimes.World
         [SerializeField] private Renderer body;
         [Tooltip("The branch it is clipped to. It follows that branch when it bends.")]
         [SerializeField] private Transform branch;
+        [Tooltip("Stays dark until this ornament has told everything, so the memory can't give its secret away. Empty = it glows from the start.")]
+        [SerializeField] private TalkingOrnament toldFirst;
         [Tooltip("Momiq. Empty = found automatically.")]
         [SerializeField] private MomiqController momiq;
 
@@ -33,6 +35,8 @@ namespace TwelveChimes.World
         public bool Found { get; private set; }
         public MemoryStory Story => story;
         public Transform Branch => branch;
+        /// <summary>Glows and can be touched.</summary>
+        public bool Open { get; private set; }
 
         private Vector3 branchLocalPoint, baseScale;
         private float momiqMiddle;
@@ -61,12 +65,19 @@ namespace TwelveChimes.World
             if (momiq == null) momiq = FindAnyObjectByType<MomiqController>();
             if (momiq != null) momiqMiddle = momiq.GetComponent<CharacterController>().center.y;
             Found = SaveSystem.Instance != null && SaveSystem.Instance.HasFoundMemory(story.saveId);
-            SetGlow(!Found);
+            Open = !Found && ToldFirst;
+            SetGlow(Open);
         }
 
         private void Update()
         {
             if (Found || momiq == null || MemoryCardUI.IsOpen) return;
+            if (!Open)
+            {
+                if (!ToldFirst) return;
+                Open = true;
+                SetGlow(true);
+            }
             body.transform.localScale = baseScale * (1f + tuning.pulseAmount * Mathf.Sin(Time.time * tuning.pulseRate * Mathf.PI * 2f));
             // Not while the screen fades after a catch: the card would open over the respawn.
             if (CheckpointManager.Instance != null && CheckpointManager.Instance.Respawning) return;
@@ -78,10 +89,13 @@ namespace TwelveChimes.World
         private void HandleClosed()
         {
             Found = true;
+            Open = false;
             body.transform.localScale = baseScale;
             SetGlow(false);
             GameEvents.RaiseMemoryFound(this);
         }
+
+        private bool ToldFirst => toldFirst == null || toldFirst.Heard;
 
         private void LateUpdate() => transform.position = branch.TransformPoint(branchLocalPoint);
 

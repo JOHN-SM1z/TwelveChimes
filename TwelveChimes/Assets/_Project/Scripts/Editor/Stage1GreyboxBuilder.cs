@@ -327,7 +327,6 @@ namespace TwelveChimes.EditorTools
 
             // ---- The memory ornaments and their card, over everything else ----
             MemoryCardUI card = BuildMemoryCard(fade.transform.parent, momiqGo.GetComponent<MomiqInput>());
-            BuildMemories(tree, memoryBranches, memoryTuning, card, momiq, mats["Cap"]);
 
             // ---- Kosmonavt, the first talking ornament (Stage 2, under the first branch) ----
             BuildKosmonavt(tree.Find("Branch_00"), branches[0], subtitles, mats["Kosmonavt"], mats["Helmet"]);
@@ -341,6 +340,7 @@ namespace TwelveChimes.EditorTools
                 GameObject.Find("Kosmonavt"), mats["Kosmonavt"], mats["Helmet"]);
             // Switched on already at 10 PM: at 11 PM Momiq stands right under Branch_36 and would see him pop in.
             kosmonavtHigh.SetActive(false);
+            BuildMemories(tree, memoryBranches, memoryTuning, card, momiq, kosmonavtHigh.GetComponent<TalkingOrnament>(), mats["Cap"]);
 
             // ---- The song and the tree shake (Stage 5) ----
             GameObject dance = BuildDance(danceTuning, storyCall, garlandButton, momiq);

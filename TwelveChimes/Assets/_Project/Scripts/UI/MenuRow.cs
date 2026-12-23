@@ -47,7 +47,8 @@ namespace TwelveChimes.UI
         }
 
         public void OnSubmit(BaseEventData e) => Press();
-        public void OnCancel(BaseEventData e) => back?.Invoke();
+        // Off while a memory plays or a new key is being chosen: then Esc, B and the arrows are not for the menu.
+        public void OnCancel(BaseEventData e) { if (IsInteractable()) back?.Invoke(); }
 
         public void OnPointerClick(PointerEventData e)
         {
@@ -66,6 +67,7 @@ namespace TwelveChimes.UI
 
         public override void OnMove(AxisEventData e)
         {
+            if (!IsInteractable()) return;
             bool left = e.moveDir == MoveDirection.Left, right = e.moveDir == MoveDirection.Right;
             if (step == null || !left && !right) { base.OnMove(e); return; }
             step(right ? 1 : -1, false);

@@ -6,7 +6,7 @@ using UnityEngine;
 
 namespace TwelveChimes.Watchers
 {
-    public enum ChasePhase { Off, Waiting, Rushing, Climbing, Clinging, Wiggling, Leaping, Slipping, Away, Scolded }
+    public enum ChasePhase { Off, Waiting, Rushing, Climbing, Clinging, Wiggling, Leaping, Slipping, Away, Lost, Scolded }
 
     /// <summary>
     /// 11:30 PM: Mosh climbs the tree after Momiq. From one checkpoint to the next he comes up the
@@ -53,6 +53,7 @@ namespace TwelveChimes.Watchers
 
         private const float LowestPlace = 40f;       // his nose when his tail still touches the floor
         private const float NextBranchHeight = 1.5f; // standing this far above the checkpoint = on a higher branch
+        private const float BranchWidth = 1f;        // this far beside a branch's middle line is still on it
         private const float LeapOver = 1f;           // the top of his head ends just above Momiq's feet
         private const float UnderFeet = 0.3f;        // a branch top this far below Momiq's feet is not the one he stands on
         private const float HangingFeet = 0.5f;      // hanging, his own branch is above him, and the next one down almost touches his feet
@@ -64,6 +65,8 @@ namespace TwelveChimes.Watchers
         public float Gap => momiq.transform.position.y - top;
         public float Reach => tuning.reach;
         public float StartBelow => tuning.startBelow;
+        /// <summary>He waits until this ornament has told everything.</summary>
+        public TalkingOrnament StoryFirst => storyFirst;
         public bool OnTrunk { get; private set; }
         /// <summary>The last checkpoint is reached and it is quiet: Mosh is off the tree, nobody stares at it any more, no story is left.</summary>
         public bool Finished
@@ -85,7 +88,7 @@ namespace TwelveChimes.Watchers
         private float top;                       // height of the top of his head
         private float moveFrom, moveTo;          // of a rush, a leap or a slip
         private Vector3 side = Vector3.forward;  // from the trunk toward him
-        private bool starTouched, shouted;
+        private bool starTouched, shouted, slidesOff;
 
         // The whole tree shakes from a stomp, or a chime strikes: he can only cling on.
         private static bool HoldsOn => TreeShake.HidesMovement || Finale.ChimeRings;
@@ -174,7 +177,7 @@ namespace TwelveChimes.Watchers
             {
                 case ChasePhase.Waiting:
                     // Kosmonavt's story is worth more than a head start. But climbing on without listening starts the chase.
-                    bool climbedOn = storyFirst != null && momiq.State == MomiqState.Grounded && momiq.transform.position.y > StartHeight + NextBranchHeight;
+                    bool climbedOn = storyFirst != null && ClimbedOn();
                     if (!climbedOn && storyFirst != null && storyFirst.HasMoreToTell) readyAt = Time.time + tuning.startDelay;
                     if (Time.time < readyAt && !climbedOn) break;
                     if (OnTrunk) SetPhase(ChasePhase.Climbing);
@@ -184,6 +187,12 @@ namespace TwelveChimes.Watchers
                 case ChasePhase.Away:
                     // Back to where he was, but never closer than at the start of the chase.
                     if (PhaseTime >= tuning.candyTime) RunUp(Mathf.Min(top, momiq.transform.position.y - tuning.startBelow));
+                    break;
+
+                case ChasePhase.Lost:
+                    // Back as soon as Momiq is high enough for a cat to fit below him.
+                    if (cat.State == CatState.Pounce || momiq.State == MomiqState.Airborne) break; // he is still falling, or Momiq is
+                    if (momiq.transform.position.y >= LowestPlace + tuning.belowAfterFall) RunUp(momiq.transform.position.y - tuning.startBelow);
                     break;
 
                 case ChasePhase.Scolded:
@@ -247,7 +256,9 @@ namespace TwelveChimes.Watchers
                     float s = Mathf.Clamp01(PhaseTime / tuning.slipTime);
                     top = Mathf.Lerp(moveFrom, moveTo, Mathf.SmoothStep(0f, 1f, s));
                     lean = Mathf.MoveTowards(lean, 0f, Time.deltaTime / tuning.slipTime);
-                    if (s >= 1f) SetPhase(ChasePhase.Climbing);
+                    if (s < 1f) break;
+                    if (slidesOff) LetGo();
+                    else SetPhase(ChasePhase.Climbing);
                     break;
             }
         }
@@ -293,19 +304,27 @@ namespace TwelveChimes.Watchers
             subtitles.Hide(this);
         }
 
-        // Momiq fell past him. Wait until he has landed, then slide down below him. Near the floor there is no room for
-        // a cat below Momiq: then Mosh clings on as low as he fits, until Momiq comes past him again.
+        // Momiq fell past him. Wait until he has landed, then slide down below him.
         private void FollowDown()
         {
             if (momiq.State == MomiqState.Airborne) return;
-            float below = Mathf.Max(LowestPlace, momiq.transform.position.y - tuning.belowAfterFall);
+            float below = momiq.transform.position.y - tuning.belowAfterFall;
             if (below < top) SlipTo(below);
         }
 
+        // Lower than he fits, he slides off the tree. Clinging there, he would guard the only way up and swat Momiq for ever.
         private void SlipTo(float height)
         {
+            slidesOff = height < LowestPlace;
             Play(slideClip, tuning.slideVolume);
             Move(ChasePhase.Slipping, top, Mathf.Max(LowestPlace, height));
+        }
+
+        private void LetGo()
+        {
+            LeaveTrunk();
+            cat.JumpDown(side);
+            SetPhase(ChasePhase.Lost);
         }
 
         private void Move(ChasePhase phase, float from, float to)
@@ -355,6 +374,15 @@ namespace TwelveChimes.Watchers
             for (int i = branches.Length - 1; i > 0; i--)
                 if (BranchTop(i).y <= height) return i;
             return 0;
+        }
+
+        // Standing on a higher branch than the one the chase starts from. A memory's side branch is as high, but it is only a detour.
+        private bool ClimbedOn()
+        {
+            Vector3 at = momiq.transform.position - trunk.position;
+            if (momiq.State != MomiqState.Grounded || momiq.transform.position.y <= StartHeight + NextBranchHeight) return false;
+            at.y = 0f;
+            return Vector3.Cross(BranchSide(BranchUnder(momiq.transform.position.y + UnderFeet)), at).magnitude < BranchWidth;
         }
 
         // The branches wind round the trunk like a staircase. Right after the step Momiq is on, there is
