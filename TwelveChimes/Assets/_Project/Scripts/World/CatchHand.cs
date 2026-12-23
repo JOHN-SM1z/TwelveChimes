@@ -16,7 +16,7 @@ namespace TwelveChimes.World
         {
             [Tooltip("The person this hand belongs to.")]
             public GameObject person;
-            public Material skin, sleeve;
+            public Material skin, sleeve, nails;
             [Tooltip("1 = a grown-up's hand.")]
             public float size;
             [Tooltip("The sleeve reaches down to the wrist.")]
@@ -36,6 +36,8 @@ namespace TwelveChimes.World
         [SerializeField] private float farAway = 16f;
         [Tooltip("How fast it lifts him while the screen goes dark (units per second).")]
         [SerializeField] private float liftSpeed = 7f;
+        [Tooltip("With less room than this above him (units) it pulls him out sideways.")]
+        [SerializeField] private float roomAbove = 5f;
         [Tooltip("Where on his body the fingers close, above his feet (units), and half his width there.")]
         [SerializeField] private float gripHeight = 0.95f, halfWidth = 0.42f;
         [Tooltip("What the arm should not come through.")]
@@ -52,11 +54,11 @@ namespace TwelveChimes.World
         private Mesh mesh;
         private GameObject drawn;
         private bool drawnLong;
-        private readonly Material[] worn = new Material[2];
+        private readonly Material[] worn = new Material[3];
         private MomiqController momiq;
         private Phase phase;
         private float time;
-        private Vector3 from, heldFeet;
+        private Vector3 from, heldFeet, lift;
 
         /// <summary>How long it takes from being noticed until the fingers have him.</summary>
         public float TakeTime => reachTime + closeTime;
@@ -74,6 +76,7 @@ namespace TwelveChimes.World
             if (drawnLong != owner.longSleeve) Draw(owner.longSleeve);
             worn[0] = owner.skin;
             worn[1] = owner.sleeve;
+            worn[2] = owner.nails;
             skin.sharedMaterials = worn;
             transform.localScale = Vector3.one * owner.size;
             momiq = target;
@@ -113,11 +116,14 @@ namespace TwelveChimes.World
                     if (time >= TakeTime)
                     {
                         heldFeet = momiq.transform.position;
+                        // Up and away, or only sideways when there is a branch right above him: lifted through it, he would be lost to the camera.
+                        bool roofed = Physics.SphereCast(heldFeet + Vector3.up * gripHeight, 0.4f, Vector3.up, out _, roomAbove, walls, QueryTriggerInteraction.Ignore);
+                        lift = roofed ? Vector3.ProjectOnPlane(from, Vector3.up).normalized : Vector3.up + from * 0.8f;
                         phase = Phase.Holding;
                     }
                     break;
                 case Phase.Holding:
-                    heldFeet += (Vector3.up + from * 0.8f) * (liftSpeed * Time.deltaTime);
+                    heldFeet += lift * (liftSpeed * Time.deltaTime);
                     momiq.Carry(heldFeet);
                     break;
                 case Phase.Leaving:
@@ -191,10 +197,13 @@ namespace TwelveChimes.World
                 float first = First[i], length = First[i] + Second[i], r = Thick[i];
                 int a = f.Bone(k), b = f.Bone(k + Vector3.down * first);
                 m.Part(0).At(k);
-                m.Tube(new[] { Vector3.up * 0.3f, Vector3.down * (first * 0.5f), Vector3.down * first, Vector3.down * (first + Second[i] * 0.5f), Vector3.down * (length - 0.35f), Vector3.down * length },
-                    new[] { r * 1.08f, r * 0.95f, r, r * 0.86f, r * 0.76f, r * 0.45f }, 14);
+                // Thicker at the joints, and a round tip: a tube alone would end like a cut stick.
+                float second = Second[i], tip = length - 0.55f;
+                m.Tube(new[] { Vector3.up * 0.3f, Vector3.down * (first * 0.25f), Vector3.down * (first * 0.6f), Vector3.down * (first - 0.15f), Vector3.down * (first + 0.35f), Vector3.down * (first + second * 0.4f), Vector3.down * (first + second * 0.62f), Vector3.down * (tip - 0.25f), Vector3.down * tip },
+                    new[] { r * 1.1f, r * 1.02f, r * 0.96f, r * 1.05f, r * 0.98f, r * 0.9f, r * 0.94f, r * 0.9f, r * 0.8f }, 24, false);
+                m.Ball(Vector3.down * tip, new Vector3(r * 0.8f, 0.55f, r * 0.8f), 24);
                 // The nail, on the outside of the finger.
-                m.Ball(new Vector3(0f, -length + 0.42f, 0f) + (i == Thumb ? Vector3.left : Vector3.right) * (r * 0.5f), new Vector3(r * 0.34f, 0.5f, r * 0.55f), 10);
+                m.Part(2).Ball(new Vector3(0f, -tip - 0.02f, 0f) + (i == Thumb ? Vector3.left : Vector3.right) * (r * 0.6f), new Vector3(r * 0.3f, 0.52f, r * 0.56f), 18);
                 f.Hang(p => FigureLab.Mix(a, b, FigureLab.Step(k.y - first + 0.7f, k.y - first - 0.7f, p.y)));
             }
             float cuff = longSleeve ? -13f : -30f;
@@ -202,7 +211,7 @@ namespace TwelveChimes.World
             f.Loft(new[] { new FigureLab.Ring(-46f, 5f, 5f), new FigureLab.Ring(Mathf.Lerp(cuff, -46f, 0.35f), 3.9f, 4.1f), new FigureLab.Ring(cuff - 2f, 2.7f, 3f), new FigureLab.Ring(cuff, 2.5f, 2.8f) }, 28, 24, 12f, 0.03f, 7, true);
             f.Hang(palm);
             m.Place = Matrix4x4.identity;
-            mesh = f.Skin(2);
+            mesh = f.Skin(3);
             bones = f.Build(transform, worn, 50f, mesh);
             drawn = bones[0].parent.gameObject;
             skin = drawn.GetComponent<Renderer>();

@@ -14,11 +14,12 @@ namespace TwelveChimes.EditorTools
             var hand = new GameObject("CatchHand").AddComponent<CatchHand>();
             var so = new SerializedObject(hand);
             so.FindProperty("walls").intValue = (1 << LayerClimbable) | (1 << LayerObstacle);
-            (string person, string skin, string sleeve, float size, bool longSleeve)[] all =
+            (string person, string skin, string sleeve, string nails, float size, bool longSleeve)[] all =
             {
-                ("Grandma", "RM_SkinOld", "RM_Cardigan", 0.98f, true), ("Mom", "RM_Skin", "RM_IkatMom", 1f, false),
-                ("Guest", "RM_Skin", "RM_IkatAunt", 1f, false), ("Laylo", "RM_SkinYoung", "RM_IkatLaylo", 0.78f, false),
+                ("Grandma", "RM_SkinOld", "RM_Cardigan", "RM_Nails", 0.98f, true), ("Mom", "RM_Skin", "RM_IkatMom", "RM_Lips", 1f, false),
+                ("Guest", "RM_Skin", "RM_IkatAunt", "RM_Lips", 1f, false), ("Laylo", "RM_SkinYoung", "RM_IkatLaylo", "RM_Nails", 0.78f, false),
             };
+            Finish("RM_Nails", new Color(0.97f, 0.78f, 0.7f), 0.7f);
             SerializedProperty owners = so.FindProperty("owners");
             owners.arraySize = all.Length;
             for (int i = 0; i < all.Length; i++)
@@ -28,6 +29,7 @@ namespace TwelveChimes.EditorTools
                     .First(p => p.name == all[i].person).gameObject;
                 owner.FindPropertyRelative("skin").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/{all[i].skin}.mat");
                 owner.FindPropertyRelative("sleeve").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/{all[i].sleeve}.mat");
+                owner.FindPropertyRelative("nails").objectReferenceValue = AssetDatabase.LoadAssetAtPath<Material>($"{MaterialsDir}/{all[i].nails}.mat");
                 owner.FindPropertyRelative("size").floatValue = all[i].size;
                 owner.FindPropertyRelative("longSleeve").boolValue = all[i].longSleeve;
             }
