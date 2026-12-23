@@ -8,12 +8,12 @@ This is a test build for John and Abduraim, not a preview to share. The January 
 
 - On John's Mac: `TwelveChimes/Builds/Phase8_2026-12-23/Mac/Twelve Chimes.app` (123 MB)
 - It was made again after the detour became the only way. An older copy, from before 7:28 PM that day, still has Branch_13 to 15.
-- There is no Windows build and no ZIP yet, because the disk is nearly full.
+- For Windows: `TwelveChimes/Builds/Phase8_2026-12-23/TwelveChimes-0.8.0-Windows.zip` (43 MB, 106 MB unpacked), from the same version as the Mac app. Unpack the whole ZIP, then start `Twelve Chimes.exe` in the folder. Both builds are only on John's Mac: they are not on GitHub.
 - To build again: **Tools → Twelve Chimes → Build Phase 8 Preview → Mac** or **Windows**.
 
 ## How to try the detour
 
-On the MacBook, hold **fn** while pressing an F key.
+On the MacBook, hold **fn** while pressing an F key. On a normal Windows keyboard, press them alone.
 
 1. Start the game and choose **New evening**. Press **Jump** to skip Laylo's wish.
 2. Press **F1** for the debug text. Then press **F2**, waiting for the picture each time, until the text says `Checkpoint: CP3_Branch09`. The clock shows 8:00 PM.
@@ -66,4 +66,5 @@ All of this was done by scripts with a virtual gamepad in the Unity Editor.
 - **Whether it is fun,** and whether a player finds the way without help.
 - **The detour in the finished app,** and the speed while walking on it.
 - **All sounds by ear,** above all the ring of the glasses.
-- **Windows,** a real gamepad and a GTX 1060-class PC.
+- **The Windows build has not been started.** It was built on the Mac without errors, its level has the same branches, checkpoint and message as the Mac app, and the ZIP passed its integrity check.
+- **A real gamepad** and a GTX 1060-class PC.

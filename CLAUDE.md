@@ -704,7 +704,7 @@ Somebody sees Momiq 31-48% of the time everywhere on the detour at 8 PM (40% on 
 because the books hid the back of the counter from Grandma. After a ring, moving on: caught in 6 of 12 tries within 3.5 s (87-99 suspicion in the others); at the far back still never.
 From 9 PM Laylo ducks under both tinsels, because they cross her loop round the tree and the garland's button stands under the second one (Watchers/DuckUnderTinsel, numbers under
 "Ducking" in KidTuning). Only her body and head get lower; her route, speed and glances are the same. Measured: her head never touches a tinsel at 9 or 10 PM (before: every time she passed).
-Test build 0.8.0 made Dec 23, 2026 (Mac only), made again after the detour became the only way. See [the report](Playtest/PHASE8_PREVIEW.md) for how to try the detour, what was tested and what is not verified.
+Test build 0.8.0 made Dec 23, 2026 (Mac and Windows), after the detour became the only way. The Windows build has never been started. See [the report](Playtest/PHASE8_PREVIEW.md) for how to try the detour, what was tested and what is not verified.
 The detour is the only way up since Dec 23, 2026 [John] (his decision, before anybody has played it by hand): Branch_13-15 are left out, the other branches keep their numbers. To bring
 them back, set DetourIsTheOnlyWay to false in Stage1GreyboxBuilder.Detour.cs and rebuild (tried: all level checks pass both ways). The checkpoint, the gap rule and the message below then switch off too.
 1. Checkpoint "CP3b_Branch16" at the end of the detour, so it never has to be done twice. It has Order 3 like CP3_Branch09 and Part Way 1 (Checkpoint.IsBeyond), so no other checkpoint, hour, story or
