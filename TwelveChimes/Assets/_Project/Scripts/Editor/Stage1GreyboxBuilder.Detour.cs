@@ -356,11 +356,14 @@ namespace TwelveChimes.EditorTools
             Material mat = Mat(name, color);
             mat.SetFloat("_Surface", 1f);
             mat.SetFloat("_Smoothness", 0.95f);
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            // Clear glass still shines: its highlights and reflections stay at full strength however thin the colour is.
+            mat.SetFloat("_BlendModePreserveSpecular", 1f);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
             mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
             mat.SetFloat("_ZWrite", 0f);
             mat.SetOverrideTag("RenderType", "Transparent");
             mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
             mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
             return mat;
         }

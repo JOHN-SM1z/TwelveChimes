@@ -9,7 +9,7 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 | **Sounds** | All 50 sound slots are empty. The game makes its own simple sounds. Momiq's steps, jumps, landings and hands are made this way too (new, December 23). |
 | **Voices** | 94 lines of text, none recorded. |
 | **Music** | None, only the drum for the dance. |
-| **Pictures and shapes** | Light, window and tree look real now (new, December 23). The room, the people and Mosh are still plain shapes in one colour. |
+| **Pictures and shapes** | Light, window, tree and room look real now (new, December 23). The people and Mosh are still plain shapes in one colour. |
 | **People and Mosh** | No animation. They slide and turn. |
 | **Languages** | English only. Planned: English, Uzbek, Russian. |
 | **Length** | Planned: 2 to 3 hours. A script climbs the whole tree in about 4 minutes, plus the stories. A first-time player may need 30 to 60 minutes (a guess). |

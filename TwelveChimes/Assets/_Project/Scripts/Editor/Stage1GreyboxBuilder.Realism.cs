@@ -13,6 +13,7 @@ namespace TwelveChimes.EditorTools
         {
             BuildLight(camera, momiq.transform); // Stage1GreyboxBuilder.Light.cs
             DressTree(GameObject.Find("Tree").transform); // Stage1GreyboxBuilder.Tree.cs
+            DressRoom(); // Stage1GreyboxBuilder.Room.cs
             NameSurfaces();
             BuildMomiqSounds(momiq);
         }
@@ -29,11 +30,13 @@ namespace TwelveChimes.EditorTools
                 if (c.name.StartsWith("Gift_") || c.name.StartsWith("Book_") || c.name.StartsWith("Album_")) Made(c, SurfaceKind.Card);
         }
 
-        private static void Made(Component thing, SurfaceKind kind)
+        private static void Made(Component thing, SurfaceKind kind, Rect? inside = null)
         {
             var surface = thing.gameObject.AddComponent<Surface>();
             var so = new SerializedObject(surface);
             so.FindProperty("kind").enumValueIndex = (int)kind;
+            so.FindProperty("onlyInside").boolValue = inside.HasValue;
+            if (inside.HasValue) so.FindProperty("inside").rectValue = inside.Value;
             so.ApplyModifiedPropertiesWithoutUndo();
         }
 

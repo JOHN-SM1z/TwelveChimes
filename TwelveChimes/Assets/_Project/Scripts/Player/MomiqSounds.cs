@@ -101,7 +101,7 @@ namespace TwelveChimes.Player
 
         private AudioClip[] Clips(Collider thing, Act act)
         {
-            SurfaceKind kind = Surface.Of(thing);
+            SurfaceKind kind = Surface.Of(thing, transform.position);
             foreach (var r in tuning.recordings)
             {
                 if (r.surface != kind) continue;

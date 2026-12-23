@@ -812,6 +812,9 @@ talking ornaments, the candies and the memories (pine cones). Setup: Stage1Greyb
 The red tuft at a branch's end is the needle tip. Whatever is between the camera and Momiq dissolves (shader TreeLit). All colliders, distances and rules are the old ones.
 Editor/TextureLab paints the textures once into Art/Textures; delete a .png and rebuild to paint it again. World/MeshLab makes shapes from numbers.
 Measured with the new tree: floor to Branch_12, 108 of 108 careless jumps, the detour, 28 to 34 and 35 to 41 without a repeated jump; 11:30 PM first hit after 23.9 s; midnight won. About 10 ms per frame at 1080p on the M1 without vsync.
+Item 5, the room, done Dec 23, 2026 [John] (pictures and scripts, not yet played by hand): herringbone parquet, a Bukhara rug, patterned wallpaper, the walnut cabinet with china ("pakhta") and books, the wall carpet with rope rows,
+foil on the tinsel, wrapped gifts with bows, Grandma's armchair, a laid table, wall plates and a picture. Setup: Stage1GreyboxBuilder.Room.cs. The grey boxes are still there with their colliders, only their pictures are off, so the rules are the old ones.
+World/Surface can count for a part of the floor only (the rug: soft steps). Measured in the new room: floor to Branch_12, 108 of 108 careless jumps and the whole detour (58 s) without a repeated jump.
 
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
