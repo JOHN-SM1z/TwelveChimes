@@ -18,10 +18,18 @@ namespace TwelveChimes.World
             [Tooltip("Colour of the name.")]
             public Color color = Color.white;
             [TextArea(2, 4)] public string text;
-            [Tooltip("Pitch of the short sound at the start of the line. Low = Dad, high = a child or an ornament.")]
+            [Tooltip("Optional recorded voice for this line. Plays at its original pitch.")]
+            public AudioClip recording;
+            [Tooltip("Pitch of the placeholder sound at the start of the line. Low = Dad, high = a child or an ornament.")]
             [Range(0.4f, 2f)] public float pitch = 1f;
             [Tooltip("Muffled murmur (people, a voice on the phone) or a clear chirp (ornaments).")]
             public bool muffled = true;
+
+            public void PlayVoice(AudioSource source, AudioClip placeholder, float volume)
+            {
+                source.pitch = recording != null ? 1f : pitch;
+                source.PlayOneShot(recording != null ? recording : placeholder, volume);
+            }
         }
 
         [Tooltip("Permanent unique ID for saves. Keep this the same when editing or translating lines.")]
@@ -37,6 +45,10 @@ namespace TwelveChimes.World
         [Tooltip("Empty pause between lines (s).")]
         [Min(0f)] public float gapBetweenLines = 0.4f;
 
-        public float LineTime(string text) => Mathf.Max(minLineTime, text.Length * secondsPerCharacter);
+        public float LineTime(Line line)
+        {
+            float readTime = Mathf.Max(minLineTime, (line.text?.Length ?? 0) * secondsPerCharacter);
+            return line.recording != null ? Mathf.Max(readTime, line.recording.length) : readTime;
+        }
     }
 }

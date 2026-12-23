@@ -120,6 +120,7 @@ namespace TwelveChimes.Core
             Watcher.EveryoneAtTheTv = false;
             GameEvents.OnRespawned -= HandleRespawned;
             GameEvents.OnGoalReached -= HandleGoal;
+            StopTalking();
         }
 
         private void Start() => loaded = CheckpointManager.Instance != null && CheckpointManager.Instance.Current == midnight;
@@ -194,7 +195,7 @@ namespace TwelveChimes.Core
             GameEvents.RaiseChimesMissed();
             yield return new WaitForSeconds(tuning.missedPause);
             Say(miscounted, 0);
-            yield return new WaitForSeconds(miscounted.LineTime(miscounted.lines[0].text));
+            yield return new WaitForSeconds(miscounted.LineTime(miscounted.lines[0]));
             CheckpointManager.Instance.Retry();
         }
 
@@ -242,15 +243,14 @@ namespace TwelveChimes.Core
         private void Say(StoryDialogue dialogue, int index)
         {
             StoryDialogue.Line line = dialogue.lines[index];
-            if (string.IsNullOrWhiteSpace(line.text)) return;
             StopTalking();
-            talking = StartCoroutine(ShowLine(line, dialogue.LineTime(line.text)));
+            if (string.IsNullOrWhiteSpace(line.text)) return;
+            talking = StartCoroutine(ShowLine(line, dialogue.LineTime(line)));
         }
 
         private IEnumerator ShowLine(StoryDialogue.Line line, float seconds)
         {
-            voice.pitch = line.pitch;
-            voice.PlayOneShot(line.muffled ? murmurClip : chirpClip, tuning.voiceVolume);
+            line.PlayVoice(voice, line.muffled ? murmurClip : chirpClip, tuning.voiceVolume);
             subtitles.Show(this, line.speaker, line.color, line.text);
             yield return new WaitForSeconds(seconds);
             subtitles.Hide(this);
@@ -261,7 +261,8 @@ namespace TwelveChimes.Core
         {
             if (talking != null) StopCoroutine(talking);
             talking = null;
-            subtitles.Hide(this);
+            if (voice != null) voice.Stop();
+            if (subtitles != null) subtitles.Hide(this);
         }
 
         // A big clock bell: a low strike with bell-like (not whole-number) overtones that ring out slowly.

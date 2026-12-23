@@ -60,7 +60,12 @@ namespace TwelveChimes.UI
             voiceClip = StoryCall.MakePlaceholderVoice(0.3f, 170f, 5f);
         }
 
-        private void OnDisable() { if (IsOpen) Resume(); }
+        private void OnDisable()
+        {
+            if (!IsOpen) return;
+            voice.Stop();
+            Resume();
+        }
 
         public void Open(MemoryStory story, MemoryTuning memoryTuning, Action onClosed)
         {
@@ -94,11 +99,11 @@ namespace TwelveChimes.UI
             {
                 if (skipped) break;
                 if (string.IsNullOrWhiteSpace(line.text)) continue;
-                voice.pitch = line.pitch;
-                voice.PlayOneShot(voiceClip, tuning.voiceVolume);
+                line.PlayVoice(voice, voiceClip, tuning.voiceVolume);
                 lineText.text = string.IsNullOrWhiteSpace(line.speaker) ? line.text
                     : $"<color=#{ColorUtility.ToHtmlStringRGB(line.color)}><b>{line.speaker}:</b></color> {line.text}";
-                yield return Wait(story.LineTime(line.text));
+                yield return Wait(story.LineTime(line));
+                if (line.recording != null) voice.Stop();
                 lineText.text = "";
                 yield return Wait(story.gapBetweenLines);
             }

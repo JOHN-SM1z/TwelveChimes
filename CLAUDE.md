@@ -636,6 +636,7 @@ Previews: 0.7.0 and the corrected 0.7.1 are on https://github.com/JOHN-SM1z/Twel
 For tests: the finished app started with -testrun shows no title and keeps running behind other windows.
 Camera follow-up, Dec 23, 2026 [John]: Soat has a dedicated volume for Cinemachine so the clock face cannot hide Momiq when the camera turns steeply down near checkpoint 10. The volume excludes gameplay contacts and uses its own layer, and Soat's dialogue trigger is unchanged. The orbit check dropped from 51 blocked samples to zero. This change is in source after preview 0.7.1.
 Animation follow-up [John]: the walk blend follows actual travel after collision. Momiq's feet pin to the ground in the middle of each step, and his mittens take turns pinning to the branch during a shimmy. The installed model's walk and both shimmy directions passed the motion check in Play Mode. The animator still leaves movement and grip rules to the controller.
+Audio follow-up [John]: each StoryDialogue line now has an optional Recording slot. The opening, ending, phone call, memories and finale use recordings at original pitch and keep subtitles up for the length of the line. Blank recording slots retain the preview sounds. Mom's chase call can play a single recorded line while keeping its existing warning timing. The memory playback check passed for fallback sound, recording duration and skipping.
 
 ### What the spec PDF asks for
 - Assist options: slower suspicion, more grip and a skip-this-climb button keep the story open to every player.

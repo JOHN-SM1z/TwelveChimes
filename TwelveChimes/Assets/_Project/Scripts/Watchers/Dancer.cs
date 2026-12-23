@@ -150,11 +150,12 @@ namespace TwelveChimes.Watchers
         }
 
         /// <summary>Calls out twice ("Mosh! Get down!"), the drum gets quieter, and one arm stays up for <paramref name="seconds"/>.</summary>
-        public void CallOut(float seconds)
+        public void CallOut(float seconds, AudioClip recording)
         {
             callingUntil = Time.time + seconds;
             music.Hush(seconds);
-            StartCoroutine(ShoutAgainAndAgain());
+            if (recording != null) voiceSource.PlayOneShot(recording, tuning.shoutVolume);
+            else StartCoroutine(ShoutAgainAndAgain());
         }
 
         private System.Collections.IEnumerator ShoutAgainAndAgain()

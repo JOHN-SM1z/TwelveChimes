@@ -291,7 +291,7 @@ namespace TwelveChimes.Watchers
         private void Scold()
         {
             shouted = true;
-            mom.CallOut(tuning.shoutWarning + tuning.shoutLook);
+            mom.CallOut(tuning.shoutWarning + tuning.shoutLook, scolding.lines[0].recording);
             GameEvents.RaiseEveryoneLooks(cat.HeadPosition, tuning.shoutWarning, tuning.shoutLook);
             StartCoroutine(ShowScolding());
         }
@@ -300,7 +300,7 @@ namespace TwelveChimes.Watchers
         {
             StoryDialogue.Line line = scolding.lines[0];
             subtitles.Show(this, line.speaker, line.color, line.text);
-            yield return new WaitForSeconds(scolding.LineTime(line.text));
+            yield return new WaitForSeconds(scolding.LineTime(line));
             subtitles.Hide(this);
         }
 

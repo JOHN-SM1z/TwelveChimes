@@ -165,10 +165,9 @@ namespace TwelveChimes.Core
             foreach (StoryDialogue.Line line in dialogue.lines)
             {
                 if (string.IsNullOrWhiteSpace(line.text)) continue;
-                voiceSource.pitch = line.pitch;
-                voiceSource.PlayOneShot(line.muffled ? murmurClip : chirpClip, tuning.voiceVolume);
+                line.PlayVoice(voiceSource, line.muffled ? murmurClip : chirpClip, tuning.voiceVolume);
                 subtitles.Show(this, line.speaker, line.color, line.text);
-                yield return new WaitForSeconds(dialogue.LineTime(line.text));
+                yield return new WaitForSeconds(dialogue.LineTime(line));
                 subtitles.Hide(this);
                 yield return new WaitForSeconds(dialogue.gapBetweenLines);
             }
