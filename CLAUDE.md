@@ -632,7 +632,7 @@ page), and PlayStation triggers swap places like all others; changing Freeze fro
 when the memory ends; "Skip this climb" is also there at 11:59 PM while skipped stories are still being told, and then goes to the star without them; memory 1980 moved from Branch_06 to Branch_40, because it gave Kosmonavt's
 secret away; standing on 1979's side branch no longer starts the chase. In the chase, if Momiq falls so far that Mosh has no room below him (under 53 u), Mosh lets go of the tree (ChasePhase.Lost) and runs up again once Momiq
 is high enough: he used to guard the trunk there and swat him for ever. Both chases measured again standing still: first hit after 22.4 s at 11:30 PM, 5 hits before the last chime at midnight, as before.
-Previews: 0.7.0 and the corrected 0.7.1 are on https://github.com/JOHN-SM1z/TwelveChimes/releases for anybody to play (not for the Jan 31 testers).
+Previews: 0.7.0 and the corrected 0.7.1 are on https://github.com/JOHN-SM1z/TwelveChimes/releases for anybody to play (not for the Jan 31 testers). See [the preview report](Playtest/PHASE7_PREVIEW.md).
 For tests: the finished app started with -testrun shows no title and keeps running behind other windows.
 
 ### What the spec PDF asks for
