@@ -1,6 +1,9 @@
 name: Windows preview startup
 
 on:
+  push:
+    branches: [codex/windows-preview-startup]
+    paths: [.github/workflows/windows-preview-smoke.yml]
   workflow_dispatch:
     inputs:
       version:
@@ -17,7 +20,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 5
     env:
-      PREVIEW_VERSION: ${{ inputs.version }}
+      PREVIEW_VERSION: ${{ inputs.version || '0.7.1' }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - name: Download and launch the published preview
@@ -37,8 +40,8 @@ jobs:
 
           $log = Join-Path $env:RUNNER_TEMP 'TwelveChimesPlayer.log'
           $sessions = Join-Path $env:USERPROFILE 'AppData\LocalLow\DefaultCompany\TwelveChimes\Playtests'
-          $args = "-batchmode -nographics -testrun -logFile `"$log`""
-          $player = Start-Process -FilePath $exe[0].FullName -WorkingDirectory $exe[0].DirectoryName -ArgumentList $args -PassThru
+          $playerArguments = "-batchmode -nographics -testrun -logFile `"$log`""
+          $player = Start-Process -FilePath $exe[0].FullName -WorkingDirectory $exe[0].DirectoryName -ArgumentList $playerArguments -PassThru
 
           try {
             $deadline = (Get-Date).AddSeconds(70)
