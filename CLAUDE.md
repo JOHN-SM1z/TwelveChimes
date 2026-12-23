@@ -821,7 +821,11 @@ Setup: Stage1GreyboxBuilder.People.cs. World/PersonLook and CatLook only draw: t
 FigureLab makes one soft skin over bones from numbers. PeopleReady draws everybody while the scene loads, so nobody's entrance stops the game. A material name counts for the whole project: the people's white cloth is RM_WhiteCloth, because RM_Cotton is the cotton wool on the tree.
 The hint line no longer sends a player who skipped ahead to the first gift, and at 11 PM it says that Grandma's clapping stopped, not her clicking.
 Measured with the people in the room: floor to Branch_12 (13 jumps, 26 s), 36 of 36 careless jumps in each way tried, the detour (58 s), 28 to 34 and 35 to 41 without a repeated jump. The bauble: walking he catches its cap from 2.8 to 4.5 u out on Branch_22 (8 of 8), running from everywhere (11 of 11).
-Still open: the frame rate with the people (the Mac was on its last battery, so the numbers were useless), and both cat chases, midnight and the ending with them.
+Still open: the frame rate with the people (the Mac was on its last battery, so the numbers were useless).
+Item 7, sounds and music, done Dec 24, 2026 [John] (measured by script, not yet listened to by a person): the room hums, wind and snow brush the window, the tree creaks when Momiq moves on it (World/RoomSound).
+World/MusicBox plays a slow waltz that gets fuller with every hour. It steps back while Momiq is frozen and while Grandma is about to look or looks, because her warning is a silence. From 11 PM there is only the dance; in the ending it comes back.
+Numbers: Settings/RoomSoundTuning. Setup: Stage1GreyboxBuilder.Sound.cs. All of it is made from numbers (Core/SoundLab), no recordings.
+Measured at 7 PM: her needles peak at 0.35, the tune at 0.08, and at her warning the tune drops to a quarter. With people and sounds in the game: 11:30 PM first hit after 23.9 s standing still, midnight won, no new errors.
 
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
@@ -833,7 +837,7 @@ The rules of the game (who sees what, grip, distances, colliders) stay the same.
 4. **The tree:** needles, bark, glass baubles that reflect, a garland that lights them.
 5. **The room:** parquet, wallpaper, the carpet's pattern, wrapped gifts, a laid table.
 6. **People and Mosh:** done, see above.
-7. **Sound and music:** the room, the snow outside, a music box theme that grows with the climb.
+7. **Sound and music:** done, see above.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.

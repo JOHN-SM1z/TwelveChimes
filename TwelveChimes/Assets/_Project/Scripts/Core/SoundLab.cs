@@ -48,6 +48,32 @@ namespace TwelveChimes.Core
             return s;
         }
 
+        /// <summary>Adds noise between two pitches (Hz) that goes on and on, slowly louder and softer.</summary>
+        public static float[] Steady(this float[] s, int seed, float low, float high, float volume, int waves = 1)
+        {
+            var random = new System.Random(seed);
+            float lp1 = 0f, lp2 = 0f, hp1 = 0f, hp2 = 0f, a = 1f - Mathf.Exp(-2f * Mathf.PI * high / Rate), b = 1f - Mathf.Exp(-2f * Mathf.PI * low / Rate);
+            float loud = Mathf.Sqrt(Rate * 0.5f / Mathf.Max(high - low, 50f));
+            for (int i = 0; i < s.Length; i++)
+            {
+                float x = (float)(random.NextDouble() * 2.0 - 1.0);
+                lp1 += a * (x - lp1);
+                lp2 += a * (lp1 - lp2);
+                hp1 += b * (lp2 - hp1);
+                float band = lp2 - hp1;
+                hp2 += b * (band - hp2);
+                s[i] += (band - hp2) * loud * volume * (1f - 0.35f * Mathf.Cos(i / (float)s.Length * Mathf.PI * 2f * waves + seed));
+            }
+            return s;
+        }
+
+        /// <summary>Adds a tone that never dies away.</summary>
+        public static float[] Drone(this float[] s, float hz, float volume)
+        {
+            for (int i = 0; i < s.Length; i++) s[i] += Mathf.Sin((float)(2.0 * System.Math.PI * hz * i / Rate % (2.0 * System.Math.PI))) * volume;
+            return s;
+        }
+
         /// <summary>Adds many tiny clicks (crackling needles, crinkling foil).</summary>
         public static float[] Grains(this float[] s, int seed, float at, float seconds, int count, float low, float high, float volume)
         {

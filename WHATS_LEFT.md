@@ -6,9 +6,9 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 
 | What | Now |
 |---|---|
-| **Sounds** | All 50 sound slots are empty. The game makes its own simple sounds. Momiq's steps, jumps, landings and hands are made this way too (new, December 23). |
+| **Sounds** | All 50 sound slots are empty. The game makes its own simple sounds. New, December 23 and 24: Momiq's steps, jumps, landings and hands, the room's hum, the wind at the window, the creaking tree. |
 | **Voices** | 94 lines of text, none recorded. |
-| **Music** | None, only the drum for the dance. |
+| **Music** | A simple music box waltz that grows with every hour (new, December 24), and the drum for the dance. Planned: a real theme with music box, doira and strings. |
 | **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24). All of it is made by code, not by an artist. |
 | **People and Mosh** | They walk, sit, knit, clap and dance now (new, December 24). Their faces don't move: no talking, no smiling. |
 | **Being caught** | The screen goes dark and Momiq is back at the checkpoint. Planned: a hand picks him up and puts him back. |

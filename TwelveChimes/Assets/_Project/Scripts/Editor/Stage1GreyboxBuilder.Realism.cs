@@ -17,6 +17,7 @@ namespace TwelveChimes.EditorTools
             DressPeople(); // Stage1GreyboxBuilder.People.cs
             NameSurfaces();
             BuildMomiqSounds(momiq);
+            BuildRoomSound(momiq); // Stage1GreyboxBuilder.Sound.cs
         }
 
         // ---------------- Momiq's sounds ----------------
