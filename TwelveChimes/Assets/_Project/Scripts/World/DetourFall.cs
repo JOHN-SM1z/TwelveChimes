@@ -8,6 +8,7 @@ namespace TwelveChimes.World
     /// Falling off the room detour (Phase 8) away from the tree. Below is only the floor, about 44 u down, so instead of
     /// starting again from the gifts it counts as falling off, like running out of grip: back to the last checkpoint
     /// (GameEvents.RaiseFellOff). Near the tree a fall stays an ordinary fall, because the branches below may catch him.
+    /// So does a fall that ends on another part of the detour.
     /// </summary>
     public class DetourFall : MonoBehaviour
     {
@@ -60,6 +61,9 @@ namespace TwelveChimes.World
             away.y = 0f;
             if (away.magnitude < tuning.fallReturnAwayFromTrunk) return;
             if (momiq.transform.position.y > leftAtHeight - tuning.fallReturnDrop) return;
+            // From a shelf onto the counter below: he lands on the detour, so he hasn't fallen off it.
+            if (Physics.Raycast(momiq.transform.position, Vector3.down, out RaycastHit below, leftAtHeight, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore) && OnDetour(below.collider)) return;
             armed = false;
             GameEvents.RaiseFellOff();
         }

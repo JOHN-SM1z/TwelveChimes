@@ -15,8 +15,8 @@ namespace TwelveChimes.EditorTools
     /// to catch it? Uses the game's own grab rules (MomiqController.FindGrab) on
     /// the real colliders, at every point along the branch (lowered by how far the branch bends
     /// with him standing there, and skipping spots in needle tips), every facing and every height of a jump. Prints, per branch, how long the stretch is from which the next one is reachable.
-    /// Also checks that every memory ornament's side branch can be reached from the climbing path,
-    /// and the garland's heat: a cool place on every branch, no checkpoint in the heat.
+    /// Also checks that every memory ornament's side branch can be reached from the climbing path, that the room detour
+    /// (Phase 8) can be walked and jumped from end to end, and the garland's heat: a cool place on every branch, no checkpoint in the heat.
     /// Menu: Tools > Twelve Chimes > Check Branch Reach.
     /// </summary>
     public static class BranchReachChecker
@@ -86,11 +86,14 @@ namespace TwelveChimes.EditorTools
                 sb.AppendLine($"FAIL {branches[i].name} -> {branches[i + 1].name}: reachable along only {stretch:0.0} u (need {MinReachableStretch} u), and no bauble route");
             }
             // The detours: a memory's side branch needs one main branch it can be reached from.
+            int badHops = DetourRoute(sb, tuning);
             int badMemories = 0;
             foreach (var memory in Object.FindObjectsByType<MemoryOrnament>(FindObjectsSortMode.None))
             {
                 var side = memory.Branch != null ? memory.Branch.GetComponent<CapsuleCollider>() : null;
                 string way = null;
+                if (side == null && memory.Branch != null && DetourSteps.Contains(memory.Branch.name) && badHops == 0)
+                    way = $"on the room detour ({memory.Branch.name})";
                 if (side != null)
                     foreach (var b in branches)
                     {
@@ -105,7 +108,9 @@ namespace TwelveChimes.EditorTools
             string heat = GarlandChecker.HeatReport(out int heatProblems);
             sb.Append(heat);
             // The report starts with "All" only when everything passed: BatchBuildAndCheck relies on it.
-            if (bad == 0 && badMemories > 0)
+            if (bad == 0 && badHops > 0)
+                sb.Insert(0, $"{badHops} step(s) of the room detour can't be reached. The {branches.Count - 1} branch-to-branch jumps are reachable.\n");
+            else if (bad == 0 && badMemories > 0)
                 sb.Insert(0, $"{badMemories} memory ornament(s) can't be reached. The {branches.Count - 1} branch-to-branch jumps are reachable.\n");
             else if (bad == 0 && heatProblems > 0)
                 sb.Insert(0, $"{heatProblems} heat problem(s). The {branches.Count - 1} branch-to-branch jumps are reachable.\n");
@@ -113,6 +118,89 @@ namespace TwelveChimes.EditorTools
                 ? $"All {branches.Count - 1} branch-to-branch jumps are reachable" + (heat.Length > 0 ? ", and every garland branch has a cool place.\n" : ".\n")
                 : $"{bad} of {branches.Count - 1} branch-to-branch jumps are too hard or impossible." + (heatProblems > 0 ? $" Also {heatProblems} heat problem(s).\n" : "\n"));
             return sb.ToString();
+        }
+
+        // ---------------- The room detour ----------------
+
+        // In the order he takes them. A pair counts when he can walk, jump or grab his way from enough places on the one to the other.
+        private static readonly string[] DetourSteps =
+            { "Branch_12", "Tinsel_ToCabinet/Tinsel_00", "Cabinet_Counter", "Book_1", "Book_2", "Book_3", "Book_4", "Book_5", "Cabinet_Shelf_1" };
+        private const float HopSampleStep = 0.5f; // between standing places on a flat top (u)
+        private const int MinHopPlaces = 3;
+
+        private static int DetourRoute(StringBuilder sb, MomiqTuning tuning)
+        {
+            int badHops = 0;
+            Collider from = null;
+            foreach (string step in DetourSteps)
+            {
+                var go = GameObject.Find(step);
+                Collider to = go != null ? go.GetComponent<Collider>() : null;
+                if (to == null) { sb.AppendLine($"FAIL detour: '{step}' is missing"); badHops++; from = null; continue; }
+                // The pieces of a strand lie end to end: he leaves it from its last piece.
+                if (from != null && from.transform.parent != null && from.transform.parent.GetComponent<TinselStrand>() != null && from.transform.parent != to.transform.parent)
+                    from = from.transform.parent.GetChild(from.transform.parent.childCount - 1).GetComponent<Collider>();
+                if (from != null)
+                {
+                    int places = StandingPlaces(from).Count(feet => CanStand(feet, tuning, from) && !InNeedles(feet) && Hop(feet, from, to, tuning));
+                    bool ok = places >= MinHopPlaces;
+                    if (!ok) badHops++;
+                    sb.AppendLine($"{(ok ? "OK  " : "FAIL")} detour {from.name} -> {to.name}: works from {places} places");
+                }
+                from = to;
+            }
+            return badHops;
+        }
+
+        // Points on top of a box (a grid) or along the top of a lying capsule.
+        private static IEnumerable<Vector3> StandingPlaces(Collider c)
+        {
+            if (c is CapsuleCollider capsule)
+            {
+                Spine(capsule, out Vector3 a, out Vector3 b, out float topLift);
+                float length = Vector3.Distance(a, b);
+                for (float d = 0f; d <= length; d += SampleStep) yield return Vector3.Lerp(a, b, d / length) + Vector3.up * topLift;
+                yield break;
+            }
+            const float edge = 0.4f; // Momiq's radius: his whole body on it
+            Bounds top = c.bounds;
+            for (float x = top.min.x + edge; x <= top.max.x - edge; x += HopSampleStep)
+            for (float z = top.min.z + edge; z <= top.max.z - edge; z += HopSampleStep)
+                yield return new Vector3(x, top.max.y + StandClearance, z);
+        }
+
+        // From here straight toward the nearest point of `to`, walking (if it is level or lower) or with a running jump:
+        // does he end up standing on it, or catch its edge?
+        private static bool Hop(Vector3 feet, Collider from, Collider to, MomiqTuning tuning)
+        {
+            Vector3 dir = Flat(to.ClosestPoint(feet) - feet);
+            if (dir.magnitude > 8f) return false; // further than any jump, and it keeps the check quick
+            dir = dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.zero;
+            foreach (bool jump in new[] { false, true })
+            {
+                Vector3 p = feet, v = dir * tuning.runSpeed + (jump ? Vector3.up * Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight) : Vector3.zero);
+                for (int i = 0; i < 90; i++)
+                {
+                    v.y = MomiqController.Fall(v.y, tuning, SimStep);
+                    Vector3 next = p + new Vector3(v.x, 0f, v.z) * SimStep;
+                    if (!Blocked(next, null, null)) p = next;
+                    float drop = -v.y * SimStep;
+                    if (drop > 0f && Physics.SphereCast(p + Vector3.up * 0.45f, 0.35f, Vector3.down, out RaycastHit ground, 0.1f + StandClearance + drop,
+                            tuning.climbableLayers | (1 << 11), QueryTriggerInteraction.Ignore))
+                    {
+                        if (ground.collider == to) return true;
+                        if (ground.collider != from) break; // landed on something else
+                        v.y = 0f;
+                        if (jump && i > 0) break; // came down where he started
+                    }
+                    else if (drop < 0f && Blocked(p + Vector3.up * -drop, null, null)) v.y = 0f; // his head
+                    else p.y -= drop;
+                    if (jump && MomiqController.FindGrab(p, dir == Vector3.zero ? Vector3.forward : dir, CcCenter, tuning, out GrabHold hold, out _) && hold.Collider == to)
+                        return true;
+                    if (p.y < feet.y - 3f) break;
+                }
+            }
+            return false;
         }
 
         // ---------------- Bauble routes ----------------

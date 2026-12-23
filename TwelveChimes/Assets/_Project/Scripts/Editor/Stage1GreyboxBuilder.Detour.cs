@@ -8,7 +8,8 @@ namespace TwelveChimes.EditorTools
 {
     /// <summary>
     /// Phase 8, the room detour at 8 PM: a wall west of the tree with Grandma's glass cabinet against it, Laylo's tinsel
-    /// from Branch_12 to the cabinet's counter (item 1), and crystal glasses in the way on the counter (item 2). Called from Build in Stage1GreyboxBuilder.cs, before the
+    /// from Branch_12 to the cabinet's counter (item 1), crystal glasses in the way (item 2), and books up to the first glass
+    /// shelf, where the 1992 memory stands among the photo albums (item 3). Called from Build in Stage1GreyboxBuilder.cs, before the
     /// NavMesh bake: the wall (Obstacle) keeps people off it, the cabinet (Climbable) is left out of the bake like the gifts.
     /// </summary>
     public static partial class Stage1GreyboxBuilder
@@ -98,6 +99,7 @@ namespace TwelveChimes.EditorTools
             strand.PlaceAtRest();
 
             BuildCrystalGlasses(cabinet, tuning, momiq);
+            BuildBooks(cabinet);
 
             // ---- Falling off it, away from the tree: back to the last checkpoint ----
             var fall = root.gameObject.AddComponent<DetourFall>();
@@ -112,9 +114,11 @@ namespace TwelveChimes.EditorTools
 
         // Small stemmed glasses, 9 cm tall. They stand in rows across the whole counter, south of where the tinsel ends
         // (z = -10): the way on. Every second row is shifted by half a gap, so nobody runs straight through.
-        // Between two glasses 2.4 u are free, and Momiq is 0.8 u wide.
+        // Between two glasses 2.4 u are free, and Momiq is 0.8 u wide. Four more stand on the first shelf, before the memory.
         private static readonly float[] GlassRowsZ = { -20f, -25f, -30f };
         private const float GlassSpacing = 5f, GlassFirstX = -62f, GlassLastX = -85.5f;
+        private static readonly Vector2[] ShelfGlasses =
+            { new Vector2(-69.5f, -30f), new Vector2(-74.5f, -30f), new Vector2(-72f, -25f), new Vector2(-77f, -25f) }; // x, z
         private const float GlassFootRadius = 1.3f, GlassHeight = 5.4f;
 
         private static void BuildCrystalGlasses(Transform cabinet, DetourTuning tuning, MomiqController momiq)
@@ -132,31 +136,72 @@ namespace TwelveChimes.EditorTools
             int number = 0;
             for (int row = 0; row < GlassRowsZ.Length; row++)
                 for (float x = GlassFirstX - (row % 2) * GlassSpacing / 2f; x >= GlassLastX; x -= GlassSpacing)
-                {
-                    // Not Climbable or Obstacle: he can't grab it, and people see him through it.
-                    var glass = new GameObject($"Crystal_{number++:00}") { layer = LayerIgnoreRaycast };
-                    glass.transform.SetParent(root, false);
-                    glass.transform.position = new Vector3(x, CounterTop, GlassRowsZ[row]);
-                    // The capsule starts one radius below the counter, so it is as wide as the foot from the bottom up.
-                    var solid = glass.AddComponent<CapsuleCollider>();
-                    solid.radius = GlassFootRadius;
-                    solid.height = GlassHeight + GlassFootRadius;
-                    solid.center = Vector3.up * (GlassHeight - GlassFootRadius) / 2f;
+                    Stand(new Vector3(x, CounterTop, GlassRowsZ[row]));
+            foreach (Vector2 spot in ShelfGlasses) Stand(new Vector3(spot.x, GlassShelfTops[0], spot.y));
 
-                    var body = new GameObject("Body") { layer = LayerIgnoreRaycast };
-                    body.transform.SetParent(glass.transform, false);
-                    body.AddComponent<MeshFilter>().sharedMesh = mesh;
-                    var look = body.AddComponent<MeshRenderer>();
-                    look.sharedMaterial = crystal;
-                    look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            void Stand(Vector3 place)
+            {
+                // Not Climbable or Obstacle: he can't grab it, and people see him through it.
+                var glass = new GameObject($"Crystal_{number++:00}") { layer = LayerIgnoreRaycast };
+                glass.transform.SetParent(root, false);
+                glass.transform.position = place;
+                // The capsule starts one radius below the foot, so it is as wide as the foot from the bottom up.
+                var solid = glass.AddComponent<CapsuleCollider>();
+                solid.radius = GlassFootRadius;
+                solid.height = GlassHeight + GlassFootRadius;
+                solid.center = Vector3.up * (GlassHeight - GlassFootRadius) / 2f;
 
-                    var ring = glass.AddComponent<CrystalGlass>();
-                    SetRef(ring, "tuning", tuning);
-                    SetRef(ring, "body", body.transform);
-                    SetRef(ring, "voice", voice);
-                    SetRef(ring, "momiq", momiq);
-                }
+                var body = new GameObject("Body") { layer = LayerIgnoreRaycast };
+                body.transform.SetParent(glass.transform, false);
+                body.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var look = body.AddComponent<MeshRenderer>();
+                look.sharedMaterial = crystal;
+                look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+                var ring = glass.AddComponent<CrystalGlass>();
+                SetRef(ring, "tuning", tuning);
+                SetRef(ring, "body", body.transform);
+                SetRef(ring, "voice", voice);
+                SetRef(ring, "momiq", momiq);
+            }
         }
+
+        // ---------------- Books and photo albums ----------------
+
+        // Big books lie on the ledge in front of the shelves like a flight of stairs, up to the first shelf: 8 u in five steps
+        // of 1.6 u (he jumps 2.2 u). The top one is long enough to walk from it onto the shelf.
+        private const int BookSteps = 5;
+        private const float BookFirstZ = -33.5f, BookStepDepth = 2.6f, BookFrontX = -60.4f, BookBackX = -66.6f;
+        // Photo albums stand along the back of the shelf, with a gap where the 1992 memory stands. It is level with the end
+        // of the tinsel, so its glow is the first thing he sees up there.
+        private const float AlbumBackX = -86.5f, AlbumDepth = 8f, AlbumStep = 4.6f, AlbumFirstZ = -46f, AlbumLastZ = 36f;
+        private const float AlbumGapZ = -10f, AlbumGap = 7f;
+
+        private static void BuildBooks(Transform cabinet)
+        {
+            Material[] covers =
+            {
+                Mat("GB_BookRed", new Color(0.50f, 0.13f, 0.12f)), Mat("GB_BookGreen", new Color(0.14f, 0.32f, 0.22f)),
+                Mat("GB_BookBlue", new Color(0.15f, 0.22f, 0.42f)),
+            };
+            float step = (GlassShelfTops[0] - CounterTop) / BookSteps;
+            for (int i = 0; i < BookSteps; i++)
+                DetourBox($"Book_{i + 1}", cabinet, BookBackX, BookFrontX, CounterTop + i * step, CounterTop + (i + 1) * step,
+                    CabinetMinZ, BookFirstZ - i * BookStepDepth, LayerClimbable, covers[i % covers.Length]);
+
+            int n = 0;
+            for (float z = AlbumFirstZ; z + AlbumStep <= AlbumLastZ; z += AlbumStep)
+            {
+                if (z + AlbumStep > AlbumGapZ - AlbumGap / 2f && z < AlbumGapZ + AlbumGap / 2f) continue;
+                float height = 11f + n * 7 % 4; // 11 to 14 u: 18-23 cm, not all the same
+                DetourBox($"Album_{n:00}", cabinet, AlbumBackX, AlbumBackX + AlbumDepth, GlassShelfTops[0], GlassShelfTops[0] + height,
+                    z + 0.1f, z + AlbumStep - 0.1f, LayerClimbable, covers[n * 2 % covers.Length]);
+                n++;
+            }
+        }
+
+        /// <summary>Where the 1992 memory stands: on the first glass shelf, in the gap between the albums.</summary>
+        private static Vector3 AlbumMemorySpot => new Vector3(AlbumBackX + AlbumDepth - 2f, GlassShelfTops[0], AlbumGapZ);
 
         // Turned on a lathe: the outline (radius, height) from the foot up the outside, over the rim and down inside.
         private static Mesh GlassMesh()

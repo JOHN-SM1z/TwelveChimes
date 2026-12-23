@@ -623,7 +623,7 @@ Item 3: numbers in Settings/MenuTuning. Measured: suspicion 9.7 / 5.9 / 3.1 per 
 still play first, as with F2); once the chimes run it goes to the star and the ending. The playtest summary lists the assists used.
 Item 4: Player/KeyBindings. Changed keys lie over MomiqControls (never written into the asset); a key that is already used swaps places. Walking with the gamepad stick, looking and Esc / Start can't be changed.
 Hints on the screen come from KeyBindings.Hint, so never write a key name into a text.
-Item 5: Stage1GreyboxBuilder.Memories.cs has one table with year, branch, title and lines. From Branch_03 1972, 09 1968, 12 1986, 15 1992, 18 1997, 20 2000, 25 2008, 29 2018, 32 2021, 35 2025, 37 1979, 40 1980.
+Item 5: Stage1GreyboxBuilder.Memories.cs has one table with year, branch, title and lines. From Branch_03 1972, 09 1968, 12 1986, 18 1997, 20 2000, 25 2008, 29 2018, 32 2021, 35 2025, 37 1979, 40 1980 (1992 has stood in Grandma's cabinet since Phase 8).
 1979 and 1980 stay dark until Kosmonavt has told his secret (MemoryOrnament, field Told First). Check Branch Reach
 tests all twelve. The lines are placeholders for Abduraim (the family's names, the years and the feeling are what matters); the assets in Settings/Dialogue/Memory<year> are only written when they are new.
 Item 6: the album is a menu page; a found memory plays again on the same card.
@@ -686,6 +686,12 @@ later everyone looks for 2.5 s (GameEvents.OnEveryoneLooks: Mosh doesn't come an
 walking and 3.7 s running without a ring; nobody gets through in a straight line, not even jumping; freezing after a ring: no suspicion; moving on: caught in 2-3.5 s.
 Fixed on the way: a startled Grandma looked up but noticed nothing while she was knitting (0% of the stare), also for falling candies. Watcher now checks what
 people see in LateUpdate, after StartleReaction has turned the head. So every crash is now as dangerous as it was meant to be.
+Item 3 done Dec 23, 2026 [John], except removing Branch_13-15 (checked by script, not yet played by hand): five lying books (1.6 u per step) lead from the
+counter to the first glass shelf (52 u). Photo albums stand along its back, with a gap at the tinsel's height (z = -10) where memory 1992 glows; four
+more crystal glasses stand on the way to it. Branch_13-15 stay until item 4 is played and approved: without them nobody can get past Branch_12 unless
+the whole detour works. Check Branch Reach now also tests the detour hop by hop (DetourSteps in BranchReachChecker: add new parts there).
+Measured: up the books 4.9 s walking, 3.6 s running; from there to the memory 10 s without a ring. Fixed: slipping off the shelf onto the counter (8 u)
+counted as falling off; now a fall that ends on another part of the detour doesn't.
 
 ### The idea in one line
 At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree

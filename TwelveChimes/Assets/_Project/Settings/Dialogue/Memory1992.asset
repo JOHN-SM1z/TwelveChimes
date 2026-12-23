@@ -17,21 +17,25 @@ MonoBehaviour:
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: The first New Year in a new country. The same flat, the same tree.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: The shops are half empty, so everyone brought one thing. The table is full.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Rustam
     color: {r: 0.65, g: 0.75, b: 0.95, a: 1}
     text: Does Qorbobo need a new passport, too?
+    recording: {fileID: 0}
     pitch: 0.9
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: He is made of our own cotton, my dear. He needs no passport.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   secondsPerCharacter: 0.055
@@ -40,4 +44,5 @@ MonoBehaviour:
   year: 1992
   title: New country, old tree
   picture: {fileID: 0}
-  hint: Not found yet. It hangs where the evening is at 8 PM.
+  hint: 'Not found yet. It isn''t on the tree: at 8 PM a tinsel leads to Grandma''s
+    glass cabinet.'

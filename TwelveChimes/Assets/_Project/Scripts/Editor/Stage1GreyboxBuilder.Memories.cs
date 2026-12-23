@@ -9,7 +9,7 @@ namespace TwelveChimes.EditorTools
 {
     /// <summary>
     /// The twelve memory ornaments (Phase 4 item 7 built 1968, Phase 7 the others). Each hangs on a dead-end side branch,
-    /// level with the next branch but on the other side of the spiral. Called from Build in Stage1GreyboxBuilder.cs.
+    /// level with the next branch but on the other side of the spiral. Only 1992 stands in Grandma's cabinet (Phase 8). Called from Build in Stage1GreyboxBuilder.cs.
     /// The lines are placeholders, only written when an asset is new: change them in Settings/Dialogue.
     /// </summary>
     public static partial class Stage1GreyboxBuilder
@@ -24,6 +24,7 @@ namespace TwelveChimes.EditorTools
         {
             public int year, fromBranch;
             public bool afterKosmonavt; // dark until he has told his secret
+            public bool inCabinet; // no side branch: it stands among the albums, on the detour that starts at fromBranch
             public string title;
             public (string who, string text)[] lines;
         }
@@ -54,7 +55,7 @@ namespace TwelveChimes.EditorTools
                 ("Zulfiya", "He holds you by the beard, Momiq. He won't let go."),
                 ("Zulfiya", "Happy New Year, my little one. The whole tree is looking at you."),
             } },
-            new MemoryPlace { year = 1992, fromBranch = 15, title = "New country, old tree", lines = new[]
+            new MemoryPlace { year = 1992, fromBranch = DetourFromBranch, inCabinet = true, title = "New country, old tree", lines = new[]
             {
                 ("Zulfiya", "The first New Year in a new country. The same flat, the same tree."),
                 ("Zulfiya", "The shops are half empty, so everyone brought one thing. The table is full."),
@@ -127,6 +128,7 @@ namespace TwelveChimes.EditorTools
             var side = new List<(Vector3 dir, float y, float length)>();
             foreach (MemoryPlace place in Memories)
             {
+                if (place.inCabinet) { side.Add(default); continue; } // keeps the list in step with Memories
                 var from = branches[place.fromBranch];
                 float angle = Mathf.Atan2(from.dir.z, from.dir.x) * Mathf.Rad2Deg + MemoryBranchTurn;
                 side.Add(MakeBranch("MemoryBranch_" + place.year, tree, angle, from.y + BranchStep, MemoryBranchLength, true, branchTuning, mats));
@@ -142,11 +144,17 @@ namespace TwelveChimes.EditorTools
             glass.EnableKeyword("_EMISSION"); // MemoryOrnament sets the strength
             glass.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
             for (int i = 0; i < Memories.Length; i++)
-                BuildMemory(Memories[i], tree.Find("MemoryBranch_" + Memories[i].year), side[i], tuning, card, momiq, kosmonavt, glass, clipMat);
+            {
+                Vector3 sideways = Vector3.Cross(Vector3.up, side[i].dir).normalized;
+                bool inCabinet = Memories[i].inCabinet;
+                BuildMemory(Memories[i], inCabinet ? GameObject.Find("Cabinet_Shelf_1").transform : tree.Find("MemoryBranch_" + Memories[i].year),
+                    inCabinet ? AlbumMemorySpot : BranchTop(side[i], MemoryDistance) + sideways * MemorySide,
+                    inCabinet ? Vector3.right : side[i].dir, tuning, card, momiq, kosmonavt, glass, clipMat);
+            }
         }
 
         // An old glass ornament on a clip. (All the same shape until the art is made.)
-        private static void BuildMemory(MemoryPlace place, Transform branch, (Vector3 dir, float y, float length) b, MemoryTuning tuning,
+        private static void BuildMemory(MemoryPlace place, Transform standsOn, Vector3 clipPoint, Vector3 facing, MemoryTuning tuning,
             MemoryCardUI card, MomiqController momiq, TalkingOrnament kosmonavt, Material glass, Material clipMat)
         {
             var story = LoadOrCreate<MemoryStory>($"{SettingsDir}/Dialogue/Memory{place.year}.asset", asset =>
@@ -157,16 +165,16 @@ namespace TwelveChimes.EditorTools
                 asset.lines = System.Array.ConvertAll(place.lines, l => MemoryLine(l.who, l.text));
             });
             // Follows the place on the tree, so it is written every time.
-            string hint = "Not found yet. It hangs where the evening is at " + HourAt(place.fromBranch) + "." + (place.afterKosmonavt ? " First listen to Kosmonavt." : "");
+            string hint = place.inCabinet
+                ? "Not found yet. It isn't on the tree: at " + HourAt(place.fromBranch) + " a tinsel leads to Grandma's glass cabinet."
+                : "Not found yet. It hangs where the evening is at " + HourAt(place.fromBranch) + "." + (place.afterKosmonavt ? " First listen to Kosmonavt." : "");
             if (story.hint != hint) { story.hint = hint; EditorUtility.SetDirty(story); }
 
-            Vector3 side = Vector3.Cross(Vector3.up, b.dir).normalized;
-            Vector3 clipPoint = BranchTop(b, MemoryDistance) + side * MemorySide;
             var root = new GameObject("Memory_" + place.year) { layer = LayerIgnoreRaycast };
             root.transform.position = clipPoint;
             var cone = Prim(PrimitiveType.Capsule, "Glass", root.transform, clipPoint + Vector3.up * MemoryUp, Quaternion.identity,
                 new Vector3(MemoryWidth, MemoryLength / 2f, MemoryWidth), LayerIgnoreRaycast, glass);
-            var clip = Prim(PrimitiveType.Cube, "Clip", root.transform, clipPoint, Quaternion.LookRotation(b.dir),
+            var clip = Prim(PrimitiveType.Cube, "Clip", root.transform, clipPoint, Quaternion.LookRotation(facing),
                 new Vector3(0.25f, 0.4f, 0.4f), LayerIgnoreRaycast, clipMat);
             Object.DestroyImmediate(cone.GetComponent<Collider>());
             Object.DestroyImmediate(clip.GetComponent<Collider>());
@@ -176,7 +184,7 @@ namespace TwelveChimes.EditorTools
             SetRef(memory, "story", story);
             SetRef(memory, "card", card);
             SetRef(memory, "body", cone.GetComponent<Renderer>());
-            SetRef(memory, "branch", branch);
+            SetRef(memory, "branch", standsOn);
             SetRef(memory, "momiq", momiq);
             if (place.afterKosmonavt) SetRef(memory, "toldFirst", kosmonavt);
         }
