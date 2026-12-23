@@ -14,6 +14,7 @@ namespace TwelveChimes.EditorTools
             BuildLight(camera, momiq.transform); // Stage1GreyboxBuilder.Light.cs
             DressTree(GameObject.Find("Tree").transform); // Stage1GreyboxBuilder.Tree.cs
             DressRoom(); // Stage1GreyboxBuilder.Room.cs
+            DressPeople(); // Stage1GreyboxBuilder.People.cs
             NameSurfaces();
             BuildMomiqSounds(momiq);
         }

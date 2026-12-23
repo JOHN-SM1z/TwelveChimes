@@ -18,6 +18,8 @@ namespace TwelveChimes.World
         [SerializeField] private Light key;
         [Tooltip("Lights only the walls and the ceiling, so they are brighter near the lamp.")]
         [SerializeField] private Light walls;
+        [Tooltip("Lights only people and Mosh, from high above, so it is about as bright everywhere.")]
+        [SerializeField] private Light people;
         [Tooltip("The cold light in front of the window.")]
         [SerializeField] private Light window;
         [Tooltip("The ceiling lamp's glass shades.")]
@@ -34,6 +36,9 @@ namespace TwelveChimes.World
         /// <summary>The group of light that only Momiq's light belongs to.</summary>
         public const uint OnlyMomiq = 1u << 2;
 
+        /// <summary>The main light, and one high above the room: people walk close by the light of the walls, which would burn them out.</summary>
+        public const uint OnPeople = 1u << 0 | HighLight, HighLight = 1u << 3;
+
         public static RoomLight Instance { get; private set; }
 
         private MaterialPropertyBlock block;
@@ -41,9 +46,9 @@ namespace TwelveChimes.World
 
         private void Awake()
         {
-            if (tuning == null || key == null || walls == null || window == null || view == null || reflections == null || momiqLight == null || momiq == null)
+            if (tuning == null || key == null || walls == null || people == null || window == null || view == null || reflections == null || momiqLight == null || momiq == null)
             {
-                Debug.LogError("RoomLight: fill in Tuning, Key, Walls, Window, View, Reflections, Momiq Light and Momiq.", this);
+                Debug.LogError("RoomLight: fill in Tuning, Key, Walls, People, Window, View, Reflections, Momiq Light and Momiq.", this);
                 enabled = false;
                 return;
             }
@@ -108,6 +113,7 @@ namespace TwelveChimes.World
             key.useColorTemperature = true;
             key.colorTemperature = Mathf.Lerp(from.keyKelvin, to.keyKelvin, t);
             walls.intensity = Mathf.Lerp(from.walls, to.walls, t);
+            people.intensity = walls.intensity * tuning.peopleShare;
             window.intensity = Mathf.Lerp(from.window, to.window, t);
             momiqLight.intensity = Mathf.Lerp(from.momiq, to.momiq, t);
             float glow = Mathf.Lerp(from.shades, to.shades, t);

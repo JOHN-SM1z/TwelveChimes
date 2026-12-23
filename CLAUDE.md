@@ -815,6 +815,13 @@ Measured with the new tree: floor to Branch_12, 108 of 108 careless jumps, the d
 Item 5, the room, done Dec 23, 2026 [John] (pictures and scripts, not yet played by hand): herringbone parquet, a Bukhara rug, patterned wallpaper, the walnut cabinet with china ("pakhta") and books, the wall carpet with rope rows,
 foil on the tinsel, wrapped gifts with bows, Grandma's armchair, a laid table, wall plates and a picture. Setup: Stage1GreyboxBuilder.Room.cs. The grey boxes are still there with their colliders, only their pictures are off, so the rules are the old ones.
 World/Surface can count for a part of the floor only (the rug: soft steps). Measured in the new room: floor to Branch_12, 108 of 108 careless jumps and the whole detour (58 s) without a repeated jump.
+Item 6, the people and Mosh, done Dec 24, 2026 [John] (pictures, films and scripts, not yet played by hand): Grandma, Mom, the guest, Laylo and Dad are real figures with faces, hair, hands and clothes (ikat dresses, a cardigan, a coat).
+They walk with their legs, knit, clap, carry, sit and dance hand in hand. Mosh is a grey cat with stripes, four walking legs, a tail and eyes that blink; he sits, sleeps curled up, leaps and climbs the trunk with his paws on the bark.
+Setup: Stage1GreyboxBuilder.People.cs. World/PersonLook and CatLook only draw: they read where the rules have the body, the head and the arms (the plain shapes are still there, unseen), so who sees Momiq when is the same.
+FigureLab makes one soft skin over bones from numbers. PeopleReady draws everybody while the scene loads, so nobody's entrance stops the game. A material name counts for the whole project: the people's white cloth is RM_WhiteCloth, because RM_Cotton is the cotton wool on the tree.
+The hint line no longer sends a player who skipped ahead to the first gift, and at 11 PM it says that Grandma's clapping stopped, not her clicking.
+Measured with the people in the room: floor to Branch_12 (13 jumps, 26 s), 36 of 36 careless jumps in each way tried, the detour (58 s), 28 to 34 and 35 to 41 without a repeated jump. The bauble: walking he catches its cap from 2.8 to 4.5 u out on Branch_22 (8 of 8), running from everywhere (11 of 11).
+Still open: the frame rate with the people (the Mac was on its last battery, so the numbers were useless), and both cat chases, midnight and the ending with them.
 
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
@@ -825,7 +832,7 @@ The rules of the game (who sees what, grip, distances, colliders) stay the same.
 3. **Light and lens:** a closed room at night with a warm lamp, a window with snow, shadows, blur in the distance, glow around lights.
 4. **The tree:** needles, bark, glass baubles that reflect, a garland that lights them.
 5. **The room:** parquet, wallpaper, the carpet's pattern, wrapped gifts, a laid table.
-6. **People and Mosh:** real shapes with arms, legs and clothes that move, instead of capsules.
+6. **People and Mosh:** done, see above.
 7. **Sound and music:** the room, the snow outside, a music box theme that grows with the climb.
 
 ## Code rules

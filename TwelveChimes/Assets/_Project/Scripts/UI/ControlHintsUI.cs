@@ -29,9 +29,9 @@ namespace TwelveChimes.UI
         [Tooltip("The branch below the gap that only a swing on the glass bauble crosses.")]
         [SerializeField] private Transform swingFrom;
 
-        [Header("Texts. {0} walk, {1} look, {2} Jump, {3} Freeze, {4} Grab, {5} climb up, {6} along, {7} run")]
+        [Header("Texts. {0} walk, {1} look, {2} Jump, {3} Freeze, {4} Grab, {5} climb up, {6} along, {7} run, {8} what Grandma's hands were doing")]
         [TextArea] [SerializeField] private string jumpText = "{0} walk    {1} look around    {2} jump\nGo to the red gift and jump at it: Momiq catches the edge and climbs up.";
-        [TextArea] [SerializeField] private string freezeText = "The clicking stopped: Grandma looks up!\nHold {3} to freeze. Nobody notices an ornament that keeps still.";
+        [TextArea] [SerializeField] private string freezeText = "The {8} stopped: Grandma looks up!\nHold {3} to freeze. Nobody notices an ornament that keeps still.";
         [TextArea] [SerializeField] private string hangText = "{5} climb up    {6} move along    {4} let go\nHanging tires his hands: watch the ring.";
         [TextArea] [SerializeField] private string branchesEndText = "No more branches here. Walk out along this branch onto the silver tinsel:\nit leads across the room.";
         [TextArea] [SerializeField] private string swingText = "Too high for a jump. From the middle of this branch, jump to the gold cap of the glass bauble.\nSwing with {0} toward the next branch and press {2}: Momiq leaps at the right moment.";
@@ -43,11 +43,14 @@ namespace TwelveChimes.UI
         [SerializeField] private int hangLessons = 3;
         [Tooltip("Kept still this long (s) while Grandma looked: he knows how to freeze.")]
         [SerializeField] private float freezeLearned = 1f;
+        [Tooltip("From above this checkpoint (order) on he has climbed before, also when he skipped ahead: no more talk of the first gift.")]
+        [SerializeField] private int climbedFromOrder = 1;
+        [SerializeField] private string knittingSound = "clicking", clappingSound = "clapping";
         [Tooltip("Standing this long (s) below the swing gap shows how to cross it.")]
         [SerializeField] private float swingAfter = 1.5f;
         [SerializeField] private float fadeTime = 0.25f;
 
-        private bool climbed, froze, onBauble, swung, crossed, gamepad;
+        private bool climbed, froze, onBauble, swung, crossed, gamepad, clapping;
         private int hangsLearned;
         private float hangTime, frozenWhileLooking, belowSwing;
         private string shown;
@@ -65,7 +68,7 @@ namespace TwelveChimes.UI
         private void Start()
         {
             // Whoever continues further up has done all this before.
-            bool later = SaveSystem.Instance != null && SaveSystem.Instance.Loaded != null && SaveSystem.Instance.Loaded.checkpointOrder > 1;
+            bool later = SaveSystem.Instance != null && SaveSystem.Instance.Loaded != null && SaveSystem.Instance.Loaded.checkpointOrder > climbedFromOrder;
             climbed = froze = later;
         }
 
@@ -88,6 +91,9 @@ namespace TwelveChimes.UI
         private void Watch(float dt)
         {
             hangTime = momiq.State == MomiqState.Hanging ? hangTime + dt : momiq.State == MomiqState.Climbing ? hangTime : 0f;
+            Checkpoint reached = CheckpointManager.Instance != null ? CheckpointManager.Instance.Current : null;
+            climbed |= reached != null && reached.Order > climbedFromOrder;
+            if (grandma.Phase == GrandmaPhase.Clapping || grandma.Phase == GrandmaPhase.Knitting) SetClapping(grandma.Phase == GrandmaPhase.Clapping);
             if (grandma.Phase == GrandmaPhase.Looking && momiq.IsFrozen) frozenWhileLooking += dt;
             if (frozenWhileLooking >= freezeLearned) froze = true;
             onBauble = momiq.CurrentHold != null && momiq.CurrentHold.Swing != null;
@@ -117,6 +123,13 @@ namespace TwelveChimes.UI
             SetDevice(pad.lastUpdateTime > keys);
         }
 
+        private void SetClapping(bool now)
+        {
+            if (now == clapping) return;
+            clapping = now;
+            shown = null;
+        }
+
         private void SetDevice(bool pad)
         {
             if (pad == gamepad) return;
@@ -132,6 +145,7 @@ namespace TwelveChimes.UI
             string walk = gamepad ? "Left stick" : $"{keys.Part("Move", "up")} {keys.Part("Move", "left")} {keys.Part("Move", "down")} {keys.Part("Move", "right")}";
             var names = new List<object> { walk, gamepad ? "Right stick" : "Mouse", keys.Hint("Jump", gamepad), keys.Hint("Freeze", gamepad), keys.Hint("Grab", gamepad), up, along, keys.Hint("Run", gamepad) };
             for (int i = 0; i < names.Count; i++) names[i] = $"<b><color=#FFD98A>{names[i]}</color></b>";
+            names.Add(clapping ? clappingSound : knittingSound);
             return string.Format(line, names.ToArray());
         }
     }

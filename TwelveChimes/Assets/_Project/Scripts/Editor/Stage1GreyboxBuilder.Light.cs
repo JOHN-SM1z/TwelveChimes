@@ -37,6 +37,7 @@ namespace TwelveChimes.EditorTools
             key.shadowStrength = 0.92f;
             ShineOn(key, LitByKey);
             Light walls = Lamp("WallLight", root, new Vector3(26f, 84f, 6f), 3900f, tuning.evening.walls, 420f, LitByRoom);
+            Light people = Lamp("PeopleLight", root, new Vector3(10f, 172f, 0f), 3700f, tuning.evening.walls, 520f, RoomLight.HighLight);
             Light window = Lamp("WindowLight", root, WindowAt + new Vector3(0f, -4f, -26f), 9000f, tuning.evening.window, 190f, LitByKey | LitByRoom);
             Lamp("KitchenLight", root, new Vector3(206f, 128f, 110f), 3900f, 3600f, 135f, LitByKey | LitByRoom);
 
@@ -60,6 +61,7 @@ namespace TwelveChimes.EditorTools
             var light = root.gameObject.AddComponent<RoomLight>();
             SetRef(light, "tuning", tuning);
             SetRef(light, "key", key);
+            SetRef(light, "people", people);
             SetRef(light, "walls", walls);
             SetRef(light, "window", window);
             SetRefs(light, "shades", shades);

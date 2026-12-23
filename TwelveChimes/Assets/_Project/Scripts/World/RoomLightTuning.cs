@@ -44,6 +44,8 @@ namespace TwelveChimes.World
         };
         [Tooltip("In the morning the main light comes in through the window (degrees: height, compass).")]
         public Vector2 morningSun = new Vector2(38f, 168f);
+        [Tooltip("The light on people, as a share of the light on the walls.")]
+        [Range(0f, 2f)] public float peopleShare = 1f;
         [Tooltip("How thick the air is.")]
         [Range(0f, 0.01f)] public float hazeDensity = 0.0019f;
     }

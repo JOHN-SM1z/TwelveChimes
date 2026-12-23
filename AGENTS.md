@@ -5,7 +5,7 @@ This repository contains the existing Unity 6.3 LTS project in `TwelveChimes/`. 
 ## Resume work
 
 - Read the current phase in `CLAUDE.md` for the approved scope and project conventions. Use `SPEC_ADDENDUM.md` for design corrections and the playtest criteria.
-- Check `Playtest/PHASE7_PREVIEW.md` for the latest verification status (the reports for Phases 3 to 5 are older). It covers Phases 6 and 7, with a Mac and Windows preview. The hands-on climb, the first start on a Windows PC and the target-PC performance check are still open. Keep the separate Phase 1 playtest gate on its original build.
+- Check `WHATS_LEFT.md` and Phase 9 in `CLAUDE.md` for the latest status. `Playtest/PHASE8_PREVIEW.md` is the report of the newest playable app (0.8.0, Mac and Windows); it has nothing from Phase 9 yet. The hands-on climb, the first start on a Windows PC and the target-PC performance check are still open. Keep the separate Phase 1 playtest gate on its original build.
 - Preserve existing local changes. Inspect Git status before editing and keep unrelated Unity asset, material, and project settings changes out of task commits.
 
 ## Unity checks

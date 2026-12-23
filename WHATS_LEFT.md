@@ -1,4 +1,4 @@
-# What is left · December 23, 2026
+# What is left · December 24, 2026
 
 Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_ADDENDUM.md` and the test reports. The game can be finished from the first jump to the ending, with the keyboard alone.
 
@@ -9,13 +9,15 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 | **Sounds** | All 50 sound slots are empty. The game makes its own simple sounds. Momiq's steps, jumps, landings and hands are made this way too (new, December 23). |
 | **Voices** | 94 lines of text, none recorded. |
 | **Music** | None, only the drum for the dance. |
-| **Pictures and shapes** | Light, window, tree and room look real now (new, December 23). The people and Mosh are still plain shapes in one colour. |
-| **People and Mosh** | No animation. They slide and turn. |
-| **Languages** | English only. Planned: English, Uzbek, Russian. |
+| **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24). All of it is made by code, not by an artist. |
+| **People and Mosh** | They walk, sit, knit, clap and dance now (new, December 24). Their faces don't move: no talking, no smiling. |
+| **Being caught** | The screen goes dark and Momiq is back at the checkpoint. Planned: a hand picks him up and puts him back. |
+| **Memory pictures** | The twelve memories are a grey card with text. Planned: a painted picture and a sound for each. |
+| **Languages** | English only. Planned: English, Uzbek, Russian. Codex has translated the menus and part of the messages; that work is only on John's Mac (branch `codex/localized-menus` and one stash), not in the game. Stories and subtitles are not translated. |
 | **Length** | Planned: 2 to 3 hours. A script climbs the whole tree in about 4 minutes, plus the stories. A first-time player may need 30 to 60 minutes (a guess). |
 | **Guests** | 1 of 3 (planned that way until the launch plan is chosen). |
 | **Story scenes** | The wish, the phone call and the ending. Planned: about 8. |
-| **Steam** | Nothing yet: no store page, achievements or cloud saves. |
+| **Steam** | Nothing yet: no store page, achievements or cloud saves. Also missing: an app icon, a credits page and a company name (changing the name moves the save folder, so do it before the launch). |
 | **Texts** | All lines, names and years are drafts for Abduraim. |
 
 ## 2. Built, but never played by hand
