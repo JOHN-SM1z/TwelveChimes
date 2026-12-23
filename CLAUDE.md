@@ -668,7 +668,10 @@ After each item: test, note it here, commit. At the end: preview 0.7.0 with a re
 STATUS: approved by Abduraim on Dec 23, 2026. Abduraim's Claude builds it. That Claude can't run Unity, so Abduraim pulls, rebuilds
 (rule 6) and plays each item before the next one starts. The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate
 (SPEC_ADDENDUM C8), fixing the Phase 1 core comes first. Still NO final art, Steam or localization.
-Progress: nothing built yet.
+Progress: item 1 written Dec 23, 2026 [Abduraim], NOT yet compiled or played in Unity (this Claude has no Unity): the wall, the
+cabinet (counter at 44 u, glass shelves at 52, 70 and 88 u, top cupboards from 106 to 132 u) and one strand of 10 pieces, about 55 u.
+New: Scripts/World/TinselStrand.cs, DetourFall.cs, DetourTuning.cs, Settings/DetourTuning.asset, materials GB_Cabinet and GB_Tinsel,
+setup in Stage1GreyboxBuilder.Detour.cs. Their .meta files were written by hand, so both computers share the same GUIDs.
 
 ### The idea in one line
 At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree

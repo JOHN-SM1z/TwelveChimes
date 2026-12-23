@@ -1,0 +1,29 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 989120389abd4aa89110f1eef6863625, type: 3}
+  m_Name: DetourTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.DetourTuning
+  strandRadius: 0.8
+  segmentLength: 6
+  restSag: 0.8
+  weightSag: 1.5
+  hangingWeight: 1.2
+  springFrequency: 1.5
+  damping: 0.3
+  landingKick: 3
+  contactGrace: 0.15
+  maxSway: 0.4
+  swayFrequency: 0.6
+  swayResponse: 1.2
+  fullSwaySpeed: 6.5
+  fallReturnDrop: 6
+  fallReturnAwayFromTrunk: 16

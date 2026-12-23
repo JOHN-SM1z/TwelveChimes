@@ -274,6 +274,7 @@ namespace TwelveChimes.EditorTools
             BuildKitchenAndTable(room, mats["Floor"], mats["Wall"], mats["Table"]);
             GameObject mom = BuildMom(watcherTuning, momTuning, momiq, trunk.transform, mats["Mom"], mats["Momiq"], mats["Trunk"]);
             Television tv = BuildTelevision(room); // before the bake: people walk round its cabinet
+            BuildDetour(room, tree, branches[DetourFromBranch], trunk.transform, momiq, mats); // Phase 8: wall, glass cabinet, Laylo's tinsel (Stage1GreyboxBuilder.Detour.cs)
             BakeRoomNavMesh(room.gameObject);
             mom.SetActive(false); // the StageClock switches her on at 8 PM
             GameObject guest = BuildGuest(watcherTuning, guestTuning, momiq, trunk.transform, mats["Guest"], mats["Chair"]);
