@@ -207,6 +207,7 @@ namespace TwelveChimes.EditorTools
                 // Not on the first branch: its tip hangs right over the gold gift, the only way
                 // up, so the first climb of the game would go through needles.
                 branches.Add(MakeBranch($"Branch_{i:00}", tree, angle, y, length, i > 0, branchTuning, mats));
+                if (LeftOutForDetour(i)) Object.DestroyImmediate(tree.Find($"Branch_{i:00}").gameObject); // its numbers stay: the spiral goes on from it
             }
             // Level with Branch_24 (the next one up after the gap), so it is out of reach from the bauble.
             float hangerY = branches[BaubleGapBranch].y + BranchStep;

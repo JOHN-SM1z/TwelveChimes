@@ -15,6 +15,12 @@ namespace TwelveChimes.EditorTools
     public static partial class Stage1GreyboxBuilder
     {
         private const int DetourFromBranch = 12, DetourToBranch = 16;
+        /// <summary>
+        /// The plan (CLAUDE.md, Phase 8): the detour is the only way up from Branch_12 to Branch_16, so Branch_13-15 go.
+        /// They stay until somebody has played the detour by hand and likes it. Then set this to true and rebuild.
+        /// </summary>
+        public static readonly bool DetourIsTheOnlyWay = false;
+        private static bool LeftOutForDetour(int branch) => DetourIsTheOnlyWay && branch > DetourFromBranch && branch < DetourToBranch;
         // Where the tinsel is tied on, along Branch_12 from the trunk: before its needles.
         private const float DetourTieDistance = 5f;
         // The tinsel's direction, in degrees from +X toward +Z like the branches. At this angle Momiq stays clear of
@@ -183,7 +189,8 @@ namespace TwelveChimes.EditorTools
         // Small stemmed glasses, 9 cm tall. They stand in rows across the whole counter, south of where the tinsel ends
         // (z = -10): the way on. Every second row is shifted by half a gap, so nobody runs straight through.
         // Between two glasses 2.4 u are free, and Momiq is 0.8 u wide. Four more stand on the first shelf, before the memory.
-        private static readonly float[] GlassRowsZ = { -20f, -25f, -30f };
+        // Not closer to the books (z = -33.5): they hide the back of the counter from Grandma, and a ring there would cost nothing.
+        private static readonly float[] GlassRowsZ = { -16f, -21f, -26f };
         private const float GlassSpacing = 5f, GlassFirstX = -62f, GlassLastX = -85.5f;
         private static readonly Vector2[] ShelfGlasses =
             { new Vector2(-69.5f, -30f), new Vector2(-74.5f, -30f), new Vector2(-72f, -25f), new Vector2(-77f, -25f) }; // x, z

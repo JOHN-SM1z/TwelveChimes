@@ -701,6 +701,12 @@ Measured: the whole way from Branch_12 to Branch_16 takes 74 s walking and 49 s 
 freezing (6 of 6, highest suspicion 67). By calculation 0.7 would let Grandma's longest looks catch him. Abduraim's number, so it is still 0.5: decide after playing.
 Fixed after the review: grabbing a row from the wall side hung him inside the wall, unseen by everybody (GrabHold now takes the free side; no hold on the tree changes).
 Branch_13-15 are still there: they go as soon as somebody has played the detour and likes it.
+Item 5 done Dec 23, 2026 [John] (by script, not yet played by hand). To make the detour the only way, set DetourIsTheOnlyWay to true in Stage1GreyboxBuilder.Detour.cs and rebuild: Branch_13-15
+go, and Check Branch Reach accepts the detour instead. Tried once: all checks pass, trips and the jump on to Branch_17 work. It is still false, until somebody has played the detour.
+Somebody sees Momiq 31-48% of the time everywhere on the detour at 8 PM (40% on Branch_12) and 33-60% at 9 PM; no spot is unseen. The three rows of glasses moved to z -16, -21 and -26,
+because the books hid the back of the counter from Grandma. After a ring, moving on: caught in 6 of 12 tries within 3.5 s (87-99 suspicion in the others); at the far back still never.
+Open: from 9 PM Laylo runs through both tinsels, because they cross her loop round the tree. It only looks wrong (she has no collider).
+Test build 0.8.0 made Dec 23, 2026 (Mac only). See [the report](Playtest/PHASE8_PREVIEW.md) for how to try the detour, what was tested and what is not verified.
 
 ### The idea in one line
 At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree

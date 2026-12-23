@@ -66,6 +66,8 @@ namespace TwelveChimes.EditorTools
             var baubles = Object.FindObjectsByType<BaubleSwing>(FindObjectsSortMode.None).OrderBy(b => b.name).ToArray();
             var sb = new StringBuilder();
             int bad = 0;
+            var detour = new StringBuilder();
+            int badHops = DetourRoute(detour, tuning);
             for (int i = 0; i < branches.Count - 1; i++)
             {
                 float stretch = ReachableStretch(branches[i], branches[i + 1], tuning, jumpHeight, out float from, out float to);
@@ -77,6 +79,8 @@ namespace TwelveChimes.EditorTools
                 string route = null;
                 foreach (var bauble in baubles)
                     if ((route = BaubleRoute(branches[i], bauble, branches[i + 1], tuning)) != null) break;
+                if (route == null && badHops == 0 && DetourRoutes.Any(r => r[0] == branches[i].name && r[r.Length - 1] == branches[i + 1].name))
+                    route = "the way is the room detour (below)";
                 if (route != null)
                 {
                     sb.AppendLine($"OK   {branches[i].name} -> {branches[i + 1].name}: no jump reaches it ({stretch:0.0} u), {route}");
@@ -86,7 +90,7 @@ namespace TwelveChimes.EditorTools
                 sb.AppendLine($"FAIL {branches[i].name} -> {branches[i + 1].name}: reachable along only {stretch:0.0} u (need {MinReachableStretch} u), and no bauble route");
             }
             // The detours: a memory's side branch needs one main branch it can be reached from.
-            int badHops = DetourRoute(sb, tuning);
+            sb.Append(detour);
             int badMemories = 0;
             foreach (var memory in Object.FindObjectsByType<MemoryOrnament>(FindObjectsSortMode.None))
             {
