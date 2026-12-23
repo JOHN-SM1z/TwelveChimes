@@ -158,6 +158,8 @@ namespace TwelveChimes.Player
             if (hanging) Hold = controller.CurrentHold;
             float time = controller.State == MomiqState.Climbing ? tuning.climbUpDuration * tuning.climbRiseFraction : animationTuning.gripBlend;
             Grip = Mathf.MoveTowards(Grip, hanging ? 1f : 0f, dt / Mathf.Max(time, 0.01f));
+            // A respawn takes him away at once; fading out would pull his body and arms toward the old hold.
+            if (Hold != null && !hanging && (!Hold.IsValid || HoldDistance() > animationTuning.letGoDistance)) Grip = 0f;
             if (Grip <= 0f) Hold = null;
 
             ISwingHold swing = Hold != null && Hold.IsValid ? Hold.Swing : null;
@@ -171,6 +173,12 @@ namespace TwelveChimes.Player
             Quaternion tilt = Quaternion.Slerp(Quaternion.identity, swing.Tilt, Grip);
             Quaternion lean = visualRoot.rotation * Quaternion.Euler(animationTuning.capLean * Grip, 0f, 0f);
             model.SetPositionAndRotation(cap + tilt * (model.position - cap), tilt * lean);
+        }
+
+        private float HoldDistance()
+        {
+            Vector3 feet = controller.transform.position;
+            return Vector3.Distance(feet, Hold.PointAt(Hold.ClosestT(feet)));
         }
 
         private bool Finished(int state)

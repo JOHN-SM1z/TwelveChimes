@@ -48,6 +48,8 @@ namespace TwelveChimes.Player
         public Vector3 hangBodyOffset = new Vector3(0f, 0.2f, 0.04f);
         [Tooltip("How quickly his hands take hold and let go (s).")]
         public float gripBlend = 0.1f;
+        [Tooltip("Farther than this (u) from what he held, his hands let go at once: he was moved to a checkpoint.")]
+        public float letGoDistance = 4f;
 
         [Header("Holding the cap of a glass bauble")]
         [Tooltip("How far apart (u) his hands are on the cap.")]

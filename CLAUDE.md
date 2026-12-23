@@ -404,6 +404,7 @@ leaps off a glass bauble; the climb uses the pull-up and the standing up from Fr
 he is drawn 0.2 u higher, and on a bauble he is drawn leaning over the glass, up to about 0.7 u from where the game has him.
 The raw Mixamo files (.fbx, .png) are git-ignored, because the repo is public. They must be in Art/Characters/Momiq BEFORE Unity opens the project; without
 them he is the grey capsule, and the scene, prefab and .meta files must not be committed. See Art/Characters/README.md. The Scene view always shows the capsule: the model appears in Play mode.
+Speed is the same as in preview 0.5.0: 60 FPS at 11:30 PM on the M1 at 1080p (Momiq standing still). No new preview build was made with him yet.
 The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate (SPEC_ADDENDUM C8), fixing the
 Phase 1 core comes first. Still NO final art, Steam, menus or localization.
 
