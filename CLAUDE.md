@@ -1,11 +1,29 @@
 # Twelve Chimes — Project Brief for Claude Code
 
 ## Who you are working with
-- John, solo developer, NON-technical, new to Unity and C#.
-- He builds the whole game alone.
+- Two people take turns on this repository, each with his own Claude Code (since Dec 2026):
+  - John (GitHub JOHN-SM1z): developer and repo owner, NON-technical, new to Unity and C#.
+  - Abduraim (GitHub rahmonkulov): the game's idea, design and character. He codes too,
+    on the same `main`, whenever John is not working.
+- The person talking to you is the one working now; call him by his name.
 - Always give exact, numbered Unity Editor steps (which menu, which button, which field, which value).
 - One feature at a time. After each feature: tell him how to test it in Play mode and what he should see.
 - If he pastes an error, find the root cause; never hide errors or disable code to "make it work".
+
+## Taking turns (both Claudes follow these rules)
+1. Only one person works at a time. Before starting, he tells the other one in their chat
+   ("I'm working now") and says when he stops ("done, pushed").
+2. Before any work: pull `main` (GitHub Desktop: Fetch origin, then Pull origin), so you start
+   from the newest code. If there are local changes nobody committed, ask before touching them.
+3. Commit after every working feature and push right away, so the other person always starts
+   from the latest code. Never leave work unpushed at the end of a turn.
+4. Mark progress in the plan lists below with the name and date, for example
+   "Item 8 done Dec 14, 2026 [Abduraim]", so the next person's Claude knows what changed.
+5. Stage1GreyboxBuilder.cs sets up the whole level. Put a new feature's setup in its own Editor
+   file and call it with one line from the builder.
+6. Never edit Stage1_UnderTree.unity by hand: the builder overwrites it. After pulling, run
+   Tools > Twelve Chimes > Build Stage 1 Grey Box, and Tools > Twelve Chimes > Check Branch Reach
+   if the level changed.
 
 ## The game (short)
 3D stealth-climbing game. Momiq, a tiny cotton Qorbobo ornament (1968), must climb the family
