@@ -1,13 +1,14 @@
 using System.Collections.Generic;
 using TwelveChimes.Player;
 using TwelveChimes.World;
+using UnityEditor;
 using UnityEngine;
 
 namespace TwelveChimes.EditorTools
 {
     /// <summary>
-    /// Phase 8, the room detour at 8 PM (item 1): a wall west of the tree with Grandma's glass cabinet against it, and
-    /// Laylo's tinsel from Branch_12 to the cabinet's counter. Called from Build in Stage1GreyboxBuilder.cs, before the
+    /// Phase 8, the room detour at 8 PM: a wall west of the tree with Grandma's glass cabinet against it, Laylo's tinsel
+    /// from Branch_12 to the cabinet's counter (item 1), and crystal glasses in the way on the counter (item 2). Called from Build in Stage1GreyboxBuilder.cs, before the
     /// NavMesh bake: the wall (Obstacle) keeps people off it, the cabinet (Climbable) is left out of the bake like the gifts.
     /// </summary>
     public static partial class Stage1GreyboxBuilder
@@ -96,6 +97,8 @@ namespace TwelveChimes.EditorTools
             SetRef(strand, "momiq", momiq);
             strand.PlaceAtRest();
 
+            BuildCrystalGlasses(cabinet, tuning, momiq);
+
             // ---- Falling off it, away from the tree: back to the last checkpoint ----
             var fall = root.gameObject.AddComponent<DetourFall>();
             SetRef(fall, "tuning", tuning);
@@ -103,6 +106,106 @@ namespace TwelveChimes.EditorTools
             SetRef(fall, "trunk", trunk);
             SetRef(fall, "momiq", momiq);
             return root.gameObject;
+        }
+
+        // ---------------- Crystal glasses ----------------
+
+        // Small stemmed glasses, 9 cm tall. They stand in rows across the whole counter, south of where the tinsel ends
+        // (z = -10): the way on. Every second row is shifted by half a gap, so nobody runs straight through.
+        // Between two glasses 2.4 u are free, and Momiq is 0.8 u wide.
+        private static readonly float[] GlassRowsZ = { -20f, -25f, -30f };
+        private const float GlassSpacing = 5f, GlassFirstX = -62f, GlassLastX = -85.5f;
+        private const float GlassFootRadius = 1.3f, GlassHeight = 5.4f;
+
+        private static void BuildCrystalGlasses(Transform cabinet, DetourTuning tuning, MomiqController momiq)
+        {
+            Material crystal = Crystal("GB_Crystal", new Color(0.80f, 0.92f, 1f, 0.45f));
+            Mesh mesh = GlassMesh();
+            var root = new GameObject("CrystalGlasses").transform;
+            root.SetParent(cabinet, false);
+
+            var voice = new GameObject("CrystalVoice").AddComponent<AudioSource>();
+            voice.transform.SetParent(root, false);
+            voice.playOnAwake = false;
+            voice.spatialBlend = 0.3f; // like the candy's crash: heard everywhere
+
+            int number = 0;
+            for (int row = 0; row < GlassRowsZ.Length; row++)
+                for (float x = GlassFirstX - (row % 2) * GlassSpacing / 2f; x >= GlassLastX; x -= GlassSpacing)
+                {
+                    // Not Climbable or Obstacle: he can't grab it, and people see him through it.
+                    var glass = new GameObject($"Crystal_{number++:00}") { layer = LayerIgnoreRaycast };
+                    glass.transform.SetParent(root, false);
+                    glass.transform.position = new Vector3(x, CounterTop, GlassRowsZ[row]);
+                    // The capsule starts one radius below the counter, so it is as wide as the foot from the bottom up.
+                    var solid = glass.AddComponent<CapsuleCollider>();
+                    solid.radius = GlassFootRadius;
+                    solid.height = GlassHeight + GlassFootRadius;
+                    solid.center = Vector3.up * (GlassHeight - GlassFootRadius) / 2f;
+
+                    var body = new GameObject("Body") { layer = LayerIgnoreRaycast };
+                    body.transform.SetParent(glass.transform, false);
+                    body.AddComponent<MeshFilter>().sharedMesh = mesh;
+                    var look = body.AddComponent<MeshRenderer>();
+                    look.sharedMaterial = crystal;
+                    look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+                    var ring = glass.AddComponent<CrystalGlass>();
+                    SetRef(ring, "tuning", tuning);
+                    SetRef(ring, "body", body.transform);
+                    SetRef(ring, "voice", voice);
+                    SetRef(ring, "momiq", momiq);
+                }
+        }
+
+        // Turned on a lathe: the outline (radius, height) from the foot up the outside, over the rim and down inside.
+        private static Mesh GlassMesh()
+        {
+            const int sides = 16;
+            Vector2[] outline =
+            {
+                new Vector2(0f, 0f), new Vector2(GlassFootRadius, 0f), new Vector2(GlassFootRadius, 0.12f), new Vector2(0.25f, 0.4f),
+                new Vector2(0.2f, 2.1f), new Vector2(0.85f, 2.7f), new Vector2(1.2f, 3.7f), new Vector2(1.1f, GlassHeight),
+                new Vector2(1f, GlassHeight), new Vector2(1.08f, 3.7f), new Vector2(0.75f, 2.85f), new Vector2(0f, 2.6f),
+            };
+            var corners = new List<Vector3>();
+            for (int s = 0; s < sides; s++)
+                for (int i = 0; i + 1 < outline.Length; i++)
+                {
+                    Vector3 a = At(i, s), b = At(i + 1, s), c = At(i + 1, s + 1), d = At(i, s + 1);
+                    corners.AddRange(new[] { a, b, c, a, c, d }); // its own corners per facet: cut crystal
+                }
+            var order = new int[corners.Count];
+            for (int i = 0; i < order.Length; i++) order[i] = i;
+            Mesh mesh = MeshAsset("CrystalGlass");
+            mesh.Clear();
+            mesh.SetVertices(corners);
+            mesh.SetTriangles(order, 0);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            EditorUtility.SetDirty(mesh);
+            return mesh;
+
+            Vector3 At(int i, int side)
+            {
+                float angle = side * Mathf.PI * 2f / sides;
+                return new Vector3(Mathf.Cos(angle) * outline[i].x, outline[i].y, Mathf.Sin(angle) * outline[i].x);
+            }
+        }
+
+        // See-through and shiny. The settings are the ones URP's own Inspector writes for Surface Type = Transparent.
+        private static Material Crystal(string name, Color color)
+        {
+            Material mat = Mat(name, color);
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Smoothness", 0.95f);
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            return mat;
         }
 
         // A box between two corners (world units), parented under the given transform.

@@ -23,6 +23,7 @@ namespace TwelveChimes.UI
         [SerializeField] private string goalMessage = "You touched the star!";
         [SerializeField] private string needleMessage = "Ouch! Needles.";
         [SerializeField] private string heatMessage = "Too hot! Rest away from lit bulbs.";
+        [SerializeField] private string glassMessage = "The crystal rang! Everyone looks: freeze.";
         [SerializeField] private string stompMessage = "The stomp shook your grip. Don't hang on the beat.";
         [Tooltip("{0} = the time, {1} = the stage title.")]
         [SerializeField] private string stageMessage = "{0}  ·  {1}";
@@ -57,6 +58,7 @@ namespace TwelveChimes.UI
             GameEvents.OnGoalReached += HandleGoal;
             GameEvents.OnNeedlePrick += HandleNeedle;
             GameEvents.OnHeatHop += HandleHeat;
+            GameEvents.OnGlassRang += HandleGlass;
             GameEvents.OnStompGrip += HandleStomp;
             GameEvents.OnStageChanged += HandleStage;
             GameEvents.OnSaveLoaded += HandleLoaded;
@@ -76,6 +78,7 @@ namespace TwelveChimes.UI
             GameEvents.OnGoalReached -= HandleGoal;
             GameEvents.OnNeedlePrick -= HandleNeedle;
             GameEvents.OnHeatHop -= HandleHeat;
+            GameEvents.OnGlassRang -= HandleGlass;
             GameEvents.OnStompGrip -= HandleStomp;
             GameEvents.OnStageChanged -= HandleStage;
             GameEvents.OnSaveLoaded -= HandleLoaded;
@@ -101,6 +104,7 @@ namespace TwelveChimes.UI
         private void HandleGoal() { Show(goalMessage); over = true; }
         private void HandleNeedle(Component _) => Show(needleMessage);
         private void HandleHeat(Component _) => Show(heatMessage);
+        private void HandleGlass(Component _) => Show(glassMessage);
         private void HandleStomp() => Show(stompMessage);
 
         private void HandleStage(Component clock)

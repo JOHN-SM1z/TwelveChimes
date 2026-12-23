@@ -3,8 +3,8 @@ using UnityEngine;
 namespace TwelveChimes.World
 {
     /// <summary>
-    /// The room detour at 8 PM (Phase 8): Laylo's tinsel strands between the tree and Grandma's glass cabinet, and
-    /// what happens when Momiq falls off. Shared by every strand. After changing Strand Radius, rebuild the level
+    /// The room detour at 8 PM (Phase 8): Laylo's tinsel strands between the tree and Grandma's glass cabinet, her
+    /// crystal glasses, and what happens when Momiq falls off. Shared by every strand and glass. After changing Strand Radius, rebuild the level
     /// (Tools > Twelve Chimes > Build Stage 1 Grey Box): the builder lines the strand's top up with the branch and the counter.
     /// </summary>
     [CreateAssetMenu(fileName = "DetourTuning", menuName = "Twelve Chimes/Detour Tuning")]
@@ -48,5 +48,21 @@ namespace TwelveChimes.World
         [Range(2f, 30f)] public float fallReturnDrop = 6f;
         [Tooltip("Only this far from the trunk's middle or more (units). Nearer, the branches below may still catch him.")]
         public float fallReturnAwayFromTrunk = 16f;
+
+        [Header("Crystal glasses")]
+        [Tooltip("A glass rings when Momiq's body comes this close to it (units). He can't walk through it.")]
+        [Range(0.05f, 1f)] public float glassTouchDistance = 0.15f;
+        [Tooltip("He has to step this much further away (units) before the same glass can ring again.")]
+        [Range(0.05f, 2f)] public float glassStepAway = 0.4f;
+        [Tooltip("Seconds from the ring until everyone's eyes are on the glass: the time to freeze.")]
+        [Range(0.1f, 2f)] public float glassLookDelay = 0.35f;
+        [Tooltip("Seconds everyone looks. The same as for a crashing candy (StartleTuning).")]
+        [Range(0.5f, 6f)] public float glassLookTime = 2.5f;
+        [Tooltip("How far the glass tips when it is bumped (degrees). Looks only.")]
+        [Range(0f, 20f)] public float glassRockAngle = 8f;
+        [Tooltip("How often it rocks back and forth per second, and how many seconds until it stands still.")]
+        [Range(0.5f, 6f)] public float glassRocksPerSecond = 2.5f;
+        [Range(0.2f, 4f)] public float glassRockTime = 1.6f;
+        [Range(0f, 1f)] public float glassVolume = 0.7f;
     }
 }

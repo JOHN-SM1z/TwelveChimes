@@ -59,7 +59,7 @@ namespace TwelveChimes.DebugTools
         /// <summary>Running totals for the summary file.</summary>
         private class Stats
         {
-            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks, stompsHanging, catSwats, midnightTries;
+            public int catches, gripEmpties, fallsOff, respawns, hangs, debugUses, needlePricks, glassesRung, stompsHanging, catSwats, midnightTries;
             public int freezes, freezesInWarning, freezesJustAfterLook, freezesLateInLook, freezesWhileKnitting;
             public float firstWarningFreeze = -1f, timeToGoal = -1f, maxHeight;
             public readonly SortedDictionary<int, float> timeToCheckpoint = new SortedDictionary<int, float>();
@@ -109,6 +109,7 @@ namespace TwelveChimes.DebugTools
             GameSettings.OnChanged += NoteAssists;
             GameEvents.OnNeedlePrick += HandleNeedle;
             GameEvents.OnHeatHop += HandleHeat;
+            GameEvents.OnGlassRang += HandleGlass;
             GameEvents.OnStompGrip += HandleStomp;
             GameEvents.OnMidnight += HandleMidnight;
             GameEvents.OnChimesMissed += HandleChimesMissed;
@@ -139,6 +140,7 @@ namespace TwelveChimes.DebugTools
             GameSettings.OnChanged -= NoteAssists;
             GameEvents.OnNeedlePrick -= HandleNeedle;
             GameEvents.OnHeatHop -= HandleHeat;
+            GameEvents.OnGlassRang -= HandleGlass;
             GameEvents.OnStompGrip -= HandleStomp;
             GameEvents.OnMidnight -= HandleMidnight;
             GameEvents.OnChimesMissed -= HandleChimesMissed;
@@ -213,6 +215,7 @@ namespace TwelveChimes.DebugTools
 
         private void HandleStomp() { stats.stompsHanging++; Write("stomp_grip", ""); }
         private void HandleHeat(Component bulb) => Write("heat_hop", bulb != null ? bulb.name : "");
+        private void HandleGlass(Component glass) { stats.glassesRung++; Write("glass_rang", glass != null ? glass.name : ""); }
         private void HandleNeedle(Component tip) { stats.needlePricks++; Write("needle_prick", tip != null ? tip.name : ""); }
 
         private void HandleCheckpoint(Component checkpoint)
@@ -409,6 +412,7 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"Grip ran out:           {stats.gripEmpties}");
             sb.AppendLine($"Fell off (safety net):  {stats.fallsOff}");
             sb.AppendLine($"Needle pricks:          {stats.needlePricks}");
+            sb.AppendLine($"Crystal glasses rung:   {stats.glassesRung}");
             sb.AppendLine($"Stomps while hanging:   {stats.stompsHanging}");
             sb.AppendLine($"Knocked down by Mosh:   {stats.catSwats}");
             if (stats.midnightTries > 0) sb.AppendLine($"Tries at midnight:      {stats.midnightTries}");

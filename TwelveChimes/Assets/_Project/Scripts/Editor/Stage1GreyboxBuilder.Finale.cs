@@ -60,14 +60,7 @@ namespace TwelveChimes.EditorTools
         // its own corners, so the light catches each one differently.
         private static Mesh StarMesh()
         {
-            const string dir = Root + "/Art/Meshes", path = dir + "/TreeStar.asset";
-            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
-            if (mesh == null)
-            {
-                System.IO.Directory.CreateDirectory(dir);
-                mesh = new Mesh();
-                AssetDatabase.CreateAsset(mesh, path);
-            }
+            Mesh mesh = MeshAsset("TreeStar");
             var corners = new System.Collections.Generic.List<Vector3>();
             for (int i = 0; i < 10; i++)
             {
@@ -305,6 +298,19 @@ namespace TwelveChimes.EditorTools
         }
 
         // ---------------- Helpers ----------------
+
+        // A mesh made by the builder, saved as Art/Meshes/<name>.asset. The caller fills it in.
+        private static Mesh MeshAsset(string name)
+        {
+            const string dir = Root + "/Art/Meshes";
+            string path = $"{dir}/{name}.asset";
+            var mesh = AssetDatabase.LoadAssetAtPath<Mesh>(path);
+            if (mesh != null) return mesh;
+            System.IO.Directory.CreateDirectory(dir);
+            mesh = new Mesh();
+            AssetDatabase.CreateAsset(mesh, path);
+            return mesh;
+        }
 
         private static Material Glowing(string name, Color color)
         {

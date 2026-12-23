@@ -679,6 +679,13 @@ Fixed: climbing up from hanging in the middle threw him off, because the strand 
 the climb too (MomiqController.ClimbCollider), and every climb aims at where the top is now. 16 of 16 climbs on the strand and 26 of 26 on branches work.
 Good to know: after slipping off he can only catch the strand in about the first 0.15 s, the same as on every branch (0.2 s is too late). While hanging he
 can't shimmy past the end of a piece (about 4.5 u). Still open: is the long walk fun? Somebody has to play it.
+Item 2 done Dec 23, 2026 [John] (John asked Claude to move on without waiting; checked by script, not yet played by hand): 15 crystal glasses
+(World/CrystalGlass, numbers under "Crystal glasses" in DetourTuning, mesh Art/Meshes/CrystalGlass, material GB_Crystal) in three shifted rows across the
+counter, z -20 to -30, south of the tinsel's end: the way on for item 3. 2.4 u are free between two glasses. A bumped one rocks and rings, and 0.35 s
+later everyone looks for 2.5 s (GameEvents.OnEveryoneLooks: Mosh doesn't come and a dance goes on). It rings once per touch. Measured: weaving through takes 5.8 s
+walking and 3.7 s running without a ring; nobody gets through in a straight line, not even jumping; freezing after a ring: no suspicion; moving on: caught in 2-3.5 s.
+Fixed on the way: a startled Grandma looked up but noticed nothing while she was knitting (0% of the stare), also for falling candies. Watcher now checks what
+people see in LateUpdate, after StartleReaction has turned the head. So every crash is now as dangerous as it was meant to be.
 
 ### The idea in one line
 At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree

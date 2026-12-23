@@ -48,7 +48,10 @@ namespace TwelveChimes.Core
         /// <summary>Something crashed down by the tree (a knocked candy). Arguments: where it landed, and the point on the tree it fell from.</summary>
         public static event Action<Vector3, Vector3> OnLoudNoise;
 
-        /// <summary>Everyone turns to the tree. Arguments: the point they look at, seconds until their eyes are on it, seconds they look.</summary>
+        /// <summary>Momiq bumped one of Grandma's crystal glasses. The argument is the CrystalGlass.</summary>
+        public static event Action<Component> OnGlassRang;
+
+        /// <summary>Everyone turns to the tree (or to a ringing glass). Arguments: the point they look at, seconds until their eyes are on it, seconds they look.</summary>
         public static event Action<Vector3, float, float> OnEveryoneLooks;
 
         /// <summary>Momiq touched a memory ornament and its card has closed. The argument is the MemoryOrnament.</summary>
@@ -86,6 +89,8 @@ namespace TwelveChimes.Core
         public static void RaiseCatChaseEnded(Component chase) => OnCatChaseEnded?.Invoke(chase);
         public static void RaiseLoudNoise(Vector3 where, Vector3 from) => OnLoudNoise?.Invoke(where, from);
 
+        public static void RaiseGlassRang(Component glass) => OnGlassRang?.Invoke(glass);
+
         public static void RaiseEveryoneLooks(Vector3 at, float delay, float seconds) => OnEveryoneLooks?.Invoke(at, delay, seconds);
 
         public static void RaiseMemoryFound(Component ornament) => OnMemoryFound?.Invoke(ornament);
@@ -121,6 +126,7 @@ namespace TwelveChimes.Core
             OnCatChase = null;
             OnCatChaseEnded = null;
             OnLoudNoise = null;
+            OnGlassRang = null;
             OnEveryoneLooks = null;
             OnMemoryFound = null;
             OnWishMade = null;
