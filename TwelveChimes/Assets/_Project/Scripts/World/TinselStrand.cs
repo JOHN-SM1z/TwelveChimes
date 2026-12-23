@@ -47,6 +47,26 @@ namespace TwelveChimes.World
             return false;
         }
 
+        /// <summary>
+        /// How high the strand's underside is over a point on the floor: its lowest part within <paramref name="within"/>
+        /// units, measured along the floor. Infinity if no part is that close.
+        /// </summary>
+        public float UndersideOver(Vector3 point, float within)
+        {
+            float lowest = float.PositiveInfinity;
+            if (points == null) return lowest;
+            var p = new Vector2(point.x, point.z);
+            for (int i = 0; i < points.Length - 1; i++)
+            {
+                var a = new Vector2(points[i].x, points[i].z);
+                Vector2 ab = new Vector2(points[i + 1].x, points[i + 1].z) - a;
+                float u = ab.sqrMagnitude > 0f ? Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude) : 0f;
+                if ((a + ab * u - p).sqrMagnitude > within * within) continue;
+                lowest = Mathf.Min(lowest, Mathf.Min(points[i].y, points[i + 1].y) - tuning.strandRadius);
+            }
+            return lowest;
+        }
+
         /// <summary>Puts the pieces where the strand hangs with nobody on it. The level builder calls this, so the
         /// strand is in place in the Scene view and for the level checks, not only in Play mode.</summary>
         public void PlaceAtRest()

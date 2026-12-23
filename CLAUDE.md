@@ -705,7 +705,8 @@ Item 5 done Dec 23, 2026 [John] (by script, not yet played by hand). To make the
 go, and Check Branch Reach accepts the detour instead. Tried once: all checks pass, trips and the jump on to Branch_17 work. It is still false, until somebody has played the detour.
 Somebody sees Momiq 31-48% of the time everywhere on the detour at 8 PM (40% on Branch_12) and 33-60% at 9 PM; no spot is unseen. The three rows of glasses moved to z -16, -21 and -26,
 because the books hid the back of the counter from Grandma. After a ring, moving on: caught in 6 of 12 tries within 3.5 s (87-99 suspicion in the others); at the far back still never.
-Open: from 9 PM Laylo runs through both tinsels, because they cross her loop round the tree. It only looks wrong (she has no collider).
+From 9 PM Laylo ducks under both tinsels, because they cross her loop round the tree and the garland's button stands under the second one (Watchers/DuckUnderTinsel, numbers under
+"Ducking" in KidTuning). Only her body and head get lower; her route, speed and glances are the same. Measured: her head never touches a tinsel at 9 or 10 PM (before: every time she passed).
 Test build 0.8.0 made Dec 23, 2026 (Mac only). See [the report](Playtest/PHASE8_PREVIEW.md) for how to try the detour, what was tested and what is not verified.
 
 ### The idea in one line

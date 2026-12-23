@@ -284,6 +284,7 @@ namespace TwelveChimes.EditorTools
             GarlandButton garlandButton = BuildGarlandButton(garlandTuning, mats["Trunk"], mats["Star"], mats["GiftA"]);
             GameObject kid = BuildKid(kidWatcherTuning, kidTuning, momiq, trunk.transform, mats["Kid"]);
             SetRef(kid.GetComponent<KidBehaviour>(), "garlandButton", garlandButton);
+            AddDucking(kid, kidTuning); // Phase 8: her tinsels cross her loop (Stage1GreyboxBuilder.Detour.cs)
             kid.SetActive(false);   // 9 PM too: the guests' arrival sets Laylo running
             // A loud crash at the tree (a knocked-down candy) makes every one of them stare at it.
             foreach (GameObject person in new[] { GameObject.Find("Grandma"), mom, guest, kid })

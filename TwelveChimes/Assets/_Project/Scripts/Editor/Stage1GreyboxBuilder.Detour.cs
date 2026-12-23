@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using TwelveChimes.Player;
+using TwelveChimes.Watchers;
 using TwelveChimes.World;
 using UnityEditor;
 using UnityEngine;
@@ -92,6 +93,21 @@ namespace TwelveChimes.EditorTools
             SetRef(fall, "trunk", trunk);
             SetRef(fall, "momiq", momiq);
             return root.gameObject;
+        }
+
+        // Laylo ducks under both strands. After BuildDetour, because it needs them.
+        private static void AddDucking(GameObject kid, KidTuning kidTuning)
+        {
+            var duck = kid.AddComponent<DuckUnderTinsel>();
+            SetRef(duck, "tuning", kidTuning);
+            SetRef(duck, "body", kid.transform.Find("Body"));
+            SetRef(duck, "head", kid.transform.Find("Head"));
+            var so = new SerializedObject(duck);
+            var arr = so.FindProperty("strands");
+            var strands = Object.FindObjectsByType<TinselStrand>(FindObjectsSortMode.None);
+            arr.arraySize = strands.Length;
+            for (int k = 0; k < strands.Length; k++) arr.GetArrayElementAtIndex(k).objectReferenceValue = strands[k];
+            so.ApplyModifiedPropertiesWithoutUndo();
         }
 
         // The end tied to a branch (from) rides the branch's bend; the other end is fixed to the cabinet.

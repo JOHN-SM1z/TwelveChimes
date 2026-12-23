@@ -19,6 +19,18 @@ namespace TwelveChimes.Watchers
         [Tooltip("Seconds she waits at the start before her first lap.")]
         public float startDelay = 2f;
 
+        [Header("Ducking under her tinsels (only how she looks)")]
+        [Tooltip("She starts to duck this long (s) before she reaches a tinsel.")]
+        public float duckLead = 0.25f;
+        [Tooltip("How quickly she goes down and comes up again (units/s).")]
+        public float duckSpeed = 250f;
+        [Tooltip("A tinsel this close to the middle of her counts as over her head (units, along the floor).")]
+        public float duckRoom = 14f;
+        [Tooltip("Air between her head and the tinsel (units).")]
+        public float duckGap = 2f;
+        [Tooltip("She can't go down more than this (units).")]
+        public float duckMax = 45f;
+
         [Header("Running feet (the tell: louder = closer to the tree)")]
         [Tooltip("Steps per second while running.")]
         public float stepsPerSecond = 6f;
