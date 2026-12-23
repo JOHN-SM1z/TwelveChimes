@@ -53,6 +53,8 @@ namespace TwelveChimes.Player
         public GrabHold Hold { get; private set; }
         /// <summary>0 = hands follow the clip, 1 = hands on the branch.</summary>
         public float Grip { get; private set; }
+        public float ShimmyBlend { get; private set; }
+        public Vector3 HandPosition => controller.HandPosition;
 
         private void Awake()
         {
@@ -77,6 +79,7 @@ namespace TwelveChimes.Player
             animator.applyRootMotion = false; // the game moves him, the clips play in place
             animator.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             model.gameObject.AddComponent<MomiqHands>().Set(this, animationTuning);
+            model.gameObject.AddComponent<MomiqFeet>().Set(controller, tuning, animationTuning);
 
             if (standIn != null) standIn.SetActive(false);
             if (freezeVisual != null) freezeVisual.UseRenderers(model.GetComponentsInChildren<Renderer>());
@@ -88,6 +91,13 @@ namespace TwelveChimes.Player
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             UpdateGrip(dt);
+            bool hanging = controller.State == MomiqState.Hanging;
+            if (!hanging) ShimmyBlend = 0f;
+            else if (!controller.IsFrozen)
+            {
+                float target = Mathf.Abs(controller.ShimmyDirection) >= 0.01f ? 1f : 0f;
+                ShimmyBlend = Mathf.MoveTowards(ShimmyBlend, target, dt / Mathf.Max(animationTuning.hangBlend, 0.01f));
+            }
 
             // A frozen ornament is stiff: whatever he was doing stops, also in mid-air. Only a blend that has
             // already begun runs out (about 0.1 s), or he would stand there halfway between two poses.
@@ -106,8 +116,7 @@ namespace TwelveChimes.Player
 
         private void ShowSteps(float dt)
         {
-            Vector3 v = controller.Velocity;
-            float speed = new Vector2(v.x, v.z).magnitude;
+            float speed = controller.GroundTravelSpeed;
             animator.SetFloat(SpeedId, speed, animationTuning.speedSmoothing, dt);
 
             // His legs keep up with the ground: the clip plays faster the faster he goes.

@@ -12,12 +12,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 66a95d2cb0f024a4b80eddf5c78445d0, type: 3}
   m_Name: MomiqAnimationTuning
   m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Player.MomiqAnimationTuning
-  walkClipSpeed: 1.75
-  runClipSpeed: 4
+  walkClipSpeed: 1.8
+  runClipSpeed: 3.8
   shimmyClipSpeed: 0.3
   maxPace: 2.3
   speedSmoothing: 0.08
   sink: 0.05
+  footPlantDistance: 0.2
   jumpBlend: 0.06
   fallBlend: 0.2
   groundBlend: 0.12
@@ -29,6 +30,9 @@ MonoBehaviour:
   palmGap: 0.08
   hangBodyOffset: {x: 0, y: 0.2, z: 0.04}
   gripBlend: 0.1
+  branchHandSpread: 0.74
+  shimmyHandStride: 0.85
+  shimmyHandLift: 0.1
   capHandSpread: 0.24
   capGripAngle: 5
   capBodyOffset: {x: 0, y: 0.62, z: 0.29}

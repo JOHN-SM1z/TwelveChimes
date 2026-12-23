@@ -37,13 +37,30 @@ namespace TwelveChimes.Player
 
         private Vector3 GripPoint(GrabHold hold, Vector3 clipHand, float side)
         {
-            Vector3 a = hold.A, line = hold.B - a;
-            bool cap = line.sqrMagnitude < 1e-4f;
-            // Along the branch his hands move as in the clip (that is the shimmy); up and in, they stay on it.
-            Vector3 onLine = cap ? a + transform.right * (side * tuning.capHandSpread * 0.5f) : a + Vector3.Project(clipHand - a, line);
+            bool cap = hold.Length < 0.01f;
+            Vector3 onLine = cap ? hold.A + transform.right * (side * tuning.capHandSpread * 0.5f)
+                : hold.PointAt(hold.ClosestT(clipHand));
+            if (!cap && momiq.ShimmyBlend > 0f)
+                onLine = Vector3.Lerp(onLine, ShimmyPoint(hold, side), momiq.ShimmyBlend);
             float angle = (cap ? tuning.capGripAngle : tuning.gripAngle) * Mathf.Deg2Rad;
             Vector3 toPalm = hold.Outward * Mathf.Cos(angle) + Vector3.up * Mathf.Sin(angle);
             return onLine + toPalm * (hold.Radius + tuning.palmGap);
+        }
+
+        private Vector3 ShimmyPoint(GrabHold hold, float side)
+        {
+            float length = hold.Length;
+            float right = Vector3.Dot(transform.right, hold.Direction) >= 0f ? 1f : -1f;
+            float travelled = hold.ClosestT(momiq.HandPosition) * length * right;
+            float distance = Mathf.Max(0.01f, tuning.shimmyHandStride);
+            float phase = Mathf.Repeat(travelled / distance + (side < 0f ? 0f : 0.5f), 1f);
+            const float swingFraction = 0.35f;
+            float swing = Mathf.Clamp01(phase / swingFraction);
+            // During the rest of the cycle, subtracting phase cancels body travel along the branch.
+            float strideOffset = distance * (Mathf.SmoothStep(0f, 1f, swing) - phase - (1f - swingFraction) * 0.5f);
+            float along = (travelled + side * tuning.branchHandSpread * 0.5f + strideOffset) * right;
+            float lift = Mathf.Sin(Mathf.PI * swing) * tuning.shimmyHandLift;
+            return hold.PointAt(along / length) + Vector3.up * lift;
         }
     }
 }

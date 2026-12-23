@@ -65,6 +65,8 @@ namespace TwelveChimes.Player
         public GrabHold CurrentHold => State == MomiqState.Hanging ? hold : null;
         /// <summary>His speed on foot and in the air (zero while hanging or climbing up).</summary>
         public Vector3 Velocity => velocity;
+        /// <summary>Actual horizontal movement from the last grounded Move, excluding platform motion.</summary>
+        public float GroundTravelSpeed { get; private set; }
         /// <summary>In the air after letting go of a swinging bauble.</summary>
         public bool LeaptOffSwing => State == MomiqState.Airborne && launchSpeed > 0f;
         /// <summary>Shimmying this frame: -1 = fully to his left, 1 = to his right, 0 = not.</summary>
@@ -102,6 +104,7 @@ namespace TwelveChimes.Player
 
             movedThisFrame = false;
             ShimmyDirection = 0f;
+            GroundTravelSpeed = 0f;
             ClimbProgress = 0f;
             UpdateFreeze();
             if (input.JumpPressed) lastJumpPressedTime = Time.time;
@@ -196,8 +199,14 @@ namespace TwelveChimes.Player
 
             GroundTag = null;
             GroundCollider = null;
+            Vector3 beforeMove = transform.position;
             CollisionFlags flags = controller.Move(velocity * dt);
             bool nowGrounded = (flags & CollisionFlags.Below) != 0;
+            if (nowGrounded)
+            {
+                Vector3 travel = transform.position - beforeMove;
+                GroundTravelSpeed = new Vector2(travel.x, travel.z).magnitude / dt;
+            }
             if ((flags & CollisionFlags.Above) != 0 && velocity.y > 0f) velocity.y = 0f; // bonk head, start falling
 
             SetState(nowGrounded ? MomiqState.Grounded : MomiqState.Airborne);

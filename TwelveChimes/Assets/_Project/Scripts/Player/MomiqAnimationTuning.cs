@@ -10,9 +10,9 @@ namespace TwelveChimes.Player
     {
         [Header("Steps")]
         [Tooltip("Speed (u/s) at which the Walk clip's feet don't slide when it plays at normal pace.")]
-        public float walkClipSpeed = 1.75f;
+        public float walkClipSpeed = 1.8f;
         [Tooltip("Speed (u/s) at which the Run clip's feet don't slide when it plays at normal pace.")]
-        public float runClipSpeed = 4f;
+        public float runClipSpeed = 3.8f;
         [Tooltip("Shimmy speed (u/s) that matches the Shimmy clips at normal pace.")]
         public float shimmyClipSpeed = 0.3f;
         [Tooltip("Never play a clip faster than this. Lower = calmer legs, but his feet slide more.")]
@@ -22,6 +22,9 @@ namespace TwelveChimes.Player
 
         [Tooltip("How far (u) he is drawn below where the game has him. Closes the small gap Unity keeps between a character and the ground.")]
         public float sink = 0.05f;
+
+        [Tooltip("Maximum horizontal correction (u) while a foot is planted. Larger errors let the foot follow the clip.")]
+        [Min(0f)] public float footPlantDistance = 0.2f;
 
         [Header("Blending from one move to the next (s)")]
         [Tooltip("Into a jump. Short, because the jump itself starts at once.")]
@@ -50,6 +53,13 @@ namespace TwelveChimes.Player
         public float gripBlend = 0.1f;
         [Tooltip("Farther than this (u) from what he held, his hands let go at once: he was moved to a checkpoint.")]
         public float letGoDistance = 4f;
+
+        [Tooltip("Standing distance (u) between the mittens while shimmying.")]
+        [Min(0f)] public float branchHandSpread = 0.74f;
+        [Tooltip("Distance (u) a mitten travels between planted holds during a shimmy.")]
+        [Min(0.01f)] public float shimmyHandStride = 0.85f;
+        [Tooltip("Height (u) a mitten lifts to reach the next hold.")]
+        [Min(0f)] public float shimmyHandLift = 0.1f;
 
         [Header("Holding the cap of a glass bauble")]
         [Tooltip("How far apart (u) his hands are on the cap.")]
