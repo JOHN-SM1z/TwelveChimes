@@ -668,10 +668,17 @@ After each item: test, note it here, commit. At the end: preview 0.7.0 with a re
 STATUS: approved by Abduraim on Dec 23, 2026. Abduraim's Claude builds it. That Claude can't run Unity, so Abduraim pulls, rebuilds
 (rule 6) and plays each item before the next one starts. The Jan 31 playtest still runs on the Phase 1 build; if it fails the gate
 (SPEC_ADDENDUM C8), fixing the Phase 1 core comes first. Still NO final art, Steam or localization.
-Progress: item 1 written Dec 23, 2026 [Abduraim], NOT yet compiled or played in Unity (this Claude has no Unity): the wall, the
+Progress: item 1 written Dec 23, 2026 [Abduraim], built and checked in Unity by script Dec 23, 2026 [John], not yet played by hand: the wall, the
 cabinet (counter at 44 u, glass shelves at 52, 70 and 88 u, top cupboards from 106 to 132 u) and one strand of 10 pieces, about 55 u.
 New: Scripts/World/TinselStrand.cs, DetourFall.cs, DetourTuning.cs, Settings/DetourTuning.asset, materials GB_Cabinet and GB_Tinsel,
 setup in Stage1GreyboxBuilder.Detour.cs. Their .meta files were written by hand, so both computers share the same GUIDs.
+Measured in the Editor with a scripted gamepad: the crossing takes 15.4 s walking and 9.6 s running and he never leaves the strand; it sags 1.5 u at most.
+Never freezing, Grandma caught him in 3 of 4 crossings; freezing on her warning, he got across 5 of 5 times (about 20-24 s, highest suspicion 5). Falling
+off in the middle or off the counter leads back to checkpoint 3; near the tree it is an ordinary fall. All level checks pass.
+Fixed: climbing up from hanging in the middle threw him off, because the strand sprang up through him once it lost his weight. Now it carries him during
+the climb too (MomiqController.ClimbCollider), and every climb aims at where the top is now. 16 of 16 climbs on the strand and 26 of 26 on branches work.
+Good to know: after slipping off he can only catch the strand in about the first 0.15 s, the same as on every branch (0.2 s is too late). While hanging he
+can't shimmy past the end of a piece (about 4.5 u). Still open: is the long walk fun? Somebody has to play it.
 
 ### The idea in one line
 At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree

@@ -63,6 +63,8 @@ namespace TwelveChimes.Player
         /// <summary>The GripSystem turns this off after a grip-out fall until grip refills.</summary>
         public bool GrabAllowed { get; set; } = true;
         public GrabHold CurrentHold => State == MomiqState.Hanging ? hold : null;
+        /// <summary>What he is pulling himself up onto, or null when he isn't climbing up. It carries his weight meanwhile.</summary>
+        public Collider ClimbCollider => State == MomiqState.Climbing && hold != null ? hold.Collider : null;
         /// <summary>His speed on foot and in the air (zero while hanging or climbing up).</summary>
         public Vector3 Velocity => velocity;
         /// <summary>Actual horizontal movement from the last grounded Move, excluding platform motion.</summary>
@@ -517,6 +519,8 @@ namespace TwelveChimes.Player
             float p = Mathf.Clamp01((Time.time - climbStartTime) / Mathf.Max(tuning.climbUpDuration, 0.01f));
             float rise = tuning.climbRiseFraction;
             ClimbProgress = p;
+            // The hold may move meanwhile (a sagging tinsel strand): aim at where its top is now, or he ends up inside it.
+            if (hold.IsValid) climbEnd = hold.StandFeetPosition(holdT);
 
             // Rise first, then move onto the top, so Momiq doesn't drag through the branch.
             Vector3 corner = new Vector3(climbStart.x, climbEnd.y, climbStart.z);

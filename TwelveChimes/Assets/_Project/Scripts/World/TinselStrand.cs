@@ -114,10 +114,12 @@ namespace TwelveChimes.World
             Apply();
         }
 
-        /// <summary>0 = Momiq not on the strand; 1 = standing on it; more while hanging under it.</summary>
+        /// <summary>0 = Momiq not on the strand; 1 = standing on it or climbing up onto it; more while hanging under it.</summary>
         private float Load()
         {
             if (momiq.State == MomiqState.Grounded && Owns(momiq.GroundCollider)) return 1f;
+            // Without this the strand would spring up through him while he pulls himself onto it.
+            if (Owns(momiq.ClimbCollider)) return 1f;
             GrabHold hold = momiq.CurrentHold;
             if (hold != null && Owns(hold.Collider)) return tuning.hangingWeight;
             return 0f;
