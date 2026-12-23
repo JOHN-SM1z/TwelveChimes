@@ -106,6 +106,7 @@ namespace TwelveChimes.DebugTools
             // Two chases, never at the same time: 11:30 PM and midnight.
             if (cat != null && (chase == null || chase.Phase == ChasePhase.Off))
                 foreach (CatChase c in cat.GetComponents<CatChase>()) if (chase == null || c.Phase != ChasePhase.Off) chase = c;
+            if (TwelveChimes.World.WallCarpet.HidesMomiq) sb.AppendLine($"In front of the carpet: suspicion x{TwelveChimes.World.WallCarpet.Exposure:0.0#}");
             int candiesUp = 0;
             foreach (var c in TwelveChimes.World.CandyOrnament.All) if (!c.Knocked) candiesUp++;
             if (TwelveChimes.World.CandyOrnament.All.Count > 0) sb.AppendLine($"Candies hanging: {candiesUp} of {TwelveChimes.World.CandyOrnament.All.Count}");

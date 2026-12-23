@@ -9,12 +9,12 @@ namespace TwelveChimes.EditorTools
     /// <summary>
     /// Phase 8, the room detour at 8 PM: a wall west of the tree with Grandma's glass cabinet against it, Laylo's tinsel
     /// from Branch_12 to the cabinet's counter (item 1), crystal glasses in the way (item 2), and books up to the first glass
-    /// shelf, where the 1992 memory stands among the photo albums (item 3). Called from Build in Stage1GreyboxBuilder.cs, before the
+    /// shelf, where the 1992 memory stands among the photo albums (item 3), the wall carpet, and a second tinsel back to Branch_16 (item 4). Called from Build in Stage1GreyboxBuilder.cs, before the
     /// NavMesh bake: the wall (Obstacle) keeps people off it, the cabinet (Climbable) is left out of the bake like the gifts.
     /// </summary>
     public static partial class Stage1GreyboxBuilder
     {
-        private const int DetourFromBranch = 12;
+        private const int DetourFromBranch = 12, DetourToBranch = 16;
         // Where the tinsel is tied on, along Branch_12 from the trunk: before its needles.
         private const float DetourTieDistance = 5f;
         // The tinsel's direction, in degrees from +X toward +Z like the branches. At this angle Momiq stays clear of
@@ -31,6 +31,7 @@ namespace TwelveChimes.EditorTools
         private const float ShelfThickness = 1f, CabinetSideThickness = 2f;
 
         private static GameObject BuildDetour(Transform room, Transform tree, (Vector3 dir, float y, float length) from,
+            (Vector3 dir, float y, float length) back,
             Transform trunk, MomiqController momiq, Dictionary<string, Material> mats)
         {
             var tuning = LoadOrCreate<DetourTuning>(SettingsDir + "/DetourTuning.asset");
@@ -60,7 +61,6 @@ namespace TwelveChimes.EditorTools
                     CabinetMinZ + CabinetSideThickness, CabinetMaxZ - CabinetSideThickness, LayerClimbable, mats["Glass"]);
 
             // ---- Laylo's tinsel, from Branch_12 to the counter ----
-            Transform branch = tree.Find($"Branch_{DetourFromBranch:00}");
             float r = tuning.strandRadius;
             // The strand's top meets the branch's top where it is tied on, and the counter's top at the other end.
             Vector3 tie = BranchTop(from, DetourTieDistance) + Vector3.down * r;
@@ -68,21 +68,44 @@ namespace TwelveChimes.EditorTools
             var heading = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
             Vector3 end = tie + heading * ((CabinetFrontX - tie.x) / heading.x) + heading * r; // one radius onto the counter
             end.y = CounterTop - r;
+            Transform strandRoot = BuildStrand("Tinsel_ToCabinet", root, tree.Find($"Branch_{DetourFromBranch:00}"), tie, cabinet, end, tuning, momiq, tinsel);
 
+            BuildCrystalGlasses(cabinet, tuning, momiq);
+            BuildBooks(cabinet);
+
+            // ---- The wall carpet, and a second tinsel back to the tree ----
+            Transform carpet = BuildCarpet(root, cabinet, tuning, momiq, wood);
+            Vector3 backTie = BranchTop(back, DetourTieDistance) + Vector3.down * r;
+            var shelfEdge = new Vector3(EndShelfFrontX - r, EndShelfTops[1] - r, (EndShelfMinZ + CabinetMinZ) / 2f);
+            Transform backRoot = BuildStrand("Tinsel_ToTree", root, tree.Find($"Branch_{DetourToBranch:00}"), backTie, cabinet, shelfEdge, tuning, momiq, tinsel);
+
+            // ---- Falling off it, away from the tree: back to the last checkpoint ----
+            var fall = root.gameObject.AddComponent<DetourFall>();
+            SetRef(fall, "tuning", tuning);
+            SetRefs(fall, "parts", new Object[] { strandRoot, cabinet, carpet, backRoot });
+            SetRef(fall, "trunk", trunk);
+            SetRef(fall, "momiq", momiq);
+            return root.gameObject;
+        }
+
+        // The end tied to a branch (from) rides the branch's bend; the other end is fixed to the cabinet.
+        private static Transform BuildStrand(string name, Transform root, Transform branch, Vector3 from, Transform cabinet, Vector3 to,
+            DetourTuning tuning, MomiqController momiq, Material tinsel)
+        {
             var startAnchor = new GameObject("TinselTie").transform;
             startAnchor.SetParent(branch, false);
-            startAnchor.position = tie; // a child of the branch: the tied end rides the branch's bend
+            startAnchor.position = from;
             var endAnchor = new GameObject("TinselEnd").transform;
             endAnchor.SetParent(cabinet, false);
-            endAnchor.position = end;
+            endAnchor.position = to;
 
-            var strandRoot = new GameObject("Tinsel_ToCabinet").transform;
+            var strandRoot = new GameObject(name).transform;
             strandRoot.SetParent(root, false);
-            int count = Mathf.Max(2, Mathf.CeilToInt(Vector3.Distance(tie, end) / tuning.segmentLength));
+            int count = Mathf.Max(2, Mathf.CeilToInt(Vector3.Distance(from, to) / tuning.segmentLength));
             var pieces = new Object[count];
             for (int i = 0; i < count; i++)
             {
-                GameObject piece = Prim(PrimitiveType.Capsule, $"Tinsel_{i:00}", strandRoot, tie, Quaternion.identity, Vector3.one,
+                GameObject piece = Prim(PrimitiveType.Capsule, $"Tinsel_{i:00}", strandRoot, from, Quaternion.identity, Vector3.one,
                     LayerClimbable, tinsel);
                 // Moved every frame while Momiq is on it: a moving collider should have a kinematic body.
                 var body = piece.AddComponent<Rigidbody>();
@@ -97,17 +120,62 @@ namespace TwelveChimes.EditorTools
             SetRefs(strand, "pieces", pieces);
             SetRef(strand, "momiq", momiq);
             strand.PlaceAtRest();
+            return strandRoot;
+        }
 
-            BuildCrystalGlasses(cabinet, tuning, momiq);
-            BuildBooks(cabinet);
+        // ---------------- The wall carpet ----------------
 
-            // ---- Falling off it, away from the tree: back to the last checkpoint ----
-            var fall = root.gameObject.AddComponent<DetourFall>();
-            SetRef(fall, "tuning", tuning);
-            SetRefs(fall, "parts", new Object[] { strandRoot, cabinet });
-            SetRef(fall, "trunk", trunk);
-            SetRef(fall, "momiq", momiq);
-            return root.gameObject;
+        // Two open shelves on the cabinet's south side. The low one is level with the top book; the high one can only be
+        // reached over the carpet, and the tinsel back to the tree starts at its front edge.
+        private const float EndShelfMinZ = -57f, EndShelfFrontX = -61f;
+        private static readonly float[] EndShelfTops = { 52f, 63.2f };
+        // The carpet hangs beside them. Four thick woven rows are the way: three up toward its far side (2.8 u higher each
+        // time, like the branches), the last one all the way back above them to the high shelf.
+        private const float CarpetMinZ = -106f, CarpetBottom = 38f, CarpetTopY = 96f, CarpetThickness = 0.3f;
+        private const float RowRadius = 0.5f, RowOut = 0.65f; // RowOut: from the wall to the row's middle, so he fits in front of it
+        private static readonly (float nearZ, float farZ, float top)[] CarpetRows =
+            { (-57.6f, -70f, 54.8f), (-72f, -84f, 57.6f), (-86f, -94f, 60.4f), (-57f, -84f, 63.2f) };
+
+        private static Transform BuildCarpet(Transform root, Transform cabinet, DetourTuning tuning, MomiqController momiq, Material wood)
+        {
+            for (int i = 0; i < EndShelfTops.Length; i++)
+                DetourBox(i == 0 ? "Cabinet_EndShelf_Low" : "Cabinet_EndShelf_High", cabinet, DetourWallX, EndShelfFrontX,
+                    EndShelfTops[i] - ShelfThickness, EndShelfTops[i], EndShelfMinZ, CabinetMinZ, LayerClimbable, wood);
+
+            var carpet = new GameObject("WallCarpet").transform;
+            carpet.SetParent(root, false);
+            Material red = Mat("GB_Carpet", new Color(0.45f, 0.06f, 0.08f)), white = Mat("GB_CarpetRow", new Color(0.90f, 0.84f, 0.74f));
+            GameObject cloth = Flat("Cloth", CarpetMinZ, EndShelfMinZ - 0.4f, CarpetBottom, CarpetTopY, CarpetThickness, red);
+            // A white border and three diamonds, so it reads as a carpet. Looks only.
+            float nearZ = EndShelfMinZ - 0.4f;
+            Flat("Border_Top", CarpetMinZ + 2f, nearZ - 2f, CarpetTopY - 3f, CarpetTopY - 2f, CarpetThickness + 0.05f, white);
+            Flat("Border_Bottom", CarpetMinZ + 2f, nearZ - 2f, CarpetBottom + 2f, CarpetBottom + 3f, CarpetThickness + 0.05f, white);
+            for (int i = 0; i < 3; i++)
+            {
+                float z = Mathf.Lerp(CarpetMinZ, nearZ, (i + 0.5f) / 3f);
+                GameObject diamond = Flat($"Diamond_{i}", z - 4f, z + 4f, 74f, 82f, CarpetThickness + 0.05f, white);
+                diamond.transform.rotation = Quaternion.Euler(45f, 0f, 0f);
+            }
+
+            for (int i = 0; i < CarpetRows.Length; i++)
+            {
+                var (rowNear, rowFar, top) = CarpetRows[i];
+                Prim(PrimitiveType.Capsule, $"Carpet_Row_{i + 1}", carpet, new Vector3(DetourWallX + RowOut, top - RowRadius, (rowNear + rowFar) / 2f),
+                    Quaternion.Euler(90f, 0f, 0f), new Vector3(RowRadius * 2f, (rowNear - rowFar) / 2f, RowRadius * 2f), LayerClimbable, white);
+            }
+
+            var camouflage = carpet.gameObject.AddComponent<WallCarpet>();
+            SetRef(camouflage, "tuning", tuning);
+            SetRef(camouflage, "cloth", cloth.GetComponent<Renderer>());
+            SetRef(camouflage, "momiq", momiq);
+            return carpet;
+
+            GameObject Flat(string name, float z0, float z1, float y0, float y1, float thick, Material mat)
+            {
+                GameObject part = DetourBox(name, carpet, DetourWallX, DetourWallX + thick, y0, y1, z0, z1, LayerIgnoreRaycast, mat);
+                Object.DestroyImmediate(part.GetComponent<Collider>());
+                return part;
+            }
         }
 
         // ---------------- Crystal glasses ----------------

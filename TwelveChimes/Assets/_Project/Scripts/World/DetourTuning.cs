@@ -64,5 +64,11 @@ namespace TwelveChimes.World
         [Range(0.5f, 6f)] public float glassRocksPerSecond = 2.5f;
         [Range(0.2f, 4f)] public float glassRockTime = 1.6f;
         [Range(0f, 1f)] public float glassVolume = 0.7f;
+
+        [Header("Wall carpet")]
+        [Tooltip("In front of the carpet everyone's suspicion rises this much slower (0.5 = half). Momiq is red and white like the carpet.")]
+        [Range(0.1f, 1f)] public float carpetSuspicion = 0.5f;
+        [Tooltip("How close to the carpet he has to be (units).")]
+        [Range(1f, 10f)] public float carpetReach = 3f;
     }
 }

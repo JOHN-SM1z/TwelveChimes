@@ -21,6 +21,8 @@ namespace TwelveChimes.World
         [Tooltip("Momiq. Empty = found automatically.")]
         [SerializeField] private MomiqController momiq;
 
+        private const float CatchReach = 0.8f; // how far to the side a part can be and still catch him (u)
+
         private bool armed;
         private float leftAtHeight;
 
@@ -61,9 +63,10 @@ namespace TwelveChimes.World
             away.y = 0f;
             if (away.magnitude < tuning.fallReturnAwayFromTrunk) return;
             if (momiq.transform.position.y > leftAtHeight - tuning.fallReturnDrop) return;
-            // From a shelf onto the counter below: he lands on the detour, so he hasn't fallen off it.
-            if (Physics.Raycast(momiq.transform.position, Vector3.down, out RaycastHit below, leftAtHeight, Physics.DefaultRaycastLayers,
-                    QueryTriggerInteraction.Ignore) && OnDetour(below.collider)) return;
+            // From a shelf onto the counter, or from one carpet row to a lower one: he lands on the detour or can still catch
+            // it, so he hasn't fallen off it. As wide as his reach, because hanging he is beside the row, not above it.
+            if (Physics.SphereCast(momiq.transform.position + Vector3.up * CatchReach, CatchReach, Vector3.down, out RaycastHit below,
+                    leftAtHeight, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore) && OnDetour(below.collider)) return;
             armed = false;
             GameEvents.RaiseFellOff();
         }

@@ -40,6 +40,9 @@ namespace TwelveChimes.Watchers
         public float lookMax = 5f;
         [Tooltip("She looks at the tree near Momiq's height, plus or minus this many units.")]
         public float lookHeightJitter = 10f;
+        [Tooltip("She looks at the tree. If Momiq is further to the side of it than this (degrees), on the room detour, she looks " +
+                 "just far enough toward him to keep him at this angle. Her sharp sight ends at 40, her cone at 55.")]
+        [Range(0f, 55f)] public float lookAside = 30f;
         [Tooltip("How snappily her head turns to the tree once the warning ends. Higher = faster.")]
         public float lookTurnSharpness = 12f;
         [Tooltip("A look longer than this counts as 'long'...")]

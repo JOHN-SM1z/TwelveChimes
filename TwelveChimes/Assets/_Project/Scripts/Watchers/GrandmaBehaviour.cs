@@ -167,8 +167,20 @@ namespace TwelveChimes.Watchers
             float y = momiq != null ? momiq.transform.position.y + 1f : treeTarget.position.y;
             y += Random.Range(-tuning.lookHeightJitter, tuning.lookHeightJitter);
             lookPoint = new Vector3(treeTarget.position.x, Mathf.Max(0f, y), treeTarget.position.z);
+            if (momiq != null) lookPoint = TurnedToward(lookPoint, momiq.transform.position);
             if (clapsAlong) dance.Hush(tuning.glanceWarning); // the player must be able to hear that her claps stopped
             SetPhase(GrandmaPhase.GlanceWarning, tuning.glanceWarning);
+        }
+
+        // The tree, or on the room detour a point beside it, so he can't walk out of her view over there. Furniture still hides him.
+        private Vector3 TurnedToward(Vector3 tree, Vector3 him)
+        {
+            Vector3 eyes = head.position, toTree = tree - eyes, toHim = him - eyes;
+            toTree.y = toHim.y = 0f;
+            float aside = Vector3.SignedAngle(toTree, toHim, Vector3.up);
+            float turn = Mathf.Sign(aside) * Mathf.Max(0f, Mathf.Abs(aside) - tuning.lookAside);
+            Vector3 flat = Quaternion.AngleAxis(turn, Vector3.up) * toTree;
+            return new Vector3(eyes.x + flat.x, tree.y, eyes.z + flat.z);
         }
 
         private void EnterLooking()

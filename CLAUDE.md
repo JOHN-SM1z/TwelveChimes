@@ -692,6 +692,15 @@ more crystal glasses stand on the way to it. Branch_13-15 stay until item 4 is p
 the whole detour works. Check Branch Reach now also tests the detour hop by hop (DetourSteps in BranchReachChecker: add new parts there).
 Measured: up the books 4.9 s walking, 3.6 s running; from there to the memory 10 s without a ring. Fixed: slipping off the shelf onto the counter (8 u)
 counted as falling off; now a fall that ends on another part of the detour doesn't.
+Item 4 done Dec 23, 2026 [John] (checked by script and a code review, not yet played by hand): two open shelves on the cabinet's south side (52 u and 63.2 u) and the wall
+carpet beside them (World/WallCarpet, numbers under "Wall carpet" in DetourTuning, materials GB_Carpet and GB_CarpetRow). Four thick rows: three up toward its far side, the
+fourth back above them to the high shelf. From there a second tinsel (Tinsel_ToTree, about 80 u) leads to Branch_16, so the detour is a full way round. Suspicion x0.5 in front of the carpet.
+Grandma still looks at the tree, but if Momiq is more than 30 degrees beside it she turns toward him until he is (GrandmaTuning Look Aside); on the tree nothing changes.
+Measured: the whole way from Branch_12 to Branch_16 takes 74 s walking and 49 s running with nobody watching. Freezing on every warning he got round 5 of 6 times uncaught in 77-125 s
+(the sixth time only the test script got stuck); never freezing he was caught within 6-9 s, 3 of 3 times. But on the carpet alone x0.5 means that nobody can catch him: he crosses it without
+freezing (6 of 6, highest suspicion 67). By calculation 0.7 would let Grandma's longest looks catch him. Abduraim's number, so it is still 0.5: decide after playing.
+Fixed after the review: grabbing a row from the wall side hung him inside the wall, unseen by everybody (GrabHold now takes the free side; no hold on the tree changes).
+Branch_13-15 are still there: they go as soon as somebody has played the detour and likes it.
 
 ### The idea in one line
 At 8 PM Momiq leaves the tree: out along Laylo's tinsel to Grandma's glass cabinet and wall carpet, up them, and back to the tree

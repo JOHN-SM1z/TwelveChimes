@@ -92,7 +92,7 @@ namespace TwelveChimes.EditorTools
             {
                 var side = memory.Branch != null ? memory.Branch.GetComponent<CapsuleCollider>() : null;
                 string way = null;
-                if (side == null && memory.Branch != null && DetourSteps.Contains(memory.Branch.name) && badHops == 0)
+                if (side == null && memory.Branch != null && DetourRoutes.Any(r => r.Contains(memory.Branch.name)) && badHops == 0)
                     way = $"on the room detour ({memory.Branch.name})";
                 if (side != null)
                     foreach (var b in branches)
@@ -122,34 +122,54 @@ namespace TwelveChimes.EditorTools
 
         // ---------------- The room detour ----------------
 
-        // In the order he takes them. A pair counts when he can walk, jump or grab his way from enough places on the one to the other.
-        private static readonly string[] DetourSteps =
-            { "Branch_12", "Tinsel_ToCabinet/Tinsel_00", "Cabinet_Counter", "Book_1", "Book_2", "Book_3", "Book_4", "Book_5", "Cabinet_Shelf_1" };
+        // The parts in the order he takes them; first and last are the end pieces of a strand. Every pair needs enough places on
+        // the one from which he can walk, jump or grab his way to the other.
+        private static readonly string[][] DetourRoutes =
+        {
+            new[]
+            {
+                "Branch_12", "Tinsel_ToCabinet/first", "Tinsel_ToCabinet/last", "Cabinet_Counter", "Book_1", "Book_2", "Book_3", "Book_4", "Book_5",
+                "Cabinet_EndShelf_Low", "Carpet_Row_1", "Carpet_Row_2", "Carpet_Row_3", "Carpet_Row_4", "Cabinet_EndShelf_High",
+                "Tinsel_ToTree/last", "Tinsel_ToTree/first", "Branch_16",
+            },
+            new[] { "Book_5", "Cabinet_Shelf_1" }, // to the 1992 memory
+        };
         private const float HopSampleStep = 0.5f; // between standing places on a flat top (u)
         private const int MinHopPlaces = 3;
 
         private static int DetourRoute(StringBuilder sb, MomiqTuning tuning)
         {
             int badHops = 0;
-            Collider from = null;
-            foreach (string step in DetourSteps)
+            foreach (string[] route in DetourRoutes)
             {
-                var go = GameObject.Find(step);
-                Collider to = go != null ? go.GetComponent<Collider>() : null;
-                if (to == null) { sb.AppendLine($"FAIL detour: '{step}' is missing"); badHops++; from = null; continue; }
-                // The pieces of a strand lie end to end: he leaves it from its last piece.
-                if (from != null && from.transform.parent != null && from.transform.parent.GetComponent<TinselStrand>() != null && from.transform.parent != to.transform.parent)
-                    from = from.transform.parent.GetChild(from.transform.parent.childCount - 1).GetComponent<Collider>();
-                if (from != null)
+                Collider from = null;
+                foreach (string step in route)
                 {
-                    int places = StandingPlaces(from).Count(feet => CanStand(feet, tuning, from) && !InNeedles(feet) && Hop(feet, from, to, tuning));
-                    bool ok = places >= MinHopPlaces;
-                    if (!ok) badHops++;
-                    sb.AppendLine($"{(ok ? "OK  " : "FAIL")} detour {from.name} -> {to.name}: works from {places} places");
+                    Collider to = DetourPart(step);
+                    if (to == null) { sb.AppendLine($"FAIL detour: '{step}' is missing"); badHops++; from = null; continue; }
+                    // The pieces of one strand lie end to end.
+                    bool sameStrand = from != null && from.transform.parent == to.transform.parent && to.GetComponentInParent<TinselStrand>() != null;
+                    if (from != null && !sameStrand)
+                    {
+                        Collider start = from;
+                        int places = StandingPlaces(start).Count(feet => CanStand(feet, tuning, start) && !InNeedles(feet) && Hop(feet, start, to, tuning));
+                        bool ok = places >= MinHopPlaces;
+                        if (!ok) badHops++;
+                        sb.AppendLine($"{(ok ? "OK  " : "FAIL")} detour {start.name} -> {to.name}: works from {places} places");
+                    }
+                    from = to;
                 }
-                from = to;
             }
             return badHops;
+        }
+
+        private static Collider DetourPart(string step)
+        {
+            int slash = step.IndexOf('/');
+            var go = GameObject.Find(slash < 0 ? step : step.Substring(0, slash));
+            if (go == null) return null;
+            if (slash < 0) return go.GetComponent<Collider>();
+            return go.transform.GetChild(step.EndsWith("first") ? 0 : go.transform.childCount - 1).GetComponent<Collider>();
         }
 
         // Points on top of a box (a grid) or along the top of a lying capsule.
@@ -195,7 +215,8 @@ namespace TwelveChimes.EditorTools
                     }
                     else if (drop < 0f && Blocked(p + Vector3.up * -drop, null, null)) v.y = 0f; // his head
                     else p.y -= drop;
-                    if (jump && MomiqController.FindGrab(p, dir == Vector3.zero ? Vector3.forward : dir, CcCenter, tuning, out GrabHold hold, out _) && hold.Collider == to)
+                    if (jump && MomiqController.FindGrab(p, dir == Vector3.zero ? Vector3.forward : dir, CcCenter, tuning, out GrabHold hold, out float t)
+                        && hold.Collider == to && !Blocked(hold.HangFeetPosition(t, tuning), to, null)) // not hanging inside the wall
                         return true;
                     if (p.y < feet.y - 3f) break;
                 }

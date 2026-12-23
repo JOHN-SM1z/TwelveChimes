@@ -10,6 +10,8 @@ namespace TwelveChimes.Player
     public class GrabHold
     {
         private const float StandLift = 0.02f; // tiny gap so the CharacterController starts above, not inside, the surface
+        private const int WallLayers = 1 << 11; // Obstacle: walls, the trunk
+        private const float BodyRadius = 0.35f, BodyHeight = 1.8f; // a little slimmer than he is, so touching a wall is fine
 
         public Collider Collider { get; private set; }
         /// <summary>Set when the hold swings (a bauble): input pumps it instead of shimmying.</summary>
@@ -121,6 +123,10 @@ namespace TwelveChimes.Player
             outward = Vector3.ProjectOnPlane(outward, Vector3.up);
             if (outward.sqrMagnitude < 1e-4f) outward = Vector3.Cross(axis, Vector3.up);
             outward.Normalize();
+            // A row of the wall carpet is so close to the wall that behind it he would hang inside the wall, where
+            // nobody sees him. Then he takes the other side. (Beside the trunk both sides are the same: nothing changes.)
+            float sideOffset = worldRadius + tuning.hangSideGap;
+            if (InWall(closest + outward * sideOffset, tuning) && !InWall(closest - outward * sideOffset, tuning)) outward = -outward;
 
             hold = new GrabHold
             {
@@ -129,11 +135,19 @@ namespace TwelveChimes.Player
                 localA = tr.InverseTransformPoint(a),
                 localB = tr.InverseTransformPoint(b),
                 localOutward = tr.InverseTransformDirection(outward),
-                sideOffset = worldRadius + tuning.hangSideGap,
+                sideOffset = sideOffset,
                 topLift = worldRadius + StandLift,
                 climbInset = 0f
             };
             return true;
+        }
+
+        // Would his body be in a wall if he hung with his hands level with this point, right below it?
+        private static bool InWall(Vector3 besideHold, MomiqTuning tuning)
+        {
+            Vector3 feet = besideHold - Vector3.up * tuning.hangDrop;
+            return Physics.CheckCapsule(feet + Vector3.up * BodyRadius, feet + Vector3.up * (BodyHeight - BodyRadius), BodyRadius,
+                WallLayers, QueryTriggerInteraction.Ignore);
         }
 
         private static bool TryCreateFromBox(BoxCollider box, Vector3 hitPoint, MomiqTuning tuning, out GrabHold hold)
