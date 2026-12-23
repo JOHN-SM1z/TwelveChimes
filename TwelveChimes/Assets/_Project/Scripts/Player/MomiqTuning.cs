@@ -63,10 +63,28 @@ namespace TwelveChimes.Player
         public float grabMaxHeight = 2.8f;
         [Tooltip("Farthest a hold may be sideways from Momiq's centre.")]
         public float grabMaxHorizontal = 1.8f;
+        [Tooltip("How far the forward check reaches for the cap of a glass bauble. The glass keeps his body off, so he leans over it.")]
+        public float swingGrabDistance = 2.4f;
+        [Tooltip("Farthest the cap may be sideways. A little more than where he hangs on it (BaubleTuning, Hang Distance).")]
+        public float swingGrabHorizontal = 3f;
+        [Tooltip("Jump pressed on a swinging bauble: he waits for the moment that throws him onto a branch, at most this long (s), then leaps anyway.")]
+        public float leapWait = 4f;
         [Tooltip("Capsules steeper than this (|dot with up|) are not grabbable, e.g. the trunk.")]
         [Range(0f, 1f)] public float maxGrabbableSlope = 0.6f;
         [Tooltip("After dropping from a hold, grabbing is blocked for this long (s).")]
         public float grabCooldownAfterDrop = 0.3f;
+
+        [Header("Catching a hold after a jump (without the Grab key)")]
+        [Tooltip("After his own jump Momiq catches a branch or edge by himself. Off = the player must press or hold Grab, as before Dec 23, 2026.")]
+        public bool catchAfterJump = true;
+        [Tooltip("On the way up he waits until the hold is no higher than this above his feet, so the jump is seen before the catch.")]
+        public float catchReach = 2.1f;
+        [Tooltip("He also catches holds up to this much lower than the place he jumped from. Anything deeper he falls past, unless Grab is held.")]
+        public float catchBelowJump = 0.3f;
+        [Tooltip("Grab pressed this soon (s) after a catch doesn't let go: the player only wanted to help.")]
+        public float letGoPause = 0.4f;
+        [Tooltip("Turning the stick by more than this (degrees) after a catch gives A, S and D their hanging meaning back.")]
+        public float caughtStickTurn = 60f;
 
         [Header("Hanging")]
         [Tooltip("Shimmy speed along a branch or ledge (units/s).")]

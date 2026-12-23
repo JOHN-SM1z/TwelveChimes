@@ -316,6 +316,9 @@ namespace TwelveChimes.EditorTools
             var orbital = vcamGo.AddComponent<CinemachineOrbitalFollow>();
             orbital.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
             orbital.Radius = 7f;
+            // The game starts looking at the red gift, so "forward" leads to the climb and not past it.
+            Vector3 toFirstGift = gifts.GetChild(0).position - MomiqStart;
+            orbital.HorizontalAxis.Value = Mathf.Atan2(toFirstGift.x, toFirstGift.z) * Mathf.Rad2Deg;
             var composer = vcamGo.AddComponent<CinemachineRotationComposer>();
             composer.TargetOffset = new Vector3(0f, 1.2f, 0f);
             vcamGo.AddComponent<CinemachineInputAxisController>(); // its Reset adds the default mouse/right-stick look bindings
@@ -328,6 +331,8 @@ namespace TwelveChimes.EditorTools
 
             // ---- HUD ----
             CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white, out Text clockText, out SubtitleUI subtitles);
+
+            BuildControlHints(fade.transform.parent, momiq, tree, white); // Stage1GreyboxBuilder.Hints.cs
 
             // ---- Mirror view (Stage 3): hold Q / LB next to a glass bauble ----
             Sprite disc = MakeSprite("UI_Disc", 128, 128, (x, y) => Edge(62f - Mathf.Sqrt(x * x + y * y)));

@@ -53,8 +53,6 @@ namespace TwelveChimes.Core
 
         /// <summary>Momiq stands in front of the wall carpet for the first time. The argument is the WallCarpet.</summary>
         public static event Action<Component> OnCamouflaged;
-        /// <summary>Momiq stands where the branches stop and the way goes on across the room.</summary>
-        public static event Action<Component> OnBranchesEnd;
 
         /// <summary>Everyone turns to the tree (or to a ringing glass). Arguments: the point they look at, seconds until their eyes are on it, seconds they look.</summary>
         public static event Action<Vector3, float, float> OnEveryoneLooks;
@@ -97,7 +95,6 @@ namespace TwelveChimes.Core
         public static void RaiseGlassRang(Component glass) => OnGlassRang?.Invoke(glass);
 
         public static void RaiseCamouflaged(Component carpet) => OnCamouflaged?.Invoke(carpet);
-        public static void RaiseBranchesEnd(Component hint) => OnBranchesEnd?.Invoke(hint);
 
         public static void RaiseEveryoneLooks(Vector3 at, float delay, float seconds) => OnEveryoneLooks?.Invoke(at, delay, seconds);
 
@@ -136,7 +133,6 @@ namespace TwelveChimes.Core
             OnLoudNoise = null;
             OnGlassRang = null;
             OnCamouflaged = null;
-            OnBranchesEnd = null;
             OnEveryoneLooks = null;
             OnMemoryFound = null;
             OnWishMade = null;

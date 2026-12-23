@@ -50,7 +50,7 @@ namespace TwelveChimes.World
         public float fallReturnAwayFromTrunk = 16f;
 
         [Header("Finding the way")]
-        [Tooltip("Seconds Momiq stands where the branches stop until the message about the tinsel comes.")]
+        [Tooltip("Seconds Momiq stands where the branches stop until the line about the tinsel comes.")]
         [Range(0f, 10f)] public float branchesEndHintAfter = 1.5f;
 
         [Header("Crystal glasses")]

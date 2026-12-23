@@ -776,6 +776,24 @@ After each item: Abduraim tests it in Play mode, then commit. **Not in Phase 8:*
 - **Two people at once (rule 1).** The detour lives in its own files and one line in the builder.
 - **Removing Branch_13-15** moves memory 1992 and changes what Check Branch Reach tests.
 
+## PHASE 9 — Movement that works, then realism (STARTED Dec 23, 2026 [John])
+
+STATUS: on Dec 23, 2026 John asked: the jump doesn't get Momiq up, check everything that is left, and "make everything much more realistic".
+This is newer than "no final art before the Jan 31 gate" in the phases above: **better movement, look and sound are now allowed in the current game**.
+The Phase 1 playtest build stays exactly as it is, and the gate (SPEC_ADDENDUM C8) still decides about the game's core. Not yet talked over with Abduraim,
+who owns the design and the character.
+Progress:
+Item 1, getting up, done Dec 23, 2026 [John] (checked by script with real key presses, not yet played by hand). Why it failed: every step in the game is higher (2.8-3.5 u) than
+a jump (2.2 u), so the Grab key was always needed, but nothing on the screen said so. John's log of 0.7.1 shows a jump at the start and no grab. Also, jumping toward a branch with A, S or D never worked
+even with Grab held (S let go, A and D slid along), the camera at the start looked past the gifts, and the swing on the glass bauble worked only in about 0.15 s of each swing.
+1. After a jump of his own Momiq catches a hold by himself (MomiqController.TryCatch, "Catch After Jump" in MomiqTuning). Still pushing the same way he climbs up, whichever key that is.
+After a fall, a drop, a needle or a swat he doesn't: then only holding Grab saves him. Grab still lets go and knocks candies. Freezing in the air still blocks catching.
+2. Jump on the bauble means "leap at the right moment": he swings on by himself and leaps when the flight would get him up (Player/SwingLeap, "Leap Wait"). A still bauble is still too far, so the swing is needed. He also reaches further for its cap.
+3. One hint line at the bottom (UI/ControlHintsUI, setup in Stage1GreyboxBuilder.Hints.cs) says what is needed until the player has done it once: jumping, freezing, hanging, the way over the tinsel, the bauble. It names the keys that are really set.
+Playtest/CONTROLS_CARD.md is for the Phase 1 build and stays as it is.
+Measured with only W A S D, the mouse and Space: 1,130 of 1,131 jumps in nine careless ways got up (before: 2 of 15); the bauble 20 of 20 at any moment of the swing (before: 2 of 25). One climb from the floor to Branch_12 (32 s), from
+Branch_16 to the star, and midnight up to the ending: no jump had to be repeated. All level checks pass. The 11:30 PM chase: first hit after 23.9 s standing still. Midnight: jumping away from every leap works (7 leaps, no hit).
+
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
 - Tunable numbers in ScriptableObjects (Settings/MomiqTuning.asset, WatcherTuning.asset)

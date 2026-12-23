@@ -31,6 +31,19 @@ namespace TwelveChimes.Player
         private float lastJumpPressedTime = float.NegativeInfinity;
         private float grabCooldownUntil;
 
+        // After a jump of his own he catches a hold by himself, without the Grab key. Not after a fall, a drop or a swat:
+        // then only holding Grab saves him.
+        private bool ownJump;
+        private Collider standingOn;   // what he stood on last, also in the moment of the jump
+        private Collider jumpedFrom;
+        private float jumpedFromHeight;
+
+        // How he was pushing when he caught the hold. Until he lets go of that direction it still means "that way",
+        // not "let go" (S) or "slide along" (A, D).
+        private Vector2 caughtStick;
+        private bool caughtByJump;
+        private float caughtTime = float.NegativeInfinity;
+
         private float freezeHeldTime;
         private float freezeReleasedTime;
 
@@ -48,6 +61,9 @@ namespace TwelveChimes.Player
         // down to walking speed), and that one bauble can't be re-grabbed for a moment.
         private Vector3 swingVelocity;
         private float launchSpeed;
+        private bool leapWanted; // Jump was pressed on a swing: he leaps as soon as the leap gets him somewhere
+        private Vector3 leapToward;
+        private float leapWantedTime;
         private Collider justReleased;
         private float justReleasedUntil;
 
@@ -185,11 +201,12 @@ namespace TwelveChimes.Player
                 bool canCoyoteJump = Time.time - lastGroundedTime <= tuning.coyoteTime;
                 if (jumpBuffered && canCoyoteJump && velocity.y <= 0.01f)
                 {
-                    velocity.y = Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight);
+                    velocity.y = JumpSpeed;
                     lastJumpPressedTime = float.NegativeInfinity;
                     lastGroundedTime = float.NegativeInfinity;
                     grounded = false;
                     movedThisFrame = true;
+                    BeginOwnJump(standingOn);
                 }
             }
 
@@ -213,6 +230,7 @@ namespace TwelveChimes.Player
 
             SetState(nowGrounded ? MomiqState.Grounded : MomiqState.Airborne);
             platform = nowGrounded && GroundCollider != null ? GroundCollider.transform : null;
+            if (nowGrounded) standingOn = GroundCollider;
             if (platform != null) platformLocalFeet = platform.InverseTransformPoint(transform.position);
 
             // Grab next to a candy ornament knocks it down instead of grabbing (no grip needed).
@@ -223,7 +241,8 @@ namespace TwelveChimes.Player
             {
                 // Press Grab to grab; or keep it held while falling past a branch to catch it.
                 bool tryGrab = input.GrabPressed || (State == MomiqState.Airborne && input.GrabHeld);
-                if (tryGrab) TryGrab();
+                bool caught = tryGrab && TryGrab();
+                if (!caught && State == MomiqState.Airborne && ownJump && tuning.catchAfterJump) TryCatch();
             }
         }
 
@@ -288,6 +307,40 @@ namespace TwelveChimes.Player
             return true;
         }
 
+        // Directions tried around the one he is heading in, so a jump that is aimed a little to the side still catches.
+        private static readonly float[] CatchTurns = { 0f, 35f, -35f, 70f, -70f };
+
+        private float JumpSpeed => Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight);
+
+        private void BeginOwnJump(Collider from)
+        {
+            ownJump = true;
+            jumpedFrom = from;
+            jumpedFromHeight = transform.position.y;
+        }
+
+        /// <summary>
+        /// The catch at the top of his own jump: anything he could grab that is not lower than where he jumped from.
+        /// He waits until his hands are level with it (or he starts to fall), so the jump is seen before the catch.
+        /// </summary>
+        private bool TryCatch()
+        {
+            Vector3 wish = CameraRelative(input.Move);
+            Vector3 ahead = wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward;
+            Collider ignore = Time.time < justReleasedUntil ? justReleased : jumpedFrom;
+            foreach (float turn in CatchTurns)
+            {
+                Vector3 toward = Quaternion.AngleAxis(turn, Vector3.up) * ahead;
+                if (!FindGrab(transform.position, toward, controller.center, tuning, out GrabHold candidate, out float t, ignore)) continue;
+                float height = candidate.PointAt(t).y;
+                if (height < jumpedFromHeight - tuning.catchBelowJump) continue;
+                if (velocity.y > 0f && height - transform.position.y > tuning.catchReach) continue;
+                EnterHang(candidate, t);
+                return true;
+            }
+            return false;
+        }
+
         /// <summary>
         /// The grab rules in one place: could Momiq, with feet at <paramref name="feet"/> and
         /// facing <paramref name="forward"/>, grab something right now? Public and static so
@@ -321,6 +374,14 @@ namespace TwelveChimes.Player
             else if (fwdHit) { first = fwd; count = 1; }
             else if (upHit) { first = up; count = 1; }
 
+            // The cap of a glass bauble: the glass keeps his body away from it, so he leans over it and reaches further.
+            if (count == 0 && Physics.SphereCast(hand, tuning.grabRadius, forward, out RaycastHit far, tuning.swingGrabDistance,
+                    tuning.climbableLayers, QueryTriggerInteraction.Ignore) && far.collider.GetComponentInParent<IHoldProvider>() != null)
+            {
+                first = far;
+                count = 1;
+            }
+
             for (int i = 0; i < count; i++)
             {
                 RaycastHit h = i == 0 ? first : second;
@@ -337,7 +398,7 @@ namespace TwelveChimes.Player
                 float height = p.y - feet.y;
                 float sideways = Vector3.ProjectOnPlane(p - feet, Vector3.up).magnitude;
                 if (height < tuning.grabMinHeight || height > tuning.grabMaxHeight) continue;
-                if (sideways > tuning.grabMaxHorizontal) continue;
+                if (sideways > (candidate.Swing != null ? tuning.swingGrabHorizontal : tuning.grabMaxHorizontal)) continue;
 
                 hold = candidate;
                 holdT = t;
@@ -351,8 +412,12 @@ namespace TwelveChimes.Player
             hold = newHold;
             holdT = t;
             hold.Swing?.Nudge(velocity); // jumping onto a bauble sets it swinging
+            caughtStick = input.Move.magnitude > tuning.hangStickThreshold ? input.Move : Vector2.zero;
+            caughtByJump = ownJump;
+            caughtTime = Time.time;
             velocity = Vector3.zero;
             swingVelocity = Vector3.zero;
+            leapWanted = false;
             // While hanging or climbing, the hold places Momiq directly; the CharacterController
             // would otherwise push him out of the branch he is holding.
             controller.enabled = false;
@@ -373,11 +438,12 @@ namespace TwelveChimes.Player
                 Vector3 facing = -hold.Outward;
                 Vector3 right = Vector3.Cross(Vector3.up, facing);
 
-                if (stick.y > tuning.hangStickThreshold || input.JumpPressed) { StartClimbUp(); return; }
-                if (stick.y < -tuning.hangStickThreshold || input.GrabPressed) { Drop(); return; }
+                bool stillPushing = StillPushingAsCaught(stick);
+                if (stick.y > tuning.hangStickThreshold || input.JumpPressed || stillPushing && caughtByJump) { StartClimbUp(); return; }
+                if (stick.y < -tuning.hangStickThreshold && !stillPushing || LetGoPressed) { Drop(); return; }
 
                 float length = hold.Length;
-                if (length > 0.01f && Mathf.Abs(stick.x) > 0.1f)
+                if (length > 0.01f && Mathf.Abs(stick.x) > 0.1f && !stillPushing)
                 {
                     float alongLine = Vector3.Dot(right, hold.Direction); // +1 if pushing right moves toward B
                     float before = holdT;
@@ -390,15 +456,47 @@ namespace TwelveChimes.Player
             SnapToHold(); // also follows a branch that bends or swings
         }
 
-        // On a bauble: the stick pumps the swing (toward where you push), Jump lets go with a
-        // jump on top of the swing's speed, Grab lets go without one. Frozen, he just rides it.
+        // Jumping with the camera beside or in front of him, the key that leads to the branch can be A, S or D. As long as
+        // he keeps pushing it, he wants to go on that way.
+        private bool StillPushingAsCaught(Vector2 stick)
+        {
+            if (caughtStick == Vector2.zero) return false;
+            if (stick.magnitude > tuning.hangStickThreshold && Vector2.Angle(stick, caughtStick) < tuning.caughtStickTurn) return true;
+            caughtStick = Vector2.zero;
+            return false;
+        }
+
+        // Somebody who presses Grab at the top of a jump, a moment after he has caught on by himself, doesn't want to let go.
+        private bool LetGoPressed => input.GrabPressed && Time.time - caughtTime > tuning.letGoPause;
+
+        // On a bauble: the stick pumps the swing (toward where you push). Jump makes him leap at the next
+        // good moment, with a jump on top of the swing's speed; until then he keeps swinging that way by himself.
+        // Grab lets go at once, without a jump. Frozen, he just rides it and forgets about leaping.
         private void UpdateSwinging(float dt)
         {
-            if (!IsFrozen)
+            if (IsFrozen) leapWanted = false;
+            else
             {
-                if (input.JumpPressed) { LetGo(jump: true); return; }
-                if (input.GrabPressed) { LetGo(jump: false); return; }
-                Vector3 wish = CameraRelative(input.Move);
+                if (LetGoPressed) { LetGo(jump: false); return; }
+                Vector3 steer = CameraRelative(input.Move), wish = steer;
+                if (input.JumpPressed && !leapWanted)
+                {
+                    leapWanted = true;
+                    leapWantedTime = Time.time;
+                    leapToward = -hold.Outward;
+                }
+                if (leapWanted)
+                {
+                    if (steer.sqrMagnitude > 0.01f) leapToward = steer.normalized;
+                    else wish = leapToward;
+                    Vector3 launch = swingVelocity + Vector3.up * JumpSpeed;
+                    if (Time.time - leapWantedTime > tuning.leapWait
+                        || SwingLeap.Reaches(transform.position, launch, steer, leapToward, input.RunHeld, controller.center, hold.Collider, tuning))
+                    {
+                        LetGo(jump: true);
+                        return;
+                    }
+                }
                 if (wish.sqrMagnitude > 0.01f)
                 {
                     hold.Swing.Pump(wish);
@@ -412,8 +510,13 @@ namespace TwelveChimes.Player
 
         private void LetGo(bool jump)
         {
+            Collider from = hold.Collider;
             Drop();
-            if (jump) velocity.y += Mathf.Sqrt(2f * -tuning.gravity * tuning.jumpHeight);
+            if (jump)
+            {
+                velocity.y += JumpSpeed;
+                BeginOwnJump(from);
+            }
             movedThisFrame = true;
         }
 
@@ -452,6 +555,7 @@ namespace TwelveChimes.Player
                 case MomiqState.Airborne:
                     velocity = push * speed + Vector3.up * Mathf.Max(velocity.y, hop);
                     knockedUntil = Time.time + duration;
+                    ownJump = false;
                     SetState(MomiqState.Airborne);
                     movedThisFrame = true;
                     break;
@@ -546,6 +650,8 @@ namespace TwelveChimes.Player
             transform.SetPositionAndRotation(feetPosition, rotation);
             controller.enabled = true;
             launchSpeed = 0f;
+            ownJump = false;
+            standingOn = null;
             SetState(MomiqState.Airborne);
         }
 
@@ -554,7 +660,11 @@ namespace TwelveChimes.Player
             if (next == State) return;
             State = next;
             platform = null; // re-found after the next grounded move
-            if (next != MomiqState.Airborne) launchSpeed = 0f;
+            if (next != MomiqState.Airborne)
+            {
+                launchSpeed = 0f;
+                ownJump = false;
+            }
             StateChanged?.Invoke(State);
         }
 

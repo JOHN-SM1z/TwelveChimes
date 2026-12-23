@@ -89,6 +89,24 @@ namespace TwelveChimes.Player
             return $"{keyboard} / {gamepad}";
         }
 
+        /// <summary>"Space", or the gamepad's button for the same action, as it is set now.</summary>
+        public string Hint(string actionName, bool gamepad)
+        {
+            InputAction action = map.FindAction(actionName, true);
+            for (int i = 0; i < action.bindings.Count; i++)
+                if (InGroup(action.bindings[i], gamepad)) return Shown(action, i);
+            return "";
+        }
+
+        /// <summary>One key of a direction: Part("Move", "up") is "W".</summary>
+        public string Part(string actionName, string part)
+        {
+            InputAction action = map.FindAction(actionName, true);
+            for (int i = 0; i < action.bindings.Count; i++)
+                if (action.bindings[i].isPartOfComposite && action.bindings[i].name == part) return Shown(action, i);
+            return "";
+        }
+
         /// <summary>Waits for a key press, sets it, and waits until it is let go. Esc leaves everything as it was.</summary>
         public IEnumerator Change(Key key, bool gamepad)
         {

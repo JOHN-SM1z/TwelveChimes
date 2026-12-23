@@ -1,12 +1,11 @@
-using TwelveChimes.Core;
 using TwelveChimes.Player;
 using UnityEngine;
 
 namespace TwelveChimes.World
 {
     /// <summary>
-    /// Up to here the way was always the next branch. Where they stop, a message says that the tinsel leads on (GameEvents.OnBranchesEnd).
-    /// Only once per evening, only after he has stood there for a moment, and not if he has found the tinsel by himself.
+    /// Up to here the way was always the next branch. Where they stop, the hint line says that the tinsel leads on
+    /// (ControlHintsUI, for as long as he stands there), until he has found the tinsel.
     /// </summary>
     public class BranchesEndHint : MonoBehaviour
     {
@@ -20,6 +19,10 @@ namespace TwelveChimes.World
         [SerializeField] private MomiqController momiq;
 
         private float stoodFor;
+        private bool found; // he has been on the tinsel
+
+        /// <summary>He stands where the branches stop and has not found the tinsel yet (ControlHintsUI says where to go).</summary>
+        public bool Waiting => !found && stoodFor >= tuning.branchesEndHintAfter;
 
         private void Awake()
         {
@@ -37,11 +40,8 @@ namespace TwelveChimes.World
         {
             if (momiq == null || momiq.State != MomiqState.Grounded || momiq.GroundCollider == null) return;
             Transform under = momiq.GroundCollider.transform;
-            if (under.IsChildOf(wayOn)) { enabled = false; return; }
+            if (under.IsChildOf(wayOn)) { found = true; enabled = false; return; }
             stoodFor = OnLastBranch(under) ? stoodFor + Time.deltaTime : 0f;
-            if (stoodFor < tuning.branchesEndHintAfter) return;
-            GameEvents.RaiseBranchesEnd(this);
-            enabled = false;
         }
 
         private bool OnLastBranch(Transform under)

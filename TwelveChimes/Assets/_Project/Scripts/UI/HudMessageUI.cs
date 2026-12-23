@@ -27,8 +27,6 @@ namespace TwelveChimes.UI
         [SerializeField] private string heatMessage = "Too hot! Rest away from lit bulbs.";
         [SerializeField] private string glassMessage = "The crystal rang! Everyone looks: freeze.";
         [SerializeField] private string carpetMessage = "Red and white, like you: here they notice you more slowly.";
-        [Tooltip("Shown once, where the branches stop and the room detour begins.")]
-        [SerializeField] private string branchesEndMessage = "No more branches here. The silver tinsel leads across the room.";
         [SerializeField] private string stompMessage = "The stomp shook your grip. Don't hang on the beat.";
         [Tooltip("{0} = the time, {1} = the stage title.")]
         [SerializeField] private string stageMessage = "{0}  ·  {1}";
@@ -65,7 +63,6 @@ namespace TwelveChimes.UI
             GameEvents.OnHeatHop += HandleHeat;
             GameEvents.OnGlassRang += HandleGlass;
             GameEvents.OnCamouflaged += HandleCarpet;
-            GameEvents.OnBranchesEnd += HandleBranchesEnd;
             GameEvents.OnFellOff += HandleFellOff;
             GameEvents.OnStompGrip += HandleStomp;
             GameEvents.OnStageChanged += HandleStage;
@@ -88,7 +85,6 @@ namespace TwelveChimes.UI
             GameEvents.OnHeatHop -= HandleHeat;
             GameEvents.OnGlassRang -= HandleGlass;
             GameEvents.OnCamouflaged -= HandleCarpet;
-            GameEvents.OnBranchesEnd -= HandleBranchesEnd;
             GameEvents.OnFellOff -= HandleFellOff;
             GameEvents.OnStompGrip -= HandleStomp;
             GameEvents.OnStageChanged -= HandleStage;
@@ -117,7 +113,6 @@ namespace TwelveChimes.UI
         private void HandleHeat(Component _) => Show(heatMessage);
         private void HandleGlass(Component _) => Show(glassMessage);
         private void HandleCarpet(Component _) => ShowAfterCurrent(carpetMessage);
-        private void HandleBranchesEnd(Component _) => ShowAfterCurrent(branchesEndMessage);
         // Out of grip over the floor is both at once: "Grip lost!" says why.
         private void HandleFellOff() { if (Time.time - shownAt > 0.1f || text.text != gripEmptyMessage) Show(fellOffMessage); }
         private void HandleStomp() => Show(stompMessage);
