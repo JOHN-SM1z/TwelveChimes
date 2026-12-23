@@ -825,7 +825,7 @@ Still open: the frame rate with the people (the Mac was on its last battery, so 
 Item 7, sounds and music, done Dec 24, 2026 [John] (measured by script, not yet listened to by a person): the room hums, wind and snow brush the window, the tree creaks when Momiq moves on it (World/RoomSound).
 World/MusicBox plays a slow waltz that gets fuller with every hour. It steps back while Momiq is frozen and while Grandma is about to look or looks, because her warning is a silence. From 11 PM there is only the dance; in the ending it comes back.
 Numbers: Settings/RoomSoundTuning. Setup: Stage1GreyboxBuilder.Sound.cs. All of it is made from numbers (Core/SoundLab), no recordings.
-Measured at 7 PM: her needles peak at 0.35, the tune at 0.08, and at her warning the tune drops to a quarter. With people and sounds in the game: 11:30 PM first hit after 23.9 s standing still, midnight won, no new errors.
+Measured at 7 PM: her needles peak at 0.35, the tune at 0.08, and at her warning the tune drops to a quarter.
 
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
