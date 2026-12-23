@@ -39,11 +39,12 @@ All of this was done by scripts with a virtual gamepad in the Unity Editor.
 - **Who sees him:** at 8 PM somebody sees him 31–48% of the time, everywhere on the detour (40% on Branch_12). At 9 PM it is 33–60%.
 - **Crystal glasses:** ringing one and moving on, he was caught in 6 of 12 tries within 3.5 s, and suspicion reached 87 to 99 in the other six. At the back of the counter the books hide him from Grandma: 0 of 3.
 - **The whole evening** by skipping from checkpoint to checkpoint, starting on the carpet: no errors.
-- **The finished Mac app,** with Momiq standing still: 75 s at 8 PM and 80 s at 11:30 PM, no errors in the log. At 11:30 PM it ran at 59 FPS on average, slowest 1% 56, on an Apple M1 at 1920 × 1080: the same as before the detour.
+- **Laylo under the tinsels:** 60 s at 9 PM and 75 s at 10 PM, her head never touched one. She presses the garland's button as before.
+- **The finished Mac app,** with Momiq standing still: about a minute each at 8 PM, 9 PM and 11:30 PM, no errors in the log. The 8 PM and 11:30 PM runs used a build from just before Laylo learned to duck. At 11:30 PM it ran at 59 FPS on average, slowest 1% 56, on an Apple M1 at 1920 × 1080: the same as before the detour.
 
 ## Known
 
-- **Laylo runs through both tinsels** from 9 PM on, because they cross her loop round the tree. It only looks wrong: she has no collider, so Momiq is not pushed.
+- **Laylo ducks under both tinsels** from 9 PM on, because they cross her loop round the tree. If she stops right under one, she glances from down there.
 - After slipping off the tinsel he can only catch it in about the first 0.15 s, the same as on every branch.
 
 ## Not verified
