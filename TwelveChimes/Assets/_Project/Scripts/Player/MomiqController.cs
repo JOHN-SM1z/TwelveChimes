@@ -78,11 +78,14 @@ namespace TwelveChimes.Player
         private float climbStartTime;
 
         private bool movedThisFrame;
+        private bool carried; // in somebody's hand
 
         public MomiqState State { get; private set; } = MomiqState.Airborne;
         public bool IsFrozen { get; private set; }
         /// <summary>True when a watcher should see Momiq as moving this frame.</summary>
         public bool IsMoving { get; private set; }
+        /// <summary>Somebody has noticed him: he goes stiff, too late, until he stands at the checkpoint again.</summary>
+        public bool Caught { get; set; }
         /// <summary>The GripSystem turns this off after a grip-out fall until grip refills.</summary>
         public bool GrabAllowed { get; set; } = true;
         public GrabHold CurrentHold => State == MomiqState.Hanging ? hold : null;
@@ -131,6 +134,7 @@ namespace TwelveChimes.Player
             ShimmyDirection = 0f;
             GroundTravelSpeed = 0f;
             ClimbProgress = 0f;
+            if (carried) { IsMoving = false; return; }
             UpdateFreeze();
             if (input.JumpPressed) lastJumpPressedTime = Time.time;
 
@@ -152,13 +156,13 @@ namespace TwelveChimes.Player
         private void UpdateFreeze()
         {
             // You can't freeze halfway through pulling yourself onto a branch.
-            bool wants = input.FreezeHeld && State != MomiqState.Climbing;
+            bool wants = (input.FreezeHeld || Caught) && State != MomiqState.Climbing;
 
             if (wants) { freezeHeldTime += Time.deltaTime; freezeReleasedTime = 0f; }
             else { freezeReleasedTime += Time.deltaTime; freezeHeldTime = 0f; }
 
             bool frozen = IsFrozen;
-            if (!IsFrozen && wants && freezeHeldTime >= tuning.freezeEnterTime) frozen = true;
+            if (!IsFrozen && wants && (Caught || freezeHeldTime >= tuning.freezeEnterTime)) frozen = true;
             else if (IsFrozen && !wants && (freezeReleasedTime >= tuning.unfreezeDelay || State == MomiqState.Climbing)) frozen = false;
 
             if (frozen == IsFrozen) return;
@@ -680,7 +684,24 @@ namespace TwelveChimes.Player
             launchSpeed = 0f;
             ownJump = false;
             standingOn = null;
+            carried = false;
+            Caught = false;
             SetState(MomiqState.Airborne);
+        }
+
+        /// <summary>Held in a hand, with his feet here. Teleport puts him down again.</summary>
+        public void Carry(Vector3 feetPosition)
+        {
+            if (!carried)
+            {
+                carried = true;
+                hold = null;
+                platform = null;
+                controller.enabled = false;
+                SetState(MomiqState.Airborne);
+            }
+            velocity = Vector3.zero;
+            transform.position = feetPosition;
         }
 
         private void SetState(MomiqState next)

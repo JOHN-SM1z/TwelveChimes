@@ -15,6 +15,7 @@ namespace TwelveChimes.EditorTools
             DressTree(GameObject.Find("Tree").transform); // Stage1GreyboxBuilder.Tree.cs
             DressRoom(); // Stage1GreyboxBuilder.Room.cs
             DressPeople(); // Stage1GreyboxBuilder.People.cs
+            BuildCatchHand(); // Stage1GreyboxBuilder.Hand.cs
             NameSurfaces();
             BuildMomiqSounds(momiq);
             BuildRoomSound(momiq); // Stage1GreyboxBuilder.Sound.cs

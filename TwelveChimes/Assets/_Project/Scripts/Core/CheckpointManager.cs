@@ -1,6 +1,7 @@
 using System.Collections;
 using TwelveChimes.Player;
 using TwelveChimes.Watchers;
+using TwelveChimes.World;
 using UnityEngine;
 
 namespace TwelveChimes.Core
@@ -21,6 +22,8 @@ namespace TwelveChimes.Core
         [SerializeField] private Checkpoint startCheckpoint;
         [Tooltip("A full-screen black image's CanvasGroup used to fade out and in. Optional.")]
         [SerializeField] private CanvasGroup fadeOverlay;
+        [Tooltip("The hand that picks him up and puts him back. Empty = only the black screen.")]
+        [SerializeField] private CatchHand hand;
         [Tooltip("Fade to black / back time (s).")]
         [SerializeField] private float fadeTime = 0.4f;
         [Tooltip("If Momiq ever drops below this height, respawn him (falling out of the world).")]
@@ -118,18 +121,20 @@ namespace TwelveChimes.Core
         /// <summary>Back to the current checkpoint, although nobody caught him (the last chime was missed).</summary>
         public void Retry() => StartRespawn();
 
-        private void HandleCaught(Component watcher) => StartRespawn();
+        private void HandleCaught(Component watcher) => StartRespawn(watcher);
         private void HandleFellOff() => StartRespawn();
 
-        private void StartRespawn()
+        private void StartRespawn(Component caughtBy = null)
         {
             if (respawning || Current == null) return;
-            StartCoroutine(Respawn());
+            StartCoroutine(Respawn(caughtBy));
         }
 
-        private IEnumerator Respawn()
+        private IEnumerator Respawn(Component caughtBy)
         {
             respawning = true;
+            bool held = caughtBy != null && hand != null && hand.Take(momiq, caughtBy);
+            if (held) yield return new WaitForSeconds(hand.TakeTime);
             yield return Fade(0f, 1f);
 
             Transform spawn = Current.SpawnPoint;
@@ -137,6 +142,7 @@ namespace TwelveChimes.Core
             grip.ResetGrip();
             Watcher.ResetAll();
             GameEvents.RaiseRespawned();
+            if (held) hand.PutBack();
 
             yield return Fade(1f, 0f);
             respawning = false;

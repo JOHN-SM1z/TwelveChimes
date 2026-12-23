@@ -11,7 +11,6 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 | **Music** | A simple music box waltz that grows with every hour (new, December 24), and the drum for the dance. Planned: a real theme with music box, doira and strings. |
 | **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24). All of it is made by code, not by an artist. |
 | **People and Mosh** | They walk, sit, knit, clap and dance now (new, December 24). Their faces don't move: no talking, no smiling. |
-| **Being caught** | The screen goes dark and Momiq is back at the checkpoint. Planned: a hand picks him up and puts him back. |
 | **Memory pictures** | The twelve memories are a grey card with text. Planned: a painted picture and a sound for each. |
 | **Languages** | English only. Planned: English, Uzbek, Russian. Codex has translated the menus and part of the messages; that work is only on John's Mac (branch `codex/localized-menus` and one stash), not in the game. Stories and subtitles are not translated. |
 | **Length** | Planned: 2 to 3 hours. A script climbs the whole tree in about 4 minutes, plus the stories. A first-time player may need 30 to 60 minutes (a guess). |

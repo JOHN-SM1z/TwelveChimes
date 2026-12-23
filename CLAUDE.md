@@ -826,6 +826,11 @@ Item 7, sounds and music, done Dec 24, 2026 [John] (measured by script, not yet 
 World/MusicBox plays a slow waltz that gets fuller with every hour. It steps back while Momiq is frozen and while Grandma is about to look or looks, because her warning is a silence. From 11 PM there is only the dance; in the ending it comes back.
 Numbers: Settings/RoomSoundTuning. Setup: Stage1GreyboxBuilder.Sound.cs. All of it is made from numbers (Core/SoundLab), no recordings.
 Measured at 7 PM: her needles peak at 0.35, the tune at 0.08, and at her warning the tune drops to a quarter.
+Item 8, the hand, done Dec 24, 2026 [John] (films and scripts, not yet played by hand): whoever notices Momiq picks him up with a giant hand and the same hand puts him back at the checkpoint, as the spec says. He goes stiff meanwhile.
+World/CatchHand draws and moves the hand, CheckpointManager asks for it, MomiqController.Caught and Carry hold him still. It comes from the side of the screen with more room. Being caught takes 0.44 s longer than before; nothing else in the rules changed.
+Falling off and a missed last chime still only fade to black. Setup: Stage1GreyboxBuilder.Hand.cs.
+Measured with the people, the sounds and the hand in the game: 11:30 PM first hit after 23.9 s standing still, as before; no new errors.
+For test scripts: the console keeps only 2000 messages, so its count never grows past that. Compare the message number instead (console get --since <number>). Never compile while a test plays.
 
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
@@ -838,6 +843,7 @@ The rules of the game (who sees what, grip, distances, colliders) stay the same.
 5. **The room:** parquet, wallpaper, the carpet's pattern, wrapped gifts, a laid table.
 6. **People and Mosh:** done, see above.
 7. **Sound and music:** done, see above.
+8. **The hand** that picks Momiq up when he is caught: done, see above.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
