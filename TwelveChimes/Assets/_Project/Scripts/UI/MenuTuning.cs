@@ -15,8 +15,8 @@ namespace TwelveChimes.UI
         {
             [Tooltip("The word in the menu.")]
             public string name;
-            [Tooltip("What the game's own number is multiplied by.")]
-            [Min(0f)] public float value;
+            [Tooltip("What the game's own number is multiplied by (brightness: what is added, in stops).")]
+            public float value;
         }
 
         [Header("Assists")]
@@ -28,6 +28,10 @@ namespace TwelveChimes.UI
         [Header("Settings")]
         [Tooltip("Size of the spoken lines.")]
         public Level[] subtitleSize = { L("Normal", 1f), L("Big", 1.3f), L("Very big", 1.6f) };
+        [Tooltip("How bright the whole picture is. 0 = as it was made; 1 more is twice the light.")]
+        public Level[] brightness = { L("Darker", -0.35f), L("Normal", 0f), L("Brighter", 0.35f), L("Very bright", 0.7f) };
+        [Tooltip("After a new picture size: so many seconds to say yes, or the old one comes back.")]
+        [Min(3f)] public float sizeQuestionTime = 12f;
         [Tooltip("Look speed: from, to and step (1 = 100%).")]
         [Min(0.1f)] public float lookSpeedMin = 0.4f;
         [Min(0.1f)] public float lookSpeedMax = 2f;

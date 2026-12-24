@@ -113,7 +113,9 @@ namespace TwelveChimes.EditorTools
                 foreach (string line in dialogue.lines) Add(line, dialogue.name);
             }
             foreach (var tuning in Assets<MenuTuning>())
-                foreach (MenuTuning.Level level in tuning.suspicion.Concat(tuning.gripLoss).Concat(tuning.subtitleSize)) Add(level.name, tuning.name);
+                foreach (MenuTuning.Level level in tuning.suspicion.Concat(tuning.gripLoss).Concat(tuning.subtitleSize).Concat(tuning.brightness)) Add(level.name, tuning.name);
+            foreach (string level in PictureSettings.Levels) Add(level, "PictureSettings");
+            foreach (CreditsText.Line line in CreditsText.Lines) Add(line.what, "CreditsText"); // names stay as they are
             foreach (Watcher watcher in Object.FindObjectsByType<Watcher>(FindObjectsInactive.Include, FindObjectsSortMode.None)) Add(watcher.DisplayName, "Watcher");
 
             // The texts that stand in the fields of a component.
@@ -125,7 +127,7 @@ namespace TwelveChimes.EditorTools
             foreach (string text in Fields(Find<Ending>(), null)) if (text != Application.productName && text != "Twelve Chimes") Add(text, "Ending", Place(story, "smallText"));
 
             // And those that are written in the code, wherever it calls one of these.
-            var calls = new Regex(@"\b(T|Do|Ask|Switch|Choose|SetHeading|Words\.Get|Words\.Format)\(");
+            var calls = new Regex(@"\b(T|Do|Ask|Switch|Choose|CountDown|SetHeading|Words\.Get|Words\.Format)\(");
             var notText = new Regex(@"\b(Part|Hint)\([^()]*\)"); // names of actions
             var literal = new Regex("(?<!\\$)\"((?:[^\"\\\\]|\\\\.)*)\""); // not one that is put together ($"...")
             foreach (string path in Directory.GetFiles(Application.dataPath + "/_Project/Scripts/UI", "*.cs").Concat(new[] { Application.dataPath + "/_Project/Scripts/Core/Ending.cs" }))

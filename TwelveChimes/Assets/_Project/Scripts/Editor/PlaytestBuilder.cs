@@ -93,6 +93,18 @@ namespace TwelveChimes.EditorTools
 
         public static void BatchBuildPhase8Windows() => BatchBuild(BuildTarget.StandaloneWindows64, Phase8Folder, Phase8Version);
 
+        private const string Phase10Folder = "Phase10", Phase10Version = "0.9.0";
+
+        [MenuItem("Tools/Twelve Chimes/Build Phase 10 Preview/Mac")]
+        private static void BuildPhase10MacFromMenu() => ShowResult(BuildTarget.StandaloneOSX, Phase10Folder, Phase10Version);
+
+        [MenuItem("Tools/Twelve Chimes/Build Phase 10 Preview/Windows")]
+        private static void BuildPhase10WindowsFromMenu() => ShowResult(BuildTarget.StandaloneWindows64, Phase10Folder, Phase10Version);
+
+        public static void BatchBuildPhase10Mac() => BatchBuild(BuildTarget.StandaloneOSX, Phase10Folder, Phase10Version);
+
+        public static void BatchBuildPhase10Windows() => BatchBuild(BuildTarget.StandaloneWindows64, Phase10Folder, Phase10Version);
+
         /// <summary>Command line: Unity -batchmode -quit -projectPath ... -executeMethod TwelveChimes.EditorTools.PlaytestBuilder.BatchBuildMac</summary>
         public static void BatchBuildMac() => BatchBuild(BuildTarget.StandaloneOSX);
 
@@ -142,6 +154,7 @@ namespace TwelveChimes.EditorTools
                 targetGroup = BuildTargetGroup.Standalone,
                 locationPathName = outputPath,
                 options = BuildOptions.None,
+                extraScriptingDefines = new[] { "TC_TEST_TOOLS" }, // F1, cheat keys, the log and -testrun (TestTools.cs)
             };
             // The version shows in the playtest log. Set only for this build, then put back,
             // so the project's own version number doesn't change.

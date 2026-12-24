@@ -900,6 +900,15 @@ Saved evenings at 10 PM and 11:30 PM continue correctly from the title (people, 
 by the skin, in the builder's Materials()). The same five expressions as before. Drawing everybody at the start takes 1.1 s on the M1. All twelve photographs were taken again with them. Pictures only, no rule changed.
 10. The opening, Dec 24, 2026 [John]: Laylo kneels with folded hands and leans toward Momiq (StoryActor: Lean, Folded Hands), the kitchen door is behind her, and every line has its own camera (OpeningWish, Shot Of Line): her face, Momiq's face, the star. Her
 lines and the length are unchanged. In story scenes the star keeps its true size; only here it leans toward the viewer (StarGlow.FromBelow). Mom, the aunt and everybody else frown less when seen from above.
+11. Played by script with a simulated gamepad, Dec 24, 2026 [John]: Branch_09 to 12, the whole detour (66 s, nobody watching), 28 to 34, 35 to 41, and midnight up to the ending (three leaps dodged, no hit). No jump had to be repeated.
+12. Ready for a shop, Dec 24, 2026 [John]:
+a) Core/TestTools: the F1 overlay, cheat keys, playtest log and -testrun only work in the Editor and in test builds (PlaytestBuilder passes TC_TEST_TOOLS). Tools > Twelve Chimes > Build Steam > Check / Mac / Windows (Editor/SteamBuild) makes the version without them and refuses, with
+the reason, while something is missing: studio name, bundle identifier, icon, translations, Momiq's files, uncommitted changes, disk space.
+b) Settings > Picture (Core/PictureSettings, picture.json, belongs to one computer): quality, full screen, picture size (goes back by itself after 12 s), sharpness, VSync, frame limit, blur, grain, brightness. The first start chooses the quality from the graphics memory. In the Editor
+only blur, grain and brightness do something. Three quality levels High / Medium / Low, written by Stage1GreyboxBuilder.Quality.cs at every build: change High (Assets/Settings/PC_RPAsset), never the copies in Settings/Quality.
+c) Credits on the title (Core/CreditsText; the names still have to be approved by both), app icon (Tools > Twelve Chimes > Draw the App Icon, Art/UI/AppIcon.png), errors.txt next to the save with the first 20 errors of a finished game (Core/ErrorLog, nothing is ever sent).
+d) Core/Achievements: eight, noticed and kept in the save (SaveSystem v5, also counts "caught this evening"); Steam plugs in with Achievements.Service. Names and texts for the shop are Abduraim's to decide, the IDs must not change after the release.
+e) The save folder carries the company's name. When it is no longer "DefaultCompany", Core/OldSaves copies the old save and settings once. All small files are written through Core/SafeFile. Version is 0.9.0, the window can be resized (starts at 1280x720), only one copy of the game runs at a time.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 Still to check: found pages of the album and subtitles over bright backgrounds; the frame rate.
 Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.

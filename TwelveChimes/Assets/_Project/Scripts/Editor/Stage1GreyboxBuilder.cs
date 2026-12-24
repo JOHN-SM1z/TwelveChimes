@@ -402,6 +402,7 @@ namespace TwelveChimes.EditorTools
             var cheats = systems.AddComponent<DebugCheats>();
             SetRef(cheats, "overlay", overlay);
             systems.AddComponent<SaveSystem>();
+            SetRef(systems.AddComponent<Achievements>(), "afterTheRoom", Object.FindObjectsByType<Checkpoint>(FindObjectsSortMode.None).FirstOrDefault(c => c.PartWay > 0));
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
             SetRef(clock, "clockFace", clockText.transform.parent.GetComponentInChildren<ClockFaceUI>(true));

@@ -36,6 +36,8 @@ namespace TwelveChimes.DebugTools
         private GUIStyle style;
         private readonly StringBuilder sb = new StringBuilder();
 
+        private void Awake() { if (!TestTools.On) enabled = false; }
+
         private void Start()
         {
             visible = visibleOnStart;

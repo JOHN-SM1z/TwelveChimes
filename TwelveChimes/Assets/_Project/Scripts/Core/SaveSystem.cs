@@ -29,11 +29,14 @@ namespace TwelveChimes.Core
             public string[] heardOrnaments = Array.Empty<string>();
             public string[] foundMemories = Array.Empty<string>(); // IDs of touched memory ornaments (since v3)
             public int finishedEvenings; // how often the star was touched (since v4)
+            public int caughtThisEvening;          // (since v5)
+            public bool skippedThisEvening;        // "Skip this climb" was used (since v5)
+            public string[] achievements = Array.Empty<string>(); // IDs, see Achievements.cs (since v5)
             public string savedAt;      // local time, only for people reading the file
         }
 
         // Raise when the file layout changes, and migrate older data in ReadFile.
-        public const int CurrentVersion = 4;
+        public const int CurrentVersion = 5;
 
         [Tooltip("File name inside Application.persistentDataPath.")]
         [SerializeField] private string fileName = "save.json";
@@ -49,6 +52,19 @@ namespace TwelveChimes.Core
         private readonly HashSet<string> foundMemories = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
         private int finishedEvenings;
+        private readonly HashSet<string> achievements = new HashSet<string>(StringComparer.Ordinal);
+
+        public int CaughtThisEvening { get; private set; }
+        public bool SkippedThisEvening { get; private set; }
+        public bool HasEarned(string achievement) => achievements.Contains(achievement);
+
+        /// <summary>Remembers an achievement. False if he had it already.</summary>
+        public bool Earn(string achievement)
+        {
+            if (!achievements.Add(achievement)) return false;
+            dirty = true;
+            return true;
+        }
 
         public bool HasHeardOrnament(string saveId) => HasHeard(saveId);
         /// <summary>Was this dialogue (an ornament's or a story scene's) heard to the end?</summary>
@@ -81,6 +97,8 @@ namespace TwelveChimes.Core
             GameEvents.OnStageChanged += MarkDirty;
             GameEvents.OnDialogueFinished += RecordHeardOrnament;
             GameEvents.OnMemoryFound += RecordMemory;
+            GameEvents.OnCaught += RecordCaught;
+            GameEvents.OnAssistUsed += RecordAssist;
         }
 
         private void OnDisable()
@@ -89,6 +107,8 @@ namespace TwelveChimes.Core
             GameEvents.OnStageChanged -= MarkDirty;
             GameEvents.OnDialogueFinished -= RecordHeardOrnament;
             GameEvents.OnMemoryFound -= RecordMemory;
+            GameEvents.OnCaught -= RecordCaught;
+            GameEvents.OnAssistUsed -= RecordAssist;
         }
 
         private void Start()
@@ -96,6 +116,10 @@ namespace TwelveChimes.Core
             if (Application.isEditor && !loadInEditor) return;
             SaveData data = ReadFile();
             if (data == null) return;
+            // Whatever else is wrong with the save: the memories he found stay in the album.
+            foundMemories.UnionWith(data.foundMemories);
+            finishedEvenings = data.finishedEvenings;
+            achievements.UnionWith(data.achievements);
 
             string scene = SceneManager.GetActiveScene().name;
             if (data.scene != scene)
@@ -110,8 +134,8 @@ namespace TwelveChimes.Core
                 Debug.LogWarning($"SaveSystem: checkpoint {data.checkpointOrder} is gone from the scene; using {target.name} instead.", this);
 
             heardOrnaments.UnionWith(data.heardOrnaments);
-            foundMemories.UnionWith(data.foundMemories);
-            finishedEvenings = data.finishedEvenings;
+            CaughtThisEvening = data.caughtThisEvening;
+            SkippedThisEvening = data.skippedThisEvening;
             // A new evening after the ending: only the memories came along. Nothing to continue.
             if (data.checkpointOrder == 0 && heardOrnaments.Count == 0) return;
             Loaded = data;
@@ -122,6 +146,10 @@ namespace TwelveChimes.Core
         // A checkpoint and the stage it starts arrive in the same frame, so the file is written
         // once at the end of the frame, with both.
         private void MarkDirty(Component _) => dirty = true;
+
+        private void RecordCaught(Component _) { CaughtThisEvening++; dirty = true; }
+
+        private void RecordAssist(string what) { if (what == "skip_this_climb") { SkippedThisEvening = true; dirty = true; } }
 
         private void RecordHeardOrnament(Component source)
         {
@@ -159,6 +187,8 @@ namespace TwelveChimes.Core
         public void StartNewEvening()
         {
             heardOrnaments.Clear();
+            CaughtThisEvening = 0;
+            SkippedThisEvening = false;
             Write(0, 0, "");
             dirty = false;
             enabled = false; // nothing of the old evening may be saved over it
@@ -175,6 +205,9 @@ namespace TwelveChimes.Core
                 heardOrnaments = new List<string>(heardOrnaments).ToArray(),
                 foundMemories = new List<string>(foundMemories).ToArray(),
                 finishedEvenings = finishedEvenings,
+                caughtThisEvening = CaughtThisEvening,
+                skippedThisEvening = SkippedThisEvening,
+                achievements = new List<string>(achievements).ToArray(),
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
 
@@ -220,6 +253,7 @@ namespace TwelveChimes.Core
                 if (data.version > CurrentVersion) throw new Exception($"it is from a newer version of the game (v{data.version})");
                 data.heardOrnaments ??= Array.Empty<string>();
                 data.foundMemories ??= Array.Empty<string>(); // v1 and v2 saves have none
+                data.achievements ??= Array.Empty<string>(); // none before v5
                 data.version = CurrentVersion;
                 return data;
             }

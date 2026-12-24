@@ -378,7 +378,8 @@ namespace TwelveChimes.EditorTools
         // Sharper shadows farther away. Shared by every scene, but there is only this one.
         private static void SetUpPipeline()
         {
-            var pipeline = new SerializedObject(GraphicsSettings.currentRenderPipeline);
+            var high = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>(HighPipelinePath); // not the current one: that may be a lower quality
+            var pipeline = new SerializedObject(high);
             pipeline.FindProperty("m_ShadowDistance").floatValue = 85f;
             pipeline.FindProperty("m_ShadowCascadeCount").intValue = 3;
             pipeline.FindProperty("m_Cascade3Split").vector2Value = new Vector2(0.16f, 0.42f);
@@ -389,7 +390,7 @@ namespace TwelveChimes.EditorTools
             RenderSettings.customReflectionTexture = null;
 
             // The soft shade in corners (SSAO): at half size and without a pass of its own it costs about a fifth.
-            var renderer = ((UniversalRenderPipelineAsset)GraphicsSettings.currentRenderPipeline).rendererDataList[0];
+            var renderer = high.rendererDataList[0];
             foreach (ScriptableRendererFeature feature in renderer.rendererFeatures.Where(f => f.name == "ScreenSpaceAmbientOcclusion"))
             {
                 var shade = new SerializedObject(feature);
@@ -404,6 +405,7 @@ namespace TwelveChimes.EditorTools
                 s.FindPropertyRelative("Falloff").floatValue = 120f;
                 shade.ApplyModifiedPropertiesWithoutUndo();
             }
+            SetUpQuality();
         }
 
         // ---------------- Helpers ----------------

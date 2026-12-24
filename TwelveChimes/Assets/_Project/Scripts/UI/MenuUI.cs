@@ -21,7 +21,7 @@ namespace TwelveChimes.UI
     [RequireComponent(typeof(Canvas), typeof(CanvasGroup))]
     public class MenuUI : MonoBehaviour
     {
-        private enum Page { Title, Pause, Settings, Assists, Keys, Album, Question }
+        private enum Page { Title, Pause, Settings, Picture, Size, Assists, Keys, Album, Credits, Question }
 
         [SerializeField] private MomiqInput input;
         [Tooltip("Drag Settings/MenuTuning here.")]
@@ -46,6 +46,8 @@ namespace TwelveChimes.UI
         [SerializeField] private MenuRow rowTemplate;
         [Tooltip("The album page every memory is made from. Leave it switched OFF.")]
         [SerializeField] private MenuRow photoTemplate;
+        [Tooltip("The text of the page \"Credits\", above its row \"Back\".")]
+        [SerializeField] private Text credits;
         [Tooltip("Shows a found memory again.")]
         [SerializeField] private MemoryCardUI memoryCard;
         [SerializeField] private MemoryTuning memoryTuning;
@@ -62,14 +64,14 @@ namespace TwelveChimes.UI
         public static bool SkipTitle { get; set; }
 
         // For measuring the finished app from a script: no title, and it goes on behind other windows.
-        private static bool TestRun => Array.IndexOf(Environment.GetCommandLineArgs(), "-testrun") >= 0;
+        private static bool TestRun => TestTools.On && Array.IndexOf(Environment.GetCommandLineArgs(), "-testrun") >= 0;
 
         private Canvas canvas;
         private CanvasGroup group;
         private readonly List<MenuRow> rows = new List<MenuRow>();
         private readonly Dictionary<Page, int> litRow = new Dictionary<Page, int>(); // coming back lights the same row again
         private Page page, root;
-        private Action askYes;
+        private Action askYes, askNo; // no "askNo" = back to the first page
         private string askText, askNote;
         private bool gamepadKeys;
         private float timeScaleBefore = 1f;
@@ -86,7 +88,7 @@ namespace TwelveChimes.UI
             canvas = GetComponent<Canvas>();
             group = GetComponent<CanvasGroup>();
             canvas.enabled = false;
-            foreach (UnityEngine.Object field in new UnityEngine.Object[] { input, tuning, dim, heading, logo, version, column, noteText, rowTemplate, photoTemplate, memoryCard, memoryTuning, titleScene, hud })
+            foreach (UnityEngine.Object field in new UnityEngine.Object[] { input, tuning, dim, heading, logo, version, column, noteText, rowTemplate, photoTemplate, memoryCard, memoryTuning, titleScene, hud, credits })
             {
                 if (field != null) continue;
                 Debug.LogError("MenuUI: fill in every field.", this);
@@ -158,7 +160,9 @@ namespace TwelveChimes.UI
         {
             if (handledFrame == Time.frameCount) return;
             handledFrame = Time.frameCount;
-            if (page == Page.Keys || page == Page.Assists) Show(Page.Settings);
+            if (page == Page.Question && askNo != null) askNo();
+            else if (page == Page.Keys || page == Page.Assists || page == Page.Picture) Show(Page.Settings);
+            else if (page == Page.Size) Show(Page.Picture);
             else if (page != root) Show(root);
             else if (root == Page.Pause) Close();
         }
@@ -176,6 +180,7 @@ namespace TwelveChimes.UI
             dark.a = page == Page.Title ? dimTitle : root == Page.Title ? dimTitlePages : dimPause;
             dim.color = dark;
             logo.SetActive(page == Page.Title);
+            credits.gameObject.SetActive(page == Page.Credits);
             heading.gameObject.SetActive(page != Page.Title);
             column.anchoredPosition = new Vector2(column.anchoredPosition.x, -(page == Page.Title ? titleTop : pageTop));
             switch (page)
@@ -183,9 +188,12 @@ namespace TwelveChimes.UI
                 case Page.Title: TitlePage(); break;
                 case Page.Pause: PausePage(); break;
                 case Page.Settings: SettingsPage(); break;
+                case Page.Picture: PicturePage(); break;
+                case Page.Size: SizePage(); break;
                 case Page.Assists: AssistsPage(); break;
                 case Page.Keys: KeysPage(); break;
                 case Page.Album: AlbumPage(); break;
+                case Page.Credits: CreditsPage(); break;
                 case Page.Question: QuestionPage(); break;
             }
             Light(page != Page.Question && litRow.TryGetValue(page, out int lit) ? lit : 0);
@@ -230,6 +238,7 @@ namespace TwelveChimes.UI
         {
             Do("Photo album", Words.Format("Grandma's album: {0} of {1} memories", FoundMemories(), MemoryOrnament.All.Count), () => Show(Page.Album));
             Do("Settings", T("Language, sound, picture, keys, and help with the climb"), () => Show(Page.Settings));
+            if (root == Page.Title) Do("Credits", T("Who made this game"), () => Show(Page.Credits));
             Do("Quit", T("The game is saved at every checkpoint."), Quit);
         }
 
@@ -246,13 +255,85 @@ namespace TwelveChimes.UI
             Choose("Look speed", T("Mouse and right stick"), speeds, () => Mathf.RoundToInt((s.lookSpeed - tuning.lookSpeedMin) / tuning.lookSpeedStep),
                 i => s.lookSpeed = LookSpeed(i), i => Percent(LookSpeed(i)));
             Switch("Look up and down", "", () => s.lookUpDownReversed, on => s.lookUpDownReversed = on, "Normal", "Reversed");
-            if (!Application.isEditor) Switch("Full screen", "", () => Screen.fullScreen, on => Screen.fullScreen = on, "Off", "On");
+            Do("Picture", T("Quality, full screen, brightness"), () => Show(Page.Picture));
             Do("Keys", T("Change keys and gamepad buttons"), () => Show(Page.Keys));
             Do("Help with the climb", T("Make the evening gentler. The story stays the same."), () => Show(Page.Assists));
             Do("Back", "", Back);
         }
 
         private float LookSpeed(int step) => tuning.lookSpeedMin + step * tuning.lookSpeedStep;
+
+        private void PicturePage()
+        {
+            SetHeading("Picture");
+            PictureSettings.Data p = PictureSettings.Current;
+            string[] levels = PictureSettings.Levels;
+            void Use() { PictureSettings.Apply(); RefreshRows(); } // the quality changes other rows, too
+            Choose("Quality", T("If the picture is not smooth, choose a lower one"), levels.Length, () => Array.IndexOf(levels, p.quality), i => PictureSettings.Choose(levels[i]), i => T(levels[i]), Use);
+            // In the Editor both would only change the Game view.
+            if (!Application.isEditor)
+            {
+                Switch("Full screen", "", () => Screen.fullScreen, PictureSettings.FullScreen, "Off", "On", Use);
+                Do("Picture size", $"{Screen.width} \u00d7 {Screen.height}", () => Show(Page.Size));
+            }
+            const float least = 0.5f, step = 0.1f;
+            Choose("Sharpness", T("Less is faster"), 6, () => Mathf.RoundToInt((p.sharpness - least) / step), i => p.sharpness = least + i * step, i => Percent(least + i * step), Use);
+            Switch("VSync", T("Keeps step with the screen, so the picture doesn't tear"), () => p.vSync, on => p.vSync = on, "Off", "On", Use);
+            int[] limits = PictureSettings.FrameLimits;
+            Choose("Frame limit", T("Pictures per second. It counts only when VSync is off"), limits.Length, () => Array.IndexOf(limits, p.frameLimit), i => p.frameLimit = limits[i], i => limits[i] > 0 ? limits[i].ToString() : T("None"), Use);
+            Switch("Background blur", T("The room behind Momiq goes soft"), () => p.blur, on => p.blur = on, "Off", "On", Use);
+            Switch("Film grain", "", () => p.grain, on => p.grain = on, "Off", "On", Use);
+            MenuTuning.Level[] light = tuning.brightness;
+            Choose("Brightness", T("From 10 PM the room is dark. That is how it should be, but you should still see Momiq"), light.Length, () => Nearest(light, p.brightness), i => p.brightness = light[i].value, i => T(light[i].name), Use);
+            Do("Back", "", Back);
+            foreach (MenuRow row in rows) row.SetHeight(keyRowHeight);
+        }
+
+        private void SizePage()
+        {
+            SetHeading("Picture size");
+            foreach (Vector2Int size in PictureSettings.Sizes())
+            {
+                Vector2Int to = size;
+                Do($"{to.x} \u00d7 {to.y}", "", () => TrySize(to));
+            }
+            Do("Back", "", Back);
+            foreach (MenuRow row in rows) row.SetHeight(keyRowHeight);
+        }
+
+        // A size the screen can't show would leave a black picture and no way back: so it goes back by itself.
+        private void TrySize(Vector2Int to)
+        {
+            var before = new Vector2Int(Screen.width, Screen.height);
+            if (to == before) { Show(Page.Picture); return; }
+            Screen.SetResolution(to.x, to.y, Screen.fullScreenMode);
+            Coroutine waiting = null;
+            void Undo()
+            {
+                StopCoroutine(waiting);
+                Screen.SetResolution(before.x, before.y, Screen.fullScreenMode);
+                Show(Page.Picture);
+            }
+            Ask("Keep this size?", "", () => { StopCoroutine(waiting); Show(Page.Picture); }, Undo);
+            waiting = StartCoroutine(CountDown(tuning.sizeQuestionTime, "The old size comes back in {0} s", Undo));
+        }
+
+        private IEnumerator CountDown(float seconds, string note, Action end)
+        {
+            for (float until = Time.unscaledTime + seconds; Time.unscaledTime < until;)
+            {
+                noteText.text = Words.Format(note, Mathf.CeilToInt(until - Time.unscaledTime));
+                yield return null;
+            }
+            end();
+        }
+
+        private void CreditsPage()
+        {
+            SetHeading("Credits");
+            credits.text = CreditsText.Write(ColorUtility.ToHtmlStringRGB(noteText.color));
+            Do("Back", "", Back);
+        }
 
         private void AssistsPage()
         {
@@ -331,11 +412,12 @@ namespace TwelveChimes.UI
             if (!manager.SkipToNextCheckpoint() && Finale.Instance != null) Finale.Instance.SkipToTheStar();
         }
 
-        private void Ask(string question, string yesNote, Action yes)
+        private void Ask(string question, string yesNote, Action yes, Action no = null)
         {
             askText = question;
             askNote = yesNote;
             askYes = yes;
+            askNo = no;
             Show(Page.Question);
         }
 
@@ -368,13 +450,14 @@ namespace TwelveChimes.UI
 
         private void Do(string text, string note, Action click) => Add(rowTemplate, text, note, click, null, null);
 
-        private void Switch(string text, string note, Func<bool> get, Action<bool> set, string off, string on) =>
-            Choose(text, note, 2, () => get() ? 1 : 0, i => set(i == 1), i => T(i == 1 ? on : off));
+        private void Switch(string text, string note, Func<bool> get, Action<bool> set, string off, string on, Action apply = null) =>
+            Choose(text, note, 2, () => get() ? 1 : 0, i => set(i == 1), i => T(i == 1 ? on : off), apply);
 
         private void Choose(string text, string note, MenuTuning.Level[] levels, Func<float> get, Action<float> set) =>
             Choose(text, note, levels.Length, () => Nearest(levels, get()), i => set(levels[i].value), i => T(levels[i].name));
 
-        private void Choose(string text, string note, int count, Func<int> get, Action<int> set, Func<int, string> name)
+        // "apply" uses and saves the choice; most of them belong to the GameSettings.
+        private void Choose(string text, string note, int count, Func<int> get, Action<int> set, Func<int, string> name, Action apply = null)
         {
             void Step(int direction, bool startAgain)
             {
@@ -382,7 +465,7 @@ namespace TwelveChimes.UI
                 next = startAgain ? (next + count) % count : Mathf.Clamp(next, 0, count - 1);
                 if (next == now) return;
                 set(next);
-                GameSettings.Apply();
+                if (apply != null) apply(); else GameSettings.Apply();
             }
             Add(rowTemplate, text, note, null, Step, () => name(Mathf.Clamp(get(), 0, count - 1)));
         }

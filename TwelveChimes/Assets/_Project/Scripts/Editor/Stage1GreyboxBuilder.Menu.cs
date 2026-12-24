@@ -68,6 +68,12 @@ namespace TwelveChimes.EditorTools
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount;
             grid.constraintCount = 6;
 
+            Text credits = MenuText("Credits", column, new Vector2(1500f, 0f), 27, Cream);
+            credits.alignment = TextAnchor.UpperLeft;
+            credits.lineSpacing = 1.08f;
+            Shade(credits);
+            credits.gameObject.SetActive(false);
+
             MenuRow row = MakeRow("Row", column, new Vector2(MenuRowWidth, MenuRowHeight), 36, TextAnchor.MiddleLeft, true);
             MenuRow photo = MakeRow("Photo", photos, new Vector2(PhotoWidth, PhotoHeight), 60, TextAnchor.MiddleCenter, false);
             MakeAlbumPage(photo);
@@ -99,6 +105,7 @@ namespace TwelveChimes.EditorTools
             SetRef(menu, "memoryCard", card);
             SetRef(menu, "memoryTuning", memoryTuning);
             SetRef(menu, "hud", hud);
+            SetRef(menu, "credits", credits);
         }
 
         private static MenuRow MakeRow(string name, Transform parent, Vector2 size, int fontSize, TextAnchor align, bool withValue)

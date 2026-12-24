@@ -22,6 +22,7 @@ namespace TwelveChimes.DebugTools
 
         private void Awake()
         {
+            if (!TestTools.On) { enabled = false; return; }
             if (overlay == null) { Debug.LogError("DebugCheats: fill in Overlay.", this); enabled = false; }
         }
 

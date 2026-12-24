@@ -6,7 +6,7 @@ namespace TwelveChimes.Core
 {
     /// <summary>
     /// What the player chose in the menus: language, sound, look, subtitles, assists and keys. Kept in settings.json next to
-    /// the save, so a new evening never changes it. Full screen is not here: Unity remembers that by itself.
+    /// the save, so a new evening never changes it. The picture has its own file (PictureSettings).
     /// </summary>
     public static class GameSettings
     {
@@ -38,16 +38,8 @@ namespace TwelveChimes.Core
         private static void Load()
         {
             OnChanged = null;
-            Current = new Data();
-            if (File.Exists(FilePath))
-            {
-                try { JsonUtility.FromJsonOverwrite(File.ReadAllText(FilePath), Current); }
-                catch (Exception e)
-                {
-                    Debug.LogWarning($"GameSettings: {FileName} can't be read, so the normal settings are used. {e.Message}");
-                    Current = new Data();
-                }
-            }
+            OldSaves.Bring(); // before anybody reads or writes a file
+            Current = SafeFile.Read<Data>(FilePath) ?? new Data();
             AudioListener.volume = Current.volume;
             Words.Begin(Current.language);
         }
@@ -58,8 +50,7 @@ namespace TwelveChimes.Core
             AudioListener.volume = Current.volume;
             Words.Use(Current.language);
             OnChanged?.Invoke();
-            try { File.WriteAllText(FilePath, JsonUtility.ToJson(Current, true)); }
-            catch (Exception e) { Debug.LogWarning($"GameSettings: could not save {FileName}. {e.Message}"); }
+            SafeFile.Write(FilePath, Current);
         }
     }
 }

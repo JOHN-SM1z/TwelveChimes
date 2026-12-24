@@ -75,7 +75,7 @@ namespace TwelveChimes.DebugTools
 
         private void Awake()
         {
-            if (Instance != null && Instance != this) { enabled = false; return; }
+            if (!TestTools.On || Instance != null && Instance != this) { enabled = false; return; }
             Instance = this;
         }
 
