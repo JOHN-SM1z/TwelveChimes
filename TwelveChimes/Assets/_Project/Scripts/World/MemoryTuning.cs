@@ -30,6 +30,12 @@ namespace TwelveChimes.World
         [Range(0f, 1f)] public float chimeVolume = 0.5f;
         [Tooltip("Volume of the short sound at the start of each line.")]
         [Range(0f, 1f)] public float voiceVolume = 0.5f;
+        [Tooltip("Volume of the quiet sound under the photograph (a clock, the wind).")]
+        [Range(0f, 1f)] public float ambienceVolume = 0.6f;
+        [Tooltip("Volume of the single sound in the story (the neighbours knock).")]
+        [Range(0f, 1f)] public float momentVolume = 0.6f;
+        [Tooltip("The single sound comes this long after its line (s), so it doesn't cover the voice.")]
+        [Min(0f)] public float momentAfter = 1f;
 
         [Header("Back in the game")]
         [Tooltip("Nobody's suspicion rises for this long after the card closes (s): time to remember where you were.")]

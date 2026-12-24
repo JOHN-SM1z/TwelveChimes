@@ -87,6 +87,20 @@ namespace TwelveChimes.Core
             return s;
         }
 
+        /// <summary>Cuts off the last part and blends it into the start, so the sound can go round and round without a click.</summary>
+        public static float[] Round(this float[] s, float overlap)
+        {
+            int over = Mathf.Clamp(Mathf.RoundToInt(overlap * Rate), 1, s.Length / 2);
+            var round = new float[s.Length - over];
+            System.Array.Copy(s, round, round.Length);
+            for (int i = 0; i < over; i++)
+            {
+                float t = i / (float)over;
+                round[i] = s[i] * Mathf.Sqrt(t) + s[round.Length + i] * Mathf.Sqrt(1f - t);
+            }
+            return round;
+        }
+
         /// <summary>Loudest point to <paramref name="peak"/>, and a clean start and end.</summary>
         public static AudioClip ToClip(this float[] s, string name, float peak = 0.8f, bool loop = false)
         {

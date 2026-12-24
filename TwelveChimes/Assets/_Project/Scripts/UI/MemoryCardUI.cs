@@ -43,8 +43,9 @@ namespace TwelveChimes.UI
 
         private CanvasGroup group;
         private AudioClip chimeClip, voiceClip;
+        private AudioSource ambience, moment;
         private float timeScaleBefore = 1f, openTime;
-        private bool skipped, silentBefore;
+        private bool skipped, closing, silentBefore;
         private MemoryTuning tuning;
 
         public string CurrentLine => IsOpen ? lineText.text : "";
@@ -59,7 +60,12 @@ namespace TwelveChimes.UI
                 enabled = false;
                 return;
             }
-            voice.ignoreListenerPause = true; // the only sound while the game is paused
+            ambience = gameObject.AddComponent<AudioSource>();
+            moment = gameObject.AddComponent<AudioSource>();
+            ambience.playOnAwake = moment.playOnAwake = false;
+            ambience.loop = true;
+            // The only sounds while the game is paused.
+            voice.ignoreListenerPause = ambience.ignoreListenerPause = moment.ignoreListenerPause = true;
             chimeClip = MakePlaceholderChime();
             voiceClip = StoryCall.MakePlaceholderVoice(0.3f, 170f, 5f);
         }
@@ -68,6 +74,7 @@ namespace TwelveChimes.UI
         {
             if (!IsOpen) return;
             voice.Stop();
+            moment.Stop();
             Resume();
         }
 
@@ -81,7 +88,7 @@ namespace TwelveChimes.UI
         private IEnumerator Show(MemoryStory story, Action onClosed)
         {
             IsOpen = true;
-            skipped = false;
+            skipped = closing = false;
             openTime = 0f;
             timeScaleBefore = Time.timeScale; // already 0 when the photo album opened it
             silentBefore = AudioListener.pause;
@@ -97,21 +104,35 @@ namespace TwelveChimes.UI
             picture.enabled = story.picture != null;
             voice.pitch = 1f;
             voice.PlayOneShot(chimeClip, tuning.chimeVolume);
+            MemorySounds.Prepare(story.year);
+            ambience.volume = 0f;
+            moment.volume = 1f;
 
             yield return Fade(1f);
+            ambience.clip = story.ambience != null ? story.ambience : MemorySounds.Bed(story.year);
+            ambience.Play();
             yield return Wait(tuning.leadIn);
-            foreach (StoryDialogue.Line line in story.lines)
+            for (int i = 0; i < story.lines.Length && !skipped; i++)
             {
-                if (skipped) break;
+                StoryDialogue.Line line = story.lines[i];
                 if (string.IsNullOrWhiteSpace(line.text)) continue;
                 line.PlayVoice(voice, voiceClip, tuning.voiceVolume);
                 lineText.text = string.IsNullOrWhiteSpace(line.speaker) ? line.text
                     : $"<color=#{ColorUtility.ToHtmlStringRGB(line.color)}><b>{line.speaker}:</b></color> {line.text}";
-                yield return Wait(story.LineTime(line));
+                float wait = story.LineTime(line);
+                if (i == MemorySounds.MomentLine(story.year))
+                {
+                    float first = Mathf.Min(tuning.momentAfter, wait);
+                    yield return Wait(first);
+                    wait -= first;
+                    if (!skipped) moment.PlayOneShot(story.moment != null ? story.moment : MemorySounds.Moment(story.year), tuning.momentVolume);
+                }
+                yield return Wait(wait);
                 if (line.recording != null) voice.Stop();
                 lineText.text = "";
                 yield return Wait(story.gapBetweenLines);
             }
+            closing = true;
             yield return Fade(0f);
 
             Resume();
@@ -122,6 +143,7 @@ namespace TwelveChimes.UI
         private void Resume()
         {
             IsOpen = false;
+            ambience.Stop();
             group.alpha = 0f;
             Time.timeScale = timeScaleBefore;
             AudioListener.pause = silentBefore;
@@ -146,6 +168,8 @@ namespace TwelveChimes.UI
         {
             float step = Mathf.Min(Time.unscaledDeltaTime, MaxStep);
             openTime += step;
+            ambience.volume = Mathf.MoveTowards(ambience.volume, closing ? 0f : tuning.ambienceVolume, step * tuning.ambienceVolume / tuning.fadeTime);
+            if (closing) moment.volume = Mathf.MoveTowards(moment.volume, 0f, step / tuning.fadeTime); // skipped in the middle of it
             if (openTime >= tuning.skipAfter && input.SkipPressed) skipped = true;
             return step;
         }

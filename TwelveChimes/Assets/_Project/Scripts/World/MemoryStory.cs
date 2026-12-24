@@ -20,5 +20,11 @@ namespace TwelveChimes.World
         [Min(0f)] public float paper = 30f;
         [Tooltip("Shown in the photo album until it is found. The level builder writes it, because it knows where the ornament hangs.")]
         public string hint;
+
+        [Header("Sound (empty = made from numbers, see MemorySounds)")]
+        [Tooltip("Optional recording that goes on quietly under the photograph, round and round.")]
+        public AudioClip ambience;
+        [Tooltip("Optional recording of the single sound in the story, like the knock at the wall in 1972.")]
+        public AudioClip moment;
     }
 }
