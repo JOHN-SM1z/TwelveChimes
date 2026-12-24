@@ -924,6 +924,7 @@ Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 20. Dec 24, 2026 [John]: restoring a checkpoint clears stale jump, contact, grab-lockout and swat state. The gameplay camera resets its damping at the new spot. Tested the swat and checkpoint restore in Play Mode. In the floor-to-10 PM camera test, the largest sampled distance fell from 17.1 to 7.04 units. The Branch Reach check passed all 44 branch transitions and all 12 memories.
 21. Dec 24, 2026 [John]: the existing Mac 0.9.2 preview also completed stationary 1080p High benchmarks at 8 PM (59 FPS average, 56 slowest 1%) and 11:30 PM (55 average, 30 slowest 1%). Both runs left the ordinary profile unchanged.
 Still to check: performance through the full evening, a full evening played by a person, and the Windows 1080p hardware target.
+Dec 24, 2026 [John]: legacy profile migration now imports a missing save and missing settings independently, leaves existing files in place, and records completion. In Unity 6000.3.30f1 it passed fresh, partial, cloud-save, split-folder, interrupted, and reset cases using temporary profiles.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 
 ## Code rules

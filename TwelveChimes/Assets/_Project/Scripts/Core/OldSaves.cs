@@ -12,6 +12,7 @@ namespace TwelveChimes.Core
     public static class OldSaves
     {
         public const string OldCompany = "DefaultCompany", OldProduct = "TwelveChimes";
+        private const string CompleteFile = ".legacy-import-complete";
         private static readonly string[] Files = { "save.json", "settings.json" };
 
         /// <summary>Called by GameSettings before it reads its file.</summary>
@@ -26,26 +27,39 @@ namespace TwelveChimes.Core
             Bring(now, Path.Combine(home, OldCompany, OldProduct), Path.Combine(home, $"unity.{OldCompany}.{OldProduct}"));
         }
 
-        /// <summary>From the first old folder that has anything. Never over a file that is already there.</summary>
+        /// <summary>Copies each missing file from the first old folder that contains it. An interrupted import can resume.</summary>
         public static int Bring(string now, params string[] olds)
         {
             int copied = 0;
             try
             {
-                foreach (string file in Files) if (File.Exists(Path.Combine(now, file))) return 0; // this folder is in use already
-                foreach (string old in olds)
+                now = Path.GetFullPath(now);
+                string complete = Path.Combine(now, CompleteFile);
+                if (File.Exists(complete)) return 0;
+
+                foreach (string file in Files)
                 {
-                    if (string.Equals(Path.GetFullPath(old), Path.GetFullPath(now), StringComparison.OrdinalIgnoreCase)) continue;
-                    foreach (string file in Files)
+                    string to = Path.Combine(now, file);
+                    if (File.Exists(to)) continue;
+                    foreach (string old in olds)
                     {
+                        if (string.Equals(Path.GetFullPath(old), now, StringComparison.OrdinalIgnoreCase)) continue;
                         string from = Path.Combine(old, file);
                         if (!File.Exists(from)) continue;
                         Directory.CreateDirectory(now);
-                        File.Copy(from, Path.Combine(now, file));
+                        string pending = $"{to}.{Guid.NewGuid():N}.importing";
+                        try
+                        {
+                            File.Copy(from, pending);
+                            File.Move(pending, to);
+                        }
+                        finally { File.Delete(pending); }
                         copied++;
+                        break;
                     }
-                    if (copied > 0) break;
                 }
+                // A player can delete their save later without importing the preview save again.
+                if (Directory.Exists(now)) File.WriteAllText(complete, string.Empty);
             }
             catch (Exception e) { Debug.LogWarning($"OldSaves: the old files could not be copied. {e.Message}"); }
             return copied;
