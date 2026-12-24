@@ -134,8 +134,8 @@ namespace TwelveChimes.Player
             ShimmyDirection = 0f;
             GroundTravelSpeed = 0f;
             ClimbProgress = 0f;
+            UpdateFreeze(); // also in the hand: whoever is caught in the middle of a climb goes stiff now
             if (carried) { IsMoving = false; return; }
-            UpdateFreeze();
             if (input.JumpPressed) lastJumpPressedTime = Time.time;
 
             switch (State)
@@ -450,9 +450,10 @@ namespace TwelveChimes.Player
             if (hold == null || !hold.IsValid) { Drop(); return; }
             if (hold.Swing != null) { UpdateSwinging(dt); return; }
 
+            if (IsFrozen) climbAfterReach = false; // he has changed his mind: no climb when Freeze is let go
             if (Reaching)
             {
-                climbAfterReach |= input.JumpPressed;
+                climbAfterReach |= input.JumpPressed && !IsFrozen;
                 movedThisFrame = true;
             }
             else if (!IsFrozen)

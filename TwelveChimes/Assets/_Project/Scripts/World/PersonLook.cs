@@ -14,7 +14,7 @@ namespace TwelveChimes.World
     [DefaultExecutionOrder(200)] // after everything that moves heads and arms
     public class PersonLook : MonoBehaviour
     {
-        public enum Kind { Grandma, Mom, Aunt, Laylo, Dad }
+        public enum Kind { Grandma, Mom, Aunt, Laylo, Dad, DadAtHome } // the scene saves the number: add new ones at the end
 
         [SerializeField] private Kind kind;
         [Tooltip("The Head object. The face is drawn on it, so it always looks where they look.")]
@@ -33,6 +33,8 @@ namespace TwelveChimes.World
         [SerializeField] private float sitDrop;
         [Tooltip("Skin, hair, clothes, second cloth (cardigan, collar, scarf), shoes, white, dark, lips, metal. For Grandma also her wool.")]
         [SerializeField] private Material[] materials;
+        [Tooltip("Dad only: what he wears the next morning, in the same order. Empty = he keeps his coat on.")]
+        [SerializeField] private Material[] otherClothes;
 
         private const int Skin = 0, Hair = 1, Cloth = 2, Second = 3, Shoes = 4, White = 5, Dark = 6, Lips = 7, Metal = 8, Yarn = 9;
         private const float NeckBend = 22f, SeatHeight = 27f, SeatedHip = 5f; // the guest's chair; how high the hips are above a seat
@@ -99,6 +101,17 @@ namespace TwelveChimes.World
             Kept[kind] = Draw();
         }
 
+        /// <summary>Dad takes off his coat, hat and boots.</summary>
+        public void ChangeClothes()
+        {
+            if (kind != Kind.Dad || otherClothes == null || otherClothes.Length != materials.Length) return;
+            bool on = isActiveAndEnabled;
+            if (on) OnDisable();
+            kind = Kind.DadAtHome;
+            materials = otherClothes;
+            if (on) OnEnable();
+        }
+
         public static void Forget()
         {
             foreach (var figure in Kept.Values) { DestroyImmediate(figure.skin); DestroyImmediate(figure.face); }
@@ -121,6 +134,7 @@ namespace TwelveChimes.World
                 Kind.Aunt => new Sizes { all = 1f, head = 7.4f, wide = 1.12f, belly = 1.15f, hem = 22f, stepLength = 33f },
                 Kind.Laylo => new Sizes { all = 0.75f, head = 7f, wide = 0.96f, belly = 0.98f, hem = 32f, stepLength = 48f },
                 Kind.Dad => new Sizes { all = 1.1f, head = 7.7f, wide = 1.2f, belly = 1.12f, hem = 30f, stepLength = 40f },
+                Kind.DadAtHome => new Sizes { all = 1.1f, head = 7.7f, wide = 1.14f, belly = 1.1f, hem = 43f, stepLength = 40f },
                 _ => new Sizes { all = 1f, head = 7.3f, wide = 1f, belly = 1f, hem = 27f, stepLength = 34f },
             };
             float k = size.all;
@@ -155,7 +169,7 @@ namespace TwelveChimes.World
             }
 
             // Dress or coat, in one piece from the neck to the hem.
-            bool dad = kind == Kind.Dad, girl = kind == Kind.Laylo;
+            bool coat = kind == Kind.Dad, dad = coat || kind == Kind.DadAtHome, girl = kind == Kind.Laylo;
             float hem = size.hem * k, flare = girl ? 1.5f : dad ? 1.02f : kind == Kind.Mom ? 1.12f : 1.16f, bust = dad || girl ? 0f : 1f;
             m.Part(Cloth);
             f.Loft(new[]
@@ -179,6 +193,15 @@ namespace TwelveChimes.World
             {
                 f.Loft(new[] { new Ring(shoulderY - 2.5f * k, 9.6f * k, 6.2f * k, 0f), new Ring(shoulderY + 0.8f * k, 8.8f * k, 5.6f * k, -0.2f), new Ring(neckY + 0.3f, 4.2f * k, 4f * k, -0.6f) }, 32, 8, 9f, 0.05f, 10);
                 f.Loft(new[] { new Ring(waistY - 2.4f * k, 9.6f * k * w, 7.5f * k, 0.2f), new Ring(waistY + 0.8f * k, 9.2f * k * w, 7.2f * k, 0.2f) }, 32, 3, 9f);
+            }
+            else if (kind == Kind.DadAtHome)
+            {
+                // A jumper: roll neck and a ribbed hem, and the top of his trousers.
+                f.Loft(new[] { new Ring(neckY - 3f * k, 5.6f * k, 5.2f * k, -0.3f), new Ring(neckY - 0.4f * k, 4.5f * k, 4.3f * k, -0.5f), new Ring(neckY + 2.4f * k, 4.2f * k, 4.1f * k, -0.4f), new Ring(neckY + 2.7f * k, 3.2f * k, 3.2f * k, -0.4f) }, 28, 10, 8f, 0.03f, 14);
+                f.Loft(new[] { new Ring(hem - 0.6f * k, 12.1f * k * w, 9.4f * k * b, 0.4f), new Ring(hem + 1f * k, 12.7f * k * w, 9.9f * k * b, 0.4f), new Ring(hem + 3.2f * k, 12.2f * k * w, 9.3f * k * b, 0.2f) }, 40, 6, 8f, 0.02f, 20);
+                f.Hang(Torso);
+                m.Part(Dark);
+                f.Loft(new[] { new Ring(hipY - 13f * k, 9.6f * k * w, 5.6f * k * b), new Ring(hipY - 8f * k, 10.6f * k * w, 7.4f * k * b), new Ring(hipY - 2f * k, 10.8f * k * w, 8f * k * b) }, 28, 10, 8f);
             }
             else if (dad)
             {
@@ -224,7 +247,7 @@ namespace TwelveChimes.World
                 m.Part(Skin);
                 f.Loft(new[] { new Ring(wristY - 0.5f * k, 1.45f * k, 1.7f * k), new Ring(wristY + 3f * k, 1.7f * k, 1.9f * k), new Ring(elbowY - 4f * k, 2.35f * k, 2.4f * k), new Ring(elbowY + 1f * k, 2.2f * k, 2.4f * k), new Ring(elbowY + 6f * k, 2.5f * k, 2.6f * k), new Ring(shoulderY - 3f * k, 2.7f * k, 2.8f * k) }, 14, 20);
                 f.Hang(Arm);
-                float hk = girl ? 0.8f : kind == Kind.Dad ? 1.15f : 1f;
+                float hk = girl ? 0.8f : dad ? 1.15f : 1f;
                 m.At(new Vector3(x, wristY, 0f));
                 m.Ball(new Vector3(0f, -2.6f, 0.1f) * hk, new Vector3(1.05f, 2.7f, 1.95f) * hk, 14);
                 for (int finger = 0; finger < 4; finger++)
@@ -248,7 +271,7 @@ namespace TwelveChimes.World
                 m.Ball(new Vector3(0f, 1.5f, 2.6f) * sk, new Vector3(2.7f, 2.3f, 6.4f) * sk, 18, 0.32f, 1f);
                 m.Ball(new Vector3(0f, 2.6f, -1.4f) * sk, new Vector3(2.4f, 2.8f, 2.8f) * sk, 14, 0.2f, 1f);
                 m.Ball(new Vector3(0f, 0.55f, 2.2f) * sk, new Vector3(2.85f, 0.55f, 6.6f) * sk, 18);
-                if (dad) m.Tube(new[] { new Vector3(0f, 2f, -0.6f), new Vector3(0f, 12f, -0.7f) }, new[] { 2.9f * sk, 3.5f * sk }, 16);
+                if (coat) m.Tube(new[] { new Vector3(0f, 2f, -0.6f), new Vector3(0f, 12f, -0.7f) }, new[] { 2.9f * sk, 3.5f * sk }, 16);
                 f.Hang(foot);
             }
             m.Place = Matrix4x4.identity;
@@ -296,7 +319,7 @@ namespace TwelveChimes.World
                 m.Part(Skin).At(eye + Vector3.up * lid * r, Quaternion.Euler(-14f, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.178f, 0.142f, 0.15f) * r, 16, 0.57f, 1f);
                 m.At(eye, Quaternion.Euler(12f, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.17f, 0.135f, 0.135f) * r, 16, 0f, 0.3f);
                 m.Place = Matrix4x4.identity;
-                float brow = kind == Kind.Dad ? 0.05f : 0.03f;
+                float brow = kind is Kind.Dad or Kind.DadAtHome ? 0.05f : 0.03f;
                 m.Part(Hair).Tube(new[] { new Vector3(s * 0.15f, 0.31f, 0.9f) * r, new Vector3(s * 0.33f, 0.345f, 0.86f) * r, new Vector3(s * 0.54f, 0.25f, 0.7f) * r }, new[] { brow * r, brow * r, brow * 0.4f * r }, 8);
             }
             m.Part(Lips).Tube(new[] { new Vector3(-0.26f, -0.475f, 0.83f) * r, new Vector3(-0.1f, -0.53f, 0.925f) * r, new Vector3(0.1f, -0.53f, 0.925f) * r, new Vector3(0.26f, -0.475f, 0.83f) * r }, new[] { 0.012f * r, 0.043f * r, 0.043f * r, 0.012f * r }, 8);
@@ -305,7 +328,7 @@ namespace TwelveChimes.World
             // Hair is a second, slightly bigger skull that dives under the skin where the face is.
             void Cover(int material, float thick, float line, float sides, System.Func<Vector3, float> wave)
             {
-                m.Part(material).Sheet(56, 40, (u, v) =>
+                m.Part(material).Sheet(104, 76, (u, v) => // fine enough that the edge around the face isn't jagged
                 {
                     Vector3 p = Face(u, v, 1f) / r;
                     // How far a point is inside the face: in front, below the hairline, between the temples.
@@ -378,10 +401,13 @@ namespace TwelveChimes.World
                 default:
                     Cover(Hair, 0.045f, 0.5f, 0.2f, Strands);
                     m.Part(Hair).Tube(new[] { new Vector3(-0.36f, -0.46f, 0.8f) * r, new Vector3(-0.14f, -0.38f, 0.98f) * r, new Vector3(0.14f, -0.38f, 0.98f) * r, new Vector3(0.36f, -0.46f, 0.8f) * r }, new[] { 0.03f * r, 0.085f * r, 0.085f * r, 0.03f * r }, 10); // moustache
-                    // A fur hat with snow on it.
-                    Cover(Dark, 0.17f, 0.66f, 0.28f, p => p.y > 0.42f ? 0.05f + 0.02f * Mathf.Sin(p.x * 60f + p.y * 40f) : 0f);
-                    m.Part(Dark).Sheet(20, 8, (u, v) => { float a = Mathf.Lerp(0.12f, 0.88f, u) * Mathf.PI; return new Vector3(Mathf.Cos(a) * 1.04f, 0.52f + v * 0.44f, Mathf.Sin(a) * (1.1f + 0.06f * Mathf.Sin(v * 3.1f))) * r; }, Vector2.one, true);
-                    for (int i = 0; i < 40; i++) { Vector3 p = Face(R(0f, 1f), R(0.78f, 0.99f), 1.22f); m.Part(White).Ball(p, Vector3.one * R(0.03f, 0.075f) * r, 5); }
+                    if (kind == Kind.DadAtHome) { Cover(Hair, 0.07f, 0.56f, 0.16f, Strands); break; }
+                    // A knitted hat like his scarf, with a turned-up edge and snow on it.
+                    Cover(Second, 0.14f, 0.62f, 0.3f, p => p.y > 0.3f ? 0.012f * Mathf.Sin(Mathf.Atan2(p.x, p.z) * 40f) + 0.05f * Mathf.Clamp01(p.y - 0.6f) : -0.12f);
+                    var edge = new Vector3[41]; var fold = new float[41];
+                    for (int i = 0; i <= 40; i++) { float a = i / 40f * Mathf.PI * 2f; edge[i] = new Vector3(Mathf.Cos(a) * 0.93f, 0.4f + 0.16f * Mathf.Sin(a), Mathf.Sin(a) * 0.95f - 0.03f) * r; fold[i] = (0.135f + 0.008f * (i % 2)) * r; }
+                    m.Part(Second).Tube(edge, fold, 12, false);
+                    for (int i = 0; i < 90; i++) { Vector3 p = Face(R(0f, 1f), R(0.74f, 0.99f), R(1.15f, 1.18f)); m.Part(White).Ball(p, Vector3.one * R(0.014f, 0.036f) * r, 7); }
                     break;
             }
             return m.Fill(new Mesh { name = "Face", hideFlags = HideFlags.HideAndDontSave });
@@ -512,7 +538,7 @@ namespace TwelveChimes.World
                 float follow = 10f;
                 Vector3? hand = null;
                 Vector3 elbowSide = Vector3.down * 0.7f + outward * 0.8f + Vector3.back * 0.5f;
-                if (clap != null && clap.gameObject.activeInHierarchy) { hand = transform.InverseTransformPoint(clap.position) + new Vector3(side * 1.6f, -3f, 0f); follow = 60f; }
+                if (clap != null && clap.gameObject.activeInHierarchy) { hand = transform.InverseTransformPoint(clap.position) + new Vector3(side * 1.6f, -3f, 0f); follow = 60f; LayAside(side); }
                 else if (kind == Kind.Grandma) hand = Knitting(side);
                 else if (dish != null && dish.gameObject.activeInHierarchy) hand = transform.InverseTransformPoint(dish.position) + new Vector3(side * 8.4f, 1.6f, -2f);
                 else if (s == 1 && phone != null && phone.gameObject.activeInHierarchy) hand = transform.InverseTransformPoint(phone.position) + new Vector3(1.4f, 1.2f, -1.6f);
@@ -551,17 +577,23 @@ namespace TwelveChimes.World
         // Her hands work in her lap as long as the needles click, and stop when they stop: the warning can be seen, too.
         private Vector3 Knitting(float side)
         {
-            bool clicks = Application.isPlaying && grandma != null && grandma.enabled && grandma.Phase == GrandmaPhase.Knitting;
+            bool clicks = Application.isPlaying && grandma != null && grandma.enabled && grandma.Knits;
             float beat = clicks ? Time.time * 9f : 0f;
             var hand = new Vector3(side * (4.2f + 0.5f * Mathf.Sin(beat)), 18.5f + side * 0.7f * Mathf.Sin(beat), 15.5f + 0.6f * Mathf.Cos(beat) * side);
             Transform needle = side < 0f ? needleL : needleR;
-            bool holds = leftClap == null || !leftClap.gameObject.activeSelf;
             if (needle != null)
             {
-                needle.localPosition = holds ? hand + new Vector3(-side * 3f, -3.4f, 1.5f) : new Vector3(-13f, 8f, 14f); // while she claps it lies beside her
+                needle.localPosition = hand + new Vector3(-side * 3f, -3.4f, 1.5f);
                 needle.localRotation = Quaternion.Euler(3f * Mathf.Sin(beat) * side, 0f, 5f * Mathf.Sin(beat + side));
             }
             return hand;
+        }
+
+        // While she claps, the knitting lies in her lap.
+        private void LayAside(float side)
+        {
+            Transform needle = side < 0f ? needleL : needleR;
+            if (needle != null) needle.SetLocalPositionAndRotation(new Vector3(side * 0.8f, 12.5f, 13f + side), Quaternion.Euler(0f, side * 24f, 0f));
         }
 
         private void Put(int bone, Vector3 at, Quaternion turn) => bones[bone].SetLocalPositionAndRotation(at, turn);

@@ -112,9 +112,12 @@ namespace TwelveChimes.World
             return bones;
         }
 
+        // Nothing here can be touched. The layer only keeps people out of the picture that glass reflects: it is taken once, and they walk away.
+        private const int WatcherLayer = 9;
+
         public static GameObject Hidden(string name, Transform parent)
         {
-            var go = new GameObject(name) { hideFlags = HideFlags.HideAndDontSave, layer = 2 }; // Ignore Raycast
+            var go = new GameObject(name) { hideFlags = HideFlags.HideAndDontSave, layer = WatcherLayer };
             go.transform.SetParent(parent, false);
             return go;
         }

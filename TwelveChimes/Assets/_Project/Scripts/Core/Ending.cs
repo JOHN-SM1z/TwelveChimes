@@ -16,6 +16,9 @@ namespace TwelveChimes.Core
         [Header("On the tree")]
         [Tooltip("Next to the star, on top of the trunk. Momiq stands here from 12:07 AM on.")]
         [SerializeField] private Transform topSpot;
+        [Tooltip("The star (it turns its flat side to the camera), and the camera in front of Momiq when he has touched it.")]
+        [SerializeField] private Transform star;
+        [SerializeField] private Transform starShot;
 
         [Header("12:07 AM")]
         [Tooltip("Line 1: said when the star is touched. Line 2: before the door opens. Line 3: when Dad stands in it. Then the rest.")]
@@ -52,6 +55,8 @@ namespace TwelveChimes.Core
         [SerializeField] private Television television;
 
         [Header("Pacing (s)")]
+        [Tooltip("He holds on to the star this long before the picture changes.")]
+        [SerializeField] private float touchTime = 0.9f;
         [SerializeField] private float starTime = 3.5f;
         [SerializeField] private float fadeTime = 1.2f;
         [SerializeField] private float cardTime = 2.5f;
@@ -78,7 +83,7 @@ namespace TwelveChimes.Core
         {
             base.Awake();
             if (!enabled) return;
-            foreach (Object field in new Object[] { topSpot, atTheDoor, dad, hallLight, mom, laylo, guest, grandma, dadHall, dadDoor, momDoor, layloDoor, doorShot,
+            foreach (Object field in new Object[] { topSpot, star, starShot, atTheDoor, dad, hallLight, mom, laylo, guest, grandma, dadHall, dadDoor, momDoor, layloDoor, doorShot,
                          morning, familyShot, momiqShot, grandmaShot, layloMorning, momMorning, dadMorning, television })
             {
                 if (field != null) continue;
@@ -105,14 +110,16 @@ namespace TwelveChimes.Core
             TakeOver();
             Part = "star";
             momiq.enabled = false; // he holds on to the star: no falling now
-            yield return new WaitForSeconds(1f);
+            yield return new WaitForSeconds(touchTime);
+            momiq.enabled = true;
+            momiq.Teleport(topSpot.position, topSpot.rotation);
+            ShowStar(starShot);
+            Shot(starShot);
             yield return Say(atTheDoor, 0, 1);
             yield return Pause(starTime);
             yield return screen.Fade(1f, fadeTime);
 
             Part = "door";
-            momiq.enabled = true;
-            momiq.Teleport(topSpot.position, topSpot.rotation);
             StageClock.Instance.ShowTime(0, 7);
             screen.Show(StageClock.FormatTime(0, 7), "");
             yield return Pause(cardTime);
@@ -152,6 +159,7 @@ namespace TwelveChimes.Core
             yield return screen.Fade(0f, fadeTime);
             yield return Say(atTheDoor, 1, 1);
 
+            if (Garland.Instance != null) Garland.Instance.LampOn(); // somebody switches the lamp on to open the door
             hallLight.enabled = true;
             dad.gameObject.SetActive(true);
             dad.StandAt(dadHall.position, face);
@@ -173,6 +181,9 @@ namespace TwelveChimes.Core
             if (person.Phase == DancerPhase.Walking) person.Watch(spot, face, false);
         }
 
+        // The star is flat: from the side it would be only a line.
+        private void ShowStar(Transform shot) => star.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(shot.position - star.position, Vector3.up));
+
         // Behind the black screen: daylight, the guest has gone home, the family stands under the tree.
         private void SetMorning()
         {
@@ -185,15 +196,18 @@ namespace TwelveChimes.Core
             laylo.Watch(layloMorning.position, top, true);
             mom.Watch(momMorning.position, top, true);
             dad.StandAt(dadMorning.position, top);
+            if (dad.TryGetComponent(out PersonLook look)) look.ChangeClothes();
             grandma.Watch(layloMorning.position + Vector3.up * FaceHeight * 0.7f);
         }
 
         private IEnumerator NextMorning()
         {
+            ShowStar(familyShot);
             Shot(familyShot);
             screen.Show("", "");
             yield return screen.Fade(0f, fadeTime);
             yield return Say(morning, 0, morning.lines.Length - 1);
+            ShowStar(momiqShot);
             Shot(momiqShot);
             yield return Pause(quietMoment);
             Shot(grandmaShot);

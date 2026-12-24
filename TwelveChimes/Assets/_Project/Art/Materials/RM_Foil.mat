@@ -30,6 +30,7 @@ Material:
     m_Ints: []
     m_Floats:
     - _Cull: 0
+    - _Far: 0
     - _Loose: 1
     - _Metallic: 1
     - _Smoothness: 0.86

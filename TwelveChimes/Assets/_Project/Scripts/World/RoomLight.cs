@@ -87,7 +87,7 @@ namespace TwelveChimes.World
         {
             if (!enabled) return;
             Show(tuning.evening, tuning.night, dark);
-            if (dark >= 1f) takeReflectionsAt = Time.time + 0.5f;
+            if (dark <= 0f || dark >= 1f) takeReflectionsAt = Time.time + 0.5f;
         }
 
         public void SetMorning()

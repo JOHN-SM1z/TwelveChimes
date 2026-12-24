@@ -153,6 +153,10 @@ namespace TwelveChimes.EditorTools
             foreach (var candy in Object.FindObjectsByType<CandyOrnament>(FindObjectsInactive.Include, FindObjectsSortMode.None)) keepFree.Add((candy.transform.position, 3f));
             foreach (var memory in Object.FindObjectsByType<MemoryOrnament>(FindObjectsInactive.Include, FindObjectsSortMode.None)) keepFree.Add((memory.transform.position, 3f));
             keepFree.Add((new Vector3(14f, 10f, 2f), 12f)); // over the gifts
+            // The view from the top of the tree to the door, when Dad comes home.
+            Transform doorShot = GameObject.Find("Shot_Door").transform, layloDoor = GameObject.Find("LayloDoor").transform, dadDoor = GameObject.Find("DadDoor").transform;
+            foreach (Vector3 seen in new[] { layloDoor.position + Vector3.up * 30f, dadDoor.position + Vector3.up * 70f })
+                for (float t = 0.02f; t < 0.3f; t += 0.02f) keepFree.Add((Vector3.Lerp(doorShot.position, seen, t), 1.2f + t * 34f));
 
             var twigs = new List<TreeFoliage.Twig>();
             int tried = 0;
@@ -176,16 +180,60 @@ namespace TwelveChimes.EditorTools
 
             var root = new GameObject("Foliage").transform;
             root.SetParent(tree, false);
+            PlantTwigs(root, twigs, bark, needles, foil, false);
+            HangOrnaments(root, twigs, random, false);
+            GrowFarBoughs(tree, keepFree);
+        }
+
+        // The full fir that is only seen from across the room (World/FarTree): boughs up to 38 u long, short at the top.
+        private static void GrowFarBoughs(Transform tree, List<(Vector3 at, float radius)> keepFree)
+        {
+            var random = new System.Random(FoliageSeed + 11);
+            float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
+            Material Far(Material mat) { mat.SetFloat("_Far", 1f); return mat; }
+            Material bark = Far(TreeMaterial("RM_BoughWood", new Color(0.2f, 0.14f, 0.1f), 0.1f));
+            Material needles = Far(TreeMaterial("RM_BoughNeedles", Color.white, 0.3f, 0f, 0.6f, true));
+            Material foil = Far(TreeMaterial("RM_BoughFoil", new Color(0.92f, 0.93f, 0.96f), 0.86f, 1f, 0f, true));
+            const float lowest = 22f, highest = 146.5f, longest = 38f, shortest = 7.5f;
+            var twigs = new List<TreeFoliage.Twig>();
+            float y = lowest;
+            for (int n = 0; y < highest; n++)
+            {
+                float up = Mathf.InverseLerp(lowest, highest, y), angle = n * 137.508f + R(-12f, 12f);
+                Vector3 flat = Quaternion.AngleAxis(-angle, Vector3.up) * Vector3.right;
+                var twig = new TreeFoliage.Twig
+                {
+                    from = flat * (TrunkRadius - 0.3f) + Vector3.up * y,
+                    direction = (flat + Vector3.up * (Mathf.Lerp(0.02f, 0.75f, up * up * up) + R(-0.05f, 0.08f))).normalized,
+                    length = Mathf.Lerp(longest, shortest, Mathf.Pow(up, 0.85f)) * R(0.84f, 1.04f),
+                    droop = Mathf.Lerp(0.22f, 0.08f, up) * R(0.8f, 1.2f),
+                    foil = R(0f, 1f) < 0.3f ? 3 : 0,
+                };
+                y += Mathf.Lerp(1.3f, 0.42f, up);
+                if (!TreeFoliage.Line(twig).Any(p => keepFree.Any(k => k.radius < 5f && (p - k.at).sqrMagnitude < 36f))) twigs.Add(twig); // the tinsels stay in view
+            }
+            var root = new GameObject("FarBoughs").transform;
+            root.SetParent(tree, false);
+            PlantTwigs(root, twigs, bark, needles, foil, true);
+            HangOrnaments(root, twigs, random, true);
+            root.gameObject.AddComponent<FarTree>();
+        }
+
+        // One mesh per piece of trunk.
+        private static void PlantTwigs(Transform root, List<TreeFoliage.Twig> twigs, Material bark, Material needles, Material foil, bool far)
+        {
             foreach (var piece in twigs.GroupBy(t => Mathf.FloorToInt(t.from.y / FoliagePiece)))
             {
-                var go = new GameObject($"Foliage_{piece.Key:00}") { layer = LayerIgnoreRaycast };
+                var go = new GameObject($"{root.name}_{piece.Key:00}") { layer = LayerIgnoreRaycast };
                 go.transform.SetParent(root, false);
                 go.SetActive(false);
                 MeshFilter Part(string name, params Material[] mats)
                 {
                     var part = new GameObject(name) { layer = LayerIgnoreRaycast };
                     part.transform.SetParent(go.transform, false);
-                    part.AddComponent<MeshRenderer>().sharedMaterials = mats;
+                    var shown = part.AddComponent<MeshRenderer>();
+                    shown.sharedMaterials = mats;
+                    if (far) shown.shadowCastingMode = ShadowCastingMode.Off; // they come and go; their shadows must not
                     return part.AddComponent<MeshFilter>();
                 }
                 var look = go.AddComponent<TreeFoliage>();
@@ -193,6 +241,13 @@ namespace TwelveChimes.EditorTools
                 SetRef(look, "green", Part("Needles", needles, foil));
                 SetInt(look, "seed", FoliageSeed + piece.Key);
                 var so = new SerializedObject(look);
+                if (far)
+                {
+                    so.FindProperty("needles").floatValue = 5f; // nobody comes near enough to see single needles
+                    so.FindProperty("needleSize").vector2Value = new Vector2(2.3f, 0.3f);
+                    so.FindProperty("sideGap").vector2Value = new Vector2(0.8f, 1.35f);
+                    so.FindProperty("inside").floatValue = 0.3f;
+                }
                 SerializedProperty list = so.FindProperty("twigs");
                 list.arraySize = piece.Count();
                 int i = 0;
@@ -208,32 +263,35 @@ namespace TwelveChimes.EditorTools
                 so.ApplyModifiedPropertiesWithoutUndo();
                 go.SetActive(true);
             }
-            HangOrnaments(root, twigs, random);
         }
 
         // Old glass: balls, icicles, cones and "searchlights" (balls with a hollow that shines), all from the same box since 1960.
-        private static void HangOrnaments(Transform root, List<TreeFoliage.Twig> twigs, System.Random random)
+        private static void HangOrnaments(Transform root, List<TreeFoliage.Twig> twigs, System.Random random, bool far)
         {
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
             Color[] colors = { new Color(0.72f, 0.05f, 0.07f), new Color(0.9f, 0.62f, 0.2f), new Color(0.08f, 0.2f, 0.62f), new Color(0.06f, 0.42f, 0.2f), new Color(0.82f, 0.84f, 0.88f), new Color(0.45f, 0.12f, 0.5f) };
-            Material[] glass = colors.Select((c, i) => TreeMaterial($"RM_Glass_{i}", c, 0.93f, 0.85f)).ToArray();
-            Material cap = TreeMaterial("RM_GlassCap", new Color(0.85f, 0.68f, 0.36f), 0.7f, 1f);
+            string kind = far ? "RM_BoughGlass" : "RM_Glass";
+            Material[] glass = colors.Select((c, i) => TreeMaterial($"{kind}_{i}", c, 0.93f, 0.85f)).ToArray();
+            Material cap = TreeMaterial(kind + "Cap", new Color(0.85f, 0.68f, 0.36f), 0.7f, 1f);
+            if (far) foreach (Material mat in glass.Append(cap)) mat.SetFloat("_Far", 1f);
             Mesh[] shapes = { OrnamentMesh("Ball"), OrnamentMesh("Searchlight"), OrnamentMesh("Icicle"), OrnamentMesh("Cone") };
             int n = 0;
             foreach (TreeFoliage.Twig twig in twigs)
             {
-                if (twig.length < 3.6f || R(0f, 1f) > 0.5f) continue;
+                if (twig.length < 3.6f || R(0f, 1f) > (far ? 0.62f : 0.5f)) continue;
                 Vector3[] line = TreeFoliage.Line(twig);
-                Vector3 at = Vector3.Lerp(line[TreeFoliage.Steps - 2], line[TreeFoliage.Steps - 1], R(0f, 1f));
+                Vector3 at = Vector3.Lerp(line[TreeFoliage.Steps - (far ? 3 : 2)], line[TreeFoliage.Steps - 1], R(0f, 1f));
                 int shape = R(0f, 1f) < 0.52f ? 0 : R(0f, 1f) < 0.45f ? 1 : R(0f, 1f) < 0.55f ? 2 : 3;
                 var go = new GameObject($"Ornament_{n++:00}") { layer = LayerIgnoreRaycast };
                 go.transform.SetParent(root, false);
                 go.transform.position = at;
                 Vector3 outward = Vector3.ProjectOnPlane(at, Vector3.up);
                 go.transform.rotation = Quaternion.LookRotation(outward) * Quaternion.Euler(0f, R(-40f, 40f), 0f);
-                go.transform.localScale = Vector3.one * Mathf.Min(R(0.8f, 1.35f), twig.length * 0.2f);
+                go.transform.localScale = Vector3.one * Mathf.Min(far ? R(1.5f, 2.3f) : R(0.8f, 1.35f), twig.length * 0.2f);
                 go.AddComponent<MeshFilter>().sharedMesh = shapes[shape];
-                go.AddComponent<MeshRenderer>().sharedMaterials = new[] { glass[random.Next(glass.Length)], cap, glass[4] };
+                var shown = go.AddComponent<MeshRenderer>();
+                shown.sharedMaterials = new[] { glass[random.Next(glass.Length)], cap, glass[4] };
+                if (far) shown.shadowCastingMode = ShadowCastingMode.Off;
             }
         }
 

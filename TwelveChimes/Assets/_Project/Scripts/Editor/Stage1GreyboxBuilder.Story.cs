@@ -113,7 +113,7 @@ namespace TwelveChimes.EditorTools
             StoryActor dad = BuildActor("Dad", root, DadHall, 46f, new Vector3(34f, 44f, 26f), DadHeadHeight, 19f, Mat("GB_Dad", new Color(0.18f, 0.22f, 0.34f)));
             var hall = new GameObject("HallLight").AddComponent<Light>();
             hall.transform.SetParent(root, false);
-            hall.transform.position = new Vector3(188f, 96f, 104f);
+            hall.transform.position = new Vector3(196f, 146f, 112f); // well above Dad's head, or his face burns out as he walks by
             hall.type = LightType.Point;
             hall.color = new Color(1f, 0.82f, 0.55f);
             hall.range = 200f;
@@ -126,6 +126,8 @@ namespace TwelveChimes.EditorTools
             ending.transform.SetParent(root, false);
             Share(ending);
             SetRef(ending, "topSpot", Spot("TopSpot", top, top + toDoor));
+            SetRef(ending, "star", GameObject.FindGameObjectWithTag("Goal").transform);
+            SetRef(ending, "starShot", Spot("Shot_Star", top + toDoor * 8f - side * 2.8f + Vector3.up * 1.1f, top + Vector3.up * 1.35f));
             SetRef(ending, "atTheDoor", atTheDoor);
             SetRef(ending, "dad", dad);
             SetRef(ending, "hallLight", hall);

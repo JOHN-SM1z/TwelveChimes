@@ -31,7 +31,10 @@ namespace TwelveChimes.EditorTools
             Person("Guest", PersonLook.Kind.Aunt, 90f, 22f, skin, brown, auntDress, auntDress, leather, white, eye, lips, gold);
             Person("Laylo", PersonLook.Kind.Laylo, 68f, 0f, youngSkin, black, girlDress, white, slipper, white, eye, lips, gold);
             Person("Laylo_7PM", PersonLook.Kind.Laylo, 68f, 0f, youngSkin, black, girlDress, white, slipper, white, eye, lips, gold);
-            Person("Dad", PersonLook.Kind.Dad, 99f, 0f, skin, black, coat, scarf, leather, white, wool, lips, gold);
+            var dad = new SerializedObject(Person("Dad", PersonLook.Kind.Dad, 99f, 0f, skin, black, coat, scarf, leather, white, wool, lips, gold).GetComponent<PersonLook>());
+            Material jumper = Textured("RM_Jumper", new Color(0.6f, 0.5f, 0.36f), 0.08f, null, TextureLab.Bumps("Knit_Bumps", 256, 256, 3f, (u, v) => Knit(u, v)), 1f);
+            Materials(dad, new[] { skin, black, jumper, jumper, slipper, white, wool, lips, gold }, "otherClothes");
+            dad.ApplyModifiedPropertiesWithoutUndo();
 
             // What Mom carries: a real plate of samsa, and a phone with a lit screen.
             Transform dish = mom.transform.Find("Dish"), phone = mom.transform.Find("Phone");
@@ -83,9 +86,9 @@ namespace TwelveChimes.EditorTools
             return person;
         }
 
-        private static void Materials(SerializedObject so, Material[] materials)
+        private static void Materials(SerializedObject so, Material[] materials, string field = "materials")
         {
-            SerializedProperty list = so.FindProperty("materials");
+            SerializedProperty list = so.FindProperty(field);
             list.arraySize = materials.Length;
             for (int i = 0; i < materials.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = materials[i];
         }
@@ -93,7 +96,7 @@ namespace TwelveChimes.EditorTools
         // Something real in the place of a plain shape: switched on and off with it, but not stretched like it.
         private static void Held(Transform holder, string name, Mesh mesh, Material mat, float size)
         {
-            var go = new GameObject(name) { layer = LayerIgnoreRaycast };
+            var go = new GameObject(name) { layer = LayerWatcher }; // like the people: not in the picture that glass reflects
             go.transform.SetParent(holder, false);
             Vector3 s = holder.localScale;
             go.transform.localScale = new Vector3(size / s.x, size / s.y, size / s.z);

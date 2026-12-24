@@ -58,6 +58,8 @@ namespace TwelveChimes.Watchers
         private float handsApart; // 0 = together, 1 = fully apart
 
         public GrandmaPhase Phase => phase;
+        /// <summary>Her needles click: not while a crash has her staring.</summary>
+        public bool Knits => phase == GrandmaPhase.Knitting && (startle == null || !startle.Active);
         public float PhaseTimeLeft => Mathf.Max(0f, phaseStart + phaseDuration - Time.time);
         public float PhaseElapsed => Time.time - phaseStart;
 
@@ -140,6 +142,8 @@ namespace TwelveChimes.Watchers
         public void Watch(Vector3 point)
         {
             watchPoint = point;
+            clapsAlong = false; // or her hands would hang in the air, stopped in the middle of a clap
+            if (leftHand != null && rightHand != null) ShowHands(false);
             SetPhase(GrandmaPhase.Watching, 0f);
             watcher.Attentive = false;
         }

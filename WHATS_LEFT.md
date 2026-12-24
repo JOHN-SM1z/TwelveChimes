@@ -9,7 +9,7 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 | **Sounds** | All 50 sound slots are empty. The game makes its own simple sounds. New, December 23 and 24: Momiq's steps, jumps, landings and hands, the room's hum, the wind at the window, the creaking tree. |
 | **Voices** | 94 lines of text, none recorded. |
 | **Music** | A simple music box waltz that grows with every hour (new, December 24), and the drum for the dance. Planned: a real theme with music box, doira and strings. |
-| **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24). All of it is made by code, not by an artist. |
+| **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24), and the tree is a full fir from across the room. All of it is made by code, not by an artist. |
 | **People and Mosh** | They walk, sit, knit, clap and dance now (new, December 24). Their faces don't move: no talking, no smiling. |
 | **Memory pictures** | The twelve memories are a grey card with text. Planned: a painted picture and a sound for each. |
 | **Languages** | English only. Planned: English, Uzbek, Russian. Codex has translated the menus and part of the messages; that work is only on John's Mac (branch `codex/localized-menus` and one stash), not in the game. Stories and subtitles are not translated. |
@@ -26,6 +26,7 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 - The room detour at 8 PM, which every player must take
 - The twelve chimes and the ending
 - Menus, changed keys, assist options, the twelve memories and the album
+- The hand that picks Momiq up, the music box and the new pictures of the ending (December 24)
 - The new catching, the hint line and Momiq's new weight (December 23)
 
 Scripts say that all of it works. They can't say whether it is fun.

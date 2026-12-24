@@ -1,7 +1,8 @@
 // Needles, twigs, cotton, glass ornaments and tinsel on the tree. Lit like everything else, and also:
 // - it dissolves where it would hide Momiq from the camera, and right in front of the lens,
 // - it moves a little by itself, and a lot while the family's stomps shake the tree (vertex colour alpha = how loose it is),
-// - light shines through needles (Through).
+// - light shines through needles (Through),
+// - the long boughs (Far) show only when the camera is far from the tree, and never hide somebody who watches (FarTree).
 Shader "TwelveChimes/TreeLit"
 {
     Properties
@@ -14,6 +15,7 @@ Shader "TwelveChimes/TreeLit"
         [HDR] _EmissionColor ("Glow", Color) = (0, 0, 0, 1)
         _Loose ("Looseness when the mesh says nothing", Range(0, 1)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Hide", Float) = 2
+        [Toggle] _Far ("Only seen from far away", Float) = 0
     }
     SubShader
     {
@@ -24,10 +26,12 @@ Shader "TwelveChimes/TreeLit"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _EmissionColor;
-            half _Smoothness, _Metallic, _Through, _Loose, _Cull;
+            half _Smoothness, _Metallic, _Through, _Loose, _Cull, _Far;
         CBUFFER_END
         float4 _SeeThrough;  // Momiq's middle, and how wide the view of him stays free (0 = nothing dissolves)
         float _TreeShake;    // 0..1, set by TreeShake
+        float _FarTree;      // 0..1, how much of the long boughs is there; set by FarTree
+        float4 _Onlookers[4]; // the eyes of everybody who watches, and how wide the view of them stays free; set by FarTree
 
         float3 Sway(float3 p, half loose)
         {
@@ -37,17 +41,28 @@ Shader "TwelveChimes/TreeLit"
             return p + (slow + wild * _TreeShake) * loose;
         }
 
+        // 0 where p would hide what (its middle, and how wide the view of it stays free), 1 where it doesn't.
+        float View(float3 p, float3 eye, float4 what, float least)
+        {
+            float3 to = what.xyz - eye;
+            float far = length(to), along = dot(p - eye, to / far);
+            if (along <= 0 || along >= far - 0.35) return 1;
+            float side = length(p - eye - to / far * along), hole = what.w * saturate(least + along / far);
+            return smoothstep(hole * 0.75, hole * 1.35, side);
+        }
+
         // Dissolves in a fine pattern, so nothing needs to be transparent.
         void Dissolve(float3 p, float2 pixel)
         {
-            if (_SeeThrough.w <= 0) return;
-            float3 eye = _WorldSpaceCameraPos, to = _SeeThrough.xyz - eye;
-            float far = length(to), along = dot(p - eye, to / far);
-            float keep = smoothstep(0.7, 2.6, distance(p, eye));
-            if (along > 0 && along < far - 0.35)
+            bool bough = _Far > 0.5;
+            if (_SeeThrough.w <= 0 && !bough) return;
+            float3 eye = _WorldSpaceCameraPos;
+            float close = distance(p, eye), keep = 1;
+            if (_SeeThrough.w > 0) keep = min(smoothstep(0.7, 2.6, close), View(p, eye, _SeeThrough, 0.35));
+            if (bough)
             {
-                float side = length(p - eye - to / far * along), hole = _SeeThrough.w * saturate(0.35 + along / far);
-                keep = min(keep, smoothstep(hole * 0.75, hole * 1.35, side));
+                keep = min(keep, min(_FarTree, smoothstep(9, 18, close)));
+                for (int i = 0; i < 4; i++) if (_Onlookers[i].w > 0) keep = min(keep, View(p, eye, _Onlookers[i], 0));
             }
             float grain = frac(52.9829189 * frac(dot(floor(pixel), float2(0.06711056, 0.00583715))));
             clip(keep - grain * 0.98 - 0.01);

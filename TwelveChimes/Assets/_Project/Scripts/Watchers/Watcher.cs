@@ -32,6 +32,7 @@ namespace TwelveChimes.Watchers
         [SerializeField] private WatcherTuning tuning;
         [Tooltip("Where the person sees from. Its blue (forward) arrow is where they look.")]
         [SerializeField] private Transform eyes;
+        public Vector3 EyePosition => eyes != null ? eyes.position : transform.position;
         [Tooltip("Momiq. Empty = found automatically.")]
         [SerializeField] private MomiqController target;
 

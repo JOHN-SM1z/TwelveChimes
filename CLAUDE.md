@@ -829,9 +829,19 @@ Measured at 7 PM: her needles peak at 0.35, the tune at 0.08, and at her warning
 Item 8, the hand, done Dec 24, 2026 [John] (films and scripts, not yet played by hand): whoever notices Momiq picks him up with a giant hand and the same hand puts him back at the checkpoint, as the spec says. He goes stiff meanwhile.
 World/CatchHand draws and moves the hand, CheckpointManager asks for it, MomiqController.Caught and Carry hold him still. It comes from the side of the screen with more room. Being caught takes 0.44 s longer than before; nothing else in the rules changed.
 Falling off and a missed last chime still only fade to black. Setup: Stage1GreyboxBuilder.Hand.cs.
-Under a branch it pulls him out sideways instead of lifting him through the wood (this last fix compiles, but nobody has seen it in the game yet).
+Under a branch it pulls him out sideways instead of lifting him through the wood (filmed under Branch_11 and Branch_17: he stays in view and lands at the checkpoint).
 Measured with the people, the sounds and the hand in the game: 11:30 PM first hit after 23.9 s standing still, as before; midnight won, three leaps dodged; no new errors.
 For test scripts: the console keeps only 2000 messages, so its count never grows past that. Compare the message number instead (console get --since <number>). Never compile while a test plays.
+
+Item 9, the fir from afar and the ending's pictures, done Dec 24, 2026 [John] (pictures, films and scripts, not yet played by hand):
+1. The tree looked like a pole from across the room, because the climbing side has to stay open. World/FarTree shows long boughs with ornaments ("FarBoughs") only while the camera is more than 44 u from the trunk and hides
+them under 35 u, so up close everything is as open as before. They are pictures only: no colliders, nobody's sight changes, and there is a hole toward every person who may look, so the player always sees who is watching.
+2. The ending: after the star is touched we see Momiq beside it from the front, the star faces the camera, the ceiling lamp is on again when Dad comes in, nothing hides Laylo and Dad at the door, and in the morning Dad wears a jumper instead of his snowy coat.
+3. A code review of all of Phase 9 (three readers, one checker) found 13 mistakes, all fixed: the music now also steps back for the guest's warning (hers is a silence too); the hint line says "press" when Freeze is set to press once, names changed keys at once, no longer
+flickers with a gamepad that is only plugged in, and doesn't send a player from checkpoint 1 back to the first gift; a Jump pressed before a freeze no longer makes him climb when Freeze is let go; caught in the middle of a climb he is stiff in the hand;
+Grandma lowers her hands at midnight, puts her knitting in her lap while she claps and stops it while a crash has her staring; Mosh stands still in the pause menu; people are no longer in the picture that glass reflects.
+Measured in the Editor on the M1 at 2560x1440 (78% more pixels than 1080p), without vsync: 72 FPS on the floor at 7 PM, 62 at the cabinet with the full tree in view, 59 at 11:30 PM with everyone dancing (slowest 1%: 35 ms, partly the Editor itself). The people and the boughs cost nothing that can be measured. A finished app and a GTX 1060 are still to be measured.
+For test scripts: at the end of the second tinsel walk on toward Branch_16, not toward the trunk, or he steps off its side.
 
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 

@@ -248,6 +248,15 @@ namespace TwelveChimes.World
             return targets[i] = want;
         }
 
+        /// <summary>The ceiling lamp goes on again (12:07 AM, the doorbell). The garland goes on burning.</summary>
+        public void LampOn()
+        {
+            roomFade = 1f; // no dimming after this
+            roomLamp.intensity = lampStart;
+            RenderSettings.ambientIntensity = ambientStart;
+            if (RoomLight.Instance != null) RoomLight.Instance.SetNight(0f);
+        }
+
         /// <summary>The next morning: every bulb dark, and the room as bright as before 10 PM.</summary>
         public void SwitchOffForGood()
         {

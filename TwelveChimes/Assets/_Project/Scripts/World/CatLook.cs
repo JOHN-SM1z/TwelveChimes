@@ -56,7 +56,8 @@ namespace TwelveChimes.World
             bones = null;
         }
 
-        private void LateUpdate() => Move();
+        // While time stands still (menu, memory card) he does too.
+        private void LateUpdate() { if (!Application.isPlaying || Time.deltaTime > 0f) Move(); }
 
         // ---------------- Growing ----------------
 

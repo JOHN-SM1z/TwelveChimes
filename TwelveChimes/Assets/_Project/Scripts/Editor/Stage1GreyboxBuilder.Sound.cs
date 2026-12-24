@@ -37,6 +37,7 @@ namespace TwelveChimes.EditorTools
             SetRef(box, "tuning", tuning);
             SetRef(box, "momiq", momiq.GetComponent<MomiqController>());
             SetRef(box, "grandma", Object.FindFirstObjectByType<GrandmaBehaviour>());
+            SetRef(box, "guest", Object.FindFirstObjectByType<GuestBehaviour>(FindObjectsInactive.Include));
         }
     }
 }

@@ -17,6 +17,8 @@ namespace TwelveChimes.World
         [SerializeField] private RoomSoundTuning tuning;
         [SerializeField] private MomiqController momiq;
         [SerializeField] private GrandmaBehaviour grandma;
+        [Tooltip("Her warning is a silence too: the chatter at the table stops.")]
+        [SerializeField] private GuestBehaviour guest;
         [Tooltip("Optional: a single recorded note, the A above middle C (440 Hz). Empty = made from numbers.")]
         [SerializeField] private AudioClip note;
 
@@ -41,7 +43,7 @@ namespace TwelveChimes.World
 
         private void Start()
         {
-            if (tuning == null || momiq == null || grandma == null)
+            if (tuning == null || momiq == null || grandma == null || guest == null)
             {
                 Debug.LogError("MusicBox: a field is empty.", this);
                 enabled = false;
@@ -67,7 +69,8 @@ namespace TwelveChimes.World
             // At the very end the whole tune comes back.
             bool late = hour >= tuning.silentFrom, ending = late && Cutscene.Playing, over = late && !ending;
             // Frozen: the notes that still ring are held down softly, and no new one comes.
-            bool warned = grandma.Phase == GrandmaPhase.GlanceWarning || grandma.Phase == GrandmaPhase.Looking;
+            bool warned = grandma.Phase == GrandmaPhase.GlanceWarning || grandma.Phase == GrandmaPhase.Looking
+                || (guest.isActiveAndEnabled && guest.Phase is GuestPhase.GlanceWarning or GuestPhase.Looking);
             float want = over ? 0f : momiq.IsFrozen || (warned && !ending) ? tuning.hushedMusic : 1f;
             volume = Mathf.MoveTowards(volume, want, Time.deltaTime * tuning.hushSpeed);
             foreach (AudioSource v in voices) v.volume = tuning.musicVolume * volume;

@@ -25,6 +25,12 @@ namespace TwelveChimes.World
         [SerializeField] private int seed = 1;
         [Tooltip("Needles per unit of twig.")]
         [SerializeField, Range(0f, 60f)] private float needles = 20f;
+        [Tooltip("Length and width of a needle (units).")]
+        [SerializeField] private Vector2 needleSize = new Vector2(1.15f, 0.078f);
+        [Tooltip("Space between two side twigs (units), from and to.")]
+        [SerializeField] private Vector2 sideGap = new Vector2(0.55f, 0.95f);
+        [Tooltip("How bright it is close to the trunk, compared with the tips: little light gets into a full tree.")]
+        [SerializeField, Range(0f, 1f)] private float inside = 1f;
 
         private Mesh woodMesh, greenMesh;
 
@@ -54,9 +60,9 @@ namespace TwelveChimes.World
                 bark.Tint = new Color(1f, 1f, 1f, 0f);
                 bark.Tube(line, thick, 7, false);
                 leaves.Part(0);
-                NeedleLab.Needles(leaves, random, line, thick, needles, 1.15f, 0.078f, 0f, 0.05f, 0.9f);
+                NeedleLab.Needles(leaves, random, line, thick, needles, needleSize.x, needleSize.y, 0f, 0.05f, 0.9f);
                 float at = R(0.22f, 0.32f);
-                for (int n = 0; at < 0.93f; n++, at += R(0.55f, 0.95f) / twig.length)
+                for (int n = 0; at < 0.93f; n++, at += R(sideGap.x, sideGap.y) / twig.length)
                 {
                     float hand = n % 2 == 0 ? 1f : -1f, size = Mathf.Lerp(0.42f, 0.16f, at) * twig.length * R(0.75f, 1.15f);
                     int k = Mathf.Min((int)(at * Steps), Steps - 1);
@@ -65,7 +71,7 @@ namespace TwelveChimes.World
                     Vector3[] side = NeedleLab.Droop(root, direction, size, R(0.08f, 0.24f), 4);
                     float[] thin = NeedleLab.Taper(0.07f, 0.03f, 4);
                     bark.Tube(side, thin, 5, false);
-                    NeedleLab.Needles(leaves, random, side, thin, needles, 1.05f, 0.075f, 0f, at * 0.9f, 1f);
+                    NeedleLab.Needles(leaves, random, side, thin, needles, needleSize.x * 0.92f, needleSize.y * 0.96f, 0f, at * 0.9f, 1f);
                 }
                 // Foil: thin strips that turn as they hang, so they glint.
                 leaves.Part(1);
@@ -91,8 +97,24 @@ namespace TwelveChimes.World
                 }
             }
             leaves.Part(1); // both materials always get a list, even an empty one
+            Shade(bark);
+            Shade(leaves);
             Show(wood, ref woodMesh, bark);
             Show(green, ref greenMesh, leaves);
+        }
+
+        private void Shade(MeshLab shape)
+        {
+            if (inside >= 1f) return;
+            float reach = 1f;
+            foreach (Twig twig in twigs) reach = Mathf.Max(reach, twig.length);
+            for (int i = 0; i < shape.Colors.Count; i++)
+            {
+                Vector3 p = shape.Points[i];
+                Color c = shape.Colors[i];
+                float light = Mathf.Lerp(inside, 1f, Mathf.Pow(Mathf.Clamp01(new Vector2(p.x, p.z).magnitude / reach), 1.3f));
+                shape.Colors[i] = new Color(c.r * light, c.g * light, c.b * light, c.a);
+            }
         }
 
         private static void Show(MeshFilter filter, ref Mesh mesh, MeshLab shape)

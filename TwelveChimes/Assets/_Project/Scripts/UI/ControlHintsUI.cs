@@ -32,6 +32,8 @@ namespace TwelveChimes.UI
         [Header("Texts. {0} walk, {1} look, {2} Jump, {3} Freeze, {4} Grab, {5} climb up, {6} along, {7} run, {8} what Grandma's hands were doing")]
         [TextArea] [SerializeField] private string jumpText = "{0} walk    {1} look around    {2} jump\nGo to the red gift and jump at it: Momiq catches the edge and climbs up.";
         [TextArea] [SerializeField] private string freezeText = "The {8} stopped: Grandma looks up!\nHold {3} to freeze. Nobody notices an ornament that keeps still.";
+        [Tooltip("The same, when the settings say that Freeze is pressed once instead of held.")]
+        [TextArea] [SerializeField] private string freezePressText = "The {8} stopped: Grandma looks up!\nPress {3} to freeze, and again to move on. Nobody notices an ornament that keeps still.";
         [TextArea] [SerializeField] private string hangText = "{5} climb up    {6} move along    {4} let go\nHanging tires his hands: watch the ring.";
         [TextArea] [SerializeField] private string branchesEndText = "No more branches here. Walk out along this branch onto the silver tinsel:\nit leads across the room.";
         [TextArea] [SerializeField] private string swingText = "Too high for a jump. From the middle of this branch, jump to the gold cap of the glass bauble.\nSwing with {0} toward the next branch and press {2}: Momiq leaps at the right moment.";
@@ -43,8 +45,10 @@ namespace TwelveChimes.UI
         [SerializeField] private int hangLessons = 3;
         [Tooltip("Kept still this long (s) while Grandma looked: he knows how to freeze.")]
         [SerializeField] private float freezeLearned = 1f;
-        [Tooltip("From above this checkpoint (order) on he has climbed before, also when he skipped ahead: no more talk of the first gift.")]
-        [SerializeField] private int climbedFromOrder = 1;
+        [Tooltip("From above this checkpoint (order) on he has climbed before, also when he skipped ahead: no more talk of the first gift. Checkpoint 1 is on top of the biggest gift.")]
+        [SerializeField] private int climbedFromOrder = 0;
+        [Tooltip("Whoever continues above this checkpoint (order) has met Grandma's look before. At checkpoint 1 he may not have.")]
+        [SerializeField] private int frozeFromOrder = 1;
         [SerializeField] private string knittingSound = "clicking", clappingSound = "clapping";
         [Tooltip("Standing this long (s) below the swing gap shows how to cross it.")]
         [SerializeField] private float swingAfter = 1.5f;
@@ -68,8 +72,9 @@ namespace TwelveChimes.UI
         private void Start()
         {
             // Whoever continues further up has done all this before.
-            bool later = SaveSystem.Instance != null && SaveSystem.Instance.Loaded != null && SaveSystem.Instance.Loaded.checkpointOrder > climbedFromOrder;
-            climbed = froze = later;
+            int order = SaveSystem.Instance != null && SaveSystem.Instance.Loaded != null ? SaveSystem.Instance.Loaded.checkpointOrder : -1;
+            climbed = order > climbedFromOrder;
+            froze = order > frozeFromOrder;
         }
 
         private void HandleState(MomiqState state)
@@ -82,6 +87,7 @@ namespace TwelveChimes.UI
         private void Update()
         {
             WhichDevice();
+            if (MenuUI.IsOpen) shown = null; // the keys may be others afterwards
             Watch(Time.deltaTime);
             string next = Cutscene.Playing || MenuUI.IsOpen || MemoryCardUI.IsOpen ? null : Needed();
             if (next != null && next != shown) { shown = next; text.text = Fill(next); }
@@ -108,20 +114,28 @@ namespace TwelveChimes.UI
         private string Needed()
         {
             bool sheLooks = grandma.Phase == GrandmaPhase.GlanceWarning || grandma.Phase == GrandmaPhase.Looking;
-            if (!froze && sheLooks && !Watcher.Blind) return freezeText;
+            if (!froze && sheLooks && !Watcher.Blind && !Watcher.EveryoneAtTheTv) return GameSettings.Current.freezeByPress ? freezePressText : freezeText;
             if (hangTime >= hangAfter && hangsLearned < hangLessons && !onBauble) return hangText;
             if (!climbed) return jumpText;
             if (branchesEnd != null && branchesEnd.Waiting) return branchesEndText;
             return !crossed && (onBauble || belowSwing >= swingAfter) ? swingText : null;
         }
 
+        // Whichever was really used last. Some gamepads report all the time, also when nobody touches them.
         private void WhichDevice()
         {
             Gamepad pad = Gamepad.current;
             if (pad == null) { SetDevice(false); return; }
-            double keys = System.Math.Max(Keyboard.current?.lastUpdateTime ?? 0d, Mouse.current?.lastUpdateTime ?? 0d);
-            SetDevice(pad.lastUpdateTime > keys);
+            if (Used(pad)) SetDevice(true);
+            else if ((Keyboard.current != null && Keyboard.current.anyKey.isPressed) || (Mouse.current != null && (Mouse.current.delta.ReadValue().sqrMagnitude > MouseMoved || Mouse.current.leftButton.isPressed || Mouse.current.rightButton.isPressed))) SetDevice(false);
         }
+
+        private const float MouseMoved = 4f, StickMoved = 0.1f; // squared: pixels in one picture, and share of the way
+
+        private static bool Used(Gamepad pad) =>
+            pad.leftStick.ReadValue().sqrMagnitude > StickMoved || pad.rightStick.ReadValue().sqrMagnitude > StickMoved || pad.dpad.ReadValue().sqrMagnitude > StickMoved
+            || pad.buttonSouth.isPressed || pad.buttonEast.isPressed || pad.buttonWest.isPressed || pad.buttonNorth.isPressed || pad.leftShoulder.isPressed || pad.rightShoulder.isPressed
+            || pad.leftTrigger.isPressed || pad.rightTrigger.isPressed || pad.leftStickButton.isPressed || pad.rightStickButton.isPressed || pad.startButton.isPressed || pad.selectButton.isPressed;
 
         private void SetClapping(bool now)
         {
