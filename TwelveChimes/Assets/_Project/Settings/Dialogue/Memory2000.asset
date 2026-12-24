@@ -17,22 +17,26 @@ MonoBehaviour:
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: The television says all the computers will stop at midnight.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Rustam
     color: {r: 0.65, g: 0.75, b: 0.95, a: 1}
     text: We don't have a computer.
+    recording: {fileID: 0}
     pitch: 0.9
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Twelve o'clock. The lamp is on, the fridge hums. All is well.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Only the little clock on the tree stopped. At five to twelve. It must have
       been nervous.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   secondsPerCharacter: 0.055
@@ -40,5 +44,6 @@ MonoBehaviour:
   gapBetweenLines: 0.4
   year: 2000
   title: The new century
-  picture: {fileID: 0}
+  picture: {fileID: 21300000, guid: eaf648b54d8ce45c0aeafd7281b41d48, type: 3}
+  paper: 30
   hint: Not found yet. It hangs where the evening is at 9 PM.

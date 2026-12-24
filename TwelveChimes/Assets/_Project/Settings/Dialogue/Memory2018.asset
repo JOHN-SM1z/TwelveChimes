@@ -17,21 +17,25 @@ MonoBehaviour:
   - speaker: Nodira
     color: {r: 0.65, g: 0.85, b: 0.7, a: 1}
     text: Don't let her put him in her mouth! He is fifty years old!
+    recording: {fileID: 0}
     pitch: 1.25
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Let her. He survived her father.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: She is telling him something. She can't even talk yet.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: And he listens. I know that look.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   secondsPerCharacter: 0.055
@@ -39,5 +43,6 @@ MonoBehaviour:
   gapBetweenLines: 0.4
   year: 2018
   title: Laylo's first tree
-  picture: {fileID: 0}
+  picture: {fileID: 21300000, guid: c3823fab9afcb4952a7ef125d9673eca, type: 3}
+  paper: 30
   hint: Not found yet. It hangs where the evening is at 10 PM.

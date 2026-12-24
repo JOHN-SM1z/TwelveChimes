@@ -35,6 +35,10 @@ namespace TwelveChimes.UI
         [Tooltip("Volume goes from 0 to 100% in this many steps.")]
         [Min(1)] public int volumeSteps = 10;
 
+        [Header("Photo album")]
+        [Tooltip("Size of the year under a small photograph.")]
+        [Min(8)] public int albumYearSize = 30;
+
         private static Level L(string name, float value) => new Level { name = name, value = value };
     }
 }

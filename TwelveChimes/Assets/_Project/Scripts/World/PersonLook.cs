@@ -12,9 +12,10 @@ namespace TwelveChimes.World
     /// </summary>
     [ExecuteAlways]
     [DefaultExecutionOrder(200)] // after everything that moves heads and arms
-    public class PersonLook : MonoBehaviour
+    public partial class PersonLook : MonoBehaviour
     {
-        public enum Kind { Grandma, Mom, Aunt, Laylo, Dad, DadAtHome } // the scene saves the number: add new ones at the end
+        // The scene saves the number: add new ones at the end. From Zulfiya20 on they only live in the old photographs (PersonLook.Past.cs).
+        public enum Kind { Grandma, Mom, Aunt, Laylo, Dad, DadAtHome, Zulfiya20, Zulfiya40, Husband, Traveller, Boy }
 
         [SerializeField] private Kind kind;
         [Tooltip("The Head object. The face is drawn on it, so it always looks where they look.")]
@@ -140,10 +141,11 @@ namespace TwelveChimes.World
             {
                 Kind.Grandma => new Sizes { all = 1.02f, head = 7.4f, wide = 1.14f, belly = 1.18f, hem = 14f, stepLength = 26f },
                 Kind.Aunt => new Sizes { all = 1f, head = 7.4f, wide = 1.12f, belly = 1.15f, hem = 22f, stepLength = 33f },
-                Kind.Laylo => new Sizes { all = 0.75f, head = 7f, wide = 0.96f, belly = 0.98f, hem = 32f, stepLength = 48f },
+                Kind.Laylo => new Sizes { all = 0.75f * headHeight / 68f, head = 7f, wide = 0.96f, belly = 0.98f, hem = 32f, stepLength = 48f },
                 Kind.Dad => new Sizes { all = 1.1f, head = 7.7f, wide = 1.2f, belly = 1.12f, hem = 30f, stepLength = 40f },
                 Kind.DadAtHome => new Sizes { all = 1.1f, head = 7.7f, wide = 1.14f, belly = 1.1f, hem = 43f, stepLength = 40f },
-                _ => new Sizes { all = 1f, head = 7.3f, wide = 1f, belly = 1f, hem = 27f, stepLength = 34f },
+                Kind.Mom => new Sizes { all = 1f, head = 7.3f, wide = 1f, belly = 1f, hem = 27f, stepLength = 34f },
+                _ => PastSizes(),
             };
             float k = size.all;
             hipY = 49f * k; kneeY = 26f * k; ankleY = 4.5f * k; waistY = 59f * k; shoulderY = 77.5f * k; neckY = 81.5f * k;
@@ -177,7 +179,7 @@ namespace TwelveChimes.World
             }
 
             // Dress or coat, in one piece from the neck to the hem.
-            bool coat = kind == Kind.Dad, dad = coat || kind == Kind.DadAtHome, girl = kind == Kind.Laylo;
+            bool coat = InCoat, dad = InTrousers, girl = kind == Kind.Laylo;
             float hem = size.hem * k, flare = girl ? 1.5f : dad ? 1.02f : kind == Kind.Mom ? 1.12f : 1.16f, bust = dad || girl ? 0f : 1f;
             m.Part(Cloth);
             f.Loft(new[]
@@ -202,7 +204,7 @@ namespace TwelveChimes.World
                 f.Loft(new[] { new Ring(shoulderY - 2.5f * k, 9.6f * k, 6.2f * k, 0f), new Ring(shoulderY + 0.8f * k, 8.8f * k, 5.6f * k, -0.2f), new Ring(neckY + 0.3f, 4.2f * k, 4f * k, -0.6f) }, 32, 8, 9f, 0.05f, 10);
                 f.Loft(new[] { new Ring(waistY - 2.4f * k, 9.6f * k * w, 7.5f * k, 0.2f), new Ring(waistY + 0.8f * k, 9.2f * k * w, 7.2f * k, 0.2f) }, 32, 3, 9f);
             }
-            else if (kind == Kind.DadAtHome)
+            else if (dad && !coat)
             {
                 // A jumper: roll neck and a ribbed hem, and the top of his trousers.
                 f.Loft(new[] { new Ring(neckY - 3f * k, 5.6f * k, 5.2f * k, -0.3f), new Ring(neckY - 0.4f * k, 4.5f * k, 4.3f * k, -0.5f), new Ring(neckY + 2.4f * k, 4.2f * k, 4.1f * k, -0.4f), new Ring(neckY + 2.7f * k, 3.2f * k, 3.2f * k, -0.4f) }, 28, 10, 8f, 0.03f, 14);
@@ -239,7 +241,7 @@ namespace TwelveChimes.World
                 float x = s * shoulderX, elbowY = shoulderY - upperArm, wristY = elbowY - foreArm;
                 int arm = s < 0 ? armL : armR, elbow = s < 0 ? elbowL : elbowR, hand = s < 0 ? handL : handR;
                 BoneWeight Arm(Vector3 p) => p.y > elbowY + 3.5f * k ? FigureLab.Mix(arm, chest, FigureLab.Step(shoulderY + 0.5f * k, shoulderY + 3.5f * k, p.y) * 0.6f) : FigureLab.Mix(arm, elbow, FigureLab.Step(elbowY + 3f * k, elbowY - 3f * k, p.y));
-                float thick = kind == Kind.Grandma ? 1.2f : dad ? 1.28f : girl ? 0.92f : 1f;
+                float thick = kind == Kind.Grandma ? 1.2f : kind == Kind.Boy ? 1.02f : dad ? 1.28f : girl ? 0.92f : 1f;
                 bool longSleeve = kind == Kind.Grandma || dad;
                 float sleeve = longSleeve ? wristY + 1f * k : girl ? elbowY + 9f * k : elbowY - 5f * k;
                 // The sleeve, with a round shoulder.
@@ -255,7 +257,7 @@ namespace TwelveChimes.World
                 m.Part(Skin);
                 f.Loft(new[] { new Ring(wristY - 0.5f * k, 1.45f * k, 1.7f * k), new Ring(wristY + 3f * k, 1.7f * k, 1.9f * k), new Ring(elbowY - 4f * k, 2.35f * k, 2.4f * k), new Ring(elbowY + 1f * k, 2.2f * k, 2.4f * k), new Ring(elbowY + 6f * k, 2.5f * k, 2.6f * k), new Ring(shoulderY - 3f * k, 2.7f * k, 2.8f * k) }, 14, 20);
                 f.Hang(Arm);
-                float hk = girl ? 0.8f : dad ? 1.15f : 1f;
+                float hk = girl || kind == Kind.Boy ? 0.8f : dad ? 1.15f : 1f;
                 m.At(new Vector3(x, wristY, 0f));
                 m.Ball(new Vector3(0f, -2.6f, 0.1f) * hk, new Vector3(1.05f, 2.7f, 1.95f) * hk, 14);
                 for (int finger = 0; finger < 4; finger++)
@@ -270,12 +272,12 @@ namespace TwelveChimes.World
                 float lx = s * legX;
                 int leg = s < 0 ? legL : legR, knee = s < 0 ? kneeL : kneeR, foot = s < 0 ? footL : footR;
                 m.Part(dad ? Dark : girl ? White : Skin).At(new Vector3(lx, 0f, 0f));
-                float t = dad ? 1.3f : 1f;
+                float t = kind == Kind.Boy ? 1.05f : dad ? 1.3f : 1f;
                 f.Loft(new[] { new Ring(ankleY - 2.5f * k, 1.9f * k * t, 2.1f * k * t, -0.4f), new Ring(ankleY + 3f * k, 1.9f * k * t, 2.2f * k * t, -0.4f), new Ring(kneeY - 9f * k, 3.1f * k * t, 3.5f * k * t, -0.7f), new Ring(kneeY - 3f * k, 2.8f * k * t, 3f * k * t, 0f), new Ring(kneeY + 2f * k, 3.1f * k * t, 3.3f * k * t, 0.3f), new Ring(kneeY + 11f * k, 4.2f * k, 4.5f * k, 0f), new Ring(hipY, 4.9f * k, 5.4f * k, 0f) }, 16, 28);
                 f.Hang(p => p.y < ankleY + 1.5f * k ? FigureLab.Mix(foot, knee, FigureLab.Step(ankleY - 1.5f * k, ankleY + 1.5f * k, p.y)) : FigureLab.Mix(knee, leg, FigureLab.Step(kneeY - 3.5f * k, kneeY + 3.5f * k, p.y)));
                 // Shoe: a sole, and a soft upper.
                 m.Part(Shoes).At(new Vector3(lx, 0f, 0f));
-                float sk = k * (dad ? 1.15f : 1f);
+                float sk = k * (dad && kind != Kind.Boy ? 1.15f : 1f);
                 m.Ball(new Vector3(0f, 1.5f, 2.6f) * sk, new Vector3(2.7f, 2.3f, 6.4f) * sk, 18, 0.32f, 1f);
                 m.Ball(new Vector3(0f, 2.6f, -1.4f) * sk, new Vector3(2.4f, 2.8f, 2.8f) * sk, 14, 0.2f, 1f);
                 m.Ball(new Vector3(0f, 0.55f, 2.2f) * sk, new Vector3(2.85f, 0.55f, 6.6f) * sk, 18);
@@ -283,6 +285,7 @@ namespace TwelveChimes.World
                 f.Hang(foot);
             }
             m.Place = Matrix4x4.identity;
+            if (coat) SnowOnTheShoulders(f, Torso);
             return f;
         }
 
@@ -347,7 +350,7 @@ namespace TwelveChimes.World
                 m.Part(Skin).At(eye + Vector3.up * lid * (1f - shut) * r, Quaternion.Euler(-14f + 58f * shut, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.178f, 0.142f, 0.15f) * r, 16, 0.57f, 1f);
                 m.At(eye, Quaternion.Euler(12f - 10f * shut - 9f * smile, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.17f, 0.135f, 0.135f) * r, 16, 0f, 0.3f);
                 m.Place = Matrix4x4.identity;
-                float brow = kind is Kind.Dad or Kind.DadAtHome ? 0.05f : 0.03f;
+                float brow = InTrousers && kind != Kind.Boy ? 0.05f : 0.03f;
                 m.Part(Hair).Tube(new[] { new Vector3(s * 0.15f, 0.31f + 0.07f * sad + 0.015f * smile, 0.9f) * r, new Vector3(s * 0.33f, 0.345f + 0.025f * smile, 0.86f) * r, new Vector3(s * 0.54f, 0.25f - 0.03f * sad, 0.7f) * r }, new[] { brow * r, brow * r, brow * 0.4f * r }, 8);
             }
             // The mouth: upper and lower lip, and behind them the dark and the teeth, which lie inside the head while it is closed.
@@ -432,10 +435,12 @@ namespace TwelveChimes.World
                     }
                     for (int i = -4; i <= 4; i++) m.Part(Hair).Tube(new[] { new Vector3(i * 0.07f, 0.86f, 0.55f) * r, new Vector3(i * 0.12f, 0.62f, 0.89f - i * i * 0.008f) * r, new Vector3(i * 0.135f, 0.36f, 0.945f - i * i * 0.012f) * r }, new[] { 0.06f * r, 0.085f * r, 0.03f * r }, 7); // fringe
                     break;
+                case Kind.Zulfiya20: case Kind.Zulfiya40: case Kind.Boy: PastHair(m, r, Cover, Strands); break;
                 default:
                     Cover(Hair, 0.045f, 0.5f, 0.2f, Strands);
                     m.Part(Hair).Tube(new[] { new Vector3(-0.36f, -0.46f, 0.8f) * r, new Vector3(-0.14f, -0.38f, 0.98f) * r, new Vector3(0.14f, -0.38f, 0.98f) * r, new Vector3(0.36f, -0.46f, 0.8f) * r }, new[] { 0.03f * r, 0.085f * r, 0.085f * r, 0.03f * r }, 10); // moustache
-                    if (kind == Kind.DadAtHome) { Cover(Hair, 0.07f, 0.56f, 0.16f, Strands); break; }
+                    if (!InCoat) { Cover(Hair, 0.07f, 0.56f, 0.16f, Strands); break; }
+                    if (kind == Kind.Traveller) { FurHat(m, r, R); break; }
                     // A knitted hat like his scarf, with a turned-up edge and snow on it.
                     Cover(Second, 0.14f, 0.62f, 0.3f, p => p.y > 0.3f ? 0.012f * Mathf.Sin(Mathf.Atan2(p.x, p.z) * 40f) + 0.05f * Mathf.Clamp01(p.y - 0.6f) : -0.12f);
                     var edge = new Vector3[41]; var fold = new float[41];

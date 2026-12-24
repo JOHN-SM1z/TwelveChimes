@@ -26,8 +26,12 @@ namespace TwelveChimes.UI
         [SerializeField] private Text hintText;
         [Tooltip("{0} = the key and the button for Jump.")]
         [SerializeField] private string skipHint = "{0}: skip";
-        [Tooltip("The painted picture. Hidden while a memory has none.")]
+        [Tooltip("The photograph. Hidden while a memory has none.")]
         [SerializeField] private Image picture;
+        [Tooltip("Holds the page, the line and the hint. Made smaller on very wide screens, where the page would be cut off at the top.")]
+        [SerializeField] private RectTransform content;
+        [Tooltip("The height that the page, the line and the hint need together.")]
+        [SerializeField] private float contentHeight = 1000f;
         [Tooltip("Plays the chime and the short voice sounds. A 2D AudioSource on this object.")]
         [SerializeField] private AudioSource voice;
 
@@ -49,7 +53,7 @@ namespace TwelveChimes.UI
         {
             group = GetComponent<CanvasGroup>();
             group.alpha = 0f;
-            if (input == null || yearText == null || titleText == null || lineText == null || hintText == null || picture == null || voice == null)
+            if (input == null || yearText == null || titleText == null || lineText == null || hintText == null || picture == null || content == null || voice == null)
             {
                 Debug.LogError("MemoryCardUI: fill in every field.", this);
                 enabled = false;
@@ -88,6 +92,7 @@ namespace TwelveChimes.UI
             titleText.text = story.title;
             lineText.text = "";
             hintText.text = string.Format(skipHint, input.Keys.Hint("Jump"));
+            content.localScale = Vector3.one * Mathf.Min(1f, ((RectTransform)transform).rect.height / contentHeight);
             picture.sprite = story.picture;
             picture.enabled = story.picture != null;
             voice.pitch = 1f;

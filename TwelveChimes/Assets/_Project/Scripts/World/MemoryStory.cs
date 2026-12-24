@@ -14,8 +14,10 @@ namespace TwelveChimes.World
         public int year = 1968;
         [Tooltip("A few words under the year.")]
         public string title;
-        [Tooltip("The painted picture, later. Empty = a plain grey card.")]
+        [Tooltip("The photograph with its paper border (Tools > Twelve Chimes > Take the Family Photographs). Any other picture of that shape works, too. Empty = only the year.")]
         public Sprite picture;
+        [Tooltip("How wide the picture's paper border is, in its own pixels. The small prints in the album leave it out.")]
+        [Min(0f)] public float paper = 30f;
         [Tooltip("Shown in the photo album until it is found. The level builder writes it, because it knows where the ornament hangs.")]
         public string hint;
     }

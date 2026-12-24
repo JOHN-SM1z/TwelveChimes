@@ -17,21 +17,25 @@ MonoBehaviour:
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Three winters now. The north keeps him, and his letters come late.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: I know it's silly to ask a star. I asked it anyway.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: In the morning the cosmonaut lay on the carpet, his helmet cracked.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: And there was silver paint on the star. So high up. How?
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   secondsPerCharacter: 0.055
@@ -39,5 +43,6 @@ MonoBehaviour:
   gapBetweenLines: 0.4
   year: 1979
   title: The third winter
-  picture: {fileID: 0}
+  picture: {fileID: 21300000, guid: ef5044d1919db48d38edbcc15905332f, type: 3}
+  paper: 30
   hint: Not found yet. It hangs where the evening is at 11 PM. First listen to Kosmonavt.

@@ -15,7 +15,7 @@ namespace TwelveChimes.EditorTools
     /// </summary>
     public static partial class Stage1GreyboxBuilder
     {
-        private const float MenuRowWidth = 760f, MenuRowHeight = 58f, PhotoWidth = 230f, PhotoHeight = 150f;
+        private const float MenuRowWidth = 760f, MenuRowHeight = 58f, PhotoWidth = 230f, PhotoHeight = 196f, PrintMargin = 9f;
 
         private static void BuildMenu(MomiqInput input, CinemachineBrain brain, Canvas hud, MemoryCardUI card, MemoryTuning memoryTuning)
         {
@@ -61,6 +61,19 @@ namespace TwelveChimes.EditorTools
 
             MenuRow row = MakeRow("Row", column, new Vector2(MenuRowWidth, MenuRowHeight), 36, TextAnchor.MiddleLeft, true);
             MenuRow photo = MakeRow("Photo", photos, new Vector2(PhotoWidth, PhotoHeight), 60, TextAnchor.MiddleCenter, false);
+
+            // A photograph of 3 : 2 at the top, the year below it.
+            RectTransform print = UiNode("Print", photo.transform, Vector2.zero);
+            print.SetAsFirstSibling();
+            print.anchorMin = new Vector2(0f, 1f);
+            print.anchorMax = Vector2.one;
+            print.pivot = new Vector2(0.5f, 1f);
+            print.sizeDelta = new Vector2(-2f * PrintMargin, (PhotoWidth - 2f * PrintMargin) / 1.5f);
+            print.anchoredPosition = new Vector2(0f, -PrintMargin);
+            var small = print.gameObject.AddComponent<RawImage>();
+            small.raycastTarget = false;
+            print.gameObject.SetActive(false);
+            SetRef(photo, "photograph", small);
 
             var shot = new GameObject("Shot_Title").transform;
             // From the floor beside the tree, up along the spiral: how high it is, seen by someone 3 cm tall.

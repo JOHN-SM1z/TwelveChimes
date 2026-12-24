@@ -410,6 +410,7 @@ namespace TwelveChimes.EditorTools
             EditorSceneManager.SaveScene(scene, ScenePath);
             AddSceneToBuildSettings();
             AssetDatabase.SaveAssets();
+            HangPhotos(); // Stage1GreyboxBuilder.Photos.cs. After saving, because a missing photograph borrows the room for a moment.
             return $"Built {ScenePath}: {Enumerable.Range(0, BranchCount).Count(i => !LeftOutForDetour(i))} branches (top at {branches[BranchCount - 1].y:0.0} u), 3 gifts, {cps.childCount} checkpoints, star, {CandySpots.Length} candies, {(TopLastBranch - LightsFirstBranch + 1) * BulbDistances.Length} garland bulbs + button, phone call, song + tree shake + 3 dancers, {Memories.Length} memories, Grandma, Mom, Guest, Laylo, Kosmonavt (twice: 8 PM and his 1979 secret), Yaltiroq, Soat, Mosh + his chase, TV + the twelve chimes + his last chase, the wish + the ending with Dad, Momiq.";
         }
 
@@ -1675,18 +1676,26 @@ namespace TwelveChimes.EditorTools
 
             var dim = Panel("Dim", root, Vector2.zero, new Color(0f, 0f, 0f, 0.85f)); // hides the paused game's own subtitles
             Stretch(dim.rectTransform);
-            var card = Panel("Card", root, new Vector2(1100f, 560f), new Color(0.42f, 0.42f, 0.42f));
-            card.rectTransform.anchoredPosition = new Vector2(0f, 90f);
-            var picture = Panel("Picture", card.transform, new Vector2(1100f, 560f), Color.white);
+            RectTransform content = UiNode("Content", root, Vector2.zero);
+            // A page of Grandma's album: the photograph lies on the left, a little crooked, and beside it stands what she wrote.
+            const float pageWidth = 1420f, pageHeight = 730f, beside = 380f, crooked = 0.8f;
+            var card = Panel("Card", content, new Vector2(pageWidth, pageHeight), PhotoLab.Page);
+            card.rectTransform.anchoredPosition = new Vector2(0f, 125f);
+            var picture = Panel("Picture", card.transform, new Vector2(PhotoLab.Width, PhotoLab.Height), Color.white);
+            picture.rectTransform.anchoredPosition = new Vector2(-(beside + 30f) / 2f, 0f);
+            picture.rectTransform.localRotation = Quaternion.Euler(0f, 0f, crooked);
             picture.enabled = false;
-            var year = Line("Year", card.transform, new Vector2(1000f, 220f), 40f, 190, new Color(0.92f, 0.9f, 0.85f));
-            var title = Line("Title", card.transform, new Vector2(1000f, 70f), -110f, 40, new Color(0.92f, 0.9f, 0.85f));
-            foreach (Text t in new[] { year, title }) t.gameObject.AddComponent<Outline>(); // readable on a painted picture too
-            var line = Line("Line", root, new Vector2(1500f, 110f), -290f, 38, Color.white);
+            float right = (pageWidth - beside) / 2f - 20f;
+            var year = Line("Year", card.transform, new Vector2(beside, 150f), 70f, 118, new Color(0.92f, 0.87f, 0.76f));
+            var title = Line("Title", card.transform, new Vector2(beside - 30f, 200f), -75f, 38, new Color(0.85f, 0.8f, 0.7f));
+            title.fontStyle = FontStyle.Italic;
+            title.alignment = TextAnchor.UpperCenter;
+            foreach (Text t in new[] { year, title }) t.rectTransform.anchoredPosition += new Vector2(right, 0f);
+            var line = Line("Line", content, new Vector2(1500f, 110f), -315f, 38, Color.white);
             line.horizontalOverflow = HorizontalWrapMode.Wrap;
             line.verticalOverflow = VerticalWrapMode.Overflow;
             line.gameObject.AddComponent<SubtitleSize>();
-            var hint = Line("SkipHint", root, new Vector2(900f, 50f), -440f, 26, new Color(0.7f, 0.7f, 0.7f));
+            var hint = Line("SkipHint", content, new Vector2(900f, 50f), -440f, 26, new Color(0.7f, 0.7f, 0.7f));
 
             var audio = root.gameObject.AddComponent<AudioSource>();
             audio.playOnAwake = false;
@@ -1698,6 +1707,7 @@ namespace TwelveChimes.EditorTools
             SetRef(ui, "lineText", line);
             SetRef(ui, "hintText", hint);
             SetRef(ui, "picture", picture);
+            SetRef(ui, "content", content);
             SetRef(ui, "voice", audio);
             return ui;
         }

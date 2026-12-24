@@ -15,6 +15,8 @@ namespace TwelveChimes.UI
         [SerializeField] private Text label;
         [Tooltip("The current choice, on the right. Can stay empty for rows without one.")]
         [SerializeField] private Text value;
+        [Tooltip("The photo album only: the small photograph above the year. Off until there is one.")]
+        [SerializeField] private RawImage photograph;
 
         private Action click, back;
         private Action<int, bool> step; // direction, start again after the last choice
@@ -34,6 +36,18 @@ namespace TwelveChimes.UI
             selected = onSelected;
             back = onBack;
             Refresh();
+        }
+
+        /// <summary>Turns the row into a page of the album: the photograph without its paper, and the year under it.</summary>
+        public void ShowPrint(Sprite picture, float paper, int yearSize)
+        {
+            if (photograph == null || picture == null) return;
+            photograph.texture = picture.texture;
+            float across = paper / picture.texture.width, up = paper / picture.texture.height;
+            photograph.uvRect = new Rect(across, up, 1f - 2f * across, 1f - 2f * up);
+            photograph.gameObject.SetActive(true);
+            label.fontSize = yearSize;
+            label.alignment = TextAnchor.LowerCenter;
         }
 
         public void Refresh() { if (value != null) value.text = read != null ? read() : ""; }

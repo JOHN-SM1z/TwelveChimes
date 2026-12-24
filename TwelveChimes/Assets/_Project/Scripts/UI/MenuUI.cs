@@ -275,7 +275,7 @@ namespace TwelveChimes.UI
             foreach (MemoryOrnament memory in memories)
             {
                 MemoryStory story = memory.Story;
-                if (memory.Found) Add(photoTemplate, story.year.ToString(), story.title, () => StartCoroutine(Replay(story)), null, null);
+                if (memory.Found) Add(photoTemplate, story.year.ToString(), story.title, () => StartCoroutine(Replay(story)), null, null).ShowPrint(story.picture, story.paper, tuning.albumYearSize);
                 else Add(photoTemplate, "?", story.hint, null, null, null);
             }
             Do("Back", "", Back);
@@ -357,13 +357,14 @@ namespace TwelveChimes.UI
             Add(rowTemplate, text, note, null, Step, () => name(Mathf.Clamp(get(), 0, count - 1)));
         }
 
-        private void Add(MenuRow template, string text, string note, Action click, Action<int, bool> step, Func<string> read)
+        private MenuRow Add(MenuRow template, string text, string note, Action click, Action<int, bool> step, Func<string> read)
         {
             MenuRow row = Instantiate(template, template.transform.parent);
             row.name = text;
             row.gameObject.SetActive(true);
             row.Fill(text, note, click, step, read, HandleLit, Back);
             rows.Add(row);
+            return row;
         }
 
         private void HandleLit(MenuRow row)

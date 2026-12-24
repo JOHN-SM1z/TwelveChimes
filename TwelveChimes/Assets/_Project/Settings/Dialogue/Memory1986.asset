@@ -17,21 +17,25 @@ MonoBehaviour:
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Rustam is three weeks old, and louder than the television.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: He only sleeps under the tree. So we all sit on the floor, very quietly.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: He holds you by the beard, Momiq. He won't let go.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Happy New Year, my little one. The whole tree is looking at you.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   secondsPerCharacter: 0.055
@@ -39,5 +43,6 @@ MonoBehaviour:
   gapBetweenLines: 0.4
   year: 1986
   title: Someone new
-  picture: {fileID: 0}
+  picture: {fileID: 21300000, guid: 0a54fdf73bbee49c9a0f3450ca95f6f9, type: 3}
+  paper: 30
   hint: Not found yet. It hangs where the evening is at 8 PM.

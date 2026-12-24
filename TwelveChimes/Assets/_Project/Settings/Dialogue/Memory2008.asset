@@ -17,21 +17,25 @@ MonoBehaviour:
   - speaker: Nodira
     color: {r: 0.65, g: 0.85, b: 0.7, a: 1}
     text: I hung it upside down, didn't I? In front of your whole family.
+    recording: {fileID: 0}
     pitch: 1.25
     muffled: 1
   - speaker: Rustam
     color: {r: 0.65, g: 0.75, b: 0.95, a: 1}
     text: Nobody noticed.
+    recording: {fileID: 0}
     pitch: 0.9
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Everybody noticed. And she laughed first. I like her.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: There will be one more plate on this table. I can feel it.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   secondsPerCharacter: 0.055
@@ -39,5 +43,6 @@ MonoBehaviour:
   gapBetweenLines: 0.4
   year: 2008
   title: Upside down
-  picture: {fileID: 0}
+  picture: {fileID: 21300000, guid: b4e41cf3f5ffa4b1fabb17e72259d387, type: 3}
+  paper: 30
   hint: Not found yet. It hangs where the evening is at 9 PM.

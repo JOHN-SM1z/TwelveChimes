@@ -17,21 +17,25 @@ MonoBehaviour:
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: Everyone is at the table tonight. Everyone!
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: He keeps his fur hat by the door. "Just in case," he says. I hid it.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: The cosmonaut's helmet is still cracked. I like it that way.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   - speaker: Zulfiya
     color: {r: 0.8, g: 0.72, b: 0.95, a: 1}
     text: He asks why I say good night to the tree now.
+    recording: {fileID: 0}
     pitch: 1.4
     muffled: 1
   secondsPerCharacter: 0.055
@@ -39,5 +43,6 @@ MonoBehaviour:
   gapBetweenLines: 0.4
   year: 1980
   title: Everyone at the table
-  picture: {fileID: 0}
+  picture: {fileID: 21300000, guid: 366172250dafe45619eacd3644b0c146, type: 3}
+  paper: 30
   hint: Not found yet. It hangs where the evening is at 11 PM. First listen to Kosmonavt.

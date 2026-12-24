@@ -11,7 +11,7 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 | **Music** | A simple music box waltz that grows with every hour (new, December 24), and the drum for the dance. Planned: a real theme with music box, doira and strings. |
 | **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24), and the tree is a full fir from across the room. All of it is made by code, not by an artist. |
 | **People and Mosh** | They walk, sit, knit, clap and dance, and their faces talk, blink, smile and look sad (new, December 24). The talking ornaments don't move their mouths yet. |
-| **Memory pictures** | The twelve memories are a grey card with text. Planned: a painted picture and a sound for each. |
+| **Memory pictures** | Each of the twelve memories has a family photograph now (new, December 24), taken in the game's own room and aged by code. An artist can replace any of them. Planned: a sound for each. |
 | **Languages** | English only. Planned: English, Uzbek, Russian. Codex has translated the menus and part of the messages; that work is only on John's Mac (branch `codex/localized-menus` and one stash), not in the game. Stories and subtitles are not translated. |
 | **Length** | Planned: 2 to 3 hours. A script climbs the whole tree in about 4 minutes, plus the stories. A first-time player may need 30 to 60 minutes (a guess). |
 | **Guests** | 1 of 3 (planned that way until the launch plan is chosen). |
@@ -26,7 +26,7 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 - The room detour at 8 PM, which every player must take
 - The twelve chimes and the ending
 - Menus, changed keys, assist options, the twelve memories and the album
-- The hand that picks Momiq up, the music box and the new pictures of the ending (December 24)
+- The hand that picks Momiq up, the music box, the new pictures of the ending and the twelve photographs (December 24)
 - The new catching, the hint line and Momiq's new weight (December 23)
 
 Scripts say that all of it works. They can't say whether it is fun.

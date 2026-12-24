@@ -43,6 +43,7 @@ MonoBehaviour:
   gapBetweenLines: 0.4
   year: 1992
   title: New country, old tree
-  picture: {fileID: 0}
+  picture: {fileID: 21300000, guid: d75b33769bf5e462082889e729f929f9, type: 3}
+  paper: 30
   hint: 'Not found yet. It isn''t on the tree: at 8 PM a tinsel leads to Grandma''s
     glass cabinet.'

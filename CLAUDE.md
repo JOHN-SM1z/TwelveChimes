@@ -849,6 +849,14 @@ subtitles moves the right mouth by itself (the name must be the one in the subti
 Measured at 9 PM at 2560x1440 in the Editor: 73 FPS; all the people together cost 0.7 ms.
 Laylo giggles with her whole face, Mom smiles at her phone message at 9 PM (the story beat) and is sad during the call, the dancers smile, and from midnight on everybody does.
 
+Item 11, the twelve family photographs, done Dec 24, 2026 [John] (pictures and scripts, not yet played by hand): every memory now shows a photograph instead of a grey card, and the album in the menu shows small prints of the ones
+that were found. Black and white with a wavy edge until 1980, faded colours until 1997, prints with an orange date in 2000 and 2008, phone pictures from 2018. Momiq is in every one of them. 2021 is taken from the same place in the tree as 1980.
+They are taken in our own room with our own figures: Editor/PhotoLab is the camera and the film, Stage1GreyboxBuilder.PhotoStage.cs lends the room (hides things, changes lamps and tree, and puts everything back), .PhotoThings.cs has the
+props, .Photos.cs the twelve scenes. The pictures are saved in Art/Photographs and the builder only takes missing ones, so a rebuild changes nothing. World/PersonLook.Past.cs has the family's younger looks; nobody in the game uses them.
+To take them all again: Tools > Twelve Chimes > Take the Family Photographs. This needs Momiq's model files and the open Stage 1 scene; without them nothing is taken and a message says why. To use a painted picture: put it into the Picture slot of Settings/Dialogue/Memory<year>;
+the builder never replaces a picture that is there. The memories' lines are unchanged. Dad now also has snow on his shoulders when he comes in at 12:07 AM.
+Fixed after a code review (3 findings): the card gets smaller on very wide screens instead of being cut off at the top, no photograph is taken in another scene, and a missing one no longer stops the builder on a computer without Momiq's model.
+
 The test apps of Phase 2 to 5 were deleted on Dec 24, 2026 (John's decision, his disk was full). Where a plan above says "play Builds/Phase2..." or "Phase3...", play the current version in the Editor or 0.8.0 instead.
 The Phase 1 playtest app, 0.7.1 and 0.8.0 are still in TwelveChimes/Builds.
 
