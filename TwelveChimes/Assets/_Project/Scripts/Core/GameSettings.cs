@@ -5,7 +5,7 @@ using UnityEngine;
 namespace TwelveChimes.Core
 {
     /// <summary>
-    /// What the player chose in the menus: sound, look, subtitles, assists and keys. Kept in settings.json next to
+    /// What the player chose in the menus: language, sound, look, subtitles, assists and keys. Kept in settings.json next to
     /// the save, so a new evening never changes it. Full screen is not here: Unity remembers that by itself.
     /// </summary>
     public static class GameSettings
@@ -13,6 +13,7 @@ namespace TwelveChimes.Core
         [Serializable]
         public class Data
         {
+            public string language = ""; // "en", "uz" or "ru"; empty = not chosen yet
             public float volume = 1f;
             public float lookSpeed = 1f;
             public bool lookUpDownReversed;
@@ -48,12 +49,14 @@ namespace TwelveChimes.Core
                 }
             }
             AudioListener.volume = Current.volume;
+            Words.Begin(Current.language);
         }
 
         /// <summary>Call after changing something in Current: applies it, tells everyone, and saves.</summary>
         public static void Apply()
         {
             AudioListener.volume = Current.volume;
+            Words.Use(Current.language);
             OnChanged?.Invoke();
             try { File.WriteAllText(FilePath, JsonUtility.ToJson(Current, true)); }
             catch (Exception e) { Debug.LogWarning($"GameSettings: could not save {FileName}. {e.Message}"); }

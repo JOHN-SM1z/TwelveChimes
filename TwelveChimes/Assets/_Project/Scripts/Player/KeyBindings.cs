@@ -72,8 +72,9 @@ namespace TwelveChimes.Player
         private static string Shown(InputAction action, int index)
         {
             bool mouse = action.bindings[index].effectivePath.StartsWith("<Mouse>");
-            return mouse ? "Mouse " + action.GetBindingDisplayString(index, InputBinding.DisplayStringOptions.DontUseShortDisplayNames).ToLowerInvariant()
+            string name = mouse ? "Mouse " + action.GetBindingDisplayString(index, InputBinding.DisplayStringOptions.DontUseShortDisplayNames).ToLowerInvariant()
                 : action.GetBindingDisplayString(index); // "Mouse right button" says more than "RMB"
+            return Words.Get(name, mayBeMissing: true);
         }
 
         /// <summary>"Space / A": the keyboard key and the gamepad button for an action, as they are set now.</summary>

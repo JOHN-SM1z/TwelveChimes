@@ -13,7 +13,8 @@ namespace TwelveChimes.UI
 {
     /// <summary>
     /// The title and the pause menu, with their pages (settings, assists, keys, album). While a menu is open the game
-    /// stands still: time and sound. Every page is a list of rows made from one template.
+    /// stands still: time and sound. Every page is a list of rows made from one template. The rows are named in English
+    /// (for the code and the tests) and written in the player's language.
     /// </summary>
     // After the SaveSystem's Start (is there something to continue?), before the OpeningWish's.
     [DefaultExecutionOrder(10)]
@@ -78,7 +79,7 @@ namespace TwelveChimes.UI
 
         /// <summary>For tests: what is on the page.</summary>
         public IReadOnlyList<MenuRow> Rows => rows;
-        public string Heading => heading.text;
+        public string Heading { get; private set; } = "";
 
         private void Awake()
         {
@@ -101,7 +102,16 @@ namespace TwelveChimes.UI
             Open(Page.Title);
         }
 
-        private void OnDisable() { if (IsOpen) Close(); }
+        private void OnEnable() => Words.Changed += HandleLanguage;
+
+        private void OnDisable()
+        {
+            Words.Changed -= HandleLanguage;
+            if (IsOpen) Close();
+        }
+
+        // Every row again, in the other language. The language can only be changed on a page.
+        private void HandleLanguage() { if (IsOpen) Show(page); }
 
         private void Update()
         {
@@ -188,12 +198,12 @@ namespace TwelveChimes.UI
 
         private void TitlePage()
         {
-            heading.text = "Twelve Chimes"; // for the tests: the logo shows it
+            Heading = "Twelve Chimes"; // for the tests: the logo shows it, in every language
             version.text = Application.version;
             SaveSystem save = SaveSystem.Instance;
             bool started = save != null && save.Loaded != null;
             if (started) Do("Continue", StageClock.Instance.Describe(save.Loaded.checkpointOrder), Close);
-            Do("New evening", "New Year's Eve in Tashkent, 7:00 PM", () =>
+            Do("New evening", T("New Year's Eve in Tashkent, 7:00 PM"), () =>
             {
                 if (started) AskNewEvening(); else Close();
             });
@@ -202,40 +212,43 @@ namespace TwelveChimes.UI
 
         private void PausePage()
         {
-            heading.text = "Paused";
+            SetHeading("Paused");
             Do("Resume", StageClock.Instance.Describe(CheckpointManager.Instance.Current.Order), Close);
             bool toCheckpoint = CheckpointManager.Instance.HasNext;
             if (!Cutscene.Playing && (toCheckpoint || Finale.Instance != null && Finale.Instance.CanSkip))
             {
                 string where = toCheckpoint ? "On to the next checkpoint" : "Straight to the star, on the twelfth chime";
-                Do("Skip this climb", where + ". The story goes on as usual.", () =>
+                string note = toCheckpoint ? "On to the next checkpoint. The story goes on as usual." : "Straight to the star, on the twelfth chime. The story goes on as usual.";
+                Do("Skip this climb", T(note), () =>
                     Ask("Skip this climb?", where, () => { Close(); StartCoroutine(SkipClimb()); }));
             }
-            Do("New evening", "Start again at 7:00 PM", AskNewEvening);
+            Do("New evening", T("Start again at 7:00 PM"), AskNewEvening);
             Common();
         }
 
         private void Common()
         {
-            Do("Photo album", $"Grandma's album: {FoundMemories()} of {MemoryOrnament.All.Count} memories", () => Show(Page.Album));
-            Do("Settings", "Sound, picture, keys, and help with the climb", () => Show(Page.Settings));
-            Do("Quit", "The game is saved at every checkpoint.", Quit);
+            Do("Photo album", Words.Format("Grandma's album: {0} of {1} memories", FoundMemories(), MemoryOrnament.All.Count), () => Show(Page.Album));
+            Do("Settings", T("Language, sound, picture, keys, and help with the climb"), () => Show(Page.Settings));
+            Do("Quit", T("The game is saved at every checkpoint."), Quit);
         }
 
         private void SettingsPage()
         {
-            heading.text = "Settings";
+            SetHeading("Settings");
             GameSettings.Data s = GameSettings.Current;
             int steps = tuning.volumeSteps;
+            // Readable in every language: whoever is in the wrong one must find the way back.
+            Choose("Language / Til / Язык", "", Words.Languages.Length, () => Array.IndexOf(Words.Languages, Words.Language), i => s.language = Words.Languages[i], i => Words.LanguageNames[i]);
             Choose("Volume", "", steps + 1, () => Mathf.RoundToInt(s.volume * steps), i => s.volume = i / (float)steps, i => Percent(i / (float)steps));
-            Choose("Subtitles", "The size of spoken lines", tuning.subtitleSize, () => s.subtitleSize, v => s.subtitleSize = v);
+            Choose("Subtitles", T("The size of spoken lines"), tuning.subtitleSize, () => s.subtitleSize, v => s.subtitleSize = v);
             int speeds = Mathf.RoundToInt((tuning.lookSpeedMax - tuning.lookSpeedMin) / tuning.lookSpeedStep) + 1;
-            Choose("Look speed", "Mouse and right stick", speeds, () => Mathf.RoundToInt((s.lookSpeed - tuning.lookSpeedMin) / tuning.lookSpeedStep),
+            Choose("Look speed", T("Mouse and right stick"), speeds, () => Mathf.RoundToInt((s.lookSpeed - tuning.lookSpeedMin) / tuning.lookSpeedStep),
                 i => s.lookSpeed = LookSpeed(i), i => Percent(LookSpeed(i)));
             Switch("Look up and down", "", () => s.lookUpDownReversed, on => s.lookUpDownReversed = on, "Normal", "Reversed");
             if (!Application.isEditor) Switch("Full screen", "", () => Screen.fullScreen, on => Screen.fullScreen = on, "Off", "On");
-            Do("Keys", "Change keys and gamepad buttons", () => Show(Page.Keys));
-            Do("Help with the climb", "Make the evening gentler. The story stays the same.", () => Show(Page.Assists));
+            Do("Keys", T("Change keys and gamepad buttons"), () => Show(Page.Keys));
+            Do("Help with the climb", T("Make the evening gentler. The story stays the same."), () => Show(Page.Assists));
             Do("Back", "", Back);
         }
 
@@ -243,21 +256,21 @@ namespace TwelveChimes.UI
 
         private void AssistsPage()
         {
-            heading.text = "Help with the climb";
+            SetHeading("Help with the climb");
             GameSettings.Data s = GameSettings.Current;
-            Choose("Suspicion", "How fast people get suspicious when they see Momiq move", tuning.suspicion, () => s.suspicion, v => s.suspicion = v);
-            Choose("Losing grip", "How fast Momiq's hands get tired", tuning.gripLoss, () => s.gripLoss, v => s.gripLoss = v);
-            Switch("Freeze", "Hold the key, or press it once to freeze and once more to move", () => s.freezeByPress, on => s.freezeByPress = on, "Hold", "Press");
-            Do("Back", "Too hard anyway? \"Skip this climb\" is in the pause menu.", Back);
+            Choose("Suspicion", T("How fast people get suspicious when they see Momiq move"), tuning.suspicion, () => s.suspicion, v => s.suspicion = v);
+            Choose("Losing grip", T("How fast Momiq's hands get tired"), tuning.gripLoss, () => s.gripLoss, v => s.gripLoss = v);
+            Switch("Freeze", T("Hold the key, or press it once to freeze and once more to move"), () => s.freezeByPress, on => s.freezeByPress = on, "Hold", "Press");
+            Do("Back", T("Too hard anyway? \"Skip this climb\" is in the pause menu."), Back);
         }
 
         private void KeysPage()
         {
-            heading.text = "Keys";
-            Switch("Controls", "Left and right: the other list", () => gamepadKeys, on => { gamepadKeys = on; Show(Page.Keys); }, "Keyboard and mouse", "Gamepad");
+            SetHeading("Keys");
+            Switch("Controls", T("Left and right: the other list"), () => gamepadKeys, on => { gamepadKeys = on; Show(Page.Keys); }, "Keyboard and mouse", "Gamepad");
             foreach (KeyBindings.Key key in input.Keys.List(gamepadKeys))
-                Add(rowTemplate, key.Name, "Press to change", () => StartCoroutine(ChangeKey(key)), null, () => input.Keys.Shown(key));
-            Do("Back to normal", "All keys and buttons as they were", () => { input.Keys.Reset(); RefreshRows(); });
+                Add(rowTemplate, key.Name, T("Press to change"), () => StartCoroutine(ChangeKey(key)), null, () => input.Keys.Shown(key));
+            Do("Back to normal", T("All keys and buttons as they were"), () => { input.Keys.Reset(); RefreshRows(); });
             Do("Back", "", Back);
             foreach (MenuRow row in rows) row.SetHeight(keyRowHeight);
         }
@@ -265,26 +278,26 @@ namespace TwelveChimes.UI
         private IEnumerator ChangeKey(KeyBindings.Key key)
         {
             group.interactable = false; // the new key must not also press a row
-            noteText.text = gamepadKeys ? $"{key.Name}: press the new button (Esc: leave it)" : $"{key.Name}: press the new key (Esc: leave it)";
+            noteText.text = Words.Format(gamepadKeys ? "{0}: press the new button (Esc: leave it)" : "{0}: press the new key (Esc: leave it)", T(key.Name));
             yield return input.Keys.Change(key, gamepadKeys);
             yield return null; // letting go of the mouse is a click, too
             group.interactable = true;
             RefreshRows();
-            int row = rows.FindIndex(r => r.Text.StartsWith(key.Name));
+            int row = rows.FindIndex(r => r.name == key.Name);
             Light(row);
             if (row >= 0) noteText.text = rows[row].Note;
         }
 
         private void AlbumPage()
         {
-            heading.text = "Grandma's photo album";
+            SetHeading("Grandma's photo album");
             var memories = new List<MemoryOrnament>(MemoryOrnament.All);
             memories.Sort((a, b) => a.Story.year.CompareTo(b.Story.year));
             foreach (MemoryOrnament memory in memories)
             {
                 MemoryStory story = memory.Story;
-                if (memory.Found) Add(photoTemplate, story.year.ToString(), story.title, () => StartCoroutine(Replay(story)), null, null).ShowPrint(story.picture, story.paper, tuning.albumYearSize);
-                else Add(photoTemplate, "?", story.hint, null, null, null);
+                if (memory.Found) Add(photoTemplate, story.year.ToString(), T(story.title), () => StartCoroutine(Replay(story)), null, null).ShowPrint(story.picture, story.paper, tuning.albumYearSize);
+                else Add(photoTemplate, "?", T(story.hint), null, null, null);
             }
             Do("Back", "", Back);
         }
@@ -328,9 +341,9 @@ namespace TwelveChimes.UI
 
         private void QuestionPage()
         {
-            heading.text = askText;
+            SetHeading(askText);
             Do("No", "", Back);
-            Do("Yes", askNote, () => askYes());
+            Do("Yes", T(askNote), () => askYes());
         }
 
         private static void Quit()
@@ -343,14 +356,23 @@ namespace TwelveChimes.UI
         }
 
         // ---------------- Rows ----------------
+        // "text" is always English, notes and the names of the choices are already in the player's language.
+
+        private static string T(string english) => Words.Get(english);
+
+        private void SetHeading(string english)
+        {
+            Heading = english;
+            heading.text = T(english);
+        }
 
         private void Do(string text, string note, Action click) => Add(rowTemplate, text, note, click, null, null);
 
         private void Switch(string text, string note, Func<bool> get, Action<bool> set, string off, string on) =>
-            Choose(text, note, 2, () => get() ? 1 : 0, i => set(i == 1), i => i == 1 ? on : off);
+            Choose(text, note, 2, () => get() ? 1 : 0, i => set(i == 1), i => T(i == 1 ? on : off));
 
         private void Choose(string text, string note, MenuTuning.Level[] levels, Func<float> get, Action<float> set) =>
-            Choose(text, note, levels.Length, () => Nearest(levels, get()), i => set(levels[i].value), i => levels[i].name);
+            Choose(text, note, levels.Length, () => Nearest(levels, get()), i => set(levels[i].value), i => T(levels[i].name));
 
         private void Choose(string text, string note, int count, Func<int> get, Action<int> set, Func<int, string> name)
         {
@@ -370,7 +392,7 @@ namespace TwelveChimes.UI
             MenuRow row = Instantiate(template, template.transform.parent);
             row.name = text;
             row.gameObject.SetActive(true);
-            row.Fill(text, note, click, step, read, HandleLit, Back);
+            row.Fill(T(text), note, click, step, read, HandleLit, Back);
             rows.Add(row);
             return row;
         }

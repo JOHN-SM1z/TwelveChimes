@@ -10,13 +10,13 @@ Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_AD
 | **Voices** | 94 lines of text, none recorded. |
 | **Music** | A simple music box waltz that grows with every hour (new, December 24), and the drum for the dance. Planned: a real theme with music box, doira and strings. |
 | **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24), and the tree is a full fir from across the room. All of it is made by code, not by an artist. |
-| **People and Mosh** | They walk, sit, knit, clap and dance, and their faces talk, blink, smile and look sad (new, December 24). The talking ornaments don't move their mouths yet. |
-| **Memory pictures** | Each of the twelve memories has a family photograph now (new, December 24), taken in the game's own room and aged by code. An artist can replace any of them. Planned: a sound for each. |
-| **Languages** | English only. Planned: English, Uzbek, Russian. Codex has translated the menus and part of the messages; that work is only on John's Mac (branch `codex/localized-menus` and one stash), not in the game. Stories and subtitles are not translated. |
+| **People and Mosh** | They walk, sit, knit, clap and dance, and their faces talk, blink, smile and look sad (new, December 24). The talking ornaments have faces that move, too. |
+| **Memory pictures** | Each of the twelve memories has a family photograph now (new, December 24), taken in the game's own room and aged by code. An artist can replace any of them. Each one has its own quiet sound, made by code (new, December 24). |
+| **Languages** | The whole game can be played in English, Uzbek and Russian (new, December 24): Settings, first row. All Uzbek and Russian texts are drafts: somebody in the family has to read them. How to correct them: `LANGUAGES.md`. |
 | **Length** | Planned: 2 to 3 hours. A script climbs the whole tree in about 4 minutes, plus the stories. A first-time player may need 30 to 60 minutes (a guess). |
 | **Guests** | 1 of 3 (planned that way until the launch plan is chosen). |
 | **Story scenes** | The wish, the phone call and the ending. Planned: about 8. |
-| **Menus and signs** | New look on December 24: a title picture with the lit tree, own letters, a small clock, readable eyes and subtitles. Still to check: the pause menu, found album pages, and the star seen from the floor. |
+| **Menus and signs** | New look on December 24: a title picture with the lit tree, own letters, a small clock, readable eyes and subtitles. Still to check: found album pages. |
 | **Steam** | The whole way to a release is written down in `STEAM_RELEASE.md`. Nothing is set up yet: no store page, achievements or cloud saves. Also missing: an app icon, a credits page and a company name (changing the name moves the save folder, so do it before the launch). |
 | **Texts** | All lines, names and years are drafts for Abduraim. |
 
@@ -39,6 +39,6 @@ Scripts say that all of it works. They can't say whether it is fun.
 2. **The playtest until January 31:** five people who don't know the game, with the Phase 1 build and `Playtest/PLAYTEST_KIT.md`.
 3. **Try it on a Windows PC** with a screen and sound, if possible with a GTX 1060, and with a real gamepad.
 4. **Record** Grandma's knitting needles and the family's voices.
-5. **Ask the family** what Uzbek TV shows at midnight, and check the lines, names and years.
+5. **Ask the family** what Uzbek TV shows at midnight, check the lines, names and years, and read the Uzbek and Russian texts (`LANGUAGES.md`).
 6. **Decide:** launch on December 2, 2027 with less, or in December 2028 with everything · is Grandpa alive · is the wall carpet too safe.
 7. **Steam:** account and fee ($100), tax form, store page. Every step and date is in `STEAM_RELEASE.md`.

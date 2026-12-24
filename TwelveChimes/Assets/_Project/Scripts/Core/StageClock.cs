@@ -35,9 +35,12 @@ namespace TwelveChimes.Core
         [SerializeField] private ClockFaceUI clockFace;
 
         public static StageClock Instance { get; private set; }
+        private int shownHour, shownMinute;
+
         /// <summary>0 = Stage 1. -1 before Start.</summary>
         public int StageIndex { get; private set; } = -1;
         public Stage Current => StageIndex >= 0 && StageIndex < stages.Length ? stages[StageIndex] : null;
+        /// <summary>In English, for the logs. On the screen: Words.Time.</summary>
         public string TimeText => Current != null ? FormatTime(Current.hour, Current.minute) : "";
 
         private void Awake()
@@ -53,8 +56,17 @@ namespace TwelveChimes.Core
 
         private void OnDestroy() { if (Instance == this) Instance = null; }
 
-        private void OnEnable() => GameEvents.OnCheckpoint += HandleCheckpoint;
-        private void OnDisable() => GameEvents.OnCheckpoint -= HandleCheckpoint;
+        private void OnEnable()
+        {
+            GameEvents.OnCheckpoint += HandleCheckpoint;
+            Words.Changed += WriteTime;
+        }
+
+        private void OnDisable()
+        {
+            GameEvents.OnCheckpoint -= HandleCheckpoint;
+            Words.Changed -= WriteTime;
+        }
 
         private void Start()
         {
@@ -83,7 +95,7 @@ namespace TwelveChimes.Core
         public string Describe(int checkpointOrder)
         {
             Stage stage = stages[StageFor(checkpointOrder)];
-            return $"{FormatTime(stage.hour, stage.minute)}, {stage.title}";
+            return $"{Words.Time(stage.hour, stage.minute)}, {Words.Get(stage.title)}";
         }
 
         private void GoTo(int index, bool announce)
@@ -102,9 +114,13 @@ namespace TwelveChimes.Core
         /// <summary>Only the text on the screen, for the ending (12:07 AM). No stage starts.</summary>
         public void ShowTime(int hour, int minute)
         {
-            if (clockText != null) clockText.text = FormatTime(hour, minute);
+            shownHour = hour;
+            shownMinute = minute;
+            WriteTime();
             if (clockFace != null) clockFace.Show(hour, minute);
         }
+
+        private void WriteTime() { if (clockText != null) clockText.text = Words.Time(shownHour, shownMinute); }
 
         /// <summary>19, 0 → "7:00 PM".</summary>
         public static string FormatTime(int hour, int minute)

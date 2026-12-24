@@ -1,3 +1,4 @@
+using System;
 using TwelveChimes.Core;
 using UnityEngine;
 using UnityEngine.UI;
@@ -43,6 +44,8 @@ namespace TwelveChimes.UI
         [SerializeField] private string catSwatMessage = "Mosh knocked you down!";
 
         private float shownAt = float.NegativeInfinity;
+        private string shown; // the English text
+        private Func<string> write; // what stands on the screen, in the player's language
         private bool over; // the star was touched: nothing more to say
         private int stageShownFrame = -1; // a new stage starts on a checkpoint: its message beats "Checkpoint"
         private string queued; // waits for the current message to finish instead of cutting it off
@@ -73,6 +76,7 @@ namespace TwelveChimes.UI
             GameEvents.OnStarTooEarly += HandleTooEarly;
             GameEvents.OnChime += HandleChime;
             GameEvents.OnWishMade += HandleWish;
+            Words.Changed += Write;
         }
 
         private void OnDisable()
@@ -95,12 +99,14 @@ namespace TwelveChimes.UI
             GameEvents.OnStarTooEarly -= HandleTooEarly;
             GameEvents.OnChime -= HandleChime;
             GameEvents.OnWishMade -= HandleWish;
+            Words.Changed -= Write;
         }
 
         private void HandleCaught(Component watcher)
         {
             var w = watcher as Watchers.Watcher;
-            Show(string.Format(caughtMessage, w != null ? w.DisplayName : "Someone"));
+            string who = w != null ? w.DisplayName : "Someone";
+            Show(caughtMessage, () => Words.Format(caughtMessage, Words.Get(who)));
         }
 
         private void HandleCheckpoint(Component _)
@@ -114,13 +120,14 @@ namespace TwelveChimes.UI
         private void HandleGlass(Component _) => Show(glassMessage);
         private void HandleCarpet(Component _) => ShowAfterCurrent(carpetMessage);
         // Out of grip over the floor is both at once: "Grip lost!" says why.
-        private void HandleFellOff() { if (Time.time - shownAt > 0.1f || text.text != gripEmptyMessage) Show(fellOffMessage); }
+        private void HandleFellOff() { if (Time.time - shownAt > 0.1f || shown != gripEmptyMessage) Show(fellOffMessage); }
         private void HandleStomp() => Show(stompMessage);
 
         private void HandleStage(Component clock)
         {
             if (!(clock is StageClock c) || c.Current == null) return;
-            Show(string.Format(stageMessage, c.TimeText, c.Current.title));
+            StageClock.Stage stage = c.Current;
+            Show(stageMessage, () => WithHour(stageMessage, stage));
             stageShownFrame = Time.frameCount;
         }
 
@@ -144,15 +151,24 @@ namespace TwelveChimes.UI
         {
             yield return null;
             var c = StageClock.Instance;
-            if (c != null && c.Current != null) Show(string.Format(loadedMessage, c.TimeText, c.Current.title));
+            StageClock.Stage stage = c != null ? c.Current : null;
+            if (stage != null) Show(loadedMessage, () => WithHour(loadedMessage, stage));
         }
 
-        private void Show(string message)
+        private static string WithHour(string message, StageClock.Stage stage) => Words.Format(message, Words.Time(stage.hour, stage.minute), Words.Get(stage.title));
+
+        private void Show(string message) => Show(message, () => Words.Get(message));
+
+        private void Show(string message, Func<string> translated)
         {
             if (over) return;
-            text.text = message;
+            shown = message;
+            write = translated;
+            Write();
             shownAt = Time.time;
         }
+
+        private void Write() { if (write != null) text.text = write(); }
 
         private void ShowAfterCurrent(string message)
         {

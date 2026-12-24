@@ -29,11 +29,11 @@ namespace TwelveChimes.UI
         [Tooltip("The branch below the gap that only a swing on the glass bauble crosses.")]
         [SerializeField] private Transform swingFrom;
 
-        [Header("Texts. {0} walk, {1} look, {2} Jump, {3} Freeze, {4} Grab, {5} climb up, {6} along, {7} run, {8} what Grandma's hands were doing")]
+        [Header("Texts. {0} walk, {1} look, {2} Jump, {3} Freeze, {4} Grab, {5} climb up, {6} along, {7} run, {8} what Grandma's hands have just stopped doing")]
         [TextArea] [SerializeField] private string jumpText = "{0} walk    {1} look around    {2} jump\nGo to the red gift and jump at it: Momiq catches the edge and climbs up.";
-        [TextArea] [SerializeField] private string freezeText = "The {8} stopped: Grandma looks up!\nHold {3} to freeze. Nobody notices an ornament that keeps still.";
+        [TextArea] [SerializeField] private string freezeText = "{8}\nHold {3} to freeze. Nobody notices an ornament that keeps still.";
         [Tooltip("The same, when the settings say that Freeze is pressed once instead of held.")]
-        [TextArea] [SerializeField] private string freezePressText = "The {8} stopped: Grandma looks up!\nPress {3} to freeze, and again to move on. Nobody notices an ornament that keeps still.";
+        [TextArea] [SerializeField] private string freezePressText = "{8}\nPress {3} to freeze, and again to move on. Nobody notices an ornament that keeps still.";
         [TextArea] [SerializeField] private string hangText = "{5} climb up    {6} move along    {4} let go\nHanging tires his hands: watch the ring.";
         [TextArea] [SerializeField] private string branchesEndText = "No more branches here. Walk out along this branch onto the silver tinsel:\nit leads across the room.";
         [TextArea] [SerializeField] private string swingText = "Too high for a jump. From the middle of this branch, jump to the gold cap of the glass bauble.\nSwing with {0} toward the next branch and press {2}: Momiq leaps at the right moment.";
@@ -49,7 +49,7 @@ namespace TwelveChimes.UI
         [SerializeField] private int climbedFromOrder = 0;
         [Tooltip("Whoever continues above this checkpoint (order) has met Grandma's look before. At checkpoint 1 he may not have.")]
         [SerializeField] private int frozeFromOrder = 1;
-        [SerializeField] private string knittingSound = "clicking", clappingSound = "clapping";
+        [SerializeField] private string knittingStopped = "The clicking stopped: Grandma looks up!", clappingStopped = "The clapping stopped: Grandma looks up!";
         [Tooltip("Standing this long (s) below the swing gap shows how to cross it.")]
         [SerializeField] private float swingAfter = 1.5f;
         [SerializeField] private float fadeTime = 0.25f;
@@ -87,7 +87,7 @@ namespace TwelveChimes.UI
         private void Update()
         {
             WhichDevice();
-            if (MenuUI.IsOpen) shown = null; // the keys may be others afterwards
+            if (MenuUI.IsOpen) shown = null; // the keys or the language may be others afterwards
             Watch(Time.deltaTime);
             string next = Cutscene.Playing || MenuUI.IsOpen || MemoryCardUI.IsOpen ? null : Needed();
             if (next != null && next != shown) { shown = next; text.text = Fill(next); }
@@ -154,13 +154,13 @@ namespace TwelveChimes.UI
         private string Fill(string line)
         {
             KeyBindings keys = input.Keys;
-            string up = gamepad ? "Stick up" : keys.Part("Move", "up");
-            string along = gamepad ? "Stick left / right" : $"{keys.Part("Move", "left")} / {keys.Part("Move", "right")}";
-            string walk = gamepad ? "Left stick" : $"{keys.Part("Move", "up")} {keys.Part("Move", "left")} {keys.Part("Move", "down")} {keys.Part("Move", "right")}";
-            var names = new List<object> { walk, gamepad ? "Right stick" : "Mouse", keys.Hint("Jump", gamepad), keys.Hint("Freeze", gamepad), keys.Hint("Grab", gamepad), up, along, keys.Hint("Run", gamepad) };
+            string up = gamepad ? Words.Get("Stick up") : keys.Part("Move", "up");
+            string along = gamepad ? Words.Get("Stick left / right") : $"{keys.Part("Move", "left")} / {keys.Part("Move", "right")}";
+            string walk = gamepad ? Words.Get("Left stick") : $"{keys.Part("Move", "up")} {keys.Part("Move", "left")} {keys.Part("Move", "down")} {keys.Part("Move", "right")}";
+            var names = new List<object> { walk, Words.Get(gamepad ? "Right stick" : "Mouse"), keys.Hint("Jump", gamepad), keys.Hint("Freeze", gamepad), keys.Hint("Grab", gamepad), up, along, keys.Hint("Run", gamepad) };
             for (int i = 0; i < names.Count; i++) names[i] = $"<b><color=#FFD98A>{names[i]}</color></b>";
-            names.Add(clapping ? clappingSound : knittingSound);
-            return string.Format(line, names.ToArray());
+            names.Add(Words.Get(clapping ? clappingStopped : knittingStopped));
+            return Words.Format(line, names.ToArray());
         }
     }
 }

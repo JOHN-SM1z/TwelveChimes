@@ -1,10 +1,11 @@
+using TwelveChimes.Core;
 using UnityEngine;
 
 namespace TwelveChimes.World
 {
     /// <summary>
     /// What one talking ornament says, and how fast. Text lives here, not in code, so lines can be
-    /// rewritten (and later translated) without touching scripts.
+    /// rewritten without touching scripts (translations: see Words).
     /// </summary>
     [CreateAssetMenu(fileName = "Dialogue", menuName = "Twelve Chimes/Ornament Dialogue")]
     public class OrnamentDialogue : ScriptableObject
@@ -37,6 +38,6 @@ namespace TwelveChimes.World
         [Range(0f, 0.3f)] public float blipPitchJitter = 0.08f;
         [Range(0f, 1f)] public float blipVolume = 0.6f;
 
-        public float LineTime(string line) => Mathf.Max(minLineTime, line.Length * secondsPerCharacter);
+        public float LineTime(string line) => Mathf.Max(minLineTime, Words.Get(line).Length * secondsPerCharacter);
     }
 }

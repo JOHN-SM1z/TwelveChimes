@@ -1,3 +1,4 @@
+using TwelveChimes.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -16,6 +17,7 @@ namespace TwelveChimes.UI
         private Text text;
         private float target, alpha;
         private Object owner; // whoever showed the current line; only they can hide it
+        private string line = "", speakerColor = "";
 
         public string CurrentText => target > 0f ? text.text : "";
 
@@ -36,15 +38,23 @@ namespace TwelveChimes.UI
             SetAlpha(0f);
         }
 
-        /// <summary>Shows a line. <paramref name="by"/> = who is talking (used by Hide).</summary>
-        public void Show(Object by, string speaker, Color speakerColor, string line)
+        private void OnEnable() => Words.Changed += Write;
+        private void OnDisable() => Words.Changed -= Write;
+
+        /// <summary>Shows a line, in the player's language. <paramref name="by"/> = who is talking (used by Hide).</summary>
+        public void Show(Object by, string speaker, Color color, string englishLine)
         {
-            text.text = $"<color=#{ColorUtility.ToHtmlStringRGB(speakerColor)}><b>{speaker}:</b></color> {line}";
+            speaking = speaker;
+            line = englishLine;
+            speakerColor = ColorUtility.ToHtmlStringRGB(color);
+            Write();
             target = 1f;
             owner = by;
-            speaking = speaker;
-            speaksUntil = Time.time + line.Length / LettersPerSecond;
+            speaksUntil = Time.time + Words.Get(line).Length / LettersPerSecond;
         }
+
+        // The name stays English in "speaking": the faces know each other by it.
+        private void Write() { if (speaking != "") text.text = $"<color=#{speakerColor}><b>{Words.Get(speaking)}:</b></color> {Words.Get(line)}"; }
 
         /// <summary>Hides the line. Pass yourself, so one ornament can't hide another's line.</summary>
         public void Hide(Object by = null)

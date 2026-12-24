@@ -1,4 +1,6 @@
+using System;
 using System.Collections;
+using TwelveChimes.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -19,6 +21,7 @@ namespace TwelveChimes.UI
         [SerializeField] private Text hintText;
 
         private CanvasGroup group;
+        private Func<(string big, string small, string hint)> card;
 
         public string CurrentText => group != null && group.alpha > 0f ? $"{bigText.text} | {smallText.text} | {hintText.text}" : "";
 
@@ -32,18 +35,29 @@ namespace TwelveChimes.UI
                 return;
             }
             group.alpha = 0f;
-            Show("", "");
+            Clear();
         }
+
+        private void OnEnable() => Words.Changed += Write;
+        private void OnDisable() => Words.Changed -= Write;
 
         /// <summary>Black at once.</summary>
         public void Cover() => group.alpha = 1f;
 
-        public void Show(string big, string small, string hint = "")
+        /// <summary>What to write, in the player's language. It is asked again when he changes the language.</summary>
+        public void Show(Func<(string big, string small, string hint)> texts)
         {
-            bigText.text = big;
-            smallText.text = small;
-            hintText.text = hint;
-            divider.enabled = big != "";
+            card = texts;
+            Write();
+        }
+
+        public void Clear() => Show(() => ("", "", ""));
+
+        private void Write()
+        {
+            if (card == null) return;
+            (bigText.text, smallText.text, hintText.text) = card();
+            divider.enabled = bigText.text != "";
         }
 
         /// <summary>1 = black, 0 = the game is visible.</summary>

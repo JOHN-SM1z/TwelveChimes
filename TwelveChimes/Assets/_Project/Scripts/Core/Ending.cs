@@ -63,6 +63,7 @@ namespace TwelveChimes.Core
         [SerializeField] private float quietMoment = 2.5f;
 
         [Header("The last card")]
+        [Tooltip("The name of the game. It is the same in every language, like the logo.")]
         [SerializeField] private string title = "Twelve Chimes";
         [Tooltip("{0} = memories found, {1} = memories in the game.")]
         [SerializeField] private string memoriesLine = "Memories found: {0} of {1}";
@@ -121,7 +122,7 @@ namespace TwelveChimes.Core
 
             Part = "door";
             StageClock.Instance.ShowTime(0, 7);
-            screen.Show(StageClock.FormatTime(0, 7), "");
+            screen.Show(() => (Words.Time(0, 7), "", ""));
             yield return Pause(cardTime);
             voice.pitch = 1f;
             voice.PlayOneShot(doorbellClip, doorbellVolume);
@@ -131,7 +132,7 @@ namespace TwelveChimes.Core
 
             Part = "morning";
             SetMorning();
-            screen.Show("The next morning", "");
+            screen.Show(() => (Words.Get("The next morning"), "", ""));
             yield return Pause(cardTime);
             yield return NextMorning();
             yield return screen.Fade(1f, fadeTime);
@@ -141,7 +142,7 @@ namespace TwelveChimes.Core
             foreach (MemoryOrnament memory in MemoryOrnament.All) if (memory.Found) found++;
             // Saved here, not earlier: whoever quits during the ending may see it again.
             if (SaveSystem.Instance != null) SaveSystem.Instance.FinishEvening();
-            screen.Show(title, string.Format(memoriesLine, found, MemoryOrnament.All.Count), string.Format(againHint, input.Keys.Hint("Jump")));
+            screen.Show(() => (title, Words.Format(memoriesLine, found, MemoryOrnament.All.Count), Words.Format(againHint, input.Keys.Hint("Jump"))));
             yield return null; // the press that ended Grandma's line must not also start the new evening
             while (!GoesOn) yield return null;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
@@ -155,7 +156,7 @@ namespace TwelveChimes.Core
             guest.Watch(guest.transform.position, face, false);
             grandma.Watch(face);
             Shot(doorShot);
-            screen.Show("", "");
+            screen.Clear();
             yield return screen.Fade(0f, fadeTime);
             yield return Say(atTheDoor, 1, 1);
 
@@ -204,7 +205,7 @@ namespace TwelveChimes.Core
         {
             ShowStar(familyShot);
             Shot(familyShot);
-            screen.Show("", "");
+            screen.Clear();
             yield return screen.Fade(0f, fadeTime);
             yield return Say(morning, 0, morning.lines.Length - 1);
             ShowStar(momiqShot);

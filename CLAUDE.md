@@ -884,9 +884,17 @@ nobody caught him. Not yet with a gamepad: the detour, 10 PM, 11 PM, midnight, t
 3. The title is a picture of the dark room with the whole tree lit (World/TitleScene, setup in Stage1GreyboxBuilder.Title.cs). Time stands still behind the menu, so everything there runs on unscaled time. The music box plays.
 4. Menus, album, clock, eyes, hints, subtitles and story cards have their own letters and drawn shapes. All of it is set in Stage1GreyboxBuilder.Signs.cs: letters, colours, plates. The letters are Lora (Art/Fonts, SIL Open Font License,
 free for games; it has Russian and Uzbek letters). TextPlate keeps the dark plate as big as the words. To draw a shape again, delete its .png in Art/UI and rebuild.
-Still to check: the star on the tree's tip grows when the camera is far away (StarGlow), but one picture looking up from the floor at 7 PM did not show it; the exact light and lens after the title is closed; a saved evening after 10 PM continued
-from the title; the pause menu, found pages of the album and subtitles in the new look; the 11:30 PM chase and Check Garland Light after these changes; the frame rate.
-Still to do: the talking ornaments' mouths, a sound for each memory and the balance of all sounds, English / Uzbek / Russian, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.
+5. Dec 24, 2026 [John]: branches end in real fir tips and the star leans toward whoever looks up (seen from the floor, the room and the cabinet); the camera tilts up when Momiq is close to the trunk (Player/LookUp); clear glass (shader ClearGlass), full tinsel, finer
+wood; the talking ornaments have faces that move while they speak (World/OrnamentFace); the garland has a real switch box; the HUD is off while a menu is open.
+6. Sounds of the memories, Dec 24, 2026 [John]: World/MemorySounds makes a quiet sound for under each photograph and a single one in its story (the neighbours knock, the red ball bounces), beside the game on another thread. Recordings go into the memory's
+slots "Ambience" and "Moment". Levels measured; nobody has listened to them yet.
+7. Languages, Dec 24, 2026 [John]: English, Uzbek and Russian. The game itself speaks English everywhere (story assets, code, logs, saves, names of menu rows); Core/Words looks a text up at the moment it is written on the screen, and the English text is the key. So:
+write a new text in English, show it with Words.Get or Words.Format, add a row to Assets/StreamingAssets/Languages/texts.csv, and run Tools > Twelve Chimes > Check Translations (missing, unused, wrong {0}, too long). **Correcting an English sentence means correcting it in the
+table too**, or its translations are lost. The first start follows the computer's language; the first row in Settings changes it. Uzbek uses U+02BB and U+02BC (oʻ, gʻ, maʼno). The family corrects translations in the table, see LANGUAGES.md. Not needed: Codex's branch and stash (their
+menu texts were read and reused; both are still there). All menu pages, hints, messages, subtitles and cards were measured and seen in pictures in both languages, but no native reader has checked a line. The logo stays "Twelve Chimes" in every language.
+Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
+Still to check: a saved evening after 10 PM continued from the title; found pages of the album and subtitles over bright backgrounds; the frame rate.
+Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 
 ## Code rules

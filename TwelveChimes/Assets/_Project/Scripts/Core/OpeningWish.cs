@@ -63,13 +63,13 @@ namespace TwelveChimes.Core
         private IEnumerator Play()
         {
             TakeOver();
-            screen.Show(cardBig, cardSmall);
+            screen.Show(() => (Words.Get(cardBig), Words.Get(cardSmall), ""));
             laylo.gameObject.SetActive(true);
             laylo.StandAt(kneelSpot.position, momiq.transform.position);
             Shot(shot);
             yield return Pause(cardTime);
             yield return screen.Fade(0f, fadeTime);
-            screen.Show("", "");
+            screen.Clear();
             GameEvents.RaiseDialogueStarted(this);
 
             int quiet = wish.lines.Length - LinesWhileLeaving;

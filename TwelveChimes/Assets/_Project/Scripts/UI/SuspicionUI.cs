@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TwelveChimes.Core;
 using TwelveChimes.Watchers;
 using UnityEngine;
 using UnityEngine.UI;
@@ -34,6 +35,7 @@ namespace TwelveChimes.UI
             public RectTransform root;
             public Image eye;
             public Image fill;
+            public Text label;
         }
 
         private readonly List<Icon> icons = new List<Icon>();
@@ -47,6 +49,15 @@ namespace TwelveChimes.UI
                 return;
             }
             iconTemplate.gameObject.SetActive(false);
+        }
+
+        private void OnEnable() => Words.Changed += WriteNames;
+        private void OnDisable() => Words.Changed -= WriteNames;
+
+        private void WriteNames()
+        {
+            foreach (Icon icon in icons)
+                if (icon.label != null && icon.watcher != null) icon.label.text = Words.Get(icon.watcher.DisplayName);
         }
 
         // Watchers can arrive later (Mom comes in at 8 PM), so icons are matched up every frame.
@@ -70,11 +81,11 @@ namespace TwelveChimes.UI
                 watcher = w,
                 root = root,
                 eye = root.Find("Eye").GetComponent<Image>(),
-                fill = root.Find("Fill")?.GetComponent<Image>()
+                fill = root.Find("Fill")?.GetComponent<Image>(),
+                label = root.Find("Label")?.GetComponent<Text>()
             };
-            Text label = root.Find("Label")?.GetComponent<Text>();
-            if (label != null) label.text = w.DisplayName;
             icons.Add(icon);
+            WriteNames();
         }
 
         private void Update()
@@ -84,7 +95,7 @@ namespace TwelveChimes.UI
             {
                 Icon icon = icons[i];
                 if (icon.watcher == null) { Destroy(icon.root.gameObject); icons.RemoveAt(i); continue; }
-                bool present = icon.watcher.isActiveAndEnabled && !Watcher.EveryoneAtTheTv && !Core.Cutscene.Playing; // no eyes at all: nobody is looking
+                bool present = icon.watcher.isActiveAndEnabled && !Watcher.EveryoneAtTheTv && !Cutscene.Playing; // no eyes at all: nobody is looking
                 if (icon.root.gameObject.activeSelf != present) icon.root.gameObject.SetActive(present);
                 if (!present) continue;
 

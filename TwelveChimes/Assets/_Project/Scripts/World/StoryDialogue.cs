@@ -1,11 +1,12 @@
 using System;
+using TwelveChimes.Core;
 using UnityEngine;
 
 namespace TwelveChimes.World
 {
     /// <summary>
     /// A story scene in subtitles, with more than one speaker (the phone call). Text lives here, not
-    /// in code, so lines can be rewritten (and later translated) without touching scripts.
+    /// in code, so lines can be rewritten without touching scripts (translations: see Words).
     /// </summary>
     [CreateAssetMenu(fileName = "StoryDialogue", menuName = "Twelve Chimes/Story Dialogue")]
     public class StoryDialogue : ScriptableObject
@@ -47,7 +48,7 @@ namespace TwelveChimes.World
 
         public float LineTime(Line line)
         {
-            float readTime = Mathf.Max(minLineTime, (line.text?.Length ?? 0) * secondsPerCharacter);
+            float readTime = Mathf.Max(minLineTime, Words.Get(line.text ?? "").Length * secondsPerCharacter);
             return line.recording != null ? Mathf.Max(readTime, line.recording.length) : readTime;
         }
     }

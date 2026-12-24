@@ -96,9 +96,9 @@ namespace TwelveChimes.UI
             AudioListener.pause = true;
 
             yearText.text = story.year.ToString();
-            titleText.text = story.title;
+            titleText.text = Words.Get(story.title);
             lineText.text = "";
-            hintText.text = string.Format(skipHint, input.Keys.Hint("Jump"));
+            hintText.text = Words.Format(skipHint, input.Keys.Hint("Jump"));
             content.localScale = Vector3.one * Mathf.Min(1f, ((RectTransform)transform).rect.height / contentHeight);
             picture.sprite = story.picture;
             picture.enabled = story.picture != null;
@@ -117,8 +117,8 @@ namespace TwelveChimes.UI
                 StoryDialogue.Line line = story.lines[i];
                 if (string.IsNullOrWhiteSpace(line.text)) continue;
                 line.PlayVoice(voice, voiceClip, tuning.voiceVolume);
-                lineText.text = string.IsNullOrWhiteSpace(line.speaker) ? line.text
-                    : $"<color=#{ColorUtility.ToHtmlStringRGB(line.color)}><b>{line.speaker}:</b></color> {line.text}";
+                lineText.text = string.IsNullOrWhiteSpace(line.speaker) ? Words.Get(line.text)
+                    : $"<color=#{ColorUtility.ToHtmlStringRGB(line.color)}><b>{Words.Get(line.speaker)}:</b></color> {Words.Get(line.text)}";
                 float wait = story.LineTime(line);
                 if (i == MemorySounds.MomentLine(story.year))
                 {
