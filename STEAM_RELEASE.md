@@ -2,12 +2,20 @@
 
 Written for John and Abduraim. Facts checked on Steam's own pages on **December 24, 2026**; the links are at the end of each step. Rules change, so open the link again before you pay or sign anything. **(?)** means: I could not confirm this.
 
-## The short version
+## What to do first
+
+1. John chooses the legal publisher and the studio name, gathers ID and banking details, and creates a [Steam Direct](https://partner.steamgames.com/steamdirect) application. Budget **US$100 per game**. You recover the fee in a payout after **US$1,000 in Adjusted Gross Revenue**.
+2. Prepare the Coming Soon page while the game is being tested. It needs approved descriptions, capsule and library art, at least five genuine 1920 × 1080 gameplay screenshots, a gameplay trailer, and the content survey. Only list platforms, controller support, languages and Steam features you can verify in the build. [Store review](https://partner.steamgames.com/doc/store/review_process) · [Steam graphical assets](https://partner.steamgames.com/doc/store/assets/standard)
+3. Once Valve approves the store page, publish it as Coming Soon. For a first release, allow at least **21 days after paying the fee** and **14 days with the public Coming Soon page live**. Submit both page and build with at least seven business days of review buffer. [Steam Direct](https://partner.steamgames.com/steamdirect) · [Review process](https://partner.steamgames.com/doc/store/review_process)
+4. Put the Windows release build on a private Steam branch. Verify a clean Steam install, a full keyboard/mouse and real-controller playthrough, save and resume, and the 1080p target on a physical PC. Verify any advertised Steam features in that installation. Run the January Phase 1 playtest separately using its original build. [Playtest kit](Playtest/PLAYTEST_KIT.md) · [SteamPipe](https://partner.steamgames.com/doc/sdk/uploading)
+5. After the build passes testing, put that exact build on the default branch and submit it for Valve's build review. John sets price and release date, then releases the approved app in Steamworks. [Releasing](https://partner.steamgames.com/doc/store/releasing)
+
+## Costs, timing and eligibility
 
 1. **It works from Uzbekistan as far as Steam's public pages say.** They name no country rule against it. You need a bank account in your own name that can receive US dollars by SWIFT.
-2. **It costs $100 per game.** Steam pays the $100 back once the game has earned $1,000. A Mac version also needs an Apple account, $99 a year.
+2. **It costs $100 per game.** You recover the fee at $1,000 Adjusted Gross Revenue. Budget $99 a year for the Apple Developer Program if you plan to sign and notarize the Mac release. [Steam Direct](https://partner.steamgames.com/steamdirect) · [Apple enrollment](https://developer.apple.com/help/account/membership/program-enrollment/)
 3. **The shortest possible way takes about two months:** 15 to 30 days for the checks of your papers, at least 21 days between paying and releasing, and a "Coming soon" page that is up for at least 2 weeks. In real life plan 7 to 8 months, because a game sells through the people who wishlisted it before.
-4. **US tax can be 0%** instead of 30%, if you enter your Uzbek tax number in Steam's tax form.
+4. **Check the withholding rate in the Steamworks tax interview.** Valve reports a rate between 0% and 30% for U.S.-source income. Treaty eligibility depends on the publisher's circumstances. [Steam tax FAQ](https://partner.steamgames.com/doc/finance/taxfaq)
 5. **You must tell Steam that content in the game was made with AI.** That is allowed. Hiding it is not.
 6. **Think about a launch around November 16, 2027 instead of December 2.** Why: see "The date" below.
 
@@ -31,7 +39,7 @@ Claude can't do John's part: signing, paying, tax and bank forms have to be done
    - What are the bank's **SWIFT code, full name and address** in Latin letters?
 3. Write your name in all places exactly as in your passport. Name on the bank account = name on Steam = name on the tax form.
 4. Have ready: passport or ID card, your Uzbek tax number (STIR or PINFL), your address in Latin letters.
-5. If you are under 18: Steam's public pages don't say what happens then **(?)**. The contract is legally binding, so ask Steam support, or let a parent sign up.
+5. If the intended publisher cannot sign a distribution agreement, ask Steamworks Support what setup is available before paying.
 
 Steam pays in US dollars only, and only by bank transfer. No cards, no PayPal, no Payme or Click.
 Sources: [Onboarding](https://partner.steamgames.com/doc/gettingstarted/onboarding) · [Payments FAQ](https://partner.steamgames.com/doc/finance/payments_salesreporting/faq)
@@ -55,8 +63,7 @@ Sources: [Steam Direct](https://partner.steamgames.com/steamdirect) · [Fee](htt
 
 - Without a tax number Steam keeps **30%** of what you earn from players **in the USA** (not from other countries).
 - The USA still uses its old treaty of 1973 with the USSR for Uzbekistan. It says that payments for "computer programs" are taxed only in the seller's own country. The US tax table shows **0%** for it.
-- To get the 0%, choose Uzbekistan as your country, say yes to the treaty question, and enter your **Uzbek tax number** as "foreign TIN". A US number is not needed.
-- At the end the page shows your rate. **If it says 30%, stop and don't finish.** Go back or ask Steam. Money that was already kept is not paid back.
+- Ask a qualified tax adviser whether the seller is eligible to claim the treaty benefit. Complete the Steam interview with the seller's actual details and review the resulting rate before distribution. Valve accepts a qualifying foreign tax identifier when claiming treaty benefits. [Steam tax FAQ](https://partner.steamgames.com/doc/finance/taxfaq)
 
 **Uzbek tax.** People who live in Uzbekistan pay tax there on income from the whole world; the normal rate is **12%**. There are other forms (individual entrepreneur, a company, IT Park), and whether a game counts for IT Park's lower taxes I could not confirm **(?)**. Ask an accountant before the first payment arrives.
 
@@ -104,7 +111,7 @@ Steam asks what is in the game and makes the age ratings from the answers. No se
 
 Draft of the answer, true as of today:
 
-> The game's code was written with AI assistants (Claude, Codex). That code also creates most of the 3D shapes, textures, sounds, music and the twelve family photographs. Drafts of the story lines and the translations were written with AI assistants and checked by the authors. No AI runs while the game is being played.
+> AI assistants helped create procedural art, textures, audio, and music. The family photographs are scenes rendered in the game. AI assistants helped draft dialogue and translations. The game does not generate content with AI during play.
 
 **Before sending it, answer two questions:**
 1. **Where does Momiq's 3D model come from?** Our notes say Mixamo. The name of his texture file (`texture_pbr_20250901`) looks like a file from a 3D generator. If he was made with one, he belongs in the answer too, and that generator's rules must allow selling the game.
@@ -156,11 +163,10 @@ Sources: [Price](https://partner.steamgames.com/doc/store/pricing) · [Refunds](
 
 **Then, for every version:**
 
-1. **Tools → Twelve Chimes → Build Steam → Windows.** This version has no cheat keys, no debug text and no test log. The steps of SteamPipe, Steam's upload program, are prepared by Claude.
-2. John types his Steam password and the phone code himself. Never send them to anybody, not to Claude either.
-3. The build goes to a hidden test branch first. John installs it through Steam and plays it.
-4. Then it goes to the main ("default") branch, and John presses **Mark as ready for review**. Steam starts the game on a clean PC and compares it with the store page: every language, the gamepad, achievements and cloud saves must really work if the page says so.
-5. Send it at least 7 working days before the release.
+1. In Unity, choose **Tools → Twelve Chimes → Build Steam → Windows**. Use the entire `TwelveChimes/Builds/Steam_<version>/Windows` folder. In Steamworks, create or find the Windows depot and set the Windows launch option to `Twelve Chimes.exe`, relative to the installation folder.
+2. From the Steamworks SDK, configure SteamPipe with the app ID, Windows depot ID, and that Windows build folder as its content root. Select every file recursively, including the executable, `UnityPlayer.dll`, and the contents of `Twelve Chimes_Data`. Run a **Preview** first and check its file manifest. John enters his Steam sign-in and Steam Guard code locally.
+3. Upload the verified mapping. In Steamworks, open **App Admin → SteamPipe → Builds**, find the resulting build ID, and assign it to a password-protected branch. In the Steam client, open **Twelve Chimes → Properties → Betas** and opt in. Install, launch, play, and check saves on Windows. Record the Steam build ID alongside the Unity version and Git commit so you can reproduce the submission.
+4. After testing, set the verified Steam build live on `default`. Complete the Build Checklist and press **Mark as ready for review**. Allow at least seven business days to fix anything Valve flags, and verify each feature advertised on the store page using that Steam installation.
 
 **Windows first.** Steam asks for Mac apps to be signed and checked ("notarized") by Apple. That needs the Apple Developer Program: $99 a year, and you must be of legal age. The Mac version can come later.
 **Cloud saves (15 minutes, no code).** In Steamworks open **App Admin → Steam Cloud**. Steam's name for this way is "Auto-Cloud".
