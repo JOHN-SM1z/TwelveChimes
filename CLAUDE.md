@@ -873,6 +873,22 @@ The rules of the game (who sees what, grip, distances, colliders) stay the same.
 7. **Sound and music:** done, see above.
 8. **The hand** that picks Momiq up when he is caught: done, see above.
 
+## PHASE 10 — Ready for Steam (STARTED Dec 24, 2026 [John])
+
+STATUS: on Dec 24, 2026 John asked Claude to finish everything that is left, to make it look and play like a game for Steam, and to show how a release works.
+The release guide is [STEAM_RELEASE.md](STEAM_RELEASE.md). The Jan 31 playtest still runs on the Phase 1 build, unchanged.
+Progress (everything here was checked by script and in pictures, nobody has played it by hand yet):
+1. Played by script with real key presses: floor to Branch_12, the detour, 4 to 28 with the bauble, 28 to 34, 35 to 41, midnight and the ending. With a simulated gamepad: floor to Branch_08, and 4 to 28 with the bauble,
+nobody caught him. Not yet with a gamepad: the detour, 10 PM, 11 PM, midnight, the menus.
+2. The camera no longer jumps close to Momiq whenever a branch comes between them (the Deoccluder ignores the tag "Branch"; the wood between dissolves instead, shader TreeLit). At the wall carpet it still comes as close as 0.7-1.9 u.
+3. The title is a picture of the dark room with the whole tree lit (World/TitleScene, setup in Stage1GreyboxBuilder.Title.cs). Time stands still behind the menu, so everything there runs on unscaled time. The music box plays.
+4. Menus, album, clock, eyes, hints, subtitles and story cards have their own letters and drawn shapes. All of it is set in Stage1GreyboxBuilder.Signs.cs: letters, colours, plates. The letters are Lora (Art/Fonts, SIL Open Font License,
+free for games; it has Russian and Uzbek letters). TextPlate keeps the dark plate as big as the words. To draw a shape again, delete its .png in Art/UI and rebuild.
+Still to check: the star on the tree's tip grows when the camera is far away (StarGlow), but one picture looking up from the floor at 7 PM did not show it; the exact light and lens after the title is closed; a saved evening after 10 PM continued
+from the title; the pause menu, found pages of the album and subtitles in the new look; the 11:30 PM chase and Check Garland Light after these changes; the frame rate.
+Still to do: the talking ornaments' mouths, a sound for each memory and the balance of all sounds, English / Uzbek / Russian, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.
+The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
+
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.
 - Tunable numbers in ScriptableObjects (Settings/MomiqTuning.asset, WatcherTuning.asset)
