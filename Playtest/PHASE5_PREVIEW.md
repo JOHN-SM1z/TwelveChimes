@@ -6,6 +6,8 @@ The preview covers 7 PM through the 11 PM stage "The top" and ends at 11:55 PM w
 
 ## The builds (December 23, 2026)
 
+*The finished apps of 0.5.0 and 0.5.1 were deleted on December 24, 2026 to free disk space. The current test version is 0.8.0.*
+
 - Mac: `TwelveChimes/Builds/Phase5_2026-12-23/Mac/Twelve Chimes.app` (Intel and Apple silicon)
 - Windows: `TwelveChimes/Builds/Phase5_2026-12-23/Phase5_2026-12-23_Windows.zip`. Extract the whole ZIP before opening `Twelve Chimes.exe`.
 

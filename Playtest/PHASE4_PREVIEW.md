@@ -4,6 +4,8 @@ The preview covers 7 PM through the 10 PM stage "The lights" and ends at the pla
 
 ## The builds (December 22, 2026)
 
+*The finished apps were deleted on December 24, 2026 to free disk space. The current test version is 0.8.0.*
+
 - Mac: `TwelveChimes/Builds/Phase4_2026-12-22/Mac/Twelve Chimes.app` (Intel and Apple silicon)
 - Windows: `TwelveChimes/Builds/Phase4_2026-12-22/Phase4_2026-12-22_Windows.zip`. Extract the whole ZIP before opening `Twelve Chimes.exe`.
 

@@ -849,6 +849,9 @@ subtitles moves the right mouth by itself (the name must be the one in the subti
 Measured at 9 PM at 2560x1440 in the Editor: 73 FPS; all the people together cost 0.7 ms.
 Laylo giggles with her whole face, Mom smiles at her phone message at 9 PM (the story beat) and is sad during the call, the dancers smile, and from midnight on everybody does.
 
+The test apps of Phase 2 to 5 were deleted on Dec 24, 2026 (John's decision, his disk was full). Where a plan above says "play Builds/Phase2..." or "Phase3...", play the current version in the Editor or 0.8.0 instead.
+The Phase 1 playtest app, 0.7.1 and 0.8.0 are still in TwelveChimes/Builds.
+
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
 ### The realism plan, in the order the player will notice it

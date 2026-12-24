@@ -4,6 +4,8 @@ The preview covers 7 PM through the 9 PM Glass belt and ends at the placeholder 
 
 ## Build
 
+*The finished apps were deleted on December 24, 2026 to free disk space. The current test version is 0.8.0.*
+
 Open the existing `TwelveChimes` project in Unity 6000.3.30f1. Choose **Tools → Twelve Chimes → Build Phase 3 Preview → Mac** or **Windows**. The output goes to `TwelveChimes/Builds/Phase3_<date>/`. The preview uses the usual save location and can load v1 checkpoint saves. On Windows, extract the entire ZIP before opening `Twelve Chimes.exe`.
 
 ## Verification
