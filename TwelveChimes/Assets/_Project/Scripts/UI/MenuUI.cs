@@ -97,7 +97,6 @@ namespace TwelveChimes.UI
         private void Start()
         {
             if (SkipTitle || TestRun) { SkipTitle = false; return; }
-            hud.enabled = false;
             titleScene.Show();
             Open(Page.Title);
         }
@@ -128,6 +127,7 @@ namespace TwelveChimes.UI
             AudioListener.pause = true;
             input.MenuOpen = true;
             canvas.enabled = true;
+            hud.enabled = false; // the clock and the hints would shine through the page
             Show(first);
         }
 
@@ -138,11 +138,10 @@ namespace TwelveChimes.UI
             Time.timeScale = timeScaleBefore;
             AudioListener.pause = false;
             canvas.enabled = false;
+            if (hud != null) hud.enabled = true;
             if (input != null) input.MenuOpen = false;
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
-            if (root != Page.Title) return;
-            if (hud != null) hud.enabled = true;
-            if (titleScene != null) titleScene.Hide();
+            if (root == Page.Title && titleScene != null) titleScene.Hide();
         }
 
         private void Back()
@@ -298,7 +297,7 @@ namespace TwelveChimes.UI
             hud.enabled = true; // the card is part of the HUD
             canvas.enabled = false;
             while (MemoryCardUI.IsOpen) yield return null;
-            hud.enabled = root != Page.Title;
+            hud.enabled = false;
             canvas.enabled = true;
             group.interactable = true;
             Light(lit);

@@ -1697,7 +1697,7 @@ namespace TwelveChimes.EditorTools
                 return text;
             }
 
-            var dim = Panel("Dim", root, Vector2.zero, new Color(0f, 0f, 0f, 0.85f)); // hides the paused game's own subtitles
+            var dim = Panel("Dim", root, Vector2.zero, new Color(0.03f, 0.02f, 0.017f, 1f)); // hides the paused game: its clock and subtitles would shine through
             Stretch(dim.rectTransform);
             RectTransform content = UiNode("Content", root, Vector2.zero);
             // A page of Grandma's album: the photograph lies on the left, a little crooked, and beside it stands what she wrote.
@@ -1711,7 +1711,7 @@ namespace TwelveChimes.EditorTools
             float right = (pageWidth - beside) / 2f - 20f;
             var year = Line("Year", card.transform, new Vector2(beside, 180f), 70f, 118, new Color(0.92f, 0.87f, 0.76f));
             year.verticalOverflow = VerticalWrapMode.Overflow; // a line that is a hair too high for its box would vanish completely
-            var title = Line("Title", card.transform, new Vector2(beside - 30f, 200f), -75f, 38, new Color(0.85f, 0.8f, 0.7f));
+            var title = Line("Title", card.transform, new Vector2(beside - 30f, 200f), -92f, 38, new Color(0.85f, 0.8f, 0.7f));
             title.font = Letter(Letters.Italic);
             title.alignment = TextAnchor.UpperCenter;
             foreach (Text t in new[] { year, title }) t.rectTransform.anchoredPosition += new Vector2(right, 0f);
