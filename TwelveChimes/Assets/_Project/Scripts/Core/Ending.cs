@@ -72,6 +72,8 @@ namespace TwelveChimes.Core
         [SerializeField] private string memoriesLine = "Memories found: {0} of {1}";
         [Tooltip("{0} = the key and the button for Jump.")]
         [SerializeField] private string againHint = "{0}: back to the title";
+        [Tooltip("When the finished evening can't be saved. {0} = the key and the button for Jump.")]
+        [SerializeField] private string withoutSavingHint = "{0}: go on without saving";
 
         [Header("Sound")]
         [Tooltip("Empty = the generated ding-dong of the 9 PM guest.")]
@@ -146,7 +148,18 @@ namespace TwelveChimes.Core
             int found = 0;
             foreach (MemoryOrnament memory in MemoryOrnament.All) if (memory.Found) found++;
             // Saved here, not earlier: whoever quits during the ending may see it again.
-            if (SaveSystem.Instance != null) SaveSystem.Instance.FinishEvening();
+            var save = SaveSystem.Instance;
+            if (save != null)
+            {
+                save.FinishEvening();
+                if (save.EndingSavePending)
+                {
+                    // It goes on by itself once there is room, or without saving: then the title offers this evening once more.
+                    screen.Show(() => (title, Words.Get(SaveSystem.SaveProblem), Words.Format(withoutSavingHint, input.Keys.Hint("Jump"))));
+                    yield return null; // see below
+                    while (save.EndingSavePending && !GoesOn) yield return null;
+                }
+            }
             screen.Show(() => (title, Words.Format(memoriesLine, found, MemoryOrnament.All.Count), Words.Format(againHint, input.Keys.Hint("Jump"))));
             yield return null; // the press that ended Grandma's line must not also start the new evening
             while (!GoesOn) yield return null;

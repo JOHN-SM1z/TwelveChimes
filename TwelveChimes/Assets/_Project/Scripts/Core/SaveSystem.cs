@@ -38,6 +38,7 @@ namespace TwelveChimes.Core
 
         // Raise when the file layout changes, and migrate older data in ReadFile.
         public const int CurrentVersion = 5;
+        public const string SaveProblem = "Could not save. Check free disk space.";
         private const double SaveRetrySeconds = 2d;
 
         [Tooltip("File name inside Application.persistentDataPath.")]
@@ -54,6 +55,7 @@ namespace TwelveChimes.Core
         private readonly HashSet<string> foundMemories = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
         private double retrySaveAt;
+        private bool unread; // the file at FilePath could not be read, so it must be copied before anything is written
         private int finishedEvenings;
         private readonly HashSet<string> achievements = new HashSet<string>(StringComparer.Ordinal);
 
@@ -62,6 +64,10 @@ namespace TwelveChimes.Core
         /// <summary>This evening earns no achievements: a tester used the cheat keys.</summary>
         public bool CheatedThisEvening { get; private set; }
         public int FinishedEvenings => finishedEvenings;
+        /// <summary>The evening is over, but that could not be written yet. It is tried again every two seconds.</summary>
+        public bool EndingSavePending { get; private set; }
+        /// <summary>The version of the save that was read at the start, 0 without one.</summary>
+        public int LoadedVersion { get; private set; }
         public void MarkCheated() { CheatedThisEvening = true; dirty = true; }
         public bool HasEarned(string achievement) => achievements.Contains(achievement);
 
@@ -182,9 +188,13 @@ namespace TwelveChimes.Core
 
         public void Save()
         {
-            var manager = CheckpointManager.Instance;
-            if (manager == null || manager.Current == null) return;
-            dirty = !Write(StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0, manager.Current.Order, manager.Current.name);
+            if (EndingSavePending) dirty = !StartNewEvening();
+            else
+            {
+                var manager = CheckpointManager.Instance;
+                if (manager == null || manager.Current == null) return;
+                dirty = !Write(StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0, manager.Current.Order, manager.Current.name);
+            }
             retrySaveAt = dirty ? Time.unscaledTimeAsDouble + SaveRetrySeconds : 0d;
         }
 
@@ -192,22 +202,25 @@ namespace TwelveChimes.Core
         public void FinishEvening()
         {
             finishedEvenings++;
-            StartNewEvening();
+            EndingSavePending = true;
+            Save();
         }
 
         /// <summary>The next start is 7 PM again, and the found memories stay. Load the scene afterwards.</summary>
-        public void StartNewEvening()
+        public bool StartNewEvening()
         {
+            if (!Write(0, 0, "", newEvening: true)) return false;
             heardOrnaments.Clear();
             CaughtThisEvening = 0;
             SkippedThisEvening = false;
             CheatedThisEvening = false;
-            Write(0, 0, "");
+            EndingSavePending = false;
             dirty = false;
             enabled = false; // nothing of the old evening may be saved over it
+            return true;
         }
 
-        private bool Write(int stage, int checkpointOrder, string checkpointName)
+        private bool Write(int stage, int checkpointOrder, string checkpointName, bool newEvening = false)
         {
             var data = new SaveData
             {
@@ -215,17 +228,34 @@ namespace TwelveChimes.Core
                 stage = stage,
                 checkpointOrder = checkpointOrder,
                 checkpointName = checkpointName,
-                heardOrnaments = new List<string>(heardOrnaments).ToArray(),
+                heardOrnaments = newEvening ? Array.Empty<string>() : new List<string>(heardOrnaments).ToArray(),
                 foundMemories = new List<string>(foundMemories).ToArray(),
                 finishedEvenings = finishedEvenings,
-                caughtThisEvening = CaughtThisEvening,
-                skippedThisEvening = SkippedThisEvening,
-                cheatedThisEvening = CheatedThisEvening,
+                caughtThisEvening = newEvening ? 0 : CaughtThisEvening,
+                skippedThisEvening = !newEvening && SkippedThisEvening,
+                cheatedThisEvening = !newEvening && CheatedThisEvening,
                 achievements = new List<string>(achievements).ToArray(),
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
 
-            return SafeFile.Write(FilePath, data);
+            return KeepUnread() && SafeFile.Write(FilePath, data);
+        }
+
+        // A save that could not be read is never written over: there has to be a copy of it first.
+        private bool KeepUnread()
+        {
+            if (!unread) return true;
+            try
+            {
+                if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bad", true);
+                unread = false;
+                return true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"SaveSystem: not saved, because the old {fileName} can neither be read nor copied. {e.Message}", this);
+                return false;
+            }
         }
 
         /// <summary>Deletes the save file. The next start begins at 7 PM under the tree.</summary>
@@ -249,20 +279,30 @@ namespace TwelveChimes.Core
             }
         }
 
+        // A benchmark measures the hour itself. With the stories still to come, the dance and the chase would only begin after it.
+        private static string[] HeardBefore(int order)
+        {
+            var heard = new List<string> { "laylo_wish" };
+            if (order > 7) heard.AddRange(new[] { "phone_call", "yaltiroq_legend" });
+            if (order > 8) heard.Add("kosmonavt_1979");
+            return heard.ToArray();
+        }
+
         private SaveData ReadFile()
         {
             if (TestTools.BenchmarkCheckpoint is int order)
-                return new SaveData { scene = SceneManager.GetActiveScene().name, checkpointOrder = order, heardOrnaments = new[] { "laylo_wish" } };
+                return new SaveData { scene = SceneManager.GetActiveScene().name, checkpointOrder = order, heardOrnaments = HeardBefore(order) };
             if (!File.Exists(FilePath)) return null;
             try
             {
-                var data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
+                var data = JsonUtility.FromJson<SaveData>(SafeFile.ReadText(FilePath));
                 if (data == null || string.IsNullOrEmpty(data.scene)) throw new Exception("the file is empty or not a save");
                 if (data.version > CurrentVersion) throw new Exception($"it is from a newer version of the game (v{data.version})");
                 data.heardOrnaments ??= Array.Empty<string>();
                 data.foundMemories ??= Array.Empty<string>(); // v1 and v2 saves have none
                 data.achievements ??= Array.Empty<string>(); // none before v5
                 // Before v5 nobody counted, so an evening that had already begun can't prove that he was never caught.
+                LoadedVersion = data.version;
                 if (data.version < 5 && (data.checkpointOrder > 0 || data.heardOrnaments.Length > 0)) data.caughtThisEvening = 1;
                 data.version = CurrentVersion;
                 return data;
@@ -270,8 +310,9 @@ namespace TwelveChimes.Core
             catch (Exception e)
             {
                 // Keep the broken file for a look later, and start fresh instead of crashing.
-                Debug.LogWarning($"SaveSystem: could not read {FilePath} ({e.Message}). Starting fresh; the file was kept as {fileName}.bad", this);
-                try { File.Copy(FilePath, FilePath + ".bad", true); } catch (Exception) { /* nothing more to do */ }
+                Debug.LogWarning($"SaveSystem: could not read {FilePath} ({e.Message}). Starting fresh; the file is kept as {fileName}.bad", this);
+                unread = true;
+                KeepUnread();
                 return null;
             }
         }

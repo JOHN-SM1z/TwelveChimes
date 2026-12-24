@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Threading;
 using UnityEngine;
 
 namespace TwelveChimes.Core
@@ -7,6 +8,25 @@ namespace TwelveChimes.Core
     /// <summary>Small JSON files next to the save, written so that a crash or a full disk never leaves half a file.</summary>
     public static class SafeFile
     {
+        private const int Attempts = 8, AttemptWait = 100; // ms: under a second in all, and only when a file is held
+
+        /// <summary>The text of a file. A virus scanner or a cloud drive can hold a file for a moment: then it tries again.</summary>
+        public static string ReadText(string path) => Patiently(() => File.ReadAllText(path));
+
+        /// <summary>Does something with files, and again a little later when another program is holding one.</summary>
+        public static T Patiently<T>(Func<T> work)
+        {
+            for (int attempt = 1; ; attempt++)
+            {
+                try { return work(); }
+                catch (Exception e) when (attempt < Attempts && IsHeld(e)) { Thread.Sleep(AttemptWait); }
+            }
+        }
+
+        /// <summary>Nothing is wrong with the file itself, it only can't be reached now.</summary>
+        public static bool IsHeld(Exception e) =>
+            e is UnauthorizedAccessException || (e is IOException && !(e is FileNotFoundException) && !(e is DirectoryNotFoundException));
+
         /// <summary>Null when there is no such file, or when it can't be read.</summary>
         public static T Read<T>(string path) where T : class, new()
         {
@@ -14,7 +34,7 @@ namespace TwelveChimes.Core
             try
             {
                 var data = new T();
-                JsonUtility.FromJsonOverwrite(File.ReadAllText(path), data);
+                JsonUtility.FromJsonOverwrite(ReadText(path), data);
                 return data;
             }
             catch (Exception e)

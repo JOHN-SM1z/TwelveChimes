@@ -363,9 +363,8 @@ namespace TwelveChimes.UI
         private IEnumerator ChangeKey(KeyBindings.Key key)
         {
             group.interactable = false; // the new key must not also press a row
-            noteText.text = gamepadKeys
-                ? Words.Format("{0}: press the new button ({1} or Esc: cancel)", T(key.Name), input.Keys.Hint("Pause", true))
-                : Words.Format("{0}: press the new key (Esc: leave it)", T(key.Name));
+            noteText.text = Words.Format(gamepadKeys ? "{0}: press the new button ({1} or Esc: cancel)" : "{0}: press the new key ({1} or Esc: cancel)",
+                T(key.Name), input.Keys.Hint("Pause", true));
             yield return input.Keys.Change(key, gamepadKeys);
             yield return null; // letting go of the mouse is a click, too
             group.interactable = true;
@@ -405,7 +404,11 @@ namespace TwelveChimes.UI
 
         private void AskNewEvening() => Ask("Start again at 7:00 PM?", "The memories you found stay in the album.", () =>
         {
-            SaveSystem.Instance.StartNewEvening();
+            if (!SaveSystem.Instance.StartNewEvening())
+            {
+                noteText.text = T(SaveSystem.SaveProblem);
+                return;
+            }
             SkipTitle = true;
             SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
         });

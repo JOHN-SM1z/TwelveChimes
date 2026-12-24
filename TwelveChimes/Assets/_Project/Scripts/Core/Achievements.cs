@@ -39,6 +39,8 @@ namespace TwelveChimes.Core
         [Tooltip("The checkpoints where Mosh starts to climb after him, and where he gives up (Order).")]
         [SerializeField] private int chaseFrom = 9, chaseTo = 10;
 
+        private const int KnownSince = 5; // the version of the save that first wrote achievements down
+
         private int swats = -1; // hits since the chase began; -1 = he did not climb it from its beginning
         private bool skipping;  // the next checkpoint is one he is carried to
 
@@ -69,12 +71,16 @@ namespace TwelveChimes.Core
             SaveSystem save = SaveSystem.Instance;
             if (save == null) return;
             // Saves from before version 5 know what he did, but not that it was worth something. (Asks the save and not the
-            // ornaments: they may not have looked into it yet.)
-            int found = 0;
-            foreach (MemoryOrnament memory in MemoryOrnament.All) if (save.HasFoundMemory(memory.Story.saveId)) found++;
-            if (found > 0) Earn(FirstMemory);
-            if (found > 0 && found == MemoryOrnament.All.Count) Earn(AllMemories);
-            if (save.FinishedEvenings > 0) Earn(TwelfthChime);
+            // ornaments: they may not have looked into it yet.) Newer saves know it: without this line an evening with cheat keys
+            // would earn something after all, once the next evening begins.
+            if (save.LoadedVersion < KnownSince)
+            {
+                int found = 0;
+                foreach (MemoryOrnament memory in MemoryOrnament.All) if (save.HasFoundMemory(memory.Story.saveId)) found++;
+                if (found > 0) Earn(FirstMemory);
+                if (found > 0 && found == MemoryOrnament.All.Count) Earn(AllMemories);
+                if (save.FinishedEvenings > 0) Earn(TwelfthChime);
+            }
             // Steam may have missed some: earned without a connection, or before the Steam version.
             if (Service == null) return;
             foreach (string id in All) if (SaveSystem.Instance.HasEarned(id)) Service.Unlock(id);

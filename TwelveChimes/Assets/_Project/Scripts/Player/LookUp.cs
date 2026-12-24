@@ -47,7 +47,11 @@ namespace TwelveChimes.Player
         }
 
         // Instant relocation starts a fresh camera solve at the destination.
-        private void ResetCamera() => ComponentOwner.PreviousStateIsValid = false;
+        private void ResetCamera()
+        {
+            ComponentOwner.PreviousStateIsValid = false;
+            known = false; // how low it may go is a question of the place, too
+        }
 
         protected override void PostPipelineStageCallback(CinemachineVirtualCameraBase vcam, CinemachineCore.Stage stage, ref CameraState state, float deltaTime)
         {

@@ -32,6 +32,8 @@ namespace TwelveChimes.UI
         [SerializeField] private RectTransform content;
         [Tooltip("The height that the page, the line and the hint need together.")]
         [SerializeField] private float contentHeight = 1000f;
+        [Tooltip("The width of the widest of them: narrow windows make them smaller, too.")]
+        [SerializeField] private float contentWidth = 1500f;
         [Tooltip("Plays the chime and the short voice sounds. A 2D AudioSource on this object.")]
         [SerializeField] private AudioSource voice;
 
@@ -99,7 +101,8 @@ namespace TwelveChimes.UI
             titleText.text = Words.Get(story.title);
             lineText.text = "";
             hintText.text = Words.Format(skipHint, input.Keys.Hint("Jump"));
-            content.localScale = Vector3.one * Mathf.Min(1f, ((RectTransform)transform).rect.height / contentHeight);
+            Rect room = ((RectTransform)transform).rect;
+            content.localScale = Vector3.one * Mathf.Min(1f, room.height / contentHeight, room.width / contentWidth);
             picture.sprite = story.picture;
             picture.enabled = story.picture != null;
             voice.pitch = 1f;

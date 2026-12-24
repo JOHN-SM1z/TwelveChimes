@@ -31,6 +31,7 @@ namespace TwelveChimes.Core
         public static int Bring(string now, params string[] olds)
         {
             int copied = 0;
+            bool failed = false;
             try
             {
                 now = Path.GetFullPath(now);
@@ -50,16 +51,21 @@ namespace TwelveChimes.Core
                         string pending = $"{to}.{Guid.NewGuid():N}.importing";
                         try
                         {
-                            File.Copy(from, pending);
+                            SafeFile.Patiently(() => { File.Copy(from, pending, true); return true; });
                             File.Move(pending, to);
+                            copied++;
+                        }
+                        catch (Exception e)
+                        {
+                            failed = true; // the other file may still work, and the next start tries this one again
+                            Debug.LogWarning($"OldSaves: {file} could not be copied. {e.Message}");
                         }
                         finally { File.Delete(pending); }
-                        copied++;
                         break;
                     }
                 }
                 // A player can delete their save later without importing the preview save again.
-                if (Directory.Exists(now)) File.WriteAllText(complete, string.Empty);
+                if (!failed && Directory.Exists(now)) File.WriteAllText(complete, string.Empty);
             }
             catch (Exception e) { Debug.LogWarning($"OldSaves: the old files could not be copied. {e.Message}"); }
             return copied;

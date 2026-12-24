@@ -141,16 +141,20 @@ namespace TwelveChimes.Player
                 {
                     if (gamepad) wait.WithControlsHavingToMatchPath("<Gamepad>");
                     else wait.WithControlsHavingToMatchPath("<Keyboard>").WithControlsHavingToMatchPath("<Mouse>");
+                    Gamepad pad = Gamepad.current;
                     wait.Start();
                     while (!wait.completed && !wait.canceled)
                     {
-                        // The Input System supports one cancel path. Keep Escape as a shortcut for controller users too.
-                        var escape = Keyboard.current?.escapeKey;
-                        if (gamepad && escape != null && (escape.isPressed || escape.wasPressedThisFrame))
+                        // The Input System supports one cancel path. The other device's key works too: somebody with only
+                        // a gamepad can open the list for the keyboard, and has to get out of it again.
+                        ButtonControl other = gamepad ? Keyboard.current?.escapeKey : Gamepad.current?.startButton;
+                        if (other != null && (other.isPressed || other.wasPressedThisFrame))
                         {
-                            chosen = escape;
+                            chosen = other;
                             wait.Cancel();
                         }
+                        // Unplugged: nobody can press anything on it, and the Input System would stumble over its last button.
+                        else if (gamepad && pad != null && !pad.added) wait.Cancel();
                         else yield return null;
                     }
                     changed = wait.completed;
@@ -160,8 +164,8 @@ namespace TwelveChimes.Player
                     Swap(key, before, gamepad);
                     Save();
                 }
-                // Still down, it would press the menu too: B goes back, W moves up.
-                for (float t = 0f; t < LetGoTime && chosen is ButtonControl button && button.isPressed; t += Time.unscaledDeltaTime) yield return null;
+                // Still down, it would press the menu too: B goes back, W moves up. (A gamepad that is gone can't be asked.)
+                for (float t = 0f; t < LetGoTime && chosen is ButtonControl button && button.device.added && button.isPressed; t += Time.unscaledDeltaTime) yield return null;
             }
             finally { if (wasOn) map.Enable(); }
         }

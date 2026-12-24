@@ -942,6 +942,7 @@ namespace TwelveChimes.EditorTools
             msg.font = Letter(Letters.Italic);
             msg.fontSize = 40;
             msg.alignment = TextAnchor.MiddleCenter;
+            msg.verticalOverflow = VerticalWrapMode.Overflow; // two lines in a narrow window
             msg.color = Cream;
             msg.raycastTarget = false;
             Shade(msg, 0.85f);
