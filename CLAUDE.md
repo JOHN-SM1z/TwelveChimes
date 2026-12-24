@@ -922,6 +922,7 @@ Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 18. Dec 24, 2026 [John]: Steam preflight checks unsaved Unity assets and open scenes without saving them. In Unity 6000.3.30f1 it reported an unsaved change to GB_Glass, retained the edit in memory, and left every material file untouched.
 19. Dec 24, 2026 [John]: captured six gameplay screenshots and a title reference in Unity. Exported app, shortcut and Mac icons for Steam. The [capture list](Store/SCREENSHOTS.md) records the sources and remaining artwork.
 20. Dec 24, 2026 [John]: restoring a checkpoint clears stale jump, contact, grab-lockout and swat state. The gameplay camera resets its damping at the new spot. Tested the swat and checkpoint restore in Play Mode. In the floor-to-10 PM camera test, the largest sampled distance fell from 17.1 to 7.04 units. The Branch Reach check passed all 44 branch transitions and all 12 memories.
+21. Dec 24, 2026 [John]: the existing Mac 0.9.2 preview also completed stationary 1080p High benchmarks at 8 PM (59 FPS average, 56 slowest 1%) and 11:30 PM (55 average, 30 slowest 1%). Both runs left the ordinary profile unchanged.
 Still to check: performance through the full evening, a full evening played by a person, and the Windows 1080p hardware target.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 
