@@ -10,7 +10,7 @@ namespace TwelveChimes.World
     /// soft chords and bells join in, hour by hour. While Momiq is frozen the tune stands still with him and goes on where
     /// it stopped: so in the silence the player hears Grandma's needles start again. It also steps back while she is about to
     /// look and while she looks, like the drum at 11 PM: her warning is a silence, and the tune must not fill it.
-    /// From 11 PM the dance takes over.
+    /// From 11 PM the dance takes over. Behind the title it plays by itself, although every other sound stands still there.
     /// </summary>
     public class MusicBox : MonoBehaviour
     {
@@ -40,6 +40,7 @@ namespace TwelveChimes.World
         private AudioClip low;
         private int voice, beat;
         private float next, volume = 1f;
+        private bool title;
 
         private void Start()
         {
@@ -65,6 +66,8 @@ namespace TwelveChimes.World
 
         private void Update()
         {
+            if (title != TitleScene.Showing) TurnTitle();
+            if (title) { PlayTitle(); return; }
             int hour = StageClock.Instance != null ? StageClock.Instance.StageIndex : 0;
             // At the very end the whole tune comes back.
             bool late = hour >= tuning.silentFrom, ending = late && Cutscene.Playing, over = late && !ending;
@@ -79,6 +82,24 @@ namespace TwelveChimes.World
             if (next > 0f) return;
             next += 60f / tuning.tempo;
             PlayBeat(ending ? tuning.bellsFrom : hour);
+        }
+
+        private void TurnTitle()
+        {
+            title = TitleScene.Showing;
+            beat = 0;
+            next = title ? 1.5f : 6f;
+            foreach (AudioSource v in voices) v.ignoreListenerPause = title;
+        }
+
+        private void PlayTitle()
+        {
+            volume = Mathf.MoveTowards(volume, 1f, Time.unscaledDeltaTime * tuning.hushSpeed);
+            foreach (AudioSource v in voices) v.volume = tuning.musicVolume * volume;
+            next -= Mathf.Min(Time.unscaledDeltaTime, 0.1f); // a long hitch while loading must not swallow notes
+            if (next > 0f) return;
+            next += 60f / tuning.tempo;
+            PlayBeat(tuning.chordsFrom);
         }
 
         private void PlayBeat(int hour)

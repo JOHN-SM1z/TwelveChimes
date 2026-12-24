@@ -19,6 +19,7 @@ namespace TwelveChimes.EditorTools
             NameSurfaces();
             BuildMomiqSounds(momiq);
             BuildRoomSound(momiq); // Stage1GreyboxBuilder.Sound.cs
+            BuildTitle(camera); // Stage1GreyboxBuilder.Title.cs
         }
 
         // ---------------- Momiq's sounds ----------------

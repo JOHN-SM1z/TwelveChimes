@@ -42,6 +42,12 @@ namespace TwelveChimes.World
             above = new Color(0.55f, 0.6f, 0.68f), beside = new Color(0.45f, 0.48f, 0.53f), below = new Color(0.3f, 0.26f, 0.22f),
             keyKelvin = 6200f, key = 1.7f, walls = 14000f, shades = 0f, window = 9000f, haze = new Color(0.5f, 0.55f, 0.62f)
         };
+        [Tooltip("Behind the title: the lamp is off and the tree gives the light.")]
+        public Mood title = new Mood
+        {
+            above = new Color(0.07f, 0.075f, 0.12f), beside = new Color(0.065f, 0.065f, 0.1f), below = new Color(0.06f, 0.045f, 0.04f),
+            keyKelvin = 5200f, key = 0.16f, walls = 750f, shades = 0f, window = 2600f, momiq = 0f, haze = new Color(0.03f, 0.03f, 0.05f)
+        };
         [Tooltip("In the morning the main light comes in through the window (degrees: height, compass).")]
         public Vector2 morningSun = new Vector2(38f, 168f);
         [Tooltip("The light on people, as a share of the light on the walls.")]

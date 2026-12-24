@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using TwelveChimes.Core;
 using TwelveChimes.Player;
 using TwelveChimes.World;
-using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.SceneManagement;
@@ -42,10 +41,7 @@ namespace TwelveChimes.UI
         [SerializeField] private MemoryTuning memoryTuning;
 
         [Header("The title's picture")]
-        [Tooltip("The Cinemachine Brain on the Main Camera.")]
-        [SerializeField] private CinemachineBrain cameraBrain;
-        [Tooltip("The camera stands here behind the title.")]
-        [SerializeField] private Transform titleShot;
+        [SerializeField] private TitleScene titleScene;
         [Tooltip("The game's own HUD, hidden behind the title.")]
         [SerializeField] private Canvas hud;
 
@@ -80,7 +76,7 @@ namespace TwelveChimes.UI
             canvas = GetComponent<Canvas>();
             group = GetComponent<CanvasGroup>();
             canvas.enabled = false;
-            foreach (UnityEngine.Object field in new UnityEngine.Object[] { input, tuning, dim, heading, noteText, rowTemplate, photoTemplate, memoryCard, memoryTuning, cameraBrain, titleShot, hud })
+            foreach (UnityEngine.Object field in new UnityEngine.Object[] { input, tuning, dim, heading, noteText, rowTemplate, photoTemplate, memoryCard, memoryTuning, titleScene, hud })
             {
                 if (field != null) continue;
                 Debug.LogError("MenuUI: fill in every field.", this);
@@ -93,8 +89,7 @@ namespace TwelveChimes.UI
         {
             if (SkipTitle || TestRun) { SkipTitle = false; return; }
             hud.enabled = false;
-            cameraBrain.enabled = false;
-            cameraBrain.transform.SetPositionAndRotation(titleShot.position, titleShot.rotation);
+            titleScene.Show();
             Open(Page.Title);
         }
 
@@ -141,7 +136,7 @@ namespace TwelveChimes.UI
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             if (root != Page.Title) return;
             if (hud != null) hud.enabled = true;
-            if (cameraBrain != null) cameraBrain.enabled = true;
+            if (titleScene != null) titleScene.Hide();
         }
 
         private void Back()

@@ -30,6 +30,9 @@ Shader "TwelveChimes/NightWindow"
                 half4 _SkyLow, _SkyHigh;
             CBUFFER_END
 
+            float _TitleTime; // the title stops the game's clock, but not the snow (World/TitleScene)
+            #define NOW (_Time.y + _TitleTime)
+
             struct Attributes { float4 positionOS : POSITION; float2 uv : TEXCOORD0; };
             struct Varyings { float4 positionCS : SV_POSITION; float3 positionWS : TEXCOORD0; float2 uv : TEXCOORD1; };
 
@@ -51,8 +54,8 @@ Shader "TwelveChimes/NightWindow"
 
             float Flakes(float2 p, float cell, float speed, float seed, float blur)
             {
-                p.y += _Time.y * speed;
-                p.x += sin(_Time.y * 0.35 + seed) * cell * 0.4 + sin(p.y / cell * 0.7 + seed) * cell * 0.25;
+                p.y += NOW * speed;
+                p.x += sin(NOW * 0.35 + seed) * cell * 0.4 + sin(p.y / cell * 0.7 + seed) * cell * 0.25;
                 float2 id = floor(p / cell);
                 float2 at = float2(Hash(id + seed), Hash(id * 1.7 + seed + 9.1)) * 0.7 + 0.15;
                 float size = lerp(0.04, 0.1, Hash(id + seed * 3.3));
@@ -77,7 +80,7 @@ Shader "TwelveChimes/NightWindow"
                     float pane = step(0.24, at.x) * step(at.x, 0.76) * step(0.3, at.y) * step(at.y, 0.82);
                     float cross = step(abs(at.x - 0.5), 0.018) + step(abs(at.y - 0.66), 0.014);
                     float who = Hash(id + 3.7);
-                    half3 lamp = who > 0.86 ? half3(0.35, 0.5, 0.9) * (0.7 + 0.3 * Noise(float2(_Time.y * 3 + who * 50, who))) // somebody's TV
+                    half3 lamp = who > 0.86 ? half3(0.35, 0.5, 0.9) * (0.7 + 0.3 * Noise(float2(NOW * 3 + who * 50, who))) // somebody's TV
                                : lerp(half3(1.0, 0.62, 0.28), half3(1.0, 0.82, 0.55), Hash(id + 8.1));
                     half3 lit = lamp * step(0.45, who) * (0.55 + 0.45 * at.y) * (0.75 + 0.25 * step(0.36, abs(at.x - 0.5) * 2));
                     half3 glass = lerp(half3(0.012, 0.014, 0.024) + lit * 0.9, half3(0.25, 0.32, 0.4), _Morning);

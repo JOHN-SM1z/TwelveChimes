@@ -378,7 +378,7 @@ namespace TwelveChimes.EditorTools
             fade.transform.SetAsLastSibling();
             card.transform.SetAsLastSibling(); // the memory card stays over everything
             // ---- Title and pause menu, on a canvas of their own (Stage1GreyboxBuilder.Menu.cs) ----
-            BuildMenu(momiqGo.GetComponent<MomiqInput>(), camGo.GetComponent<CinemachineBrain>(), fade.GetComponentInParent<Canvas>(), card, memoryTuning);
+            BuildMenu(momiqGo.GetComponent<MomiqInput>(), fade.GetComponentInParent<Canvas>(), card, memoryTuning);
 
             // ---- Systems ----
             var systems = new GameObject("Systems");

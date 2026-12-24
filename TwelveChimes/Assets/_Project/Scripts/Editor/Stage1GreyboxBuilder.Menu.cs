@@ -1,7 +1,6 @@
 using TwelveChimes.Player;
 using TwelveChimes.UI;
 using TwelveChimes.World;
-using Unity.Cinemachine;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -17,7 +16,7 @@ namespace TwelveChimes.EditorTools
     {
         private const float MenuRowWidth = 760f, MenuRowHeight = 58f, PhotoWidth = 230f, PhotoHeight = 196f, PrintMargin = 9f;
 
-        private static void BuildMenu(MomiqInput input, CinemachineBrain brain, Canvas hud, MemoryCardUI card, MemoryTuning memoryTuning)
+        private static void BuildMenu(MomiqInput input, Canvas hud, MemoryCardUI card, MemoryTuning memoryTuning)
         {
             var events = new GameObject("EventSystem").AddComponent<EventSystem>();
             var module = events.gameObject.AddComponent<InputSystemUIInputModule>(); // takes the Input System's normal menu keys by itself
@@ -75,11 +74,6 @@ namespace TwelveChimes.EditorTools
             print.gameObject.SetActive(false);
             SetRef(photo, "photograph", small);
 
-            var shot = new GameObject("Shot_Title").transform;
-            // From the floor beside the tree, up along the spiral: how high it is, seen by someone 3 cm tall.
-            shot.position = new Vector3(26f, 3f, 34f);
-            shot.rotation = Quaternion.LookRotation(new Vector3(10f, 100f, -22f) - shot.position);
-
             var menu = root.AddComponent<MenuUI>();
             SetRef(menu, "input", input);
             SetRef(menu, "tuning", LoadOrCreate<MenuTuning>(SettingsDir + "/MenuTuning.asset"));
@@ -90,8 +84,6 @@ namespace TwelveChimes.EditorTools
             SetRef(menu, "photoTemplate", photo);
             SetRef(menu, "memoryCard", card);
             SetRef(menu, "memoryTuning", memoryTuning);
-            SetRef(menu, "cameraBrain", brain);
-            SetRef(menu, "titleShot", shot);
             SetRef(menu, "hud", hud);
         }
 

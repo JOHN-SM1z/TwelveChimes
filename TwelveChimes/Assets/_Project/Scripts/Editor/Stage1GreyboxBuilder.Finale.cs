@@ -26,7 +26,9 @@ namespace TwelveChimes.EditorTools
         private static GameObject BuildStar(Transform tree)
         {
             // Its own material: the glow comes through Emission (StarGlow sets the strength).
-            Material mat = Glowing("GB_TreeStar", new Color(1f, 0.85f, 0.2f));
+            Material mat = Glowing("GB_TreeStar", new Color(1f, 0.74f, 0.2f));
+            mat.SetFloat("_Metallic", 0.55f); // gilded glass, not yellow paint
+            mat.SetFloat("_Smoothness", 0.78f);
             var star = new GameObject("Star") { layer = LayerIgnoreRaycast, tag = "Goal" };
             star.transform.SetParent(tree, false);
             star.transform.position = new Vector3(0f, StarHeight, 0f);

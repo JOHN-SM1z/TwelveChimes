@@ -94,7 +94,8 @@ namespace TwelveChimes.World
             distances = new float[bulbs.Length];
             nearestFirst = new int[bulbs.Length];
             for (int i = 0; i < bulbs.Length; i++) { nearestFirst[i] = i; switchedAt[i] = float.NegativeInfinity; }
-            lampStart = roomLamp.intensity;
+            // Not "as it is now": a saved evening that goes on after 10 PM starts behind the dark title.
+            lampStart = RoomLight.Instance != null ? RoomLight.Instance.LampKey : roomLamp.intensity;
             ambientStart = RenderSettings.ambientIntensity;
             daySky = RenderSettings.skybox;
             if (daySky != null && daySky.HasProperty(SkyExposureId))
@@ -271,7 +272,7 @@ namespace TwelveChimes.World
 
         private void DimRoom()
         {
-            if (roomFade >= 1f) return;
+            if (roomFade >= 1f || TitleScene.Showing) return;
             roomFade = Mathf.Min(1f, roomFade + Time.deltaTime / tuning.roomFadeTime);
             roomLamp.intensity = lampStart * Mathf.Lerp(1f, tuning.roomLight, roomFade);
             RenderSettings.ambientIntensity = ambientStart * Mathf.Lerp(1f, tuning.roomAmbient, roomFade);

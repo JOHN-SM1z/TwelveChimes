@@ -43,6 +43,7 @@ namespace TwelveChimes.World
 
         private MaterialPropertyBlock block;
         private float takeReflectionsAt = -1f;
+        private bool title;
 
         private void Awake()
         {
@@ -82,10 +83,24 @@ namespace TwelveChimes.World
             reflections.RenderProbe();
         }
 
+        /// <summary>How bright the main light is while the ceiling lamp burns.</summary>
+        public float LampKey => tuning.evening.key;
+
+        /// <summary>The dark room behind the title, and back to the evening. After 10 PM the Garland then dims it again.</summary>
+        public void SetTitle(bool on)
+        {
+            if (!enabled) return;
+            title = on;
+            RoomLightTuning.Mood mood = on ? tuning.title : tuning.evening;
+            Show(mood, mood, 0f);
+            key.intensity = mood.key;
+            takeReflectionsAt = 0f; // glass must not reflect the other room
+        }
+
         /// <summary>From the evening (0) to the dark room after 10 PM (1). The main light's brightness is the Garland's.</summary>
         public void SetNight(float dark)
         {
-            if (!enabled) return;
+            if (!enabled || title) return;
             Show(tuning.evening, tuning.night, dark);
             if (dark <= 0f || dark >= 1f) takeReflectionsAt = Time.time + 0.5f;
         }

@@ -186,6 +186,7 @@ namespace TwelveChimes.EditorTools
         }
 
         // The full fir that is only seen from across the room (World/FarTree): boughs up to 38 u long, short at the top.
+        private static List<TreeFoliage.Twig> farBoughs; // the title hangs its bulbs on them
         private static void GrowFarBoughs(Transform tree, List<(Vector3 at, float radius)> keepFree)
         {
             var random = new System.Random(FoliageSeed + 11);
@@ -215,6 +216,7 @@ namespace TwelveChimes.EditorTools
             var root = new GameObject("FarBoughs").transform;
             root.SetParent(tree, false);
             PlantTwigs(root, twigs, bark, needles, foil, true);
+            farBoughs = twigs;
             HangOrnaments(root, twigs, random, true);
             root.gameObject.AddComponent<FarTree>();
         }

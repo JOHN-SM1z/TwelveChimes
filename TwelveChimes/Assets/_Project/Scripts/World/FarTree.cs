@@ -56,7 +56,7 @@ namespace TwelveChimes.World
             if (!drawn) return;
             Shader.SetGlobalFloat(FadeId, fade);
             int n = 0;
-            if (!Cutscene.Playing && !Watcher.EveryoneAtTheTv)
+            if (!Cutscene.Playing && !Watcher.EveryoneAtTheTv && !TitleScene.Showing)
                 foreach (Watcher watcher in Watcher.All)
                 {
                     if (n == MostOnlookers) break;

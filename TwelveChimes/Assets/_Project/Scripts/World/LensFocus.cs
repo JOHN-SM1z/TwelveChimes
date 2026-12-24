@@ -8,7 +8,7 @@ namespace TwelveChimes.World
 {
     /// <summary>
     /// Keeps Momiq sharp and lets the room behind him go soft, as a camera does that looks at something 3 cm tall: the
-    /// people become blurred giants. In the story scenes everything is sharp. Who is watching stays readable: the eye
+    /// people become blurred giants. In the story scenes and behind the title everything is sharp. Who is watching stays readable: the eye
     /// icons are drawn over the picture. It also tells the tree where he is, so needles and
     /// branches between him and the camera dissolve.
     /// </summary>
@@ -39,11 +39,12 @@ namespace TwelveChimes.World
 
         private void LateUpdate()
         {
+            bool scene = Cutscene.Playing || TitleScene.Showing;
             Vector4 middle = momiq.position + Vector3.up * 0.9f;
-            middle.w = Cutscene.Playing ? 0f : seeThrough;
+            middle.w = scene ? 0f : seeThrough;
             Shader.SetGlobalVector(SeeThroughId, middle);
             Shader.SetGlobalFloat(FeetId, momiq.position.y);
-            focus.active = !Cutscene.Playing;
+            focus.active = !scene;
             if (!focus.active) return;
             float distance = Vector3.Distance(transform.position, momiq.position);
             focus.gaussianStart.value = distance + softFrom;
