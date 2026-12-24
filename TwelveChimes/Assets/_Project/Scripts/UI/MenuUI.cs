@@ -363,7 +363,9 @@ namespace TwelveChimes.UI
         private IEnumerator ChangeKey(KeyBindings.Key key)
         {
             group.interactable = false; // the new key must not also press a row
-            noteText.text = Words.Format(gamepadKeys ? "{0}: press the new button (Esc: leave it)" : "{0}: press the new key (Esc: leave it)", T(key.Name));
+            noteText.text = gamepadKeys
+                ? Words.Format("{0}: press the new button ({1} or Esc: cancel)", T(key.Name), input.Keys.Hint("Pause", true))
+                : Words.Format("{0}: press the new key (Esc: leave it)", T(key.Name));
             yield return input.Keys.Change(key, gamepadKeys);
             yield return null; // letting go of the mouse is a click, too
             group.interactable = true;

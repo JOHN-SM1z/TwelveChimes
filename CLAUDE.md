@@ -925,6 +925,7 @@ Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 21. Dec 24, 2026 [John]: the existing Mac 0.9.2 preview also completed stationary 1080p High benchmarks at 8 PM (59 FPS average, 56 slowest 1%) and 11:30 PM (55 average, 30 slowest 1%). Both runs left the ordinary profile unchanged.
 Still to check: performance through the full evening, a full evening played by a person, and the Windows 1080p hardware target.
 Dec 24, 2026 [John]: legacy profile migration now imports a missing save and missing settings independently, leaves existing files in place, and records completion. In Unity 6000.3.30f1 it passed fresh, partial, cloud-save, split-folder, interrupted, and reset cases using temporary profiles.
+Dec 24, 2026 [John]: controller Menu and keyboard Escape now leave a rebind without changing the selected control. Malformed saved bindings fall back to the defaults. A Unity Play Mode check exercised cancellation, release handling, and a successful new binding saved to a temporary profile and loaded again. The localized prompts passed Check Translations.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 
 ## Code rules

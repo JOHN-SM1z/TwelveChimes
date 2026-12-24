@@ -1,3 +1,4 @@
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using TwelveChimes.Core;
@@ -39,8 +40,17 @@ namespace TwelveChimes.Player
         {
             map = actions;
             // Also removes keys that an earlier Play session in the Editor left on the asset.
-            if (string.IsNullOrEmpty(GameSettings.Current.keys)) map.RemoveAllBindingOverrides();
-            else map.LoadBindingOverridesFromJson(GameSettings.Current.keys);
+            try
+            {
+                if (string.IsNullOrEmpty(GameSettings.Current.keys)) map.RemoveAllBindingOverrides();
+                else map.LoadBindingOverridesFromJson(GameSettings.Current.keys);
+            }
+            catch (ArgumentException)
+            {
+                map.RemoveAllBindingOverrides();
+                GameSettings.Current.keys = string.Empty;
+                Debug.LogWarning("Saved controls could not be read. Using the default controls.");
+            }
         }
 
         /// <summary>Every key the player can change. Looking around and the pause key stay as they are.</summary>
@@ -108,37 +118,52 @@ namespace TwelveChimes.Player
             return "";
         }
 
-        /// <summary>Waits for a key press, sets it, and waits until it is let go. Esc leaves everything as it was.</summary>
+        /// <summary>Waits for a key press and release. Escape or the controller's menu button cancels.</summary>
         public IEnumerator Change(Key key, bool gamepad)
         {
             string before = key.Action.bindings[key.Index].effectivePath;
             bool wasOn = map.enabled;
-            InputControl chosen = Keyboard.current?.escapeKey;
+            InputControl chosen = null;
             map.Disable(); // the Input System only changes keys of actions that are off
-            InputActionRebindingExtensions.RebindingOperation wait = key.Action.PerformInteractiveRebinding(key.Index)
-                .WithCancelingThrough("<Keyboard>/escape")
-                .WithControlsExcluding("<Mouse>/position").WithControlsExcluding("<Mouse>/delta").WithControlsExcluding("<Mouse>/scroll")
-                .WithControlsExcluding("<Pointer>/position").WithControlsExcluding("<Pointer>/delta")
-                .WithControlsExcluding("<Keyboard>/anyKey").WithControlsExcluding("<Gamepad>/start")
-                // PlayStation pads report each trigger twice. Only the one the game itself uses, or swapping wouldn't find it.
-                .WithControlsExcluding("<Gamepad>/leftTriggerButton").WithControlsExcluding("<Gamepad>/rightTriggerButton")
-                // Otherwise the Input System doesn't know that the chosen key is down, and can't tell when it is let go.
-                .WithMatchingEventsBeingSuppressed(false)
-                .OnComplete(done => chosen = done.selectedControl); // forgotten right after this
-            if (gamepad) wait.WithControlsHavingToMatchPath("<Gamepad>");
-            else wait.WithControlsHavingToMatchPath("<Keyboard>").WithControlsHavingToMatchPath("<Mouse>");
-            wait.Start();
-            while (!wait.completed && !wait.canceled) yield return null;
-            bool changed = wait.completed;
-            wait.Dispose();
-            if (changed)
+            try
             {
-                Swap(key, before, gamepad);
-                Save();
+                bool changed;
+                using (var wait = key.Action.PerformInteractiveRebinding(key.Index)
+                    .WithCancelingThrough(gamepad ? "<Gamepad>/start" : "<Keyboard>/escape")
+                    .WithControlsExcluding("<Mouse>/position").WithControlsExcluding("<Mouse>/delta").WithControlsExcluding("<Mouse>/scroll")
+                    .WithControlsExcluding("<Pointer>/position").WithControlsExcluding("<Pointer>/delta")
+                    .WithControlsExcluding("<Keyboard>/anyKey").WithControlsExcluding("<Gamepad>/start")
+                    // PlayStation pads report each trigger twice. Only the one the game itself uses, or swapping wouldn't find it.
+                    .WithControlsExcluding("<Gamepad>/leftTriggerButton").WithControlsExcluding("<Gamepad>/rightTriggerButton")
+                    .WithMatchingEventsBeingSuppressed(false) // read when the chosen button is released
+                    .OnComplete(done => chosen = done.selectedControl)
+                    .OnCancel(_ => chosen ??= gamepad ? Gamepad.current?.startButton : Keyboard.current?.escapeKey))
+                {
+                    if (gamepad) wait.WithControlsHavingToMatchPath("<Gamepad>");
+                    else wait.WithControlsHavingToMatchPath("<Keyboard>").WithControlsHavingToMatchPath("<Mouse>");
+                    wait.Start();
+                    while (!wait.completed && !wait.canceled)
+                    {
+                        // The Input System supports one cancel path. Keep Escape as a shortcut for controller users too.
+                        var escape = Keyboard.current?.escapeKey;
+                        if (gamepad && escape != null && (escape.isPressed || escape.wasPressedThisFrame))
+                        {
+                            chosen = escape;
+                            wait.Cancel();
+                        }
+                        else yield return null;
+                    }
+                    changed = wait.completed;
+                }
+                if (changed)
+                {
+                    Swap(key, before, gamepad);
+                    Save();
+                }
+                // Still down, it would press the menu too: B goes back, W moves up.
+                for (float t = 0f; t < LetGoTime && chosen is ButtonControl button && button.isPressed; t += Time.unscaledDeltaTime) yield return null;
             }
-            // Still down, it would press the menu too: B goes back, W moves up.
-            for (float t = 0f; t < LetGoTime && chosen is ButtonControl button && button.isPressed; t += Time.unscaledDeltaTime) yield return null;
-            if (wasOn) map.Enable();
+            finally { if (wasOn) map.Enable(); }
         }
 
         public void Reset()

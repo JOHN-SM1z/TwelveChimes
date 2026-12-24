@@ -61,7 +61,7 @@ Menu,"Too hard anyway? ""Skip this climb"" is in the pause menu.",Baribir qiyinm
 "Menu, keys",Press to change,Oʻzgartirish uchun bosing,"Нажмите, чтобы изменить",,
 "Menu, keys",Back to normal,Asliga qaytarish,Вернуть как было,,
 "Menu, keys",All keys and buttons as they were,Barcha tugmalar avvalgidek boʻladi,Все клавиши и кнопки станут прежними,,
-"Menu, keys",{0}: press the new button (Esc: leave it),{0}: yangi tugmani bosing (Esc: oʻzgarishsiz),{0}: нажмите новую кнопку (Esc: оставить),,
+"Menu, keys",{0}: press the new button ({1} or Esc: cancel),{0}: yangi tugmani bosing ({1} yoki Esc: bekor qilish),{0}: нажмите новую кнопку ({1} или Esc: отмена),,
 "Menu, keys",{0}: press the new key (Esc: leave it),{0}: klaviaturada yangi tugmani bosing (Esc: oʻzgarishsiz),{0}: нажмите новую клавишу (Esc: оставить),,
 "Menu, keys",Walk forward,Oldinga yurish,Идти вперёд,,
 "Menu, keys",Walk back,Orqaga yurish,Идти назад,,
