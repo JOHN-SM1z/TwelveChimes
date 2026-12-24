@@ -47,8 +47,11 @@ namespace TwelveChimes.EditorTools
         public static string Report()
         {
             List<string> missing = Missing();
-            return missing.Count == 0 ? "Everything a Steam build needs is there." : "Not ready for a Steam build:\n- " + string.Join("\n- ", missing);
+            return FormatReport(missing);
         }
+
+        private static string FormatReport(List<string> missing) =>
+            missing.Count == 0 ? "Everything a Steam build needs is there." : "Not ready for a Steam build:\n- " + string.Join("\n- ", missing);
 
         /// <summary>What is in the way, in words for John. Empty = go ahead.</summary>
         public static List<string> Missing()
@@ -66,9 +69,24 @@ namespace TwelveChimes.EditorTools
             if (PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any).All(i => i == null)) missing.Add("There is no app icon. Run Tools > Twelve Chimes > Draw the App Icon.");
             string words = LanguageChecker.Run();
             if (!words.StartsWith("All translations")) missing.Add($"Translations: {words.Split('\n')[0]} (Tools > Twelve Chimes > Check Translations)");
-            AssetDatabase.SaveAssets(); // or git doesn't see what was only changed in the Inspector
             for (int i = 0; i < SceneManager.sceneCount; i++)
-                if (SceneManager.GetSceneAt(i).isDirty) missing.Add("The open scene has changes that are not saved. Run Tools > Twelve Chimes > Build Stage 1 Grey Box.");
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (scene.isDirty) missing.Add($"The open scene '{scene.name}' has unsaved changes. Review them before building.");
+            }
+            // Imported objects (such as font atlases) can be dirty in memory without any source edits.
+            // Check writable Unity assets and importer settings directly, without serializing them.
+            var unsavedPaths = Resources.FindObjectsOfTypeAll<UnityEngine.Object>()
+                .Where(asset => EditorUtility.IsPersistent(asset) && EditorUtility.IsDirty(asset)
+                    && (asset is AssetImporter || AssetDatabase.IsNativeAsset(asset)))
+                .Select(AssetDatabase.GetAssetPath)
+                .Where(path => path.StartsWith("Assets/", StringComparison.Ordinal)
+                    || path.StartsWith("ProjectSettings/", StringComparison.Ordinal))
+                .Distinct()
+                .OrderBy(path => path, StringComparer.Ordinal)
+                .ToArray();
+            if (unsavedPaths.Length > 0)
+                missing.Add("Review and save these unsaved assets before building: " + string.Join(", ", unsavedPaths));
             string changes = Git("status --porcelain");
             if (changes == null) missing.Add("Git could not be asked whether everything is saved.");
             else if (changes.Trim() != "") missing.Add("Some changes are not committed. A version for players must be one that can be found again on GitHub.");
@@ -82,7 +100,7 @@ namespace TwelveChimes.EditorTools
             ok = false;
             outputPath = null;
             List<string> missing = Missing();
-            if (missing.Count > 0) return Report();
+            if (missing.Count > 0) return FormatReport(missing);
             if (!BuildPipeline.IsBuildTargetSupported(BuildTargetGroup.Standalone, target)) return "Unity's module for this system is not installed (Unity Hub > Installs > Add modules).";
 
             bool mac = target == BuildTarget.StandaloneOSX;

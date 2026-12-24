@@ -37,6 +37,8 @@ The original Windows ZIP was incomplete. The replacement was packaged from the e
 - Launched the Mac 0.9.1 player on Apple M1 at 1920 × 1080, restored the 10 PM checkpoint, and recorded 22 seconds of frame timings. The average was **50 FPS** and the slowest 1% was **30 FPS** in the first sample. The Mac was charging at 7% battery. The run reported no managed exception and its save file matched the one from before the run. This is a short, stationary Mac sample.
 - The 0.9.2 Mac player completed two isolated 45-second runs at checkpoint 6 (10 PM) on an Apple M1 at 1920 × 1080 with VSync. **High** averaged 55 FPS with a slowest 1% of 44 FPS. **Low** averaged 58 FPS with a slowest 1% of 56 FPS. Both runs exited normally and left the ordinary player files byte-for-byte unchanged. Use the later checkpoints, an actual climb, and the physical Windows PC to establish minimum specs.
 
+- Verified Steam preflight in an isolated copy with Unity 6000.3.30f1. A clean baseline reported the missing release identity. A deliberate unsaved edit to `GB_Glass.mat` was reported and stayed in memory. All material files remained byte-for-byte unchanged.
+
 ## Still open
 
 - One full hands-on evening, with movement, camera, stealth cues, lighting, menus, sound, and the ending checked. Repeat on Windows with real keyboard, mouse and controller.
