@@ -204,9 +204,9 @@ namespace TwelveChimes.EditorTools
                 case 2000: // Midnight, seen from the television. The lamp is on, and only the little clock has stopped.
                     s.Hide("FloorLamp", "FloorLampShade");
                     s.Lamps(0.4f, 900f, new Color(0.16f, 0.155f, 0.16f));
-                    Place(Mother(Cloth("RM_FlowerDress", 1f, 1f, 1f), Cloth("RM_Apron", 0.55f, 0.3f, 0.35f), grey), V(46f, 0f, -52f), 92f, V(104f, 48f, -52f), sits: true);
+                    Place(Mother(Cloth("RM_FlowerDress", 1f, 1f, 1f), Cloth("RM_Apron", 0.55f, 0.3f, 0.35f), grey), V(46f, 0f, -52f), 92f, V(104f, 50f, -52f), smile: 0.55f, sits: true);
                     Place(Boy(80f, Knitted(0.25f, 0.38f, 0.3f)), V(50f, 0f, -20f), 105f, V(100f, 92f, -6f), smile: 0.3f, sits: true);
-                    Place(Guest(s.Own("RM_IkatAunt")), V(42f, 0f, -84f), 78f, V(104f, 48f, -56f), talk: 0.3f, sits: true);
+                    Place(Guest(s.Own("RM_IkatAunt")), V(42f, 0f, -84f), 78f, V(104f, 50f, -56f), smile: 0.4f, talk: 0.35f, sits: true);
                     foreach (Vector3 p in new[] { V(46f, 0f, -52f), V(50f, 0f, -20f), V(42f, 0f, -84f) }) s.Chair(p, 90f, new Color(0.6f, 0.4f, 0.26f));
                     s.OldTelevision(V(106f, 0f, -54f), 270f, 0.95f, false, 1300f);
                     s.Copy("Soat", V(24f, 88f, -8f), Turned(0f, 100f, 0f), 7f);

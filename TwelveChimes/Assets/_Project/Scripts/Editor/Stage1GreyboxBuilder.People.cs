@@ -92,6 +92,56 @@ namespace TwelveChimes.EditorTools
             SerializedProperty list = so.FindProperty(field);
             list.arraySize = materials.Length;
             for (int i = 0; i < materials.Length; i++) list.GetArrayElementAtIndex(i).objectReferenceValue = materials[i];
+            SerializedProperty face = so.FindProperty("faceSkin"), iris = so.FindProperty("iris");
+            if (face != null) face.objectReferenceValue = FaceOf(materials[0]);
+            if (iris != null) iris.objectReferenceValue = Textured("RM_Iris", Color.white, 0.88f, TextureLab.Paint("Iris", 256, 64, (u, v) =>
+            {
+                // Brown, with fine rays, lighter in the middle and a dark edge.
+                float rays = TextureLab.Rough(u, v * 0.2f, 40, 2, 71);
+                Color c = Color.Lerp(new Color(0.2f, 0.09f, 0.035f), new Color(0.46f, 0.24f, 0.09f), Mathf.Clamp01(rays * 1.3f - 0.2f) * (1f - v * 0.5f));
+                return Opaque(c * Mathf.Lerp(1f, 0.22f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.7f, 1f, v))) * Mathf.Lerp(0.45f, 1f, Mathf.InverseLerp(0f, 0.2f, v)));
+            }), null, 0f);
+        }
+
+        // The same skin as the hands, with what only a face has: rosy cheeks, darker eye hollows, and laugh lines that come with the years.
+        private static Material FaceOf(Material skin)
+        {
+            Texture2D paint = TextureLab.Paint("FaceSkin", 512, 512, (u, v) =>
+            {
+                Vector3 p = PersonLook.FacePoint(u, v);
+                if (p.z < 0f) return Color.white;
+                float x = Mathf.Abs(p.x), y = p.y;
+                float Spot(float cx, float cy, float wide, float high) => Mathf.Exp(-((x - cx) * (x - cx) / (wide * wide) + (y - cy) * (y - cy) / (high * high)));
+                float grain = TextureLab.Rough(u, v, 24, 24, 5) - 0.5f;
+                Color c = Color.Lerp(Color.white, new Color(1f, 0.66f, 0.6f), Mathf.Clamp01(0.62f * Spot(0.5f, -0.24f, 0.22f, 0.2f) * (1f + grain) + 0.32f * Spot(0f, -0.2f, 0.12f, 0.1f) + 0.2f * Spot(0f, -0.95f, 0.2f, 0.12f)));
+                c = Color.Lerp(c, new Color(0.82f, 0.62f, 0.56f), 0.42f * Spot(0.31f, 0.04f, 0.2f, 0.16f));
+                return Opaque(c * (1f + grain * 0.07f));
+            });
+            Texture2D Lines(string name, float years) => TextureLab.Bumps(name, 512, 512, 2.2f, (u, v) =>
+            {
+                Vector3 p = PersonLook.FacePoint(u, v);
+                float h = 0.7f + 0.03f * (TextureLab.Rough(u, v, 64, 64, 9) - 0.5f);
+                if (p.z < 0f) return h;
+                float x = Mathf.Abs(p.x), y = p.y;
+                // How deep a crease from a to b is here; it runs out softly at both ends.
+                float Crease(Vector2 a, Vector2 b, float bow, float wide)
+                {
+                    Vector2 ab = b - a, q = new Vector2(x, y) - a;
+                    float t = Vector2.Dot(q, ab) / ab.sqrMagnitude, off = (ab.x * q.y - ab.y * q.x) / ab.magnitude - bow * 4f * t * (1f - t);
+                    return t < 0f || t > 1f ? 0f : Mathf.Sin(t * Mathf.PI) * Mathf.Exp(-off * off / (wide * wide));
+                }
+                float deep = 0.34f * Crease(new Vector2(0.15f, -0.2f), new Vector2(0.36f, -0.56f), 0.03f, 0.022f); // from the nose to the corner of the mouth
+                deep += 0.22f * Crease(new Vector2(0.2f, -0.11f), new Vector2(0.46f, -0.1f), -0.03f, 0.018f); // under the eye
+                for (int i = 0; i < 3; i++) deep += years * 0.22f * Crease(new Vector2(0.51f, 0.06f - i * 0.035f), new Vector2(0.68f, 0.16f - i * 0.11f), 0f, 0.012f); // at the temples
+                for (int i = 0; i < 3; i++) deep += years * 0.2f * Crease(new Vector2(-0.4f + i * 0.04f, 0.45f + i * 0.075f), new Vector2(0.4f - i * 0.04f, 0.45f + i * 0.075f), 0.015f, 0.014f); // on the forehead
+                deep += years * 0.2f * Crease(new Vector2(0.3f, -0.62f), new Vector2(0.27f, -0.84f), 0.02f, 0.02f); // beside the chin
+                return h - deep * Mathf.Lerp(0.45f, 1f, years);
+            });
+            Color tint = skin.color;
+            float shine = skin.GetFloat("_Smoothness");
+            if (skin.name.StartsWith("RM_SkinOld")) return Textured("RM_FaceOld", tint, shine, paint, Lines("FaceOld_Bumps", 1f), 1f);
+            if (skin.name.StartsWith("RM_SkinYoung")) return Textured("RM_FaceYoung", tint, shine, paint, null, 0f);
+            return Textured("RM_Face", tint, shine, paint, Lines("Face_Bumps", 0.15f), 0.8f);
         }
 
         // Something real in the place of a plain shape: switched on and off with it, but not stretched like it.

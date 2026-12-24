@@ -896,6 +896,8 @@ menu texts were read and reused; both are still there). All menu pages, hints, m
 in warm light (TreeLit: _Keep, _Core, _Tinted). At 12:07 AM Momiq and the family are both in view; in the morning the star is shown twice as big from across the room (Ending, Star From Afar). A soft light on Momiq also in the evening (RoomLightTuning, Momiq = 3).
 Saved evenings at 10 PM and 11:30 PM continue correctly from the title (people, cat and song are where they belong). For test scripts: a person at the Mac can move Momiq, because the Editor also gets their keys. Switch the real devices off during a test
 (InputSystem.DisableDevice) and on again afterwards.
+9. New faces, Dec 24, 2026 [John]: World/PersonLook.Face.cs draws round eyes with iris and lids, a nose and cheeks that grow out of the skull, soft lips, ears, and laugh lines for the older ones (materials RM_Face, RM_FaceOld, RM_FaceYoung and RM_Iris are chosen
+by the skin, in the builder's Materials()). The same five expressions as before. Drawing everybody at the start takes 1.1 s on the M1. All twelve photographs were taken again with them. Pictures only, no rule changed.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 Still to check: found pages of the album and subtitles over bright backgrounds; the frame rate.
 Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.

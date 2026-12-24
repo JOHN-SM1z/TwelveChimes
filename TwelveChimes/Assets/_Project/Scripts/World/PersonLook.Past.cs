@@ -44,7 +44,7 @@ namespace TwelveChimes.World
                     foreach (int s in new[] { -1, 1 })
                     {
                         PastHairPlait(m, r, s, 13);
-                        m.Part(Hair).Tube(new[] { new Vector3(s * 0.05f, 0.86f, 0.55f) * r, new Vector3(s * 0.4f, 0.7f, 0.72f) * r, new Vector3(s * 0.78f, 0.25f, 0.5f) * r, new Vector3(s * 0.9f, -0.2f, 0.18f) * r }, new[] { 0.05f * r, 0.11f * r, 0.1f * r, 0.06f * r }, 10);
+                        Curve(m.Part(Hair), new[] { new Vector3(s * 0.05f, 0.86f, 0.55f) * r, new Vector3(s * 0.4f, 0.7f, 0.72f) * r, new Vector3(s * 0.78f, 0.25f, 0.5f) * r, new Vector3(s * 0.9f, -0.2f, 0.18f) * r }, new[] { 0.05f * r, 0.11f * r, 0.1f * r, 0.06f * r }, 10);
                         m.Part(Metal).Ball(new Vector3(s * 0.9f, -0.4f, 0.02f) * r, new Vector3(0.05f, 0.09f, 0.05f) * r, 10);
                     }
                     break;
@@ -64,8 +64,8 @@ namespace TwelveChimes.World
                     // A boy: cut short round the ears, a fringe, and one tuft that never lies down.
                     cover(Hair, 0.06f, 0.52f, 0.16f, p => p.y < -0.3f ? -0.12f : strands(p));
                     for (int i = -4; i <= 4; i++)
-                        m.Part(Hair).Tube(new[] { new Vector3(i * 0.07f, 0.88f, 0.5f) * r, new Vector3(i * 0.125f + 0.05f, 0.68f, 0.84f - i * i * 0.008f) * r, new Vector3(i * 0.14f + 0.1f, 0.47f, 0.9f - i * i * 0.012f) * r }, new[] { 0.06f * r, 0.085f * r, 0.025f * r }, 8);
-                    for (int i = -1; i <= 1; i++) m.Tube(new[] { new Vector3(i * 0.06f, 1.05f, -0.3f) * r, new Vector3(i * 0.12f, 1.28f, -0.36f) * r, new Vector3(i * 0.2f, 1.36f, -0.52f) * r }, new[] { 0.06f * r, 0.045f * r, 0.012f * r }, 6);
+                        Curve(m.Part(Hair), new[] { new Vector3(i * 0.07f, 0.88f, 0.5f) * r, new Vector3(i * 0.125f + 0.05f, 0.68f, 0.84f - i * i * 0.008f) * r, new Vector3(i * 0.14f + 0.1f, 0.47f, 0.9f - i * i * 0.012f) * r }, new[] { 0.06f * r, 0.085f * r, 0.025f * r }, 8);
+                    for (int i = -1; i <= 1; i++) Curve(m, new[] { new Vector3(i * 0.06f, 1.05f, -0.3f) * r, new Vector3(i * 0.12f, 1.28f, -0.36f) * r, new Vector3(i * 0.2f, 1.36f, -0.52f) * r }, new[] { 0.06f * r, 0.045f * r, 0.012f * r }, 6);
                     break;
             }
         }
