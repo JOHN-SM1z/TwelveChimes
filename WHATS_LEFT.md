@@ -19,7 +19,7 @@ The latest local preview is **0.9.2 for Mac and Windows**. See [the Phase 10 pre
 | **Guests** | 1 of 3 (planned that way until the launch plan is chosen). |
 | **Story scenes** | The wish, the phone call and the ending. Planned: about 8. |
 | **Menus and signs** | New look on December 24: a title picture with the lit tree, own letters, a small clock, readable eyes and subtitles. New pages: Picture (quality, size, brightness and more) and Credits. |
-| **Steam** | The whole way to a release is written down in `STEAM_RELEASE.md`. The game's side is ready: icon, credits, picture settings, eight achievements, a version without cheat keys. Missing: the studio's name, the Steam account, the store page with its pictures and trailer, and the small piece of code that tells Steam about achievements (it needs the account first). |
+| **Steam** | The whole way to a release is written down in `STEAM_RELEASE.md`. The game's side is ready: icon, credits, picture settings, eight achievements, a version without cheat keys. Six gameplay screenshot candidates, a title reference and all three Steam icon exports are in [Store](Store/SCREENSHOTS.md). Still open: the studio name, Steam account, capsule and library art, trailer, store page review and Steam achievement integration. |
 | **Texts** | All lines, names and years are drafts for Abduraim. |
 
 ## 2. Built, but never played by hand
@@ -31,7 +31,7 @@ The latest local preview is **0.9.2 for Mac and Windows**. See [the Phase 10 pre
 - Menus, changed keys, assist options, the twelve memories and the album
 - The new opening, in which Laylo kneels and whispers her wish, and the new faces (December 24)
 - The hand that picks Momiq up, the music box, the new pictures of the ending and the twelve photographs (December 24)
-- The calmer camera, the new title and menus (December 24)
+- The calmer camera, the new title and menus (December 24). A scripted checkpoint restore confirmed the camera stays on Momiq as it resets at the destination.
 - The new catching, the hint line and Momiq's new weight (December 23)
 
 Scripts say that all of it works. They can't say whether it is fun.
