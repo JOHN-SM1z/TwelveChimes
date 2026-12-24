@@ -931,6 +931,7 @@ Dec 24, 2026 [John]: the Windows player targets Direct3D 11. Its release-mode bu
 Dec 25, 2026 [John]: a code review of the work since 0.9.0 found 20 points, all handled (20 confirmed by a second reader, 2 not). In the game: a save that another program holds for a moment is read again for up to a second, and one that can't be read is never written over before there is a copy (save.json.bad);
 if the finished evening can't be saved, the last card says so, tries again every 2 s, and Jump goes on without saving; Start also cancels changing a keyboard key, and an unplugged gamepad gives the menu back; an evening with cheat keys earns nothing afterwards either (only saves older than v5 are looked through);
 the memory card and two-line messages fit narrow windows; after a respawn the camera forgets how low it was allowed at the old place; `-benchmark 8` and higher start with the stories already heard, so 11:30 PM measures the dance and the chase. All tested by script in Play Mode with files of their own.
+Dec 25, 2026 [John]: Mosh's face is drawn finely now (World/CatLook.Face.cs): round eyes with a painted iris and slit (Art/Textures/CatIris.png, delete it and rebuild to paint it again), dark rims, lids that really close, a nose with nostrils, a curved mouth, four round toes on each paw. Pictures only, no rule changed.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 
 ## Code rules

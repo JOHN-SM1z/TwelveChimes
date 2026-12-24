@@ -12,7 +12,7 @@ namespace TwelveChimes.World
     /// </summary>
     [ExecuteAlways]
     [DefaultExecutionOrder(200)] // after everything that moves him
-    public class CatLook : MonoBehaviour
+    public partial class CatLook : MonoBehaviour
     {
         [SerializeField] private CatBehaviour cat;
         [Tooltip("The three things CatBehaviour moves.")]
@@ -85,7 +85,7 @@ namespace TwelveChimes.World
             });
             // A white bib.
             m.Part(White).At(Vector3.zero, lay);
-            f.Loft(new[] { new Ring(2f, 1f, 0.4f, 4.7f), new Ring(5.5f, 2.9f, 2.4f, 3.2f), new Ring(9f, 3.1f, 3f, 1.6f), new Ring(12f, 2.7f, 2.5f, -0.9f), new Ring(13.6f, 1.6f, 1.6f, -2f) }, 20, 16, 24f);
+            f.Loft(new[] { new Ring(2f, 1f, 0.4f, 4.7f), new Ring(5.5f, 2.9f, 2.4f, 3.2f), new Ring(9f, 3.1f, 3.2f, 1.75f), new Ring(12f, 2.8f, 2.9f, -0.35f), new Ring(13.8f, 1.9f, 2.1f, -1.5f) }, 32, 26, 24f);
             f.Hang(p => FigureLab.Mix(chest, neck, FigureLab.Step(8.5f, 13f, p.z)));
 
             for (int i = 0; i < 4; i++)
@@ -102,12 +102,12 @@ namespace TwelveChimes.World
                 {
                     new Ring(ankle - 0.2f, 1.15f, 1.2f), new Ring(ankle + 2f, 1.2f, 1.3f), new Ring(joint - 1.4f, front ? 1.5f : 1.45f, front ? 1.6f : 1.8f), new Ring(joint + 1.4f, front ? 1.8f : 2.1f, front ? 2f : 2.8f),
                     new Ring(top - 2f, front ? 2.3f : 2.9f, front ? 3f : 4.3f), new Ring(top + 1.4f, front ? 2f : 2.6f, front ? 2.8f : 4f), new Ring(top + 3.2f, 0.6f, 0.8f),
-                }, 16, 24, 12f);
+                }, 24, 28, 12f);
                 f.Hang(p => p.y < ankle + 1f ? FigureLab.Mix(c, b, FigureLab.Step(ankle - 0.6f, ankle + 1f, p.y)) : FigureLab.Mix(b, a, FigureLab.Step(joint - 1.8f, joint + 1.8f, p.y)));
                 // White paw with toes.
                 m.Part(White).At(new Vector3(x, ankle, z));
-                m.Ball(new Vector3(0f, -0.1f, 0.5f), new Vector3(1.45f, 1.05f, 1.9f), 14);
-                for (int t = 0; t < 4; t++) m.Ball(new Vector3((t - 1.5f) * 0.66f, -0.3f, 1.75f - Mathf.Abs(t - 1.5f) * 0.28f), new Vector3(0.46f, 0.6f, 0.75f), 8);
+                m.Ball(new Vector3(0f, -0.1f, 0.5f), new Vector3(1.4f, 1.05f, 1.8f), 28);
+                for (int t = 0; t < 4; t++) m.Ball(new Vector3((t - 1.5f) * 0.7f, -0.34f, 1.72f - Mathf.Abs(t - 1.5f) * 0.3f), new Vector3(0.47f, 0.64f, 0.95f), 20);
                 f.Hang(c);
             }
             // The tail hangs straight down at rest, like the legs, so its bones turn the same way.
@@ -119,7 +119,7 @@ namespace TwelveChimes.World
             }
             m.Part(Fur).At(new Vector3(0f, 0f, HipZ - 4f));
             float end = -TailBones * TailPiece;
-            f.Loft(new[] { new Ring(end, 0.1f, 0.1f), new Ring(end + 0.8f, 1f, 1f), new Ring(end + 4f, 1.6f, 1.6f), new Ring(end * 0.45f, 1.7f, 1.7f), new Ring(-1.5f, 1.55f, 1.55f), new Ring(0.8f, 1.7f, 1.7f), new Ring(1.8f, 0.3f, 0.3f) }, 14, 34, 12f);
+            f.Loft(new[] { new Ring(end, 0.1f, 0.1f), new Ring(end + 0.8f, 1f, 1f), new Ring(end + 4f, 1.6f, 1.6f), new Ring(end * 0.45f, 1.7f, 1.7f), new Ring(-1.5f, 1.55f, 1.55f), new Ring(0.8f, 1.7f, 1.7f), new Ring(1.8f, 0.3f, 0.3f) }, 24, 40, 12f);
             f.Hang(p =>
             {
                 float at = Mathf.Clamp(-p.y / TailPiece - 0.5f, 0f, TailBones - 1.001f);
@@ -131,56 +131,6 @@ namespace TwelveChimes.World
             bones = f.Build(transform, materials, 40f, mesh);
             grown.Add(mesh);
             grown.Add(bones[0].parent.gameObject);
-        }
-
-        private void GrowHead()
-        {
-            const float r = HeadSize;
-            var m = new MeshLab { UvSize = 14f };
-            for (int i = 0; i <= Dark; i++) m.Part(i);
-            // A round skull, wide in the cheeks and flat on top.
-            m.Part(Fur).Sheet(36, 24, (u, v) =>
-            {
-                float a = u * Mathf.PI * 2f - Mathf.PI / 2f, y = Mathf.Lerp(-1f, 1f, v), round = Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow(Mathf.Abs(y), 2.4f)));
-                float cheek = 1f + 0.12f * Mathf.Exp(-Mathf.Pow((y + 0.35f) * 2.6f, 2f)) * Mathf.Abs(Mathf.Cos(a)), brow = Mathf.Sin(a) > 0f ? -0.07f * Mathf.Exp(-Mathf.Pow((y - 0.05f) * 4f, 2f)) : 0f;
-                return new Vector3(Mathf.Cos(a) * round * cheek * 1.03f, y * 0.88f, Mathf.Sin(a) * round * 0.95f + brow) * r;
-            }, new Vector2(1f, 0.5f));
-            foreach (int s in new[] { -1, 1 })
-            {
-                // Ears: a flattened cone, pink inside.
-                var ear = Matrix4x4.TRS(new Vector3(s * 0.56f, 0.6f, 0.02f) * r, Quaternion.Euler(-6f, s * 26f, -s * 20f), new Vector3(1f, 1f, 0.42f));
-                m.Place = ear;
-                m.Part(Fur).Lathe(new[] { new Vector2(2f, -0.6f), new Vector2(1.7f, 0.7f), new Vector2(1.15f, 2.2f), new Vector2(0.5f, 3.4f), new Vector2(0.02f, 3.9f) }, 16);
-                m.Place = ear * Matrix4x4.Translate(new Vector3(0f, -0.1f, 1.1f));
-                m.Part(Pink).Lathe(new[] { new Vector2(1.35f, 0f), new Vector2(1.15f, 0.9f), new Vector2(0.72f, 2.1f), new Vector2(0.02f, 3.1f) }, 14);
-                m.Place = Matrix4x4.identity;
-                Vector3 eye = new Vector3(s * 0.4f, 0.12f, 0.76f) * r;
-                m.Part(Dark).Ball(eye - new Vector3(0f, 0f, 0.1f), new Vector3(0.24f, 0.215f, 0.17f) * r, 16);
-                m.Part(Eyes).Ball(eye, new Vector3(0.2f, 0.19f, 0.175f) * r, 18);
-                m.Part(Dark).Ball(eye + new Vector3(-s * 0.012f, 0f, 0.085f) * r, new Vector3(0.062f, 0.145f, 0.1f) * r, 12);
-                m.Part(White).Ball(eye + new Vector3(0.035f, 0.06f, 0.175f) * r, Vector3.one * 0.022f * r, 6);
-                m.Part(White).Ball(new Vector3(s * 0.16f, -0.36f, 0.83f) * r, new Vector3(0.25f, 0.2f, 0.25f) * r, 14);
-                for (int w = 0; w < 4; w++)
-                {
-                    float up = (w - 1.4f) * 0.09f;
-                    m.Tube(new[] { new Vector3(s * 0.26f, -0.34f + up * 0.4f, 0.98f) * r, new Vector3(s * 0.85f, -0.3f + up * 1.6f, 1.02f) * r, new Vector3(s * 1.55f, -0.42f + up * 3.2f, 0.8f) * r }, new[] { 0.012f * r, 0.01f * r, 0.003f * r }, 4, false);
-                }
-            }
-            m.Part(White).Ball(new Vector3(0f, -0.58f, 0.7f) * r, new Vector3(0.24f, 0.17f, 0.2f) * r, 12);
-            m.Part(Pink).Ball(new Vector3(0f, -0.2f, 1.02f) * r, new Vector3(0.105f, 0.075f, 0.07f) * r, 10);
-            m.Part(Dark).Tube(new[] { new Vector3(-0.17f, -0.47f, 1.01f) * r, new Vector3(-0.07f, -0.5f, 1.06f) * r, new Vector3(0f, -0.4f, 1.08f) * r, new Vector3(0.07f, -0.5f, 1.06f) * r, new Vector3(0.17f, -0.47f, 1.01f) * r }, new[] { 0.01f * r, 0.015f * r, 0.015f * r, 0.015f * r, 0.01f * r }, 5);
-            face = Thing("CatFace", m);
-
-            var shut = new MeshLab { UvSize = 14f };
-            for (int i = 0; i <= Dark; i++) shut.Part(i);
-            foreach (int s in new[] { -1, 1 })
-            {
-                Vector3 eye = new Vector3(s * 0.4f, 0.12f, 0.76f) * r;
-                shut.Part(Fur).Ball(eye, new Vector3(0.27f, 0.24f, 0.215f) * r, 16);
-                shut.Part(Dark).Tube(new[] { eye + new Vector3(-0.2f, 0.01f, 0.14f) * r, eye + new Vector3(0f, -0.07f, 0.215f) * r, eye + new Vector3(0.2f, 0.01f, 0.14f) * r }, new[] { 0.012f * r, 0.022f * r, 0.012f * r }, 6);
-            }
-            lids = Thing("CatLids", shut);
-            lids.SetParent(face, false);
         }
 
         private Transform Thing(string name, MeshLab lab)

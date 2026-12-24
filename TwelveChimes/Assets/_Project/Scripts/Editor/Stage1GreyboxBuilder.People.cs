@@ -177,8 +177,18 @@ namespace TwelveChimes.EditorTools
                 return Opaque(Color.Lerp(new Color(0.47f, 0.44f, 0.4f), new Color(0.12f, 0.11f, 0.1f), dark) * (0.7f + 0.6f * hair));
             }), hairs, 0.9f);
             Material white = Textured("RM_FurWhite", new Color(0.86f, 0.83f, 0.78f), 0.12f, null, hairs, 0.8f);
-            Material eyes = Finish("RM_CatEyes", new Color(0.42f, 0.55f, 0.08f), 0.95f);
-            Glowing(eyes, new Color(0.16f, 0.22f, 0.02f)); // a cat's eyes catch the light
+            // Round the eye (u) and from its middle to its edge (v): gold beside the slit, green further out, a dark edge.
+            Texture2D iris = TextureLab.Paint("CatIris", 1024, 256, (u, v) =>
+            {
+                float x = Mathf.Abs(Mathf.Cos(u * Mathf.PI * 2f)) * v, y = Mathf.Abs(Mathf.Sin(u * Mathf.PI * 2f)) * v;
+                float slit = 0.19f * (1f - Mathf.Pow(Mathf.Min(1f, y / 0.86f), 2.2f)), rays = TextureLab.Rough(u, v * 0.15f, 72, 2, 77, 2);
+                Color c = Color.Lerp(new Color(0.74f, 0.58f, 0.1f), new Color(0.34f, 0.5f, 0.09f), Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.02f, 0.38f, x - slit + 0.35f * Mathf.Max(0f, y - 0.6f))));
+                c *= (0.72f + 0.56f * rays) * Mathf.Lerp(1f, 0.2f, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.82f, 1f, v)));
+                return Opaque(Color.Lerp(new Color(0.012f, 0.01f, 0.008f), c, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(slit - 0.004f, slit + 0.012f, x))));
+            });
+            Material eyes = Textured("RM_CatEyes", Color.white, 0.95f, iris, null, 0f);
+            Glowing(eyes, new Color(0.36f, 0.36f, 0.36f)); // a cat's eyes catch the light, but not the slit
+            eyes.SetTexture("_EmissionMap", iris);
             var look = mosh.gameObject.AddComponent<CatLook>();
             SetRef(look, "cat", mosh);
             SetRef(look, "body", mosh.transform.Find("Body"));
