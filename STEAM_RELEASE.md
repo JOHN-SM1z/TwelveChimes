@@ -97,6 +97,8 @@ First draft of the short description, for Abduraim to change:
 | Shortcut icon | 256 × 256, ICO or PNG | |
 | Mac icon | ICNS | Only for the Mac version |
 
+The [Steam icon exports](Store/Icons/) are ready for review. The app icon is a 184 × 184 JPEG, the shortcut icon is a 256 × 256 PNG, and the Mac icon is a multi-resolution ICNS. They come from the Unity project’s existing app icon. [Steamworks icon requirements](https://partner.steamgames.com/doc/store/assets/community)
+
 The first four are the most important pictures of the whole project: most people see only them. Good money to spend, if there is any, is an artist for this one picture.
 
 **Trailer** (required): 1920 × 1080, 30 or 60 pictures per second, MP4. Show gameplay in the first seconds, because many people watch less than 10 seconds and without sound. 45 to 60 seconds is plenty.
