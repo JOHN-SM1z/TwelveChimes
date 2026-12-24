@@ -917,6 +917,7 @@ already earned; one skipped climb no longer costs the later achievements; an eve
 photographs and signs stay sharp on the quality level Low; the Windows check on GitHub also works after the studio's name has changed.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 15. Dec 24, 2026 [John]: found photos fit narrow windows, and the subtitle plate tracks new line breaks while resizing. Verified in Unity, including simulated album navigation, three languages, and a large subtitle over white. The local 0.9.0 Windows ZIP was repaired and verified as an archive. See [Phase 10 preview](Playtest/PHASE10_PREVIEW.md) for the evidence and the remaining Windows and human checks.
+16. Dec 24, 2026 [John]: preview builds now preserve the project version even when packaging with a different version, and restore materials after Unity flushes pending changes. Tested sequential Mac and Windows 0.9.1 builds, a final project save, and a standalone Mac launch. The first 1080p Mac sample averaged 50 FPS at 10 PM.
 Still to check: a measured standalone test build, a full evening played by a person, and the Windows 1080p hardware target.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 

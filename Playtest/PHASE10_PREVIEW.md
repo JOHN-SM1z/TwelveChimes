@@ -1,8 +1,12 @@
-# Twelve Chimes 0.9.0 preview and release checks
+# Twelve Chimes Phase 10 previews and release checks
 
 The Mac app and Windows ZIP are local in `TwelveChimes/Builds/Phase10_2026-12-24/`. The latest public GitHub preview is [0.8.0](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.8.0). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
 
-## Start the 0.9.0 preview
+## Start the current preview
+
+Use **0.9.1** from `TwelveChimes/Builds/Phase10_QA_2026-12-24/` for the album and subtitle fixes. The Mac app is in `Mac/`. Extract `TwelveChimes-0.9.1-Windows.zip` and start `Twelve Chimes.exe` from the extracted folder. Both are local test builds. The Windows ZIP passed CRC checks for all 179 entries.
+
+## Earlier 0.9.0 preview
 
 1. **Mac** — Open `Mac/Twelve Chimes.app`.
 2. **Windows** — Extract `TwelveChimes-0.9.0-Windows.zip` into a new folder. Open `Twelve Chimes.exe` from that folder so it can load `UnityPlayer.dll` and `Twelve Chimes_Data` alongside it.
@@ -15,6 +19,8 @@ The original Windows ZIP was incomplete. The replacement was packaged from the e
 - The translation checker found all 306 entries for each of Uzbek and Russian and zero marked as reviewed by a person.
 - At 591 × 411 the album previously clipped the 1992 and 2025 photos. In Play Mode all twelve found photos and Back fit at 1920 × 1080, 960 × 720, 2560 × 1080 and 720 × 960 in all three languages. Simulated D-pad and A selected and opened a photo. The title and menu still need hands-on controller testing.
 - Large subtitles over a white test background reflowed when resized from 1920 × 1080 to 720 × 960 and back. The plate tracked the wrapped lines, then faded out with the text. The album and subtitle fixes are newer than the local 0.9.0 preview.
+- Rebuilt the 0.9.1 preview for Mac and Windows. After both builds and after saving the project again, the tracked Unity assets and settings matched their state before the build. The project version remained 0.9.0.
+- Launched the Mac 0.9.1 player on Apple M1 at 1920 × 1080, restored the 10 PM checkpoint, and recorded 22 seconds of frame timings. The average was **50 FPS** and the slowest 1% was **30 FPS**, including startup. The Mac was charging at 7% battery. The run reported no managed exception and its save file matched the one from before the run. This is a short, stationary Mac sample.
 
 ## Still open
 

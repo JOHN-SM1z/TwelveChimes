@@ -28,6 +28,8 @@ namespace TwelveChimes.EditorTools
 
         public void Dispose()
         {
+            // Flush changes still in memory so Unity cannot write them over the restored files later.
+            AssetDatabase.SaveAssets();
             bool changed = false;
             foreach (KeyValuePair<string, byte[]> file in before)
             {
@@ -35,7 +37,7 @@ namespace TwelveChimes.EditorTools
                 File.WriteAllBytes(file.Key, file.Value);
                 changed = true;
             }
-            if (changed) AssetDatabase.Refresh();
+            if (changed) AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);
         }
     }
 }

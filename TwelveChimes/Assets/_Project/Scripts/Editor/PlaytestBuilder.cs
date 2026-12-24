@@ -159,9 +159,9 @@ namespace TwelveChimes.EditorTools
             // The version shows in the playtest log. Set only for this build, then put back,
             // so the project's own version number doesn't change.
             string oldVersion = PlayerSettings.bundleVersion;
+            using var kept = new KeptSettings();
             if (version != null) PlayerSettings.bundleVersion = version;
             BuildSummary summary;
-            using var kept = new KeptSettings();
             try { summary = BuildPipeline.BuildPlayer(options).summary; }
             finally { PlayerSettings.bundleVersion = oldVersion; }
             ok = summary.result == BuildResult.Succeeded;

@@ -6,6 +6,6 @@
 
 To resume in a new Codex chat, use this prompt:
 
-> Continue Twelve Chimes from `WHATS_LEFT.md`, the newest phase in `CLAUDE.md`, and `Playtest/PHASE10_PREVIEW.md`. The current local preview is 0.9.0. Continue release verification and polish, and keep the original Phase 1 playtest separate.
+> Continue Twelve Chimes from `WHATS_LEFT.md`, the newest phase in `CLAUDE.md`, and `Playtest/PHASE10_PREVIEW.md`. The current local preview is 0.9.1. Continue release verification and polish, and keep the original Phase 1 playtest separate.
 
 How the game gets onto Steam, step by step: [STEAM_RELEASE.md](STEAM_RELEASE.md).

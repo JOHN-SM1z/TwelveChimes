@@ -2,7 +2,7 @@
 
 Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_ADDENDUM.md` and the test reports. The game can be finished from the first jump to the ending, with the keyboard alone or with a gamepad alone (both played by a script, not by a person).
 
-The latest local preview is **0.9.0 for Mac and Windows**. See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for download-folder instructions, the repaired Windows ZIP, and the Unity checks performed after the build. The hands-on, physical Windows, and original Phase 1 playtests are still open.
+The latest local preview is **0.9.1 for Mac and Windows**. See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for the build locations, archive checks, and the first Mac player measurements. The hands-on, physical Windows, and original Phase 1 playtests are still open.
 
 ## 1. Missing, or only a stand-in
 
