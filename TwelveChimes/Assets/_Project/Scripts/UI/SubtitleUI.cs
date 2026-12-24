@@ -19,8 +19,18 @@ namespace TwelveChimes.UI
 
         public string CurrentText => target > 0f ? text.text : "";
 
+        // For the faces: whoever is talking moves the mouth for about as long as the line takes to say.
+        private const float LettersPerSecond = 15f;
+        private const string All = "Everyone";
+        private static string speaking = "";
+        private static float speaksUntil;
+
+        /// <summary>True while this person (the name in the subtitles) says the line on the screen.</summary>
+        public static bool Speaks(string speaker) => Time.time < speaksUntil && speaking.Length > 0 && (speaking == speaker || speaking == All);
+
         private void Awake()
         {
+            speaking = "";
             text = GetComponent<Text>();
             text.supportRichText = true;
             SetAlpha(0f);
@@ -32,6 +42,8 @@ namespace TwelveChimes.UI
             text.text = $"<color=#{ColorUtility.ToHtmlStringRGB(speakerColor)}><b>{speaker}:</b></color> {line}";
             target = 1f;
             owner = by;
+            speaking = speaker;
+            speaksUntil = Time.time + line.Length / LettersPerSecond;
         }
 
         /// <summary>Hides the line. Pass yourself, so one ornament can't hide another's line.</summary>
@@ -39,6 +51,7 @@ namespace TwelveChimes.UI
         {
             if (owner != null && by != owner) return;
             target = 0f;
+            speaking = "";
         }
 
         private void Update()

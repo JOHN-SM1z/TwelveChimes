@@ -843,6 +843,12 @@ Grandma lowers her hands at midnight, puts her knitting in her lap while she cla
 Measured in the Editor on the M1 at 2560x1440 (78% more pixels than 1080p), without vsync: 72 FPS on the floor at 7 PM, 62 at the cabinet with the full tree in view, 59 at 11:30 PM with everyone dancing (slowest 1%: 35 ms, partly the Editor itself). The people and the boughs cost nothing that can be measured. A finished app and a GTX 1060 are still to be measured.
 For test scripts: at the end of the second tinsel walk on toward Branch_16, not toward the trunk, or he steps off its side.
 
+Item 10, moving faces, done Dec 24, 2026 [John] (pictures and scripts, not yet played by hand): the family talks, blinks, smiles and looks sad. World/PersonLook draws each face in four more expressions
+(blend shapes, same points in the same order), World/FaceMoves decides from what somebody is doing anyway, numbers in Settings/FaceTuning. SubtitleUI.Speaks(name) tells who is talking, so a new line in the
+subtitles moves the right mouth by itself (the name must be the one in the subtitles). No rule changed, but the guest's silence can now be seen too: her mouth is shut 0.03 s after her warning begins.
+Measured at 9 PM at 2560x1440 in the Editor: 73 FPS; all the people together cost 0.7 ms.
+Laylo giggles with her whole face, Mom smiles at her phone message at 9 PM (the story beat) and is sad during the call, the dancers smile, and from midnight on everybody does.
+
 What is left in the whole project, checked against the scene and the code: see WHATS_LEFT.md (update it when something in it changes).
 
 ### The realism plan, in the order the player will notice it

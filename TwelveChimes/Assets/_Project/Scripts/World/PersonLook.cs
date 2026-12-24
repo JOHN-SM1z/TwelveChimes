@@ -35,6 +35,8 @@ namespace TwelveChimes.World
         [SerializeField] private Material[] materials;
         [Tooltip("Dad only: what he wears the next morning, in the same order. Empty = he keeps his coat on.")]
         [SerializeField] private Material[] otherClothes;
+        [Tooltip("How the face moves. Empty = it doesn't.")]
+        [SerializeField] private FaceTuning faceTuning;
 
         private const int Skin = 0, Hair = 1, Cloth = 2, Second = 3, Shoes = 4, White = 5, Dark = 6, Lips = 7, Metal = 8, Yarn = 9;
         private const float NeckBend = 22f, SeatHeight = 27f, SeatedHip = 5f; // the guest's chair; how high the hips are above a seat
@@ -52,6 +54,7 @@ namespace TwelveChimes.World
         private readonly List<Object> grown = new List<Object>();
         private GrandmaBehaviour grandma;
         private Transform face, needleL, needleR, suitcase;
+        private FaceMoves faceMoves;
 
         private Vector3 last;
         private float speed, stride, moving;
@@ -73,8 +76,10 @@ namespace TwelveChimes.World
             grown.Add(bones[0].parent.gameObject);
             GameObject go = FigureLab.Hidden("Face", head);
             face = go.transform;
-            go.AddComponent<MeshFilter>().sharedMesh = figure.face;
-            var look = go.AddComponent<MeshRenderer>();
+            var look = go.AddComponent<SkinnedMeshRenderer>();
+            look.sharedMesh = figure.face;
+            look.localBounds = figure.face.bounds;
+            faceMoves = Application.isPlaying && faceTuning != null ? new FaceMoves(this, look, faceTuning, SpeakerName) : null;
             look.sharedMaterials = materials;
             look.renderingLayerMask = RoomLight.OnPeople;
             grown.Add(go);
@@ -117,6 +122,9 @@ namespace TwelveChimes.World
             foreach (var figure in Kept.Values) { DestroyImmediate(figure.skin); DestroyImmediate(figure.face); }
             Kept.Clear();
         }
+
+        // As it stands in the subtitles. The guest has no lines yet.
+        private string SpeakerName => kind switch { Kind.Grandma => "Grandma", Kind.Mom => "Mom", Kind.Laylo => "Laylo", Kind.Dad or Kind.DadAtHome => "Dad", _ => "" };
 
         private (FigureLab, Mesh, Mesh) Draw()
         {
@@ -280,8 +288,27 @@ namespace TwelveChimes.World
 
         // ---------------- The head ----------------
 
+        // The face at rest, and what moves to where in each expression.
         private Mesh DrawHead()
         {
+            MeshLab rest = DrawHead(-1);
+            Mesh mesh = rest.Fill(new Mesh { name = "Face", hideFlags = HideFlags.HideAndDontSave });
+            int n = rest.Points.Count;
+            for (int shape = 0; shape < FaceMoves.Shapes; shape++)
+            {
+                MeshLab moved = DrawHead(shape);
+                var points = new Vector3[n];
+                var normals = new Vector3[n];
+                for (int i = 0; i < n; i++) { points[i] = moved.Points[i] - rest.Points[i]; normals[i] = moved.Normals[i] - rest.Normals[i]; }
+                mesh.AddBlendShapeFrame("Shape" + shape, 100f, points, normals, null);
+            }
+            return mesh;
+        }
+
+        private MeshLab DrawHead(int shape)
+        {
+            // Every expression has to use the same points in the same order, so these only ever move something.
+            float talk = shape == FaceMoves.Talk ? 1f : 0f, shut = shape == FaceMoves.Shut ? 1f : 0f, smile = shape == FaceMoves.Smile ? 1f : 0f, sad = shape == FaceMoves.Sad ? 1f : 0f;
             float r = size.head;
             var m = new MeshLab { UvSize = 12f };
             for (int i = 0; i < materials.Length; i++) m.Part(i); // every material keeps its number, used or not
@@ -297,9 +324,10 @@ namespace TwelveChimes.World
                 {
                     float ex = p.x - s * 0.33f, ey = y - 0.06f;
                     p.z -= 0.09f * Mathf.Exp(-(ex * ex * 22f + ey * ey * 36f)); // eye sockets
-                    float cx = p.x - s * 0.42f, cy = y + 0.34f;
-                    p.z += 0.045f * Mathf.Exp(-(cx * cx * 16f + cy * cy * 18f)); // cheeks
+                    float cx = p.x - s * 0.42f, cy = y + 0.34f - 0.06f * smile;
+                    p.z += (0.045f + 0.045f * smile) * Mathf.Exp(-(cx * cx * 16f + cy * cy * 18f)); // cheeks
                 }
+                p.y -= 0.13f * talk * FigureLab.Step(-0.5f, -0.75f, y) * FigureLab.Step(-0.2f, 0.4f, p.z); // the jaw drops
                 return p * r * swell;
             }
             m.Part(Skin).Sheet(44, 34, (u, v) => Face(u, v, 1f), Vector2.one);
@@ -316,14 +344,20 @@ namespace TwelveChimes.World
                 m.Part(White).Ball(eye + new Vector3(0.025f, 0.03f, 0.13f) * r, Vector3.one * 0.013f * r, 6);
                 // Lids: the upper one hangs a little lower with age.
                 float lid = kind == Kind.Grandma ? -0.032f : kind == Kind.Laylo ? 0.014f : -0.004f;
-                m.Part(Skin).At(eye + Vector3.up * lid * r, Quaternion.Euler(-14f, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.178f, 0.142f, 0.15f) * r, 16, 0.57f, 1f);
-                m.At(eye, Quaternion.Euler(12f, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.17f, 0.135f, 0.135f) * r, 16, 0f, 0.3f);
+                m.Part(Skin).At(eye + Vector3.up * lid * (1f - shut) * r, Quaternion.Euler(-14f + 58f * shut, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.178f, 0.142f, 0.15f) * r, 16, 0.57f, 1f);
+                m.At(eye, Quaternion.Euler(12f - 10f * shut - 9f * smile, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.17f, 0.135f, 0.135f) * r, 16, 0f, 0.3f);
                 m.Place = Matrix4x4.identity;
                 float brow = kind is Kind.Dad or Kind.DadAtHome ? 0.05f : 0.03f;
-                m.Part(Hair).Tube(new[] { new Vector3(s * 0.15f, 0.31f, 0.9f) * r, new Vector3(s * 0.33f, 0.345f, 0.86f) * r, new Vector3(s * 0.54f, 0.25f, 0.7f) * r }, new[] { brow * r, brow * r, brow * 0.4f * r }, 8);
+                m.Part(Hair).Tube(new[] { new Vector3(s * 0.15f, 0.31f + 0.07f * sad + 0.015f * smile, 0.9f) * r, new Vector3(s * 0.33f, 0.345f + 0.025f * smile, 0.86f) * r, new Vector3(s * 0.54f, 0.25f - 0.03f * sad, 0.7f) * r }, new[] { brow * r, brow * r, brow * 0.4f * r }, 8);
             }
-            m.Part(Lips).Tube(new[] { new Vector3(-0.26f, -0.475f, 0.83f) * r, new Vector3(-0.1f, -0.53f, 0.925f) * r, new Vector3(0.1f, -0.53f, 0.925f) * r, new Vector3(0.26f, -0.475f, 0.83f) * r }, new[] { 0.012f * r, 0.043f * r, 0.043f * r, 0.012f * r }, 8);
-            m.Tube(new[] { new Vector3(-0.2f, -0.545f, 0.85f) * r, new Vector3(0f, -0.61f, 0.925f) * r, new Vector3(0.2f, -0.545f, 0.85f) * r }, new[] { 0.015f * r, 0.055f * r, 0.015f * r }, 8);
+            // The mouth: upper and lower lip, and behind them the dark and the teeth, which lie inside the head while it is closed.
+            float corner = 0.26f + 0.08f * smile - 0.03f * talk, cornerY = -0.475f + 0.09f * smile - 0.06f * sad - 0.03f * talk, inside = Mathf.Lerp(0.76f, 0.885f, talk);
+            m.Part(Lips).Tube(new[] { new Vector3(-corner, cornerY, 0.83f) * r, new Vector3(-0.1f - 0.02f * smile, -0.53f, 0.925f) * r, new Vector3(0.1f + 0.02f * smile, -0.53f, 0.925f) * r, new Vector3(corner, cornerY, 0.83f) * r }, new[] { 0.012f * r, 0.043f * r, 0.043f * r, 0.012f * r }, 8);
+            float lowX = 0.2f + 0.06f * smile, lowY = -0.545f + 0.05f * smile - 0.03f * sad - 0.05f * talk, deep = -0.61f - 0.16f * talk;
+            float round = Mathf.Lerp(lowY, deep, 0.8f), near = 0.91f - 0.02f * talk;
+            m.Tube(new[] { new Vector3(-lowX, lowY, 0.85f) * r, new Vector3(-0.1f, round, near) * r, new Vector3(0f, deep, near + 0.015f) * r, new Vector3(0.1f, round, near) * r, new Vector3(lowX, lowY, 0.85f) * r }, new[] { 0.015f * r, 0.045f * r, 0.052f * r, 0.045f * r, 0.015f * r }, 8);
+            m.Part(Dark).Ball(new Vector3(0f, -0.56f - 0.08f * talk, inside) * r, new Vector3(0.17f, 0.012f + 0.085f * talk, 0.065f) * r, 14);
+            m.Part(White).Ball(new Vector3(0f, -0.56f - 0.028f * talk, inside + 0.012f * talk) * r, new Vector3(0.115f, 0.01f + 0.018f * talk, 0.055f) * r, 10);
 
             // Hair is a second, slightly bigger skull that dives under the skin where the face is.
             void Cover(int material, float thick, float line, float sides, System.Func<Vector3, float> wave)
@@ -410,7 +444,7 @@ namespace TwelveChimes.World
                     for (int i = 0; i < 90; i++) { Vector3 p = Face(R(0f, 1f), R(0.74f, 0.99f), R(1.15f, 1.18f)); m.Part(White).Ball(p, Vector3.one * R(0.014f, 0.036f) * r, 7); }
                     break;
             }
-            return m.Fill(new Mesh { name = "Face", hideFlags = HideFlags.HideAndDontSave });
+            return m;
         }
 
         // Grandma's knitting, Dad's suitcase.
@@ -511,6 +545,7 @@ namespace TwelveChimes.World
             float down = -Mathf.Asin(Mathf.Clamp(looks.y, -1f, 1f)) * Mathf.Rad2Deg;
             if (down > NeckBend) headTurn = Quaternion.AngleAxis((down - NeckBend) * -0.7f, headTurn * Vector3.right) * headTurn;
             if (face != null) face.rotation = transform.rotation * headTurn;
+            faceMoves?.Tick(dt, down);
             Put(neck, headAt, Quaternion.Slerp(chestTurn, headTurn, 0.7f));
 
             for (int s = 0; s < 2; s++)

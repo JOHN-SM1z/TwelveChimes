@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4e92e3aa7dc1f45fb9038853cf5c8d9b, type: 3}
+  m_Name: FaceTuning
+  m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.World.FaceTuning
+  syllables: 4.5
+  opens: {x: 0.18, y: 0.75}
+  mouthSpeed: 9
+  shouting: 1
+  surprised: 0.35
+  blinkEvery: {x: 2.2, y: 6}
+  blinkTime: 0.17
+  lookingDown: 0.5
+  downAngles: {x: 8, y: 28}
+  moodSpeed: 2.2
+  dancing: 0.85
+  clapping: 0.6
+  chatting: 0.45
+  giggling: 1
+  playing: 0.6
+  goodNews: 0.95
+  badNews: 0.9
+  wishing: 0.45
+  newYear: 0.85

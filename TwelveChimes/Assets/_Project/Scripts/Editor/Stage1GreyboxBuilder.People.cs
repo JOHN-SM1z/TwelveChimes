@@ -81,6 +81,7 @@ namespace TwelveChimes.EditorTools
             so.FindProperty("rightClap").objectReferenceValue = person.transform.Find("HandR");
             so.FindProperty("dish").objectReferenceValue = person.transform.Find("Dish");
             so.FindProperty("phone").objectReferenceValue = person.transform.Find("Phone");
+            so.FindProperty("faceTuning").objectReferenceValue = LoadOrCreate<FaceTuning>(SettingsDir + "/FaceTuning.asset");
             Materials(so, materials);
             so.ApplyModifiedPropertiesWithoutUndo();
             return person;
