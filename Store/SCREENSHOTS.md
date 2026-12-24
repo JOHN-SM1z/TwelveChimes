@@ -2,7 +2,7 @@
 
 ## Screenshots (at least 5, 1920 × 1080)
 
-All are real frames of the game with its own camera and signs, not cropped and not retouched. A test script put Momiq in place and waited for the right moment.
+All are real frames of the game with its own camera and signs, not cropped and not retouched. A test script put Momiq in place and waited for the right moment. For picture 07 Laylo was already in the kitchen, which normally happens only after 10 PM: it should be taken again before it goes to Steam.
 Steam shows the first four most often, so this order is suggested:
 
 | Order | Time | Picture | Why |
@@ -20,7 +20,7 @@ Pictures 01 to 06 were taken on Dec 24, 2026 at commit `f0c6af2`, before Mosh go
 
 ## Capsules and library pictures: DRAFTS
 
-Made from one frame of the game (Mosh and Momiq at 9 PM, no signs, a little brighter) with the name in the game's own letters. They have the sizes Steam asks for, so they can be uploaded as they are.
+Made from one frame of the game (Mosh and Momiq at 9 PM, no signs, a little brighter) with the name in the game's own letters. They have the sizes Steam asks for. The library hero still has to be made again: in narrow windows Steam shows only its middle (860 × 380), and Mosh's eyes are outside it.
 A drawn picture by an illustrator would still sell better: the capsule is the first thing anybody sees. That is a decision about money for John and Abduraim.
 
 | Where | File |

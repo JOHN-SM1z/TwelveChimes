@@ -8,7 +8,7 @@ namespace TwelveChimes.World
     {
         // One eye, in head sizes: its middle, its half axes, and how far it looks outward (degrees).
         private static readonly Vector3 EyeAt = new Vector3(0.4f, 0.12f, 0.72f), EyeRadii = new Vector3(0.235f, 0.235f, 0.225f);
-        private const float LookOut = 13f, EyeOuter = 74f, EyeInner = 55f, EyeUp = 50f, EyeDown = 41f, IrisTo = 60f;
+        private const float LookOut = 13f, EyeOuter = 74f, EyeInner = 55f, EyeUp = 50f, EyeDown = 41f, IrisTo = 60f, LidEnd = 88f;
 
         /// <summary>A point seen from the middle of an eye: degrees to the side and up, and how far out (1 = on the eyeball).</summary>
         private static Vector3 OnEye(int s, float side, float up, float far)
@@ -28,6 +28,13 @@ namespace TwelveChimes.World
             return s * t * 11f + (which > 0f ? EyeUp : -EyeDown) * Mathf.Pow(Mathf.Max(0f, Mathf.Cos(t * Mathf.PI / 2f)), 0.62f);
         }
 
+        // The upper lid lies a little over the lower one, but in the corners and beyond them both meet.
+        private static float LidAt(int s, float side, float which) =>
+            (1.078f + 0.007f * which * Mathf.Cos(Mathf.Clamp(side / EyeWide(s, side), -1f, 1f) * Mathf.PI / 2f)) * IntoFur(s, side);
+
+        // Beyond the corners everything round the eye sinks into the skull, so that no edge of it can be seen.
+        private static float IntoFur(int s, float side) => 1f - 0.35f * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(EyeWide(s, side), LidEnd, Mathf.Abs(side)));
+
         private void GrowHead()
         {
             const float r = HeadSize;
@@ -37,7 +44,7 @@ namespace TwelveChimes.World
             m.Part(Fur).Sheet(48, 32, (u, v) =>
             {
                 float a = u * Mathf.PI * 2f - Mathf.PI / 2f, y = Mathf.Lerp(-1f, 1f, v), round = Mathf.Sqrt(Mathf.Max(0f, 1f - Mathf.Pow(Mathf.Abs(y), 2.4f)));
-                float cheek = 1f + 0.12f * Mathf.Exp(-Mathf.Pow((y + 0.35f) * 2.6f, 2f)) * Mathf.Abs(Mathf.Cos(a)), brow = Mathf.Sin(a) > 0f ? -0.07f * Mathf.Exp(-Mathf.Pow((y - 0.05f) * 4f, 2f)) : 0f;
+                float cheek = 1f + 0.12f * Mathf.Exp(-Mathf.Pow((y + 0.35f) * 2.6f, 2f)) * Mathf.Abs(Mathf.Cos(a)), brow = -0.07f * Mathf.Exp(-Mathf.Pow((y - 0.05f) * 4f, 2f)) * Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(Mathf.Sin(a) * 2f));
                 return new Vector3(Mathf.Cos(a) * round * cheek * 1.03f, y * 0.88f, Mathf.Sin(a) * round * 0.95f + brow) * r;
             }, new Vector2(1f, 0.5f));
             foreach (int s in new[] { -1, 1 })
@@ -72,7 +79,7 @@ namespace TwelveChimes.World
             foreach (int s in new[] { -1, 1 })
             {
                 int which = s;
-                shut.Part(Fur).Sheet(28, 20, (u, v) => OnEye(which, Mathf.Lerp(88f, -88f, u), Mathf.Lerp(-86f, 86f, v), 1.16f), new Vector2(0.15f, 0.12f));
+                shut.Part(Fur).Sheet(28, 20, (u, v) => { float side = Mathf.Lerp(LidEnd, -LidEnd, u); return OnEye(which, side, Mathf.Lerp(-86f, 86f, v), 1.16f * IntoFur(which, side)); }, new Vector2(0.15f, 0.12f));
                 var line = new Vector3[17];
                 var thick = new float[line.Length];
                 for (int i = 0; i < line.Length; i++)
@@ -96,14 +103,18 @@ namespace TwelveChimes.World
             {
                 float a = u * Mathf.PI * 2f, out_ = Mathf.Lerp(from, to, v) * Mathf.Deg2Rad;
                 Vector3 way = new Vector3(Mathf.Sin(out_) * Mathf.Cos(a), Mathf.Sin(out_) * Mathf.Sin(a), Mathf.Cos(out_));
-                return (new Vector3(s * EyeAt.x, EyeAt.y, EyeAt.z) + Vector3.Scale(Quaternion.Euler(0f, s * LookOut, 0f) * way, EyeRadii)) * r;
+                float side = Mathf.Atan2(way.x, way.z) * Mathf.Rad2Deg, far = Mathf.Min(1f, 1.05f * IntoFur(s, side)); // stays under the lids
+                return (new Vector3(s * EyeAt.x, EyeAt.y, EyeAt.z) + Vector3.Scale(Quaternion.Euler(0f, s * LookOut, 0f) * way, EyeRadii) * far) * r;
             }, Vector2.one);
+            int first = m.Normals.Count;
             Round(Eyes, 0f, IrisTo, 14);
+            // Where the circle closes, both ends must reflect the light alike.
+            for (int row = first; row < m.Normals.Count; row += 49) m.Normals[row] = m.Normals[row + 48] = (m.Normals[row] + m.Normals[row + 48]).normalized;
             Round(Dark, IrisTo, 100f, 5);
             m.Part(White).Ball(OnEye(s, 13f, 17f, 1f), Vector3.one * 0.014f * r, 12);
             // Lids of fur round the opening (closer steps toward the corners, where it bends most), and the dark rim every cat has.
-            m.Part(Fur).Sheet(56, 8, (u, v) => { float side = 88f * Mathf.Sin((0.5f - u) * Mathf.PI); return OnEye(s, side, Mathf.Lerp(EyeEdge(s, side, 1f), 88f, v), 1.085f); }, new Vector2(0.15f, 0.08f));
-            m.Part(Fur).Sheet(56, 8, (u, v) => { float side = 88f * Mathf.Sin((0.5f - u) * Mathf.PI); return OnEye(s, side, Mathf.Lerp(-88f, EyeEdge(s, side, -1f), v), 1.07f); }, new Vector2(0.15f, 0.08f));
+            m.Part(Fur).Sheet(56, 8, (u, v) => { float side = LidEnd * Mathf.Sin((0.5f - u) * Mathf.PI); return OnEye(s, side, Mathf.Lerp(EyeEdge(s, side, 1f), 88f, v), LidAt(s, side, 1f)); }, new Vector2(0.15f, 0.08f));
+            m.Part(Fur).Sheet(56, 8, (u, v) => { float side = LidEnd * Mathf.Sin((0.5f - u) * Mathf.PI); return OnEye(s, side, Mathf.Lerp(-88f, EyeEdge(s, side, -1f), v), LidAt(s, side, -1f)); }, new Vector2(0.15f, 0.08f));
             const int Steps = 72; // once round, and one piece further, so that it closes
             var rim = new Vector3[Steps + 2];
             var thick = new float[rim.Length];
@@ -130,9 +141,9 @@ namespace TwelveChimes.World
             foreach (int s in new[] { -1, 1 })
             {
                 m.Part(Dark).Ball((at + new Vector3(s * 0.05f, -0.022f, 0.052f)) * r, new Vector3(0.02f, 0.011f, 0.014f) * r, 12);
-                Curve(m.Part(Dark), new Vector3(0f, -0.4f, 1.075f) * r, new Vector3(s * 0.05f, -0.555f, 1.09f) * r, new Vector3(s * 0.2f, -0.475f, 1.02f) * r, 0.013f * r, 0.005f * r, 6);
+                Curve(m.Part(Dark), new Vector3(0f, -0.4f, 1.02f) * r, new Vector3(s * 0.07f, -0.5f, 0.99f) * r, new Vector3(s * 0.2f, -0.475f, 1.035f) * r, 0.013f * r, 0.005f * r, 6);
             }
-            Curve(m.Part(Dark), new Vector3(0f, -0.255f, 1.06f) * r, new Vector3(0f, -0.33f, 1.075f) * r, new Vector3(0f, -0.41f, 1.075f) * r, 0.01f * r, 0.013f * r, 6);
+            Curve(m.Part(Dark), new Vector3(0f, -0.255f, 1.06f) * r, new Vector3(0f, -0.33f, 1.02f) * r, new Vector3(0f, -0.41f, 1.015f) * r, 0.01f * r, 0.013f * r, 6);
         }
 
         // A tube bent through three points, thinner or thicker toward its end.

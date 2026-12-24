@@ -71,9 +71,10 @@ namespace TwelveChimes.Core
             SaveSystem save = SaveSystem.Instance;
             if (save == null) return;
             // Saves from before version 5 know what he did, but not that it was worth something. (Asks the save and not the
-            // ornaments: they may not have looked into it yet.) Newer saves know it: without this line an evening with cheat keys
-            // would earn something after all, once the next evening begins.
-            if (save.LoadedVersion < KnownSince)
+            // ornaments: they may not have looked into it yet.) Newer saves know it: in a test version an evening
+            // with cheat keys must not earn something after all, once the next evening begins. The sold version has no such keys and
+            // looks at every save, or a memory a tester once found with them could never count again.
+            if (save.LoadedVersion < KnownSince || !TestTools.On)
             {
                 int found = 0;
                 foreach (MemoryOrnament memory in MemoryOrnament.All) if (save.HasFoundMemory(memory.Story.saveId)) found++;

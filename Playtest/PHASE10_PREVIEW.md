@@ -16,7 +16,7 @@ On a physical Windows PC, open PowerShell in the extracted **0.9.2** folder and 
 Start-Process -FilePath '.\Twelve Chimes.exe' -Wait -ArgumentList '-benchmark 6 High -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -logFile benchmark-10pm-high.log'
 ```
 
-`6` starts at 10 PM. Use `3` for 8 PM and `9` for 11:30 PM. Presets are `Low`, `Medium`, and `High`. The run ends automatically after 45 seconds. Open the log and follow the `Results` path to the summary in its `Playtests` folder. Keep the summary and record the PC's CPU and GPU, actual resolution, and quality level. The mode uses its own data folder and ignores the keyboard, mouse and gamepad. Use a normal launch for the hands-on climb.
+`6` starts at 10 PM. Use `3` for 8 PM and `9` for 11:30 PM. **With 0.9.2 use only `3` and `6`:** there, `9` ends before the dance and the chase begin. It measures them from the next test build on; until then, measure 11:30 PM in a normal launch. Presets are `Low`, `Medium`, and `High`. The run ends automatically after 45 seconds. Open the log and follow the `Results` path to the summary in its `Playtests` folder. Keep the summary and record the PC's CPU and GPU, actual resolution, and quality level. The mode uses its own data folder and ignores the keyboard, mouse and gamepad. Use a normal launch for the hands-on climb.
 
 Run with a display and verify the summary reports 1920 × 1080. Unity's `-batchmode` produced 640 × 480 with no meaningful display pacing in the Mac test, so leave that flag out of performance runs.
 

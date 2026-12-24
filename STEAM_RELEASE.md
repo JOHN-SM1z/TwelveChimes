@@ -160,7 +160,7 @@ Sources: [Price](https://partner.steamgames.com/doc/store/pricing) · [Refunds](
 
 1. **Edit → Project Settings → Player.** Type the studio's name into **Company Name** and `Twelve Chimes` into **Product Name** (it is the window's title). The folder of the save file is named after both, so they can't change after the release. (Old saves from the test versions are copied over by themselves.)
 2. On the same page, open **Other Settings** and type the **Bundle Identifier**, for example `com.studio.twelvechimes`: small letters, no spaces.
-3. **Tools → Twelve Chimes → Build Steam → Check.** A window lists everything that is still missing. When it says "Everything a Steam build needs is there", go on.
+3. **Tools → Twelve Chimes → Build Steam → Check.** A window lists everything that is still missing. Messages about unsaved or uncommitted changes and about the disk are solved in step 1 of the list "Then, for every version" below. Everything else must be gone before you go on.
 
 **Achievements: not ready yet (1 hour of typing, plus code from Claude).** The game notices and remembers eight of them, but it can't tell Steam: the piece of code that talks to Steam is missing. It needs Steam's own library and the game's app ID, and the ID exists only after the fee is paid. Then tell Claude: "Add the Steam code, the app ID is ...".
 In Steamworks (**App Admin → Stats & Achievements**) type in exactly these IDs, plus a name, a sentence and one square colour picture each, 256 × 256 PNG. Steamworks makes the grey version itself (**Generate**). Press **Publish** at the end: achievements that aren't published don't work. The names below are drafts; Abduraim decides.
