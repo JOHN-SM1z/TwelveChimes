@@ -156,13 +156,14 @@ namespace TwelveChimes.World
                 int ring = end == 0 ? 0 : path.Count - 1;
                 Vector3 n = end == 0 ? (path[0] - path[1]).normalized : (path[ring] - path[ring - 1]).normalized;
                 if (radii[ring] < 1e-4f) continue;
-                int mid = Add(path[ring], n, Vector2.zero), start = Points.Count;
+                int mid = Add(path[ring], n, new Vector2(0.5f, 0.5f)), start = Points.Count;
                 for (int s = 0; s <= sides; s++)
                 {
                     int from = first + ring * (sides + 1) + s;
+                    float turn = s * Mathf.PI * 2f / sides, wide = radii[ring] / UvSize;
                     Points.Add(Points[from]);
                     Normals.Add(Place.MultiplyVector(n).normalized);
-                    Uvs.Add(new Vector2(0.5f, 0.5f));
+                    Uvs.Add(new Vector2(0.5f + Mathf.Cos(turn) * wide, 0.5f + Mathf.Sin(turn) * wide)); // the picture lies flat on the end
                     Colors.Add(Tint);
                 }
                 for (int s = 0; s < sides; s++) if (end == 0) Triangle(mid, start + s + 1, start + s); else Triangle(mid, start + s, start + s + 1);

@@ -251,8 +251,7 @@ namespace TwelveChimes.EditorTools
             Look("CabinetWood", root, body, true, wood);
 
             // Glass shelves: green at the edge, as real ones are.
-            Material pane = Crystal("RM_ShelfGlass", new Color(0.62f, 0.78f, 0.74f, 0.42f));
-            pane.SetFloat("_Smoothness", 0.82f);
+            Material pane = ClearGlass("RM_ShelfGlass", new Color(0.5f, 0.72f, 0.66f, 0.2f), 0.35f, 0.9f);
             var glass = new MeshLab();
             var edges = new MeshLab();
             foreach (float top in GlassShelfTops)
@@ -281,7 +280,7 @@ namespace TwelveChimes.EditorTools
                 GameObject shown = AddDish(root, "ShownPlate", plate, china, new Vector3(DetourWallX + 3.4f, GlassShelfTops[1] + 5.3f, 13f + i * 11.2f), 0f, 0.78f);
                 shown.transform.rotation = Quaternion.Euler(0f, 0f, -78f);
             }
-            Material cut = Crystal("GB_Crystal", new Color(0.86f, 0.92f, 1f, 0.1f));
+            Material cut = CutCrystal();
             for (int i = 0; i < 9; i++) AddDish(root, "ShownCrystal", crystal, cut, new Vector3(mid + (i % 3 - 1) * 3.4f, GlassShelfTops[2], -38f + i * 8.6f), i * 40f, i % 4 == 1 ? 1.9f : 1.25f);
         }
 
@@ -375,7 +374,6 @@ namespace TwelveChimes.EditorTools
         private static void DressTinsel()
         {
             Material foil = TreeMaterial("RM_TinselFoil", new Color(0.86f, 0.88f, 0.93f), 0.78f, 0.95f, 0.1f, true);
-            Finish("GB_Tinsel", new Color(0.72f, 0.75f, 0.82f), 0.8f, 0.95f);
             foreach (TinselStrand strand in Object.FindObjectsByType<TinselStrand>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 Transform first = strand.GetComponentInChildren<CapsuleCollider>().transform;
@@ -385,6 +383,7 @@ namespace TwelveChimes.EditorTools
                 int k = 0;
                 foreach (CapsuleCollider piece in strand.GetComponentsInChildren<CapsuleCollider>())
                 {
+                    piece.GetComponent<Renderer>().enabled = false; // its cord is in the tuft, so both dissolve together in front of the camera
                     var go = new GameObject("Foil") { layer = LayerIgnoreRaycast };
                     go.transform.SetParent(piece.transform, false);
                     // Every second one is turned round, so nobody sees that they are all the same. The top stays on top.
@@ -401,14 +400,26 @@ namespace TwelveChimes.EditorTools
         {
             var random = new System.Random(seed);
             float R(float a, float b) => Mathf.Lerp(a, b, (float)random.NextDouble());
+            const int TuftStrips = 1250, Lying = 680;
             var lab = new MeshLab();
             float half = pieceScale.y - pieceScale.x / 2f, radius = pieceScale.x / 2f; // of the piece, in world units
-            for (int i = 0; i < 520; i++)
+            for (int i = 0; i < TuftStrips; i++)
             {
-                float a = R(0f, Mathf.PI * 2f), y = R(-half, half), shine = R(0.7f, 1.15f);
+                // The first ones lie flat on top, so the cord never shows where he walks.
+                bool lies = i < Lying;
+                float a = lies ? Mathf.Atan2(top.z, top.x) + R(-1.5f, 1.5f) : R(0f, Mathf.PI * 2f), y = R(-half, half), shine = R(0.55f, 1.15f);
                 Vector3 outward = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)), along = Vector3.up * R(-0.8f, 0.8f), bend = Vector3.Cross(outward, Vector3.up) * R(-0.5f, 0.5f);
                 float length = R(0.5f, 1.05f) * Mathf.Lerp(1f, 0.28f, Mathf.Clamp01(Vector3.Dot(outward, top) * 1.4f)), wide = R(0.035f, 0.06f);
                 Vector3 p0 = outward * radius * 0.85f + Vector3.up * y, p1 = p0 + (outward + along * 0.6f + bend * 0.5f) * length * 0.55f, p2 = p0 + (outward * 0.8f + along * 1.1f + bend) * length;
+                if (lies)
+                {
+                    float way = R(0.35f, 0.75f) * (i % 2 == 0 ? 1f : -1f);
+                    Vector3 round = Vector3.Cross(outward, Vector3.up) * R(-0.35f, 0.35f);
+                    p0 = outward * radius * 0.8f + Vector3.up * y;
+                    p1 = p0 + outward * R(0.1f, 0.24f) + Vector3.up * way * 0.5f + round * 0.5f;
+                    p2 = p0 + outward * R(0.06f, 0.34f) + Vector3.up * way + round;
+                    wide *= 2f;
+                }
                 Vector3 across = Vector3.Cross(p2 - p0, outward + along * 0.1f).normalized;
                 if (across.sqrMagnitude < 0.5f) across = Vector3.up;
                 across = (across + outward * R(-0.6f, 0.6f)).normalized * wide;
@@ -424,6 +435,16 @@ namespace TwelveChimes.EditorTools
                 Put(p1, 0.35f, 1f, out int a1, out int b1);
                 Put(p2, 0.8f, 0.3f, out int a2, out int b2);
                 lab.Triangle(a0, a1, b0); lab.Triangle(b0, a1, b1); lab.Triangle(a1, a2, b1); lab.Triangle(b1, a2, b2);
+            }
+            // The cord inside: thin and dark, only to fill the middle.
+            lab.Tint = new Color(0.12f, 0.12f, 0.14f, 0f);
+            int from = lab.Points.Count;
+            lab.Tube(new[] { Vector3.down * (half + radius * 0.6f), Vector3.up * (half + radius * 0.6f) }, new[] { radius * 0.25f, radius * 0.25f }, 8, false);
+            for (int i = from; i < lab.Points.Count; i++)
+            {
+                Vector3 p = lab.Points[i];
+                lab.Points[i] = new Vector3(p.x / pieceScale.x, p.y / pieceScale.y, p.z / pieceScale.z);
+                lab.Normals[i] = Vector3.Scale(lab.Normals[i], pieceScale).normalized;
             }
             return lab.Fill(MeshAsset(name), true);
         }
@@ -648,7 +669,7 @@ namespace TwelveChimes.EditorTools
             Look("TableclothTop", root, plain, true, linen);
 
             // What stands on it.
-            Material china = China(), glass = Crystal("GB_Crystal", new Color(0.86f, 0.92f, 1f, 0.1f));
+            Material china = China(), glass = CutCrystal();
             Mesh plate = PlateMesh(), piala = PialaMesh(), bowl = BowlMesh(), glassMesh = GlassMesh();
             Vector3 On(float x, float z) => TableCenter + new Vector3(x, top, z);
             foreach (var (x, z) in new[] { (37f, 0f), (20f, -20f), (-8f, -20f), (-32f, -19f), (20f, 20f), (-8f, 20f), (-32f, 19f) })
@@ -933,10 +954,21 @@ namespace TwelveChimes.EditorTools
             float Rings(float u, float v)
             {
                 float wave = TextureLab.Rough(u, v, 2, 5, 44, 3), ring = Mathf.Repeat(v * 7f + wave * 3.2f, 1f);
-                return Mathf.Pow(ring, 2.2f) * 0.6f + TextureLab.Rough(u, v, 5, 120, 12, 3) * 0.5f;
+                ring = ring < 0.88f ? Mathf.Pow(ring / 0.88f, 2.2f) : 1f - Mathf.SmoothStep(0f, 1f, (ring - 0.88f) / 0.12f); // no hard steps from one ring to the next
+                return ring * 0.6f + TextureLab.Rough(u, v, 5, 120, 12, 3) * 0.5f;
             }
-            return Textured(name, color, smoothness, TextureLab.Paint("Wood", 512, 512, (u, v) =>
-                Opaque(Color.Lerp(new Color(0.78f, 0.64f, 0.5f), new Color(0.36f, 0.24f, 0.17f), Mathf.Clamp01(Rings(u, v))))), TextureLab.Bumps("Wood_Bumps", 512, 512, 0.7f, (u, v) => 1f - Rings(u, v)), 0.5f);
+            // Seen from Momiq's height a board fills the screen: fine pores on top of the big rings, many times smaller.
+            float Pores(float u, float v) => Mathf.Clamp01(TextureLab.Rough(u, v, 7, 110, 21, 3) * 0.75f + TextureLab.Step(0.6f, 0.74f, TextureLab.Rough(u, v, 18, 230, 33, 2)) * 0.45f);
+            Material mat = Textured(name, color, smoothness, TextureLab.Paint("Wood", 1024, 1024, (u, v) =>
+                Opaque(Color.Lerp(new Color(0.78f, 0.64f, 0.5f), new Color(0.36f, 0.24f, 0.17f), Mathf.Clamp01(Rings(u, v))))), TextureLab.Bumps("Wood_Bumps", 1024, 1024, 1.2f, (u, v) => 1f - Rings(u, v)), 0.5f);
+            // Around 0.735 the picture below stays as it is (URP doubles it, in linear light).
+            mat.SetTexture("_DetailAlbedoMap", TextureLab.Paint("WoodPores", 512, 512, (u, v) => { float g = Mathf.Lerp(0.86f, 0.5f, Pores(u, v)); return new Color(g, g, g, 1f); }));
+            mat.SetTexture("_DetailNormalMap", TextureLab.Bumps("WoodPores_Bumps", 512, 512, 1.1f, (u, v) => 1f - Pores(u, v)));
+            mat.SetTextureScale("_DetailAlbedoMap", new Vector2(7f, 9f));
+            mat.SetFloat("_DetailAlbedoMapScale", 1f);
+            mat.SetFloat("_DetailNormalMapScale", 0.5f);
+            mat.EnableKeyword("_DETAIL_MULX2");
+            return mat;
         }
 
         private static Material Textured(string name, Color color, float smoothness, Texture2D picture, Texture2D bumps, float bump)

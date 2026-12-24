@@ -89,6 +89,7 @@ namespace TwelveChimes.EditorTools
         // trunk. Run Tools > Twelve Chimes > Check Branch Reach after changing these.
         private static readonly float[] AngleSteps = { 14f, 16f, 15f, 17f, 13f };
         private const float FirstBranchLength = 14f, BranchLengthShrink = 0.3f;
+        private const float LookUpMost = -27f;
         private static readonly Vector3 MomiqStart = new Vector3(20f, 0f, -15f);
 
         [MenuItem("Tools/Twelve Chimes/Build Stage 1 Grey Box")]
@@ -312,16 +313,24 @@ namespace TwelveChimes.EditorTools
             var vcamGo = new GameObject("Momiq Camera");
             var vcam = vcamGo.AddComponent<CinemachineCamera>();
             vcam.Target.TrackingTarget = momiqGo.transform;
+            // It looks at his chest. The Deoccluder also keeps the line to this point free: with his feet instead, every floor
+            // was "in the way" and pushed the camera up and close to him.
+            var chest = new GameObject("CameraLooksHere").transform;
+            chest.SetParent(momiqGo.transform, false);
+            chest.localPosition = Vector3.up * 1.2f;
+            vcam.Target.CustomLookAtTarget = true;
+            vcam.Target.LookAtTarget = chest;
             var orbital = vcamGo.AddComponent<CinemachineOrbitalFollow>();
             orbital.OrbitStyle = CinemachineOrbitalFollow.OrbitStyles.Sphere;
             orbital.Radius = 7f;
+            orbital.VerticalAxis.Range = new Vector2(LookUpMost, 45f); // below -10 LookUp tilts the camera instead of lowering it
             // The game starts looking at the red gift, so "forward" leads to the climb and not past it.
             Vector3 toFirstGift = gifts.GetChild(0).position - MomiqStart;
             orbital.HorizontalAxis.Value = Mathf.Atan2(toFirstGift.x, toFirstGift.z) * Mathf.Rad2Deg;
-            var composer = vcamGo.AddComponent<CinemachineRotationComposer>();
-            composer.TargetOffset = new Vector3(0f, 1.2f, 0f);
+            vcamGo.AddComponent<CinemachineRotationComposer>();
             vcamGo.AddComponent<CinemachineInputAxisController>(); // its Reset adds the default mouse/right-stick look bindings
             vcamGo.AddComponent<LookSettings>();
+            var lookUp = vcamGo.AddComponent<LookUp>(); // before the Deoccluder, which must see the place the camera really gets
             // Pull the camera in front of the trunk and furniture so Momiq stays visible. Branches dissolve instead (TreeLit):
             // they are so close together that the camera would rush into his back on every climb.
             var deoccluder = vcamGo.AddComponent<CinemachineDeoccluder>();
@@ -329,6 +338,7 @@ namespace TwelveChimes.EditorTools
             deoccluder.IgnoreTag = "Branch";
             deoccluder.AvoidObstacles.Enabled = true;
             deoccluder.AvoidObstacles.CameraRadius = 0.2f;
+            SetInt(lookUp, "ground", (1 << LayerClimbable) | (1 << LayerObstacle));
 
             // ---- HUD ----
             CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white, out Text clockText, out SubtitleUI subtitles);
@@ -1699,7 +1709,8 @@ namespace TwelveChimes.EditorTools
             picture.rectTransform.localRotation = Quaternion.Euler(0f, 0f, crooked);
             picture.enabled = false;
             float right = (pageWidth - beside) / 2f - 20f;
-            var year = Line("Year", card.transform, new Vector2(beside, 150f), 70f, 118, new Color(0.92f, 0.87f, 0.76f));
+            var year = Line("Year", card.transform, new Vector2(beside, 180f), 70f, 118, new Color(0.92f, 0.87f, 0.76f));
+            year.verticalOverflow = VerticalWrapMode.Overflow; // a line that is a hair too high for its box would vanish completely
             var title = Line("Title", card.transform, new Vector2(beside - 30f, 200f), -75f, 38, new Color(0.85f, 0.8f, 0.7f));
             title.font = Letter(Letters.Italic);
             title.alignment = TextAnchor.UpperCenter;

@@ -1,5 +1,6 @@
 using TwelveChimes.Core;
 using TwelveChimes.Player;
+using TwelveChimes.UI;
 using TwelveChimes.Watchers;
 using UnityEngine;
 
@@ -94,8 +95,10 @@ namespace TwelveChimes.World
 
         private void PlayTitle()
         {
-            volume = Mathf.MoveTowards(volume, 1f, Time.unscaledDeltaTime * tuning.hushSpeed);
+            bool memory = MemoryCardUI.IsOpen; // seen again from the album: it has its own sound
+            volume = Mathf.MoveTowards(volume, memory ? 0f : 1f, Time.unscaledDeltaTime * tuning.hushSpeed);
             foreach (AudioSource v in voices) v.volume = tuning.musicVolume * volume;
+            if (memory) return;
             next -= Mathf.Min(Time.unscaledDeltaTime, 0.1f); // a long hitch while loading must not swallow notes
             if (next > 0f) return;
             next += 60f / tuning.tempo;

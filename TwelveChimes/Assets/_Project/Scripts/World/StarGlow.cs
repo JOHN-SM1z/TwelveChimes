@@ -96,7 +96,7 @@ namespace TwelveChimes.World
             float times = 1f;
             Quaternion turned = transform.rotation;
             far = 0f;
-            if (Camera.main != null)
+            if (Camera.main != null && !Cutscene.Playing) // the scenes show it from near and far in turn: there it keeps its size
             {
                 Vector3 toEye = Camera.main.transform.position - transform.position;
                 times = Mathf.Clamp(toEye.magnitude / trueWithin, 1f, biggest);

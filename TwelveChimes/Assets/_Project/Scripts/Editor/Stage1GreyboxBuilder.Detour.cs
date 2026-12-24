@@ -235,7 +235,7 @@ namespace TwelveChimes.EditorTools
 
         private static void BuildCrystalGlasses(Transform cabinet, DetourTuning tuning, MomiqController momiq)
         {
-            Material crystal = Crystal("GB_Crystal", new Color(0.80f, 0.92f, 1f, 0.45f));
+            Material crystal = CutCrystal();
             Mesh mesh = GlassMesh();
             var root = new GameObject("CrystalGlasses").transform;
             root.SetParent(cabinet, false);
@@ -316,55 +316,45 @@ namespace TwelveChimes.EditorTools
         private static Vector3 AlbumMemorySpot => new Vector3(AlbumBackX + AlbumDepth - 2f, GlassShelfTops[0], AlbumGapZ);
 
         // Turned on a lathe: the outline (radius, height) from the foot up the outside, over the rim and down inside.
-        private static Mesh GlassMesh()
+        private static readonly Vector2[] GlassOutline =
         {
-            const int sides = 16;
-            Vector2[] outline =
-            {
-                new Vector2(0f, 0f), new Vector2(GlassFootRadius, 0f), new Vector2(GlassFootRadius, 0.12f), new Vector2(0.25f, 0.4f),
-                new Vector2(0.2f, 2.1f), new Vector2(0.85f, 2.7f), new Vector2(1.2f, 3.7f), new Vector2(1.1f, GlassHeight),
-                new Vector2(1f, GlassHeight), new Vector2(1.08f, 3.7f), new Vector2(0.75f, 2.85f), new Vector2(0f, 2.6f),
-            };
-            var corners = new List<Vector3>();
-            for (int s = 0; s < sides; s++)
-                for (int i = 0; i + 1 < outline.Length; i++)
-                {
-                    Vector3 a = At(i, s), b = At(i + 1, s), c = At(i + 1, s + 1), d = At(i, s + 1);
-                    corners.AddRange(new[] { a, b, c, a, c, d }); // its own corners per facet: cut crystal
-                }
-            var order = new int[corners.Count];
-            for (int i = 0; i < order.Length; i++) order[i] = i;
-            Mesh mesh = MeshAsset("CrystalGlass");
-            mesh.Clear();
-            mesh.SetVertices(corners);
-            mesh.SetTriangles(order, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            EditorUtility.SetDirty(mesh);
-            return mesh;
+            new Vector2(0f, 0f), new Vector2(GlassFootRadius * 0.98f, 0f), new Vector2(GlassFootRadius, 0.05f), new Vector2(GlassFootRadius * 0.96f, 0.1f),
+            new Vector2(GlassFootRadius * 0.62f, 0.17f), new Vector2(0.32f, 0.3f), new Vector2(0.19f, 0.6f), new Vector2(0.15f, 1.1f), new Vector2(0.24f, 1.32f),
+            new Vector2(0.24f, 1.42f), new Vector2(0.15f, 1.64f), new Vector2(0.17f, 2.05f), new Vector2(0.3f, 2.28f), new Vector2(0.6f, 2.46f), new Vector2(0.88f, 2.72f),
+            new Vector2(1.08f, 3.1f), new Vector2(1.18f, 3.55f), new Vector2(1.18f, 4f), new Vector2(1.1f, GlassHeight), new Vector2(1.05f, GlassHeight + 0.01f),
+            new Vector2(1f, GlassHeight), new Vector2(1.1f, 4f), new Vector2(1.1f, 3.55f), new Vector2(1f, 3.14f), new Vector2(0.8f, 2.8f), new Vector2(0.52f, 2.58f), new Vector2(0f, 2.5f),
+        };
 
-            Vector3 At(int i, int side)
+        private static Mesh GlassMesh() => new MeshLab { UvSize = 1f }.Lathe(GlassOutline, 40).Fill(MeshAsset("CrystalGlass"));
+
+        // Grandma's crystal: clear, with diamonds cut into the lower half of the bowl.
+        private static Material CutCrystal()
+        {
+            float Along(float height) // how far along the outline this height is reached, going up outside
             {
-                float angle = side * Mathf.PI * 2f / sides;
-                return new Vector3(Mathf.Cos(angle) * outline[i].x, outline[i].y, Mathf.Sin(angle) * outline[i].x);
+                float run = 0f;
+                for (int i = 1; i < GlassOutline.Length; i++)
+                {
+                    run += Vector2.Distance(GlassOutline[i], GlassOutline[i - 1]);
+                    if (GlassOutline[i].y >= height) return run;
+                }
+                return run;
             }
+            Material mat = ClearGlass("GB_Crystal", new Color(0.82f, 0.9f, 1f, 0.05f), 0.5f);
+            mat.SetFloat("_Cuts", 14f);
+            mat.SetFloat("_CutRise", 2f);
+            mat.SetFloat("_CutFrom", Along(2.3f));
+            mat.SetFloat("_CutTo", Along(3.55f));
+            return mat;
         }
 
-        // See-through and shiny. The settings are the ones URP's own Inspector writes for Surface Type = Transparent.
-        private static Material Crystal(string name, Color color)
+        private static Material ClearGlass(string name, Color color, float rim, float smoothness = 0.96f)
         {
-            Material mat = Mat(name, color);
-            mat.SetFloat("_Surface", 1f);
-            mat.SetFloat("_Smoothness", 0.95f);
-            // Clear glass still shines: its highlights and reflections stay at full strength however thin the colour is.
-            mat.SetFloat("_BlendModePreserveSpecular", 1f);
-            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.One);
-            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
-            mat.SetFloat("_ZWrite", 0f);
-            mat.SetOverrideTag("RenderType", "Transparent");
-            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
-            mat.EnableKeyword("_ALPHAPREMULTIPLY_ON");
-            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+            Material mat = ShaderMaterial(name, "TwelveChimes/ClearGlass");
+            mat.SetColor("_BaseColor", color);
+            mat.SetFloat("_Rim", rim);
+            mat.SetFloat("_Smoothness", smoothness);
+            mat.renderQueue = -1; // the shader's own
             return mat;
         }
 

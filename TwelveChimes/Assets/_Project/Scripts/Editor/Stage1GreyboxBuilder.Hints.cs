@@ -10,7 +10,7 @@ namespace TwelveChimes.EditorTools
     // The hint line: which key does what, shown while the player needs it (ControlHintsUI).
     public static partial class Stage1GreyboxBuilder
     {
-        private static readonly Vector2 HintSize = new Vector2(1240f, 96f);
+        private static readonly Vector2 HintSize = new Vector2(1360f, 96f);
         private const float HintHeight = 58f; // its middle, above the bottom edge; messages are at 151, subtitles from 214
         private const int HintFontSize = 28;
 
@@ -30,6 +30,7 @@ namespace TwelveChimes.EditorTools
             text.lineSpacing = 1.1f;
             text.supportRichText = true;
             text.alignment = TextAnchor.MiddleCenter;
+            text.verticalOverflow = VerticalWrapMode.Overflow; // long key names or another language may need a third line
             text.color = Cream;
             text.raycastTarget = false;
             Shade(text);
