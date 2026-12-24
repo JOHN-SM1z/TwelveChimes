@@ -62,9 +62,22 @@ namespace TwelveChimes.EditorTools
                     Says("Laylo", layloColor, 1.7f, "Coming!"),
                 };
             });
-            // Kneeling: her legs are in the floor.
-            Vector3 toLaylo = new Vector3(0.82f, 0f, -0.57f), kneel = MomiqStart + toLaylo * 70f + Vector3.down * 24f;
+            // Kneeling: her legs are in the floor. The open kitchen door is behind her, the tree and the gifts beside her.
+            Vector3 toLaylo = new Vector3(0.9f, 0f, 0.43f).normalized, left = new Vector3(-toLaylo.z, 0f, toLaylo.x), kneel = MomiqStart + toLaylo * 72f + Vector3.down * 24f;
             StoryActor wishLaylo = BuildActor("Laylo_7PM", root, kneel, 32f, new Vector3(KidRadius * 2.4f, 30f, KidRadius * 2f), KidEyeHeight - 1f, 14f, kidMat);
+            var hands = new Object[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var hand = new GameObject(i == 0 ? "HandL" : "HandR") { layer = LayerWatcher };
+                hand.transform.SetParent(wishLaylo.transform, false);
+                hand.transform.localPosition = new Vector3(i == 0 ? -0.4f : 0.4f, KidEyeHeight - 23f, 18f);
+                hand.SetActive(false);
+                hands[i] = hand;
+            }
+            SetRefs(wishLaylo, "foldedHands", hands);
+            var bend = new SerializedObject(wishLaylo);
+            bend.FindProperty("lean").vector3Value = new Vector3(0f, -6f, 15f);
+            bend.ApplyModifiedPropertiesWithoutUndo();
             var opening = new GameObject("OpeningWish").AddComponent<OpeningWish>();
             opening.transform.SetParent(root, false);
             Share(opening);
@@ -73,7 +86,20 @@ namespace TwelveChimes.EditorTools
             SetRef(opening, "kneelSpot", Spot("KneelSpot", kneel, MomiqStart));
             SetRefs(opening, "wayOut", new Object[] { Spot("WayOut_0", new Vector3(125f, 0f, 96f), DadHall), Spot("WayOut_1", new Vector3(215f, 0f, 104f), DadHall) });
             // Over Momiq's shoulder, up into her face.
-            SetRef(opening, "shot", Spot("Shot_Wish", MomiqStart - toLaylo * 5.5f + new Vector3(0.9f, 0.9f, 1.3f), MomiqStart + toLaylo * 70f + Vector3.up * 21f));
+            Transform overShoulder = Spot("Shot_Wish", MomiqStart - toLaylo * 6.4f + left * 2.1f + Vector3.up * 1.7f, MomiqStart + toLaylo * 57f + Vector3.up * 20f - left * 4f);
+            SetRef(opening, "shot", overShoulder);
+            // "I only want Papa home": into Momiq's face. "The star is so high up": what she sees.
+            Transform hisFace = Spot("Shot_WishMomiq", MomiqStart + toLaylo * 3.4f + left * 1.1f + Vector3.up * 1.15f, MomiqStart + Vector3.up * 1.2f - left * 0.35f);
+            Transform theStar = Spot("Shot_WishStar", MomiqStart + toLaylo * 50f + Vector3.up * 30f, new Vector3(0f, 116f, 0f));
+            SetRefs(opening, "shotOfLine", new Object[] { overShoulder, overShoulder, hisFace, theStar, overShoulder, hisFace });
+            // The room's lamps are behind her: a warm light from the tree's side for her face, a little of the kitchen's on her hair.
+            var wishLights = new GameObject("WishLights");
+            wishLights.transform.SetParent(opening.transform, false);
+            Lamp("OnHerFace", wishLights.transform, MomiqStart + toLaylo * 24f + left * 16f + Vector3.up * 30f, 3700f, 1500f, 75f, RoomLight.OnPeople);
+            Lamp("OnHerHair", wishLights.transform, MomiqStart + toLaylo * 94f - left * 22f + Vector3.up * 66f, 4200f, 700f, 80f, RoomLight.OnPeople);
+            wishLights.SetActive(false);
+            SetRef(opening, "lights", wishLights);
+            SetRef(opening, "star", Object.FindAnyObjectByType<StarGlow>());
 
             // ---- The ending ----
             var atTheDoor = LoadOrCreate<StoryDialogue>(SettingsDir + "/Dialogue/EndingDoor.asset", asset =>

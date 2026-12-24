@@ -67,7 +67,7 @@ namespace TwelveChimes.EditorTools
             foreach (string plain in new[] { "Body", "Head/HeadMesh", "ArmL/Mesh", "ArmR/Mesh", "HandL", "HandR" })
             {
                 Transform t = person.transform.Find(plain);
-                if (t != null) t.GetComponent<Renderer>().enabled = false;
+                if (t != null && t.TryGetComponent(out Renderer shown)) shown.enabled = false; // (Laylo's folded hands at 7 PM are only places)
             }
             var look = person.AddComponent<PersonLook>();
             var so = new SerializedObject(look);

@@ -898,6 +898,8 @@ Saved evenings at 10 PM and 11:30 PM continue correctly from the title (people, 
 (InputSystem.DisableDevice) and on again afterwards.
 9. New faces, Dec 24, 2026 [John]: World/PersonLook.Face.cs draws round eyes with iris and lids, a nose and cheeks that grow out of the skull, soft lips, ears, and laugh lines for the older ones (materials RM_Face, RM_FaceOld, RM_FaceYoung and RM_Iris are chosen
 by the skin, in the builder's Materials()). The same five expressions as before. Drawing everybody at the start takes 1.1 s on the M1. All twelve photographs were taken again with them. Pictures only, no rule changed.
+10. The opening, Dec 24, 2026 [John]: Laylo kneels with folded hands and leans toward Momiq (StoryActor: Lean, Folded Hands), the kitchen door is behind her, and every line has its own camera (OpeningWish, Shot Of Line): her face, Momiq's face, the star. Her
+lines and the length are unchanged. In story scenes the star keeps its true size; only here it leans toward the viewer (StarGlow.FromBelow). Mom, the aunt and everybody else frown less when seen from above.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 Still to check: found pages of the album and subtitles over bright backgrounds; the frame rate.
 Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.

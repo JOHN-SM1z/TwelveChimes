@@ -65,6 +65,9 @@ namespace TwelveChimes.World
             level = evening;
         }
 
+        /// <summary>Lean and grow in this story scene, too (it looks up at the star from the floor).</summary>
+        public bool FromBelow { get; set; }
+
         /// <summary>A brightness for the title (0 to 1). Below 0 = the evening decides.</summary>
         public void Shine(float brightness)
         {
@@ -98,7 +101,7 @@ namespace TwelveChimes.World
             float times = 1f;
             Quaternion turned = transform.rotation;
             far = 0f;
-            if (Camera.main != null && !Cutscene.Playing) // the scenes show it from near and far in turn: there it keeps its size
+            if (Camera.main != null && (!Cutscene.Playing || FromBelow)) // the ending shows it from near and far in turn: there it keeps its size
             {
                 Vector3 toEye = Camera.main.transform.position - transform.position;
                 times = Mathf.Clamp(toEye.magnitude / trueWithin, 1f, biggest);

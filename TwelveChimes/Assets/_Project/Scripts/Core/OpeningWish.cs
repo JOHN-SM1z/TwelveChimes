@@ -25,6 +25,12 @@ namespace TwelveChimes.Core
         [SerializeField] private float runSpeed = 110f;
         [Tooltip("The camera stands here.")]
         [SerializeField] private Transform shot;
+        [Tooltip("Another place for the camera, line by line. Empty = the one above.")]
+        [SerializeField] private Transform[] shotOfLine;
+        [Tooltip("The star she talks about: from down here it has to lean toward us, or we would only see its edge.")]
+        [SerializeField] private StarGlow star;
+        [Tooltip("Light on Laylo's face, only in this scene.")]
+        [SerializeField] private GameObject lights;
 
         [Header("The first card")]
         [SerializeField] private string cardBig = "New Year's Eve";
@@ -66,6 +72,11 @@ namespace TwelveChimes.Core
             screen.Show(() => (Words.Get(cardBig), Words.Get(cardSmall), ""));
             laylo.gameObject.SetActive(true);
             laylo.StandAt(kneelSpot.position, momiq.transform.position);
+            // The ornament looks at the child who talks to him.
+            Quaternion stood = momiq.transform.rotation;
+            momiq.transform.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(laylo.transform.position - momiq.transform.position, Vector3.up));
+            if (lights != null) lights.SetActive(true);
+            if (star != null) star.FromBelow = true;
             Shot(shot);
             yield return Pause(cardTime);
             yield return screen.Fade(0f, fadeTime);
@@ -73,11 +84,17 @@ namespace TwelveChimes.Core
             GameEvents.RaiseDialogueStarted(this);
 
             int quiet = wish.lines.Length - LinesWhileLeaving;
-            yield return Say(wish, 0, quiet);
-            StartCoroutine(RunOut());
-            yield return Say(wish, quiet);
+            for (int i = 0; i < wish.lines.Length; i++)
+            {
+                if (i == quiet) StartCoroutine(RunOut());
+                Shot(shotOfLine != null && i < shotOfLine.Length && shotOfLine[i] != null ? shotOfLine[i] : shot);
+                yield return Say(wish, i, 1);
+            }
 
             if (SaveSystem.Instance != null) SaveSystem.Instance.MarkHeard(wish.saveId);
+            if (lights != null) lights.SetActive(false);
+            if (star != null) star.FromBelow = false;
+            momiq.transform.rotation = stood;
             GiveBack();
             GameEvents.RaiseDialogueFinished(this);
             GameEvents.RaiseWishMade();
