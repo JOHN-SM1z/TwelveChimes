@@ -75,9 +75,8 @@ Sources: [Steam tax FAQ](https://partner.steamgames.com/doc/finance/taxfaq) · [
 
 **Texts:** a short description (one or two sentences, no dates), a long one, tags, supported languages, PC requirements. No links and no "buy now" in the text. English is required; Russian is a full Steam language with its own store page. **Uzbek** can be ticked as a language of the game, but the store itself does not exist in Uzbek.
 
-First draft of the short description, for Abduraim to change:
-
-> You are Momiq, a tiny cotton ornament from 1968. Climb the family's New Year tree and touch the star on the twelfth chime. Move only when nobody is looking. Freeze when they do.
+All texts are drafted in English and Russian: [Store/STORE_PAGE.md](Store/STORE_PAGE.md). Abduraim decides about them.
+Eleven screenshots and drafts of all capsules are ready too: [Store/SCREENSHOTS.md](Store/SCREENSHOTS.md).
 
 **Pictures.** All of them are required unless it says otherwise.
 
@@ -99,7 +98,7 @@ First draft of the short description, for Abduraim to change:
 
 The [Steam icon exports](Store/Icons/) are ready for review. The app icon is a 184 × 184 JPEG, the shortcut icon is a 256 × 256 PNG, and the Mac icon is a multi-resolution ICNS. They come from the Unity project’s existing app icon. [Steamworks icon requirements](https://partner.steamgames.com/doc/store/assets/community)
 
-The first four are the most important pictures of the whole project: most people see only them. Good money to spend, if there is any, is an artist for this one picture.
+The first four are the most important pictures of the whole project: most people see only them. Drafts made from the game are in [Store/Capsules](Store/Capsules/). Good money to spend, if there is any, is an artist for this one picture.
 
 **Trailer** (required): 1920 × 1080, 30 or 60 pictures per second, MP4. Show gameplay in the first seconds, because many people watch less than 10 seconds and without sound. 45 to 60 seconds is plenty.
 
@@ -163,11 +162,25 @@ Sources: [Price](https://partner.steamgames.com/doc/store/pricing) · [Refunds](
 2. On the same page, open **Other Settings** and type the **Bundle Identifier**, for example `com.studio.twelvechimes`: small letters, no spaces.
 3. **Tools → Twelve Chimes → Build Steam → Check.** A window lists everything that is still missing. When it says "Everything a Steam build needs is there", go on.
 
+**Achievements: not ready yet (1 hour of typing, plus code from Claude).** The game notices and remembers eight of them, but it can't tell Steam: the piece of code that talks to Steam is missing. It needs Steam's own library and the game's app ID, and the ID exists only after the fee is paid. Then tell Claude: "Add the Steam code, the app ID is ...".
+In Steamworks (**App Admin → Stats & Achievements**) type in exactly these IDs, plus a name, a sentence and one square colour picture each, 256 × 256 PNG. Steamworks makes the grey version itself (**Generate**). Press **Publish** at the end: achievements that aren't published don't work. The names below are drafts; Abduraim decides.
+
+| ID | Draft of the name | For |
+|---|---|---|
+| `FIRST_BRANCH` | Off the floor | Reaching the first branch |
+| `ACROSS_THE_ROOM` | The long way round | Crossing the room to the cabinet, over the carpet and back |
+| `LIGHTS_ON` | Hot bulbs | Reaching 10 PM |
+| `FIRST_MEMORY` | 1 of 12 | Finding a memory |
+| `ALL_MEMORIES` | Grandma's album | Finding all twelve |
+| `OUT_OF_REACH` | Out of reach | Reaching 11:55 PM without Mosh hitting him once during the chase |
+| `TWELFTH_CHIME` | The twelfth chime | Touching the star |
+| `NOBODY_SAW` | Just an ornament | A whole evening without being caught or skipping a climb |
+
 **Then, for every version:**
 
-1. In Unity, choose **Tools → Twelve Chimes → Build Steam → Windows**. Use the entire `TwelveChimes/Builds/Steam_<version>/Windows` folder. In Steamworks, create or find the Windows depot and set the Windows launch option to `Twelve Chimes.exe`, relative to the installation folder.
+1. Get ready: raise **Edit → Project Settings → Player → Version** (`1.0.0` for the release), choose **File → Save Project**, let Claude commit and push, and check that the disk has at least 2 GB free. Then choose **Tools → Twelve Chimes → Build Steam → Windows**. Use the entire `TwelveChimes/Builds/Steam_<version>/Windows` folder. In Steamworks, create or find the Windows depot and set the Windows launch option to `Twelve Chimes.exe`, relative to the installation folder.
 2. From the Steamworks SDK, configure SteamPipe with the app ID, Windows depot ID, and that Windows build folder as its content root. Select every file recursively, including the executable, `UnityPlayer.dll`, and the contents of `Twelve Chimes_Data`. Run a **Preview** first and check its file manifest. John enters his Steam sign-in and Steam Guard code locally.
-3. Upload the verified mapping. In Steamworks, open **App Admin → SteamPipe → Builds**, find the resulting build ID, and assign it to a password-protected branch. In the Steam client, open **Twelve Chimes → Properties → Betas** and opt in. Install, launch, play, and check saves on Windows. Record the Steam build ID alongside the Unity version and Git commit so you can reproduce the submission.
+3. Upload the verified mapping. The first time, put the depot into the package that testers and buyers get: **App Admin → All Associated Packages & DLC → (the package) → Add/Remove Depots**, then press **Publish**. Without this the installed game is empty. In Steamworks, open **App Admin → SteamPipe → Builds**, find the resulting build ID, and assign it to a password-protected branch. In the Steam client, open **Twelve Chimes → Properties → Betas** and opt in. Install, launch, play, and check saves on Windows. Record the Steam build ID alongside the Unity version and Git commit so you can reproduce the submission.
 4. After testing, set the verified Steam build live on `default`. Complete the Build Checklist and press **Mark as ready for review**. Allow at least seven business days to fix anything Valve flags, and verify each feature advertised on the store page using that Steam installation.
 
 **Windows first.** Steam asks for Mac apps to be signed and checked ("notarized") by Apple. That needs the Apple Developer Program: $99 a year, and you must be of legal age. The Mac version can come later.
@@ -181,22 +194,10 @@ Sources: [Price](https://partner.steamgames.com/doc/store/pricing) · [Refunds](
 | Subdirectory | `<studio name>/Twelve Chimes`, exactly as in Unity |
 | Pattern | `save.json` |
 | OS restriction | leave it at Cross-Platform |
-| Root override for the Mac | `MacAppSupport`, same subdirectory |
+| Root override for the Mac | Original Root `WinAppDataLocalLow`, OS `macOS`, New Root `MacAppSupport`, Add/Replace Path `unity.<studio name>.Twelve Chimes`, and tick **Replace Path** |
 
+Unity uses another folder name on the Mac, that is why the path has to be replaced. Test it on a Mac that never had Unity: on John's Mac the game uses the Editor's folder.
 Only `save.json`. The other small files (`settings.json`, `picture.json`) belong to one computer. Press **Save**, then **Publish**.
-
-**Achievements (1 hour, plus a small piece of code from Claude).** The game already notices and remembers eight of them. They have to be typed into Steamworks with exactly these IDs, plus a name, a sentence and two small pictures each (one grey, one in colour). The names below are drafts; Abduraim decides.
-
-| ID | Draft of the name | For |
-|---|---|---|
-| `FIRST_BRANCH` | Off the floor | Reaching the first branch |
-| `ACROSS_THE_ROOM` | The long way round | Crossing the room to the cabinet, over the carpet and back |
-| `LIGHTS_ON` | Hot bulbs | Reaching 10 PM |
-| `FIRST_MEMORY` | 1 of 12 | Finding a memory |
-| `ALL_MEMORIES` | Grandma's album | Finding all twelve |
-| `OUT_OF_REACH` | Out of reach | Reaching 11:55 PM without Mosh hitting him once during the chase |
-| `TWELFTH_CHIME` | The twelfth chime | Touching the star |
-| `NOBODY_SAW` | Just an ornament | A whole evening without being caught or skipping a climb |
 
 Sources: [Cloud](https://partner.steamgames.com/doc/features/cloud) · [Achievements](https://partner.steamgames.com/doc/features/achievements) · [Upload](https://partner.steamgames.com/doc/sdk/uploading) · [Mac](https://partner.steamgames.com/doc/store/application/platforms) · [Apple](https://developer.apple.com/help/account/membership/program-enrollment/)
 
@@ -266,8 +267,8 @@ Kept up to date in [WHATS_LEFT.md](WHATS_LEFT.md). For Steam these count most:
 
 1. Five strangers who had fun with it. Nobody outside the team has played it yet.
 2. A full evening played by hand on a **Windows PC**, with the keyboard and with a real gamepad.
-3. **You two:** the studio's name, and a look at the credits page (title → Credits): are both names written correctly? The icon, the version number, the picture settings and a version without cheat keys are done.
+3. **You two:** the studio's name, and a look at the credits page (title → Credits): are both names written correctly? The icon, the picture settings and a version without cheat keys are done.
 4. English, Uzbek and Russian, checked by people who speak them.
-5. Achievements and cloud saves: the game's side is ready, the rest happens in Steamworks (Step 9).
+5. Achievements: the Steam code is still missing (Step 9). Cloud saves need no code, only the table in Step 9.
 6. A decision about the length.
 7. **This repository is public.** Everybody can read the code and build the game for free. Decide before the launch whether to make it private.

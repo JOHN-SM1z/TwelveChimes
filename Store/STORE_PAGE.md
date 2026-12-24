@@ -28,7 +28,7 @@ Drafts by Claude, December 24, 2026. **Abduraim decides about the English, the f
 >
 > **Twelve hidden memories,** one for each chime, from 1968 to today, fill Grandma's photo album.
 >
-> **For every player:** slower suspicion, more grip, a button that skips a climb, hold or press to freeze, every key can be changed, three sizes of subtitles. Playable with keyboard and mouse or with a gamepad.
+> **For every player:** slower suspicion, more grip, a button that skips a climb, hold or press to freeze, almost every key and button can be changed, three sizes of subtitles. Playable with keyboard and mouse or with a gamepad.
 
 **Russian**
 
@@ -44,7 +44,7 @@ Drafts by Claude, December 24, 2026. **Abduraim decides about the English, the f
 >
 > **Двенадцать спрятанных воспоминаний,** по одному на каждый удар часов, с 1968 года до наших дней, заполнят бабушкин фотоальбом.
 >
-> **Для каждого игрока:** подозрение растёт медленнее, руки держат дольше, трудный подъём можно пропустить, все клавиши меняются, три размера субтитров. Клавиатура с мышью или геймпад.
+> **Для каждого игрока:** можно замедлить подозрение, сделать хватку крепче, пропустить трудный подъём, замирать удержанием или одним нажатием и переназначить почти все клавиши и кнопки; три размера субтитров. Клавиатура с мышью или геймпад.
 
 ## Tags, in this order
 
@@ -54,7 +54,7 @@ Stealth · Platformer · 3D Platformer · Cute · Atmospheric · Family Friendly
 
 - Single-player
 - Full controller support, **only after somebody has played it with a real gamepad**
-- Steam Achievements and Steam Cloud, **only after both work in the uploaded build**
+- Steam Achievements, **only after the Steam code is in the game**, and Steam Cloud, **only after it works in the uploaded build**
 - Languages: English, Russian, Uzbek (interface and subtitles; no voices)
 
 ## PC requirements

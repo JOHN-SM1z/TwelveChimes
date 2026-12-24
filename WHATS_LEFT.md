@@ -1,17 +1,17 @@
-# What is left · December 24, 2026
+# What is left · December 25, 2026
 
 Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_ADDENDUM.md` and the test reports. The game can be finished from the first jump to the ending, with the keyboard alone or with a gamepad alone (both played by a script, not by a person).
 
-The latest local preview is **0.9.2 for Mac and Windows**. See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for the build locations, archive checks, Mac player measurements, and the command for a repeatable Windows benchmark. The hands-on, physical Windows, and original Phase 1 playtests are still open.
+The latest local preview is **0.9.2 for Mac and Windows**. The fixes of December 25 (saving, keys, Mosh's face) are newer than it: play the Editor's version until there is a new test build, which needs 2 GB of free disk space. See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for the build locations, archive checks, Mac player measurements, and the command for a repeatable Windows benchmark. The hands-on, physical Windows, and original Phase 1 playtests are still open.
 
 ## 1. Missing, or only a stand-in
 
 | What | Now |
 |---|---|
 | **Sounds** | All 50 sound slots are empty. The game makes its own simple sounds, balanced by measurement: nothing crackles, and nothing covers Grandma's warning (December 24). New, December 23 and 24: Momiq's steps, jumps, landings and hands, the room's hum, the wind at the window, the creaking tree. |
-| **Voices** | 94 lines of text, none recorded. |
+| **Voices** | 103 lines of text to record, none recorded. |
 | **Music** | A simple music box waltz that grows with every hour (new, December 24), and the drum for the dance. Planned: a real theme with music box, doira and strings. |
-| **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24), and the tree is a full fir from across the room. All of it is made by code, not by an artist. |
+| **Pictures and shapes** | Light, window, tree, room, the family and Mosh look real now (new, December 23 and 24), and the tree is a full fir from across the room. Mosh got a finely drawn face on December 25. All of it is made by code, not by an artist. |
 | **People and Mosh** | They walk, sit, knit, clap and dance, and they have new faces with real eyes that talk, blink, smile and look sad (new, December 24). The talking ornaments have faces that move, too. |
 | **Memory pictures** | Each of the twelve memories has a family photograph now (new, December 24), taken in the game's own room and aged by code. An artist can replace any of them. Each one has its own quiet sound, made by code (new, December 24). |
 | **Languages** | The whole game can be played in English, Uzbek and Russian (new, December 24): Settings, first row. All Uzbek and Russian texts are drafts: somebody in the family has to read them. How to correct them: `LANGUAGES.md`. |
@@ -19,7 +19,7 @@ The latest local preview is **0.9.2 for Mac and Windows**. See [the Phase 10 pre
 | **Guests** | 1 of 3 (planned that way until the launch plan is chosen). |
 | **Story scenes** | The wish, the phone call and the ending. Planned: about 8. |
 | **Menus and signs** | New look on December 24: a title picture with the lit tree, own letters, a small clock, readable eyes and subtitles. New pages: Picture (quality, size, brightness and more) and Credits. |
-| **Steam** | The whole way to a release is written down in `STEAM_RELEASE.md`. The game's side is ready: icon, credits, picture settings, eight achievements, a version without cheat keys. Six gameplay screenshot candidates, a title reference and all three Steam icon exports are in [Store](Store/SCREENSHOTS.md). Still open: the studio name, Steam account, capsule and library art, trailer, store page review and Steam achievement integration. |
+| **Steam** | The whole way to a release is written down in `STEAM_RELEASE.md`. Ready: icon, credits, picture settings, a version without cheat keys, eleven screenshots, drafts of all capsules and library pictures, the icon exports ([Store](Store/SCREENSHOTS.md)) and the page's texts ([drafts](Store/STORE_PAGE.md)). Still open: the studio name, the Steam account, the trailer, the store page review, and the code that tells Steam about the eight achievements (it needs the app ID). |
 | **Texts** | All lines, names and years are drafts for Abduraim. |
 
 ## 2. Built, but never played by hand
@@ -44,5 +44,5 @@ Scripts say that all of it works. They can't say whether it is fun.
 4. **Record** Grandma's knitting needles and the family's voices.
 5. **Ask the family** what Uzbek TV shows at midnight, check the lines, names and years, and read the Uzbek and Russian texts (`LANGUAGES.md`).
 6. **Say** how the studio is called, and whether both names on the Credits page are written correctly.
-7. **Decide:** launch on December 2, 2027 with less, or in December 2028 with everything · is Grandpa alive · is the wall carpet too safe.
+7. **Decide:** launch on November 16, 2027 with less (it can join the Winter Sale; December 2 can't), or in 2028 with everything · is Grandpa alive · is the wall carpet too safe.
 8. **Steam:** account and fee ($100), tax form, store page. Every step and date is in `STEAM_RELEASE.md`.
