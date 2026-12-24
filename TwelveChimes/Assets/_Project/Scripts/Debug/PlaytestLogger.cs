@@ -34,6 +34,7 @@ namespace TwelveChimes.DebugTools
 
         private const string FolderName = "Playtests";
         private const string Header = "time_s,event,detail,x,y,z,state,grip,suspicion,grandma_phase";
+        private const float BenchmarkSeconds = 45f;
 
         private StreamWriter csv;
         private string summaryPath;
@@ -46,6 +47,7 @@ namespace TwelveChimes.DebugTools
         private readonly Stats stats = new Stats();
         private readonly FrameRateLog frameRate = new FrameRateLog();
         private bool frameRateStarted;
+        private double benchmarkDeadline;
 
         // Last known values, so the final session_end row can still be written when Unity destroys
         // Momiq before this logger while the scene closes (destruction order is not guaranteed).
@@ -53,7 +55,7 @@ namespace TwelveChimes.DebugTools
         private string lastState = "";
         private float lastGrip;
 
-        public string FolderPath => Path.Combine(Application.persistentDataPath, FolderName);
+        public string FolderPath => Path.Combine(TestTools.DataPath, FolderName);
         public string FilePath { get; private set; }
 
         /// <summary>Running totals for the summary file.</summary>
@@ -85,7 +87,12 @@ namespace TwelveChimes.DebugTools
             if (momiq == null || grip == null) { Debug.LogError("PlaytestLogger: fill in Momiq and Grip.", this); enabled = false; return; }
             var goal = FindFirstObjectByType<Goal>();
             goalHeight = goal != null ? goal.transform.position.y : null;
-            if (!OpenFiles()) { enabled = false; return; }
+            if (!OpenFiles())
+            {
+                if (TestTools.Benchmark) Application.Quit(3);
+                enabled = false;
+                return;
+            }
             checkpointCount = 0;
             foreach (var cp in FindObjectsByType<Checkpoint>(FindObjectsSortMode.None)) checkpointCount = Mathf.Max(checkpointCount, cp.Order);
 
@@ -157,6 +164,7 @@ namespace TwelveChimes.DebugTools
 
         private void Start()
         {
+            if (TestTools.Benchmark) benchmarkDeadline = Time.realtimeSinceStartupAsDouble + BenchmarkSeconds;
             grandma = FindAnyObjectByType<GrandmaBehaviour>();
             if (csv != null) Write("session_start", $"{Application.version} {Application.platform} {DateTime.Now:yyyy-MM-dd HH:mm}");
             NoteAssists();
@@ -164,6 +172,12 @@ namespace TwelveChimes.DebugTools
 
         private void Update()
         {
+            if (benchmarkDeadline > 0 && Time.realtimeSinceStartupAsDouble >= benchmarkDeadline)
+            {
+                CloseFiles();
+                Application.Quit();
+                return;
+            }
             if (csv == null) return;
             // The first stage starts without an event (a new game, or a loaded save).
             if (!frameRateStarted && StageClock.Instance != null && StageClock.Instance.Current != null) StartFrameRateStage();
@@ -426,6 +440,7 @@ namespace TwelveChimes.DebugTools
             sb.AppendLine($"First freeze in the warning: {T(stats.firstWarningFreeze)}, after {stats.catchesBeforeFirstWarningFreeze} catch(es)");
             sb.AppendLine();
             sb.AppendLine($"Frame rate (target 60) at {Screen.width} x {Screen.height}, {SystemInfo.graphicsDeviceName}, {SystemInfo.processorType}:");
+            if (TestTools.Benchmark) sb.AppendLine($"  {QualitySettings.names[QualitySettings.GetQualityLevel()]} quality, VSync {(QualitySettings.vSyncCount > 0 ? "on" : "off")}");
             frameRate.AppendTo(sb);
             sb.AppendLine();
             sb.AppendLine(stats.debugUses > 0

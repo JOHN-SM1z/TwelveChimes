@@ -16,7 +16,7 @@ namespace TwelveChimes.Core
 
         private static readonly HashSet<string> seen = new HashSet<string>(StringComparer.Ordinal);
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+        public static string FilePath => Path.Combine(TestTools.DataPath, FileName);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void Begin()

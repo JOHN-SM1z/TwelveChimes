@@ -34,7 +34,7 @@ namespace TwelveChimes.Core
         /// <summary>The table that belongs to the game.</summary>
         public static string FilePath => Path.Combine(Application.streamingAssetsPath, "Languages", FileName);
         // For somebody who corrects translations without Unity: a copy next to settings.json is used instead.
-        private static string OwnFilePath => Path.Combine(Application.persistentDataPath, FileName);
+        private static string OwnFilePath => Path.Combine(TestTools.DataPath, FileName);
 
         /// <summary>Before the first scene. Empty = nobody has chosen yet: the computer's language, if we speak it.</summary>
         public static void Begin(string language)

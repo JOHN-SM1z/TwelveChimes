@@ -45,7 +45,7 @@ namespace TwelveChimes.Core
         [SerializeField] private bool loadInEditor = true;
 
         public static SaveSystem Instance { get; private set; }
-        public string FilePath => Path.Combine(Application.persistentDataPath, fileName);
+        public string FilePath => Path.Combine(TestTools.DataPath, fileName);
         /// <summary>What was loaded at start, or null if the game started fresh.</summary>
         public SaveData Loaded { get; private set; }
 
@@ -258,6 +258,8 @@ namespace TwelveChimes.Core
 
         private SaveData ReadFile()
         {
+            if (TestTools.BenchmarkCheckpoint is int order)
+                return new SaveData { scene = SceneManager.GetActiveScene().name, checkpointOrder = order, heardOrnaments = new[] { "laylo_wish" } };
             if (!File.Exists(FilePath)) return null;
             try
             {

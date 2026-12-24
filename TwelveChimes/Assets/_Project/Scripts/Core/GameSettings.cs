@@ -32,7 +32,7 @@ namespace TwelveChimes.Core
         /// <summary>After every change.</summary>
         public static event Action OnChanged;
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+        public static string FilePath => Path.Combine(TestTools.DataPath, FileName);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Load()

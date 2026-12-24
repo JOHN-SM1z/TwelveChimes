@@ -1,3 +1,8 @@
+using System;
+using System.IO;
+using UnityEngine;
+using UnityEngine.InputSystem;
+
 namespace TwelveChimes.Core
 {
     /// <summary>
@@ -11,5 +16,46 @@ namespace TwelveChimes.Core
 #else
         public static bool On => false;
 #endif
+
+        public static bool Benchmark => BenchmarkCheckpoint.HasValue;
+        public static int? BenchmarkCheckpoint { get; private set; }
+        public static string BenchmarkQuality { get; private set; }
+        public static string DataPath => benchmarkPath ?? Application.persistentDataPath;
+
+        private static string benchmarkPath;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ConfigureBenchmark()
+        {
+            if (!On || Application.isEditor) return;
+            string[] args = Environment.GetCommandLineArgs();
+            int flag = Array.IndexOf(args, "-benchmark");
+            if (flag < 0) return;
+            benchmarkPath = Path.Combine(Application.temporaryCachePath, "Benchmarks", Guid.NewGuid().ToString("N"));
+            if (flag + 2 >= args.Length || !int.TryParse(args[flag + 1], out int checkpoint) || checkpoint < 0 ||
+                Array.IndexOf(PictureSettings.Levels, args[flag + 2]) < 0)
+            {
+                Debug.LogError("Usage: -benchmark <checkpoint order> <Low|Medium|High>");
+                Application.Quit(2);
+                return;
+            }
+
+            BenchmarkCheckpoint = checkpoint;
+            BenchmarkQuality = args[flag + 2];
+            Application.runInBackground = true;
+            Debug.Log($"Benchmark checkpoint {checkpoint}, {BenchmarkQuality}. Results: {benchmarkPath}");
+        }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void BlockBenchmarkInput()
+        {
+            if (!Benchmark) return;
+            foreach (InputDevice device in InputSystem.devices) InputSystem.DisableDevice(device);
+            InputSystem.onDeviceChange += (device, change) =>
+            {
+                if (change == InputDeviceChange.Added || change == InputDeviceChange.Reconnected)
+                    InputSystem.DisableDevice(device);
+            };
+        }
     }
 }

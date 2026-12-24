@@ -64,7 +64,7 @@ namespace TwelveChimes.UI
         public static bool SkipTitle { get; set; }
 
         // For measuring the finished app from a script: no title, and it goes on behind other windows.
-        private static bool TestRun => TestTools.On && Array.IndexOf(Environment.GetCommandLineArgs(), "-testrun") >= 0;
+        private static bool TestRun => TestTools.Benchmark || TestTools.On && Array.IndexOf(Environment.GetCommandLineArgs(), "-testrun") >= 0;
 
         private Canvas canvas;
         private CanvasGroup group;

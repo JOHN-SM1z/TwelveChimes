@@ -42,14 +42,14 @@ namespace TwelveChimes.Core
         /// <summary>After every change.</summary>
         public static event Action OnChanged;
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, FileName);
+        public static string FilePath => Path.Combine(TestTools.DataPath, FileName);
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void Load()
         {
             OnChanged = null;
             Current = SafeFile.Read<Data>(FilePath) ?? new Data();
-            if (Array.IndexOf(Levels, Current.quality) < 0) Choose(Suggested(SystemInfo.graphicsMemorySize));
+            if (Array.IndexOf(Levels, Current.quality) < 0) Choose(TestTools.BenchmarkQuality ?? Suggested(SystemInfo.graphicsMemorySize));
             Use();
         }
 

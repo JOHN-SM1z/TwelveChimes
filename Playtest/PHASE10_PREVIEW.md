@@ -1,12 +1,26 @@
 # Twelve Chimes Phase 10 previews and release checks
 
-The Mac app and Windows ZIP are local in `TwelveChimes/Builds/Phase10_2026-12-24/`. The latest public GitHub preview is [0.8.0](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.8.0). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
+The latest public GitHub preview is [0.8.0](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.8.0). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
 
 ## Start the current preview
 
-Use **0.9.1** from `TwelveChimes/Builds/Phase10_QA_2026-12-24/` for the album and subtitle fixes. The Mac app is in `Mac/`. Extract `TwelveChimes-0.9.1-Windows.zip` and start `Twelve Chimes.exe` from the extracted folder. Both are local test builds. The Windows ZIP passed CRC checks for all 179 entries.
+Use **0.9.2** from `TwelveChimes/Builds/Phase10_Benchmark_2026-12-24/`. The Mac app is in `Mac/`. Extract `TwelveChimes-0.9.2-Windows.zip` and start `Twelve Chimes.exe` from the extracted folder. Both are local test builds. The Windows ZIP passed CRC checks for all 179 entries.
+
+## Repeatable performance test
+
+On a physical Windows PC, open PowerShell in the extracted **0.9.2** folder and run the following. Use a 1920 × 1080 display or select that resolution first.
+
+```powershell
+Start-Process -FilePath '.\Twelve Chimes.exe' -Wait -ArgumentList '-benchmark 6 High -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -logFile benchmark-10pm-high.log'
+```
+
+`6` starts at 10 PM. Use `3` for 8 PM and `9` for 11:30 PM. Presets are `Low`, `Medium`, and `High`. The run ends automatically after 45 seconds. Open the log and follow the `Results` path to the summary in its `Playtests` folder. Keep the summary and record the PC's CPU and GPU, actual resolution, and quality level. The mode uses its own data folder and ignores the keyboard, mouse and gamepad. Use a normal launch for the hands-on climb.
+
+Run with a display and verify the summary reports 1920 × 1080. Unity's `-batchmode` produced 640 × 480 with no meaningful display pacing in the Mac test, so leave that flag out of performance runs.
 
 ## Earlier 0.9.0 preview
+
+Find it in `TwelveChimes/Builds/Phase10_2026-12-24/`.
 
 1. **Mac** — Open `Mac/Twelve Chimes.app`.
 2. **Windows** — Extract `TwelveChimes-0.9.0-Windows.zip` into a new folder. Open `Twelve Chimes.exe` from that folder so it can load `UnityPlayer.dll` and `Twelve Chimes_Data` alongside it.
@@ -20,7 +34,8 @@ The original Windows ZIP was incomplete. The replacement was packaged from the e
 - At 591 × 411 the album previously clipped the 1992 and 2025 photos. In Play Mode all twelve found photos and Back fit at 1920 × 1080, 960 × 720, 2560 × 1080 and 720 × 960 in all three languages. Simulated D-pad and A selected and opened a photo. The title and menu still need hands-on controller testing.
 - Large subtitles over a white test background reflowed when resized from 1920 × 1080 to 720 × 960 and back. The plate tracked the wrapped lines, then faded out with the text. The album and subtitle fixes are newer than the local 0.9.0 preview.
 - Rebuilt the 0.9.1 preview for Mac and Windows. After both builds and after saving the project again, the tracked Unity assets and settings matched their state before the build. The project version remained 0.9.0.
-- Launched the Mac 0.9.1 player on Apple M1 at 1920 × 1080, restored the 10 PM checkpoint, and recorded 22 seconds of frame timings. The average was **50 FPS** and the slowest 1% was **30 FPS**, including startup. The Mac was charging at 7% battery. The run reported no managed exception and its save file matched the one from before the run. This is a short, stationary Mac sample.
+- Launched the Mac 0.9.1 player on Apple M1 at 1920 × 1080, restored the 10 PM checkpoint, and recorded 22 seconds of frame timings. The average was **50 FPS** and the slowest 1% was **30 FPS** in the first sample. The Mac was charging at 7% battery. The run reported no managed exception and its save file matched the one from before the run. This is a short, stationary Mac sample.
+- The 0.9.2 Mac player completed two isolated 45-second runs at checkpoint 6 (10 PM) on an Apple M1 at 1920 × 1080 with VSync. **High** averaged 55 FPS with a slowest 1% of 44 FPS. **Low** averaged 58 FPS with a slowest 1% of 56 FPS. Both runs exited normally and left the ordinary player files byte-for-byte unchanged. Use the later checkpoints, an actual climb, and the physical Windows PC to establish minimum specs.
 
 ## Still open
 

@@ -17,7 +17,8 @@ namespace TwelveChimes.Core
         /// <summary>Called by GameSettings before it reads its file.</summary>
         public static void Bring()
         {
-            string now = Application.persistentDataPath;
+            string now = TestTools.DataPath;
+            if (now != Application.persistentDataPath) return;
             // Windows and the Mac both keep it as <somewhere>/<company>/<product>; a Mac without Unity as unity.<company>.<product>.
             string home = Application.platform == RuntimePlatform.WindowsPlayer || Directory.GetParent(now)?.Name == Application.companyName
                 ? Directory.GetParent(now)?.Parent?.FullName : Directory.GetParent(now)?.FullName;
