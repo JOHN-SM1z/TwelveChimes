@@ -20,7 +20,7 @@ MonoBehaviour:
   sitDrop: 22
   chatMin: 4
   chatMax: 8
-  chatterVolume: 0.6
+  chatterVolume: 0.45
   chatterFadeTime: 0.1
   glanceWarning: 0.6
   warningTurn: 0.15

@@ -40,5 +40,5 @@ MonoBehaviour:
   roomAmbient: 0.45
   skyLight: 0.08
   roomFadeTime: 2
-  humVolume: 0.25
+  humVolume: 0.12
   humRange: 4

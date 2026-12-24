@@ -909,6 +909,9 @@ only blur, grain and brightness do something. Three quality levels High / Medium
 c) Credits on the title (Core/CreditsText; the names still have to be approved by both), app icon (Tools > Twelve Chimes > Draw the App Icon, Art/UI/AppIcon.png), errors.txt next to the save with the first 20 errors of a finished game (Core/ErrorLog, nothing is ever sent).
 d) Core/Achievements: eight, noticed and kept in the save (SaveSystem v5, also counts "caught this evening"); Steam plugs in with Achievements.Service. Names and texts for the shop are Abduraim's to decide, the IDs must not change after the release.
 e) The save folder carries the company's name. When it is no longer "DefaultCompany", Core/OldSaves copies the old save and settings once. All small files are written through Core/SafeFile. Version is 0.9.0, the window can be resized (starts at 1280x720), only one copy of the game runs at a time.
+13. Balance of all sounds, Dec 24, 2026 [John] (measured from recordings of the whole mix, nobody has listened to it yet): Core/MixLimiter sits next to the AudioListener: +2.5 dB for everything, and loud moments are held at -1.5 dB, so nothing crackles.
+The garland's hum was louder than Grandma's needles and never stopped, so it hid her silence: hum 0.12 (was 0.25), needles 1.0 (0.8), the table's chatter 0.45 (0.6). Measured at 11:30 PM: -18.9 LUFS, peak -0.7 dB (before: +0.8 dB), 5 dB quieter in her warning than while she claps.
+For test scripts: the Editor's Mute Audio button also silences AudioRenderer recordings. Lift it only while recording and set it back.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 Still to check: found pages of the album and subtitles over bright backgrounds; the frame rate.
 Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.

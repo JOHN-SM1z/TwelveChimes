@@ -81,8 +81,8 @@ namespace TwelveChimes.World
         [Min(0.01f)] public float roomFadeTime = 2f;
 
         [Header("Hum")]
-        [Tooltip("Volume of the hum right next to a lit bulb.")]
-        [Range(0f, 1f)] public float humVolume = 0.25f;
+        [Tooltip("Volume of the hum right next to a lit bulb. It never stops, so it must stay quieter than Grandma's needles: their silence is the warning.")]
+        [Range(0f, 1f)] public float humVolume = 0.12f;
         [Tooltip("The hum fades to silence at this distance (units) from the nearest lit bulb.")]
         [Min(0.1f)] public float humRange = 4f;
     }

@@ -30,7 +30,7 @@ namespace TwelveChimes.Watchers
         [Tooltip("Longest chat between looks (s).")]
         public float chatMax = 8f;
         [Tooltip("Chatter volume while she talks.")]
-        [Range(0f, 1f)] public float chatterVolume = 0.6f;
+        [Range(0f, 1f)] public float chatterVolume = 0.45f;
         [Tooltip("Seconds for the chatter to fade in or out. Keep it short: the sudden quiet IS the tell.")]
         public float chatterFadeTime = 0.1f;
 

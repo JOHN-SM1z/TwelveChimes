@@ -1,3 +1,4 @@
+using TwelveChimes.Core;
 using TwelveChimes.Player;
 using TwelveChimes.Watchers;
 using TwelveChimes.World;
@@ -32,6 +33,8 @@ namespace TwelveChimes.EditorTools
             SetRef(sound, "window", Speaker("WindAtTheWindow", new Vector3(12f, 84f, 172f), 0.85f));
             SetRef(sound, "tree", Speaker("Creaks", Vector3.zero, 0.8f));
             SetRef(sound, "momiq", momiq.transform);
+
+            GameObject.FindWithTag("MainCamera").AddComponent<MixLimiter>(); // next to the listener: every sound goes through it
 
             var box = new GameObject("MusicBox").AddComponent<MusicBox>();
             SetRef(box, "tuning", tuning);

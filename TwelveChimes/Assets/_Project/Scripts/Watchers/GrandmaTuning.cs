@@ -16,7 +16,7 @@ namespace TwelveChimes.Watchers
         [Tooltip("Random timing wobble between clicks (fraction of the gap), so it sounds human.")]
         [Range(0f, 0.5f)] public float clickJitter = 0.15f;
         [Tooltip("Click volume.")]
-        [Range(0f, 1f)] public float clickVolume = 0.8f;
+        [Range(0f, 1f)] public float clickVolume = 1f;
 
         [Header("Clapping (from 11 PM, instead of knitting; as long as a knitting spell)")]
         [Tooltip("Claps per beat of the song. 2 = 3.2 claps per second, close to her needle clicks, so the silence is as easy to hear.")]

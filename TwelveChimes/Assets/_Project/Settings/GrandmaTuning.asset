@@ -16,7 +16,7 @@ MonoBehaviour:
   knitMax: 9
   clicksPerSecond: 3
   clickJitter: 0.15
-  clickVolume: 0.8
+  clickVolume: 1
   clapsPerBeat: 2
   clapVolume: 0.8
   handSpread: 9
