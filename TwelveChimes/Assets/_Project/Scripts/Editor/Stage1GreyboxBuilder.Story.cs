@@ -171,7 +171,7 @@ namespace TwelveChimes.EditorTools
 
         private static StoryScreenUI BuildStoryScreen(Transform hudCanvas)
         {
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = Letter();
             var root = UiNode("StoryScreen", hudCanvas, Vector2.zero);
             Stretch(root);
             var group = root.gameObject.AddComponent<CanvasGroup>();
@@ -193,9 +193,12 @@ namespace TwelveChimes.EditorTools
                 return text;
             }
             var ui = root.gameObject.AddComponent<StoryScreenUI>();
-            SetRef(ui, "bigText", Line("Big", 40f, 110, new Color(1f, 0.93f, 0.75f)));
-            SetRef(ui, "smallText", Line("Small", -80f, 42, new Color(0.85f, 0.85f, 0.85f)));
-            SetRef(ui, "hintText", Line("Hint", -420f, 30, new Color(0.65f, 0.65f, 0.65f)));
+            SetRef(ui, "bigText", Line("Big", 54f, 116, new Color(1f, 0.93f, 0.75f)));
+            Image divider = Picture("Divider", root, new Vector2(640f, 40f), DividerSprite(), Gold);
+            divider.rectTransform.anchoredPosition = new Vector2(0f, -44f);
+            SetRef(ui, "divider", divider);
+            SetRef(ui, "smallText", Line("Small", -112f, 42, Faded));
+            SetRef(ui, "hintText", Line("Hint", -420f, 30, new Color(0.72f, 0.67f, 0.6f)));
             return ui;
         }
     }

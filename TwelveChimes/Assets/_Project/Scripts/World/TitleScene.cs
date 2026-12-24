@@ -18,7 +18,7 @@ namespace TwelveChimes.World
         [Tooltip("The camera stands here and looks along its blue arrow.")]
         [SerializeField] private Transform shot;
         [Tooltip("How much of the room it sees from top to bottom (degrees).")]
-        [Range(20f, 90f)] [SerializeField] private float lens = 54f;
+        [Range(20f, 90f)] [SerializeField] private float lens = 56f;
         [Tooltip("It sways this far to the side and up (units), once in this many seconds.")]
         [SerializeField] private Vector2 sway = new Vector2(0.35f, 0.12f);
         [SerializeField, Min(1f)] private float swayTime = 34f;
@@ -29,12 +29,12 @@ namespace TwelveChimes.World
         [Tooltip("The strings of bulbs. They grow brighter and darker in turns.")]
         [SerializeField] private Renderer[] strings;
         [SerializeField] private Color[] colors;
-        [SerializeField, Min(0f)] private float brightness = 5f;
+        [SerializeField, Min(0f)] private float brightness = 11f;
         [Tooltip("How much darker a string gets, and how long that takes and back (s). Slow: never a flash.")]
         [Range(0f, 1f)] [SerializeField] private float dimming = 0.55f;
         [SerializeField, Min(2f)] private float dimmingTime = 7f;
         [SerializeField] private StarGlow star;
-        [Range(0f, 1f)] [SerializeField] private float starBrightness = 0.75f;
+        [Range(0f, 1f)] [SerializeField] private float starBrightness = 1f;
 
         [Header("Momiq")]
         [Tooltip("His model and his moves, the same as on the MomiqAnimator. Empty = nobody stands there.")]
@@ -94,6 +94,7 @@ namespace TwelveChimes.World
             if (!Showing) return;
             Showing = false;
             Shader.SetGlobalFloat(ClockId, 0f);
+            if (!gameObject.scene.isLoaded) return; // the game is being closed: there is no room left to put back
             if (lights != null) lights.SetActive(false);
             if (star != null) star.Shine(-1f);
             if (RoomLight.Instance != null) RoomLight.Instance.SetTitle(false);

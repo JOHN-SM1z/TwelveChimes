@@ -13,6 +13,8 @@ namespace TwelveChimes.UI
     {
         [SerializeField] private Text bigText;
         [SerializeField] private Text smallText;
+        [Tooltip("The line with a star between them.")]
+        [SerializeField] private Graphic divider;
         [Tooltip("At the bottom: which button goes on. Only shown while the game waits for it.")]
         [SerializeField] private Text hintText;
 
@@ -23,9 +25,9 @@ namespace TwelveChimes.UI
         private void Awake()
         {
             group = GetComponent<CanvasGroup>();
-            if (bigText == null || smallText == null || hintText == null)
+            if (bigText == null || smallText == null || hintText == null || divider == null)
             {
-                Debug.LogError("StoryScreenUI: fill in Big Text, Small Text and Hint Text.", this);
+                Debug.LogError("StoryScreenUI: fill in Big Text, Small Text, Hint Text and Divider.", this);
                 enabled = false;
                 return;
             }
@@ -41,6 +43,7 @@ namespace TwelveChimes.UI
             bigText.text = big;
             smallText.text = small;
             hintText.text = hint;
+            divider.enabled = big != "";
         }
 
         /// <summary>1 = black, 0 = the game is visible.</summary>

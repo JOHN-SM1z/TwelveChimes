@@ -12,7 +12,7 @@ namespace TwelveChimes.UI
     /// </summary>
     public class SuspicionUI : MonoBehaviour
     {
-        [Tooltip("A hidden template icon (Image with a child Image named 'Fill' and a child Text named 'Label').")]
+        [Tooltip("A hidden template icon (a plate with the child Images 'Eye' and 'Fill' and a child Text 'Label').")]
         [SerializeField] private RectTransform iconTemplate;
         [Tooltip("Sprite for an open eye.")]
         [SerializeField] private Sprite eyeOpen;
@@ -69,7 +69,7 @@ namespace TwelveChimes.UI
             {
                 watcher = w,
                 root = root,
-                eye = root.GetComponent<Image>(),
+                eye = root.Find("Eye").GetComponent<Image>(),
                 fill = root.Find("Fill")?.GetComponent<Image>()
             };
             Text label = root.Find("Label")?.GetComponent<Text>();

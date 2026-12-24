@@ -13,7 +13,7 @@ namespace TwelveChimes.EditorTools
     public static partial class Stage1GreyboxBuilder
     {
         // From the corner behind the armchair, as low as Momiq: the whole fir, the snow behind it, and room for the menu on the left.
-        private static readonly Vector3 TitleEye = new Vector3(112f, 1.5f, -160f), TitleLook = new Vector3(-28f, 58f, 0f), TitleMomiq = new Vector3(108.9f, 0f, -154.6f);
+        private static readonly Vector3 TitleEye = new Vector3(112f, 1.5f, -160f), TitleLook = new Vector3(-55f, 54.5f, -29f), TitleMomiq = new Vector3(108.3f, 0f, -153.6f);
 
         private static void BuildTitle(GameObject camera)
         {
@@ -35,12 +35,20 @@ namespace TwelveChimes.EditorTools
             {
                 float y = 24f + i * 21f, out_ = Mathf.Lerp(40f, 12f, i / 5f);
                 Vector3 side = Quaternion.AngleAxis(i * 137.5f + 40f, Vector3.up) * Vector3.forward * out_;
-                Lamp($"Glow_{i}", lights.transform, side + Vector3.up * y, 2700f, 900f, 95f, LitByKey | LitByRoom | RoomLight.HighLight);
+                Lamp($"Glow_{i}", lights.transform, side + Vector3.up * y, 2700f, 850f, 95f, LitByKey | LitByRoom | RoomLight.HighLight);
             }
             // The tree's light on his face and shoulders, and a little of the window's from behind, so his coat stays red.
             Vector3 toTree = (Vector3.ProjectOnPlane(-TitleMomiq, Vector3.up)).normalized, side_ = Vector3.Cross(Vector3.up, toTree);
-            Lamp("OnMomiq_Tree", lights.transform, TitleMomiq + toTree * 3.4f + side_ * 1.6f + Vector3.up * 3.6f, 2700f, 26f, 14f, RoomLight.OnlyMomiq);
-            Lamp("OnMomiq_Back", lights.transform, TitleMomiq - toTree * 3f - side_ * 3f + Vector3.up * 2.6f, 5600f, 5f, 12f, RoomLight.OnlyMomiq);
+            Lamp("OnMomiq_Tree", lights.transform, TitleMomiq + toTree * 3.4f + side_ * 1.6f + Vector3.up * 3.6f, 2700f, 34f, 14f, RoomLight.OnlyMomiq);
+            Lamp("OnMomiq_Back", lights.transform, TitleMomiq - toTree * 3f - side_ * 3f + Vector3.up * 2.6f, 5600f, 8f, 12f, RoomLight.OnlyMomiq);
+
+            // The room's own light is too weak here to throw his shadow: a soft dark spot under him and toward the camera.
+            var shadow = new GameObject("Shadow") { layer = LayerIgnoreRaycast }.AddComponent<SpriteRenderer>();
+            shadow.transform.SetParent(lights.transform, false);
+            shadow.transform.SetPositionAndRotation(TitleMomiq - toTree * 0.35f + Vector3.up * 0.03f, Quaternion.LookRotation(Vector3.down, toTree));
+            shadow.transform.localScale = new Vector3(1.15f, 1.75f, 1f);
+            shadow.sprite = PlateSprite();
+            shadow.color = new Color(0f, 0f, 0f, 0.8f);
 
             var scene = root.AddComponent<TitleScene>();
             SetRef(scene, "cameraBrain", camera.GetComponent<CinemachineBrain>());
@@ -78,7 +86,7 @@ namespace TwelveChimes.EditorTools
                     float step = t * (line.Length - 1);
                     int i = Mathf.Min((int)step, line.Length - 2);
                     // Half of them warm, the rest in turns.
-                    labs[R(0f, 1f) < 0.5f ? 0 : 1 + n++ % (count - 1)].At(Vector3.Lerp(line[i], line[i + 1], step - i) + Vector3.up * 0.5f).Ball(Vector3.zero, new Vector3(0.42f, 0.6f, 0.42f), 7);
+                    labs[R(0f, 1f) < 0.5f ? 0 : 1 + n++ % (count - 1)].At(Vector3.Lerp(line[i], line[i + 1], step - i) + Vector3.up * 0.5f).Ball(Vector3.zero, new Vector3(0.5f, 0.72f, 0.5f), 7);
                 }
             }
             Material glass = Glowing("RM_TitleBulb", new Color(0.2f, 0.18f, 0.16f));

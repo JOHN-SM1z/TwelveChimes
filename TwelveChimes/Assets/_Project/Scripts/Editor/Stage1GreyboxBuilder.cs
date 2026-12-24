@@ -175,8 +175,7 @@ namespace TwelveChimes.EditorTools
             mats["Bulb"].globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
 
             Sprite ring = MakeSprite("UI_Ring", 128, 128, RingAlpha);
-            Sprite eyeOpen = MakeSprite("UI_EyeOpen", 128, 64, EyeOpenAlpha);
-            Sprite eyeClosed = MakeSprite("UI_EyeClosed", 128, 64, EyeClosedAlpha);
+            Sprite eyeOpen = Drawn("UI_WatchOpen", 256, 128, BigEyeOpen), eyeClosed = Drawn("UI_WatchClosed", 256, 128, BigEyeClosed);
             Sprite white = MakeSprite("UI_White", 8, 8, (x, y) => 1f);
 
             // ---- Light ----
@@ -334,7 +333,7 @@ namespace TwelveChimes.EditorTools
             // ---- HUD ----
             CanvasGroup fade = BuildHud(momiq, grip, ring, eyeOpen, eyeClosed, white, out Text clockText, out SubtitleUI subtitles);
 
-            BuildControlHints(fade.transform.parent, momiq, tree, white); // Stage1GreyboxBuilder.Hints.cs
+            BuildControlHints(fade.transform.parent, momiq, tree); // Stage1GreyboxBuilder.Hints.cs
 
             // ---- Mirror view (Stage 3): hold Q / LB next to a glass bauble ----
             Sprite disc = MakeSprite("UI_Disc", 128, 128, (x, y) => Edge(62f - Mathf.Sqrt(x * x + y * y)));
@@ -395,6 +394,7 @@ namespace TwelveChimes.EditorTools
             systems.AddComponent<SaveSystem>();
             var clock = systems.AddComponent<StageClock>();
             SetRef(clock, "clockText", clockText);
+            SetRef(clock, "clockFace", clockText.transform.parent.GetComponentInChildren<ClockFaceUI>(true));
             SetStages(clock, ("Under the tree", 19, 0, 0, new GameObject[0]), ("Lower branches", 20, 0, 2, new[] { mom }),
                 ("Glass belt", 21, 0, 4, new[] { guest, kid }), ("The lights", 22, 0, 6, new[] { garland, kosmonavtHigh }),
                 // Stage 5 has three clock steps: at the top the time itself becomes the pressure.
@@ -824,7 +824,7 @@ namespace TwelveChimes.EditorTools
             scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
             scaler.referenceResolution = new Vector2(1920f, 1080f);
             scaler.matchWidthOrHeight = 0.5f;
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = Letter();
 
             // Grip ring (follows Momiq on screen).
             var ringRt = UiNode("GripRing", canvasGo.transform, new Vector2(80f, 80f));
@@ -851,79 +851,90 @@ namespace TwelveChimes.EditorTools
             SetRef(ringUi, "group", ringGroup);
 
             // Suspicion eyes, top centre.
-            var bar = UiNode("SuspicionBar", canvasGo.transform, new Vector2(600f, 130f));
+            var bar = UiNode("SuspicionBar", canvasGo.transform, new Vector2(900f, 134f));
             bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 1f);
             bar.pivot = new Vector2(0.5f, 1f);
-            bar.anchoredPosition = new Vector2(0f, -20f);
+            bar.anchoredPosition = new Vector2(0f, -8f);
             var layout = bar.gameObject.AddComponent<HorizontalLayoutGroup>();
             layout.childAlignment = TextAnchor.UpperCenter;
-            layout.spacing = 30f;
+            layout.spacing = 0f;
             layout.childControlWidth = layout.childControlHeight = false;
             layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-            var template = UiNode("EyeTemplate", bar, new Vector2(112f, 56f));
-            var eyeImg = template.gameObject.AddComponent<Image>();
-            eyeImg.sprite = eyeClosed;
-            eyeImg.raycastTarget = false;
-            var meter = UiNode("Fill", template, new Vector2(112f, 8f)).gameObject.AddComponent<Image>();
-            meter.rectTransform.anchorMin = meter.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            meter.rectTransform.anchoredPosition = new Vector2(0f, -10f);
+            // The plate is the icon itself, so the eye on it can be read in front of a lamp or the snow.
+            RectTransform template = Picture("EyeTemplate", bar, new Vector2(186f, 134f), PlateSprite(), new Color(Night.r, Night.g, Night.b, 0.6f)).rectTransform;
+            Image eyeImg = Picture("Eye", template, new Vector2(116f, 58f), eyeClosed, Color.white);
+            eyeImg.rectTransform.anchoredPosition = new Vector2(0f, 21f);
+            Picture("Track", template, new Vector2(104f, 5f), white, new Color(1f, 1f, 1f, 0.16f)).rectTransform.anchoredPosition = new Vector2(0f, -14f);
+            var meter = UiNode("Fill", template, new Vector2(104f, 5f)).gameObject.AddComponent<Image>();
+            meter.rectTransform.anchoredPosition = new Vector2(0f, -14f);
             meter.sprite = white;
             meter.type = Image.Type.Filled;
             meter.fillMethod = Image.FillMethod.Horizontal;
             meter.fillAmount = 0f;
             meter.raycastTarget = false;
             var label = UiNode("Label", template, new Vector2(200f, 30f)).gameObject.AddComponent<Text>();
-            label.rectTransform.anchorMin = label.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            label.rectTransform.anchoredPosition = new Vector2(0f, -32f);
+            label.rectTransform.anchoredPosition = new Vector2(0f, -35f);
             label.font = font;
-            label.fontSize = 22;
+            label.fontSize = 23;
             label.alignment = TextAnchor.MiddleCenter;
-            label.color = Color.white;
+            label.color = Cream;
             label.raycastTarget = false;
-            label.gameObject.AddComponent<Outline>();
+            Shade(label);
             var suspicion = bar.gameObject.AddComponent<SuspicionUI>();
             SetRef(suspicion, "iconTemplate", template);
             SetRef(suspicion, "eyeOpen", eyeOpen);
             SetRef(suspicion, "eyeClosed", eyeClosed);
 
             // Evening clock, top left.
-            clockText = UiNode("Clock", canvasGo.transform, new Vector2(320f, 70f)).gameObject.AddComponent<Text>();
+            Image face = Picture("ClockFace", canvasGo.transform, new Vector2(74f, 74f), ClockSprite(), Gold);
+            Pin(face.rectTransform, new Vector2(0f, 1f), new Vector2(42f, -30f));
+            RectTransform Hand(string name, Vector2 size) => Picture(name, face.transform, size, HandSprite(), Gold).rectTransform;
+            RectTransform hours = Hand("Hours", new Vector2(8f, 46f)), minutes = Hand("Minutes", new Vector2(6f, 64f));
+            var hands = face.gameObject.AddComponent<ClockFaceUI>();
+            SetRef(hands, "hourHand", hours);
+            SetRef(hands, "minuteHand", minutes);
+            clockText = UiNode("Clock", canvasGo.transform, new Vector2(230f, 70f)).gameObject.AddComponent<Text>();
             clockText.rectTransform.anchorMin = clockText.rectTransform.anchorMax = clockText.rectTransform.pivot = new Vector2(0f, 1f);
-            clockText.rectTransform.anchoredPosition = new Vector2(40f, -30f);
+            clockText.rectTransform.anchoredPosition = new Vector2(132f, -32f);
             clockText.font = font;
             clockText.fontSize = 44;
-            clockText.alignment = TextAnchor.UpperLeft;
-            clockText.color = Color.white;
+            clockText.alignment = TextAnchor.MiddleLeft;
+            clockText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            clockText.color = Cream;
             clockText.raycastTarget = false;
-            clockText.gameObject.AddComponent<Outline>();
+            Shade(clockText);
+            Image clockPlate = Picture("ClockPlate", canvasGo.transform, new Vector2(390f, 134f), PlateSprite(), new Color(Night.r, Night.g, Night.b, 0.6f));
+            Pin(clockPlate.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 0f));
+            clockPlate.transform.SetSiblingIndex(face.transform.GetSiblingIndex());
 
             // Subtitles (talking ornaments), just above the message line.
             var sub = UiNode("Subtitle", canvasGo.transform, new Vector2(1500f, 110f)).gameObject.AddComponent<Text>();
             sub.rectTransform.anchorMin = sub.rectTransform.anchorMax = new Vector2(0.5f, 0f);
             sub.rectTransform.pivot = new Vector2(0.5f, 0f); // big subtitles grow upward, away from the message line
-            sub.rectTransform.anchoredPosition = new Vector2(0f, 185f);
+            sub.rectTransform.anchoredPosition = new Vector2(0f, 214f);
             sub.font = font;
             sub.fontSize = 36;
             sub.alignment = TextAnchor.LowerCenter;
             sub.horizontalOverflow = HorizontalWrapMode.Wrap;
             sub.verticalOverflow = VerticalWrapMode.Overflow;
-            sub.color = Color.white;
+            sub.color = Cream;
             sub.raycastTarget = false;
-            var subOutline = sub.gameObject.AddComponent<Outline>();
-            subOutline.effectDistance = new Vector2(2f, -2f);
+            Shade(sub, 0.85f);
+            PutPlate(sub, 0.7f);
             sub.gameObject.AddComponent<SubtitleSize>();
             subtitles = sub.gameObject.AddComponent<SubtitleUI>();
 
             // Message line, bottom centre.
             var msg = UiNode("Message", canvasGo.transform, new Vector2(1400f, 80f)).gameObject.AddComponent<Text>();
             msg.rectTransform.anchorMin = msg.rectTransform.anchorMax = new Vector2(0.5f, 0f);
-            msg.rectTransform.anchoredPosition = new Vector2(0f, 120f);
-            msg.font = font;
+            msg.rectTransform.anchoredPosition = new Vector2(0f, 151f);
+            msg.font = Letter(Letters.Italic);
             msg.fontSize = 40;
             msg.alignment = TextAnchor.MiddleCenter;
-            msg.color = Color.white;
+            msg.color = Cream;
             msg.raycastTarget = false;
-            msg.gameObject.AddComponent<Outline>();
+            Shade(msg, 0.85f);
+            PutPlate(msg, 0.7f);
             var hud = msg.gameObject.AddComponent<HudMessageUI>();
             SetRef(hud, "text", msg);
 
@@ -1651,7 +1662,7 @@ namespace TwelveChimes.EditorTools
 
         private static MemoryCardUI BuildMemoryCard(Transform canvas, MomiqInput input)
         {
-            Font font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            Font font = Letter();
             var root = UiNode("MemoryCard", canvas, Vector2.zero);
             Stretch(root);
             var group = root.gameObject.AddComponent<CanvasGroup>();
@@ -1690,7 +1701,7 @@ namespace TwelveChimes.EditorTools
             float right = (pageWidth - beside) / 2f - 20f;
             var year = Line("Year", card.transform, new Vector2(beside, 150f), 70f, 118, new Color(0.92f, 0.87f, 0.76f));
             var title = Line("Title", card.transform, new Vector2(beside - 30f, 200f), -75f, 38, new Color(0.85f, 0.8f, 0.7f));
-            title.fontStyle = FontStyle.Italic;
+            title.font = Letter(Letters.Italic);
             title.alignment = TextAnchor.UpperCenter;
             foreach (Text t in new[] { year, title }) t.rectTransform.anchoredPosition += new Vector2(right, 0f);
             var line = Line("Line", content, new Vector2(1500f, 110f), -315f, 38, Color.white);
@@ -2028,30 +2039,6 @@ namespace TwelveChimes.EditorTools
         {
             float r = Mathf.Sqrt(x * x + y * y);
             return Mathf.Min(Edge(62f - r), Edge(r - 46f));
-        }
-
-        private static float AlmondHalfHeight(float x) => 26f * Mathf.Max(0f, 1f - (x / 60f) * (x / 60f));
-
-        private static float EyeOpenAlpha(float x, float y)
-        {
-            float h = AlmondHalfHeight(x);
-            float outline = Mathf.Min(Edge(h - Mathf.Abs(y)), Edge(Mathf.Abs(y) - (h - 6f)));
-            float pupil = Edge(14f - Mathf.Sqrt(x * x + y * y));
-            return Mathf.Max(outline, pupil);
-        }
-
-        private static float EyeClosedAlpha(float x, float y)
-        {
-            if (Mathf.Abs(x) > 58f) return 0f;
-            float lid = -AlmondHalfHeight(x) * 0.45f;            // a sagging line: ‿
-            float line = Edge(3.5f - Mathf.Abs(y - lid));
-            float lashes = 0f;
-            foreach (float lx in new[] { -30f, 0f, 30f })
-            {
-                float ly = -AlmondHalfHeight(lx) * 0.45f;
-                if (y < ly && y > ly - 14f) lashes = Mathf.Max(lashes, Edge(2.5f - Mathf.Abs(x - lx * 1.15f - (y - ly) * lx / 60f)));
-            }
-            return Mathf.Max(line, lashes);
         }
 
         private static void AddSceneToBuildSettings()

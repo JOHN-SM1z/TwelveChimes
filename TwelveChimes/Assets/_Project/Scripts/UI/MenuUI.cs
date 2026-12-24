@@ -27,9 +27,18 @@ namespace TwelveChimes.UI
         [SerializeField] private MenuTuning tuning;
         [Tooltip("The name of the page.")]
         [SerializeField] private Text heading;
+        [Tooltip("The name of the game, only on the title.")]
+        [SerializeField] private GameObject logo;
+        [Tooltip("The version, in the corner of the title.")]
+        [SerializeField] private Text version;
+        [Tooltip("Holds the rows. It begins this far below the top of the screen on the title, and on every other page.")]
+        [SerializeField] private RectTransform column;
+        [SerializeField] private float titleTop = 500f, pageTop = 212f;
+        [Tooltip("The list of keys is long: its rows are this high.")]
+        [SerializeField] private float keyRowHeight = 49f;
         [Tooltip("Darkens the game behind the menu.")]
         [SerializeField] private Image dim;
-        [Range(0f, 1f)] [SerializeField] private float dimTitle = 0.35f, dimPause = 0.85f;
+        [Range(0f, 1f)] [SerializeField] private float dimTitle = 0f, dimTitlePages = 0.6f, dimPause = 0.74f;
         [Tooltip("One line about the row that is lit.")]
         [SerializeField] private Text noteText;
         [Tooltip("The row every list is made from. Leave it switched OFF.")]
@@ -76,7 +85,7 @@ namespace TwelveChimes.UI
             canvas = GetComponent<Canvas>();
             group = GetComponent<CanvasGroup>();
             canvas.enabled = false;
-            foreach (UnityEngine.Object field in new UnityEngine.Object[] { input, tuning, dim, heading, noteText, rowTemplate, photoTemplate, memoryCard, memoryTuning, titleScene, hud })
+            foreach (UnityEngine.Object field in new UnityEngine.Object[] { input, tuning, dim, heading, logo, version, column, noteText, rowTemplate, photoTemplate, memoryCard, memoryTuning, titleScene, hud })
             {
                 if (field != null) continue;
                 Debug.LogError("MenuUI: fill in every field.", this);
@@ -118,9 +127,6 @@ namespace TwelveChimes.UI
             Time.timeScale = 0f;
             AudioListener.pause = true;
             input.MenuOpen = true;
-            Color dark = dim.color;
-            dark.a = first == Page.Title ? dimTitle : dimPause;
-            dim.color = dark;
             canvas.enabled = true;
             Show(first);
         }
@@ -157,6 +163,12 @@ namespace TwelveChimes.UI
             foreach (MenuRow row in rows) { row.gameObject.SetActive(false); Destroy(row.gameObject); }
             rows.Clear();
             noteText.text = "";
+            Color dark = dim.color;
+            dark.a = page == Page.Title ? dimTitle : root == Page.Title ? dimTitlePages : dimPause;
+            dim.color = dark;
+            logo.SetActive(page == Page.Title);
+            heading.gameObject.SetActive(page != Page.Title);
+            column.anchoredPosition = new Vector2(column.anchoredPosition.x, -(page == Page.Title ? titleTop : pageTop));
             switch (page)
             {
                 case Page.Title: TitlePage(); break;
@@ -177,7 +189,8 @@ namespace TwelveChimes.UI
 
         private void TitlePage()
         {
-            heading.text = "Twelve Chimes";
+            heading.text = "Twelve Chimes"; // for the tests: the logo shows it
+            version.text = Application.version;
             SaveSystem save = SaveSystem.Instance;
             bool started = save != null && save.Loaded != null;
             if (started) Do("Continue", StageClock.Instance.Describe(save.Loaded.checkpointOrder), Close);
@@ -247,6 +260,7 @@ namespace TwelveChimes.UI
                 Add(rowTemplate, key.Name, "Press to change", () => StartCoroutine(ChangeKey(key)), null, () => input.Keys.Shown(key));
             Do("Back to normal", "All keys and buttons as they were", () => { input.Keys.Reset(); RefreshRows(); });
             Do("Back", "", Back);
+            foreach (MenuRow row in rows) row.SetHeight(keyRowHeight);
         }
 
         private IEnumerator ChangeKey(KeyBindings.Key key)

@@ -15,6 +15,9 @@ namespace TwelveChimes.UI
         [SerializeField] private Text label;
         [Tooltip("The current choice, on the right. Can stay empty for rows without one.")]
         [SerializeField] private Text value;
+        [Tooltip("The small star in front of the lit row (a list), or the frame around the lit page (the album).")]
+        [SerializeField] private Graphic mark;
+        [SerializeField] private LayoutElement room;
         [Tooltip("The photo album only: the small photograph above the year. Off until there is one.")]
         [SerializeField] private RawImage photograph;
 
@@ -22,9 +25,10 @@ namespace TwelveChimes.UI
         private Action<int, bool> step; // direction, start again after the last choice
         private Func<string> read;
         private Action<MenuRow> selected;
+        private bool lit;
 
         public string Note { get; private set; }
-        public string Text => label.text + (value != null && value.text != "" ? ": " + value.text : "");
+        public string Text => label.text + (read != null ? ": " + read() : "");
 
         public void Fill(string text, string note, Action onClick, Action<int, bool> onStep, Func<string> readValue, Action<MenuRow> onSelected, Action onBack)
         {
@@ -50,7 +54,11 @@ namespace TwelveChimes.UI
             label.alignment = TextAnchor.LowerCenter;
         }
 
-        public void Refresh() { if (value != null) value.text = read != null ? read() : ""; }
+        /// <summary>A lower row, for long lists.</summary>
+        public void SetHeight(float height) => room.preferredHeight = height;
+
+        // The arrows say that left and right change it.
+        public void Refresh() { if (value != null) value.text = read == null ? "" : lit && step != null ? $"\u2039  {read()}  \u203a" : read(); }
 
         public void Press()
         {
@@ -91,20 +99,21 @@ namespace TwelveChimes.UI
         public override void OnSelect(BaseEventData e)
         {
             base.OnSelect(e);
-            Bold(true); // not by colour alone
+            Light(true); // a sign, not only another colour
             selected?.Invoke(this);
         }
 
         public override void OnDeselect(BaseEventData e)
         {
             base.OnDeselect(e);
-            Bold(false);
+            Light(false);
         }
 
-        private void Bold(bool on)
+        private void Light(bool on)
         {
-            label.fontStyle = on ? FontStyle.Bold : FontStyle.Normal;
-            if (value != null) value.fontStyle = label.fontStyle;
+            lit = on;
+            mark.enabled = on;
+            Refresh();
         }
     }
 }

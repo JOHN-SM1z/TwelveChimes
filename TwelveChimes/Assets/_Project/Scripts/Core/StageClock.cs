@@ -1,3 +1,4 @@
+using TwelveChimes.UI;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -30,6 +31,8 @@ namespace TwelveChimes.Core
         [SerializeField] private Stage[] stages;
         [Tooltip("HUD text that shows the time.")]
         [SerializeField] private Text clockText;
+        [Tooltip("The small clock next to it. May stay empty.")]
+        [SerializeField] private ClockFaceUI clockFace;
 
         public static StageClock Instance { get; private set; }
         /// <summary>0 = Stage 1. -1 before Start.</summary>
@@ -92,12 +95,16 @@ namespace TwelveChimes.Core
                         if (go != null) go.SetActive(true);
 
             StageIndex = index;
-            if (clockText != null) clockText.text = TimeText;
+            if (Current != null) ShowTime(Current.hour, Current.minute);
             if (announce) GameEvents.RaiseStageChanged(this);
         }
 
         /// <summary>Only the text on the screen, for the ending (12:07 AM). No stage starts.</summary>
-        public void ShowTime(int hour, int minute) { if (clockText != null) clockText.text = FormatTime(hour, minute); }
+        public void ShowTime(int hour, int minute)
+        {
+            if (clockText != null) clockText.text = FormatTime(hour, minute);
+            if (clockFace != null) clockFace.Show(hour, minute);
+        }
 
         /// <summary>19, 0 → "7:00 PM".</summary>
         public static string FormatTime(int hour, int minute)

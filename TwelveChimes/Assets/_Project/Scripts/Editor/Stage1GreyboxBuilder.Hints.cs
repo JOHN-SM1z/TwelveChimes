@@ -11,31 +11,29 @@ namespace TwelveChimes.EditorTools
     public static partial class Stage1GreyboxBuilder
     {
         private static readonly Vector2 HintSize = new Vector2(1240f, 96f);
-        private const float HintHeight = 58f; // its middle, above the bottom edge; messages are at 120, subtitles from 185
+        private const float HintHeight = 58f; // its middle, above the bottom edge; messages are at 151, subtitles from 214
         private const int HintFontSize = 28;
 
-        private static void BuildControlHints(Transform hud, MomiqController momiq, Transform tree, Sprite white)
+        private static void BuildControlHints(Transform hud, MomiqController momiq, Transform tree)
         {
             RectTransform root = UiNode("ControlHints", hud, HintSize);
             root.anchorMin = root.anchorMax = new Vector2(0.5f, 0f);
             root.anchoredPosition = new Vector2(0f, HintHeight);
-            var strip = root.gameObject.AddComponent<Image>();
-            strip.sprite = white;
-            strip.color = new Color(0.06f, 0.05f, 0.08f, 0.62f);
-            strip.raycastTarget = false;
             var group = root.gameObject.AddComponent<CanvasGroup>();
             group.alpha = 0f;
             group.blocksRaycasts = false;
 
             var text = UiNode("Text", root, Vector2.zero).gameObject.AddComponent<Text>();
             Stretch(text.rectTransform);
-            text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+            text.font = Letter();
             text.fontSize = HintFontSize;
             text.lineSpacing = 1.1f;
             text.supportRichText = true;
             text.alignment = TextAnchor.MiddleCenter;
-            text.color = Color.white;
+            text.color = Cream;
             text.raycastTarget = false;
+            Shade(text);
+            PutPlate(text, 0.74f);
 
             var hints = root.gameObject.AddComponent<ControlHintsUI>();
             SetRef(hints, "momiq", momiq);
