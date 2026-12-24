@@ -39,6 +39,7 @@ namespace TwelveChimes.Core
         // Raise when the file layout changes, and migrate older data in ReadFile.
         public const int CurrentVersion = 5;
         public const string SaveProblem = "Could not save. Check free disk space.";
+        public const string HeldNote = "Your saved evening can't be opened yet. The game keeps trying.";
         private const double SaveRetrySeconds = 2d;
 
         [Tooltip("File name inside Application.persistentDataPath.")]
@@ -55,7 +56,7 @@ namespace TwelveChimes.Core
         private readonly HashSet<string> foundMemories = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
         private double retrySaveAt;
-        private bool unread; // the file at FilePath could not be read, so it must be copied before anything is written
+        private double readAgainAt;
         private int finishedEvenings;
         private readonly HashSet<string> achievements = new HashSet<string>(StringComparer.Ordinal);
 
@@ -68,6 +69,8 @@ namespace TwelveChimes.Core
         public bool EndingSavePending { get; private set; }
         /// <summary>The version of the save that was read at the start, 0 without one.</summary>
         public int LoadedVersion { get; private set; }
+        /// <summary>There is a save, but another program was holding it at the start. The title waits for it.</summary>
+        public bool Held { get; private set; }
         public void MarkCheated() { CheatedThisEvening = true; dirty = true; }
         public bool HasEarned(string achievement) => achievements.Contains(achievement);
 
@@ -222,6 +225,12 @@ namespace TwelveChimes.Core
 
         private bool Write(int stage, int checkpointOrder, string checkpointName, bool newEvening = false)
         {
+            try { TakeOverHeld(); }
+            catch (Exception e)
+            {
+                if (SafeFile.IsHeld(e)) return false; // still held: writing would fail, too
+                Held = false;                         // it can be reached, but it is broken: SafeFile keeps a copy
+            }
             var data = new SaveData
             {
                 scene = SceneManager.GetActiveScene().name,
@@ -238,24 +247,36 @@ namespace TwelveChimes.Core
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
 
-            return KeepUnread() && SafeFile.Write(FilePath, data);
+            return SafeFile.Write(FilePath, data);
         }
 
-        // A save that could not be read is never written over: there has to be a copy of it first.
-        private bool KeepUnread()
+        /// <summary>For the title: true as soon as a held save can be opened. Then load the scene again.</summary>
+        public bool ReadableAgain()
         {
-            if (!unread) return true;
-            try
+            if (!Held || Time.unscaledTimeAsDouble < readAgainAt) return false;
+            readAgainAt = Time.unscaledTimeAsDouble + SaveRetrySeconds;
+            if (OldSaves.Unfinished)
             {
-                if (File.Exists(FilePath)) File.Copy(FilePath, FilePath + ".bad", true);
-                unread = false;
-                return true;
+                OldSaves.Bring();
+                return !OldSaves.Unfinished;
             }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"SaveSystem: not saved, because the old {fileName} can neither be read nor copied. {e.Message}", this);
-                return false;
-            }
+            try { File.ReadAllText(FilePath); return true; }
+            catch (Exception e) { return !SafeFile.IsHeld(e); }
+        }
+
+        // He began a new evening while the save was held. Its evening is kept as a copy (SafeFile), and what stays for good
+        // comes along: memories, finished evenings, achievements.
+        private void TakeOverHeld()
+        {
+            if (!Held) return;
+            if (OldSaves.Unfinished) OldSaves.Bring();
+            SaveData old = File.Exists(FilePath) ? Parse(File.ReadAllText(FilePath)) : null;
+            Held = false;
+            if (old == null) return;
+            SafeFile.MarkUnread(FilePath);
+            foundMemories.UnionWith(old.foundMemories);
+            achievements.UnionWith(old.achievements);
+            finishedEvenings += old.finishedEvenings;
         }
 
         /// <summary>Deletes the save file. The next start begins at 7 PM under the tree.</summary>
@@ -292,15 +313,11 @@ namespace TwelveChimes.Core
         {
             if (TestTools.BenchmarkCheckpoint is int order)
                 return new SaveData { scene = SceneManager.GetActiveScene().name, checkpointOrder = order, heardOrnaments = HeardBefore(order) };
+            Held = OldSaves.Unfinished;
             if (!File.Exists(FilePath)) return null;
             try
             {
-                var data = JsonUtility.FromJson<SaveData>(SafeFile.ReadText(FilePath));
-                if (data == null || string.IsNullOrEmpty(data.scene)) throw new Exception("the file is empty or not a save");
-                if (data.version > CurrentVersion) throw new Exception($"it is from a newer version of the game (v{data.version})");
-                data.heardOrnaments ??= Array.Empty<string>();
-                data.foundMemories ??= Array.Empty<string>(); // v1 and v2 saves have none
-                data.achievements ??= Array.Empty<string>(); // none before v5
+                SaveData data = Parse(SafeFile.ReadText(FilePath));
                 // Before v5 nobody counted, so an evening that had already begun can't prove that he was never caught.
                 LoadedVersion = data.version;
                 if (data.version < 5 && (data.checkpointOrder > 0 || data.heardOrnaments.Length > 0)) data.caughtThisEvening = 1;
@@ -309,12 +326,23 @@ namespace TwelveChimes.Core
             }
             catch (Exception e)
             {
-                // Keep the broken file for a look later, and start fresh instead of crashing.
-                Debug.LogWarning($"SaveSystem: could not read {FilePath} ({e.Message}). Starting fresh; the file is kept as {fileName}.bad", this);
-                unread = true;
-                KeepUnread();
+                // Start fresh instead of crashing. Before the first save there is a copy of the file for a look later.
+                Debug.LogWarning($"SaveSystem: could not read {FilePath} ({e.Message}). Starting fresh; the file will be kept as {fileName}.bad", this);
+                SafeFile.MarkUnread(FilePath);
+                Held = SafeFile.IsHeld(e);
                 return null;
             }
+        }
+
+        private static SaveData Parse(string json)
+        {
+            var data = JsonUtility.FromJson<SaveData>(json);
+            if (data == null || string.IsNullOrEmpty(data.scene)) throw new Exception("the file is empty or not a save");
+            if (data.version > CurrentVersion) throw new Exception($"it is from a newer version of the game (v{data.version})");
+            data.heardOrnaments ??= Array.Empty<string>();
+            data.foundMemories ??= Array.Empty<string>(); // v1 and v2 saves have none
+            data.achievements ??= Array.Empty<string>(); // none before v5
+            return data;
         }
 
         // The saved checkpoint, or if the scene changed since, the highest one below it.

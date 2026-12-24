@@ -124,6 +124,7 @@ namespace TwelveChimes.UI
             // The screen changes a moment after the row was pressed (or with the window's own button).
             var screen = (Screen.width, Screen.height, Screen.fullScreen);
             if (IsOpen && shownScreen != screen) { shownScreen = screen; RefreshRows(); }
+            if (IsOpen && page == Page.Title && SaveSystem.Instance != null && SaveSystem.Instance.ReadableAgain()) { SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); return; }
             if (!input.PausePressed || handledFrame == Time.frameCount || MemoryCardUI.IsOpen || !group.interactable) return;
             if (IsOpen) Back();
             else Open(Page.Pause);
@@ -214,7 +215,7 @@ namespace TwelveChimes.UI
             SaveSystem save = SaveSystem.Instance;
             bool started = save != null && save.Loaded != null;
             if (started) Do("Continue", StageClock.Instance.Describe(save.Loaded.checkpointOrder), Close);
-            Do("New evening", T("New Year's Eve in Tashkent, 7:00 PM"), () =>
+            Do("New evening", T(save != null && save.Held ? SaveSystem.HeldNote : "New Year's Eve in Tashkent, 7:00 PM"), () =>
             {
                 if (started) AskNewEvening(); else Close();
             });

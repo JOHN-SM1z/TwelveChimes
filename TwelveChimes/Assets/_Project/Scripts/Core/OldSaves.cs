@@ -15,6 +15,9 @@ namespace TwelveChimes.Core
         private const string CompleteFile = ".legacy-import-complete";
         private static readonly string[] Files = { "save.json", "settings.json" };
 
+        /// <summary>An old file is there but could not be copied. The title tries again until a new evening is saved.</summary>
+        public static bool Unfinished { get; private set; }
+
         /// <summary>Called by GameSettings before it reads its file.</summary>
         public static void Bring()
         {
@@ -32,6 +35,8 @@ namespace TwelveChimes.Core
         {
             int copied = 0;
             bool failed = false;
+            int attempts = Unfinished ? 1 : SafeFile.Attempts; // tried again while the title is open: that must not make it stutter
+            Unfinished = false;
             try
             {
                 now = Path.GetFullPath(now);
@@ -51,16 +56,16 @@ namespace TwelveChimes.Core
                         string pending = $"{to}.{Guid.NewGuid():N}.importing";
                         try
                         {
-                            SafeFile.Patiently(() => { File.Copy(from, pending, true); return true; });
-                            File.Move(pending, to);
+                            SafeFile.Patiently(() => { File.Copy(from, pending, true); return true; }, attempts);
+                            SafeFile.Patiently(() => { File.Move(pending, to); return true; }, attempts);
                             copied++;
                         }
                         catch (Exception e)
                         {
-                            failed = true; // the other file may still work, and the next start tries this one again
+                            failed = true; // the other file may still work
                             Debug.LogWarning($"OldSaves: {file} could not be copied. {e.Message}");
                         }
-                        finally { File.Delete(pending); }
+                        finally { SaveSystem.DeleteFile(pending); }
                         break;
                     }
                 }
@@ -68,6 +73,7 @@ namespace TwelveChimes.Core
                 if (!failed && Directory.Exists(now)) File.WriteAllText(complete, string.Empty);
             }
             catch (Exception e) { Debug.LogWarning($"OldSaves: the old files could not be copied. {e.Message}"); }
+            Unfinished = failed;
             return copied;
         }
     }
