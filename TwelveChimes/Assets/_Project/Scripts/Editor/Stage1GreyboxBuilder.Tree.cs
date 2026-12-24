@@ -71,14 +71,14 @@ namespace TwelveChimes.EditorTools
             var lab = new MeshLab();
             var random = new System.Random(7);
             Color root = new Color(0.2f, 0.03f, 0.025f, 1f), tip = new Color(1f, 0.2f, 0.12f, 1f);
-            for (int i = 0; i < 260; i++)
+            for (int i = 0; i < 330; i++)
             {
-                float y = -0.75f + 1.5f * (i + 0.5f) / 260f, a = i * 2.39996f;
+                float y = -0.75f + 1.5f * (i + 0.5f) / 330f, a = i * 2.39996f;
                 var out2 = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 float forward = Mathf.Lerp(0.15f, 1.3f, Mathf.InverseLerp(-0.75f, 0.75f, y)) + (float)random.NextDouble() * 0.25f;
-                Vector3 direction = (out2 + Vector3.up * forward).normalized, from = Vector3.up * y * 0.8f + out2 * 0.12f;
-                float size = 0.42f + 0.16f * (float)random.NextDouble();
-                Vector3 side = Vector3.Cross(direction, out2 + Vector3.up * 0.01f).normalized * 0.036f;
+                Vector3 direction = (out2 + Vector3.up * forward).normalized, from = Vector3.up * y * 0.8f + out2 * 0.05f;
+                float size = 0.5f + 0.2f * (float)random.NextDouble();
+                Vector3 side = Vector3.Cross(direction, out2 + Vector3.up * 0.01f).normalized * 0.042f;
                 lab.Tint = root;
                 int p = lab.Add(from - side, out2, Vector2.zero), q = lab.Add(from + side, out2, Vector2.zero);
                 lab.Tint = tip;
@@ -86,7 +86,7 @@ namespace TwelveChimes.EditorTools
                 lab.Triangle(p, q, t);
             }
             lab.Tint = new Color(0.32f, 0.09f, 0.05f, 1f);
-            lab.Ball(Vector3.zero, new Vector3(0.2f, 0.85f, 0.2f), 14);
+            lab.Ball(Vector3.zero, new Vector3(0.09f, 0.95f, 0.09f), 14);
             return lab.Fill(MeshAsset("Prickles"), true);
         }
 

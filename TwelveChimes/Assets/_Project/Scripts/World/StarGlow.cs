@@ -7,7 +7,8 @@ namespace TwelveChimes.World
     /// The star's light. Dim all evening; from the first chime it shines brighter with each one, so the tip of
     /// the tree tells the time too. While it listens (the twelfth chime) it swells and shines fully.
     /// What Momiq climbs to must be seen from everywhere: from afar the star grows, so on the screen it never gets smaller
-    /// than it is at that distance. Only a picture, too far away to compare with anything; where it is touched never moves.
+    /// than it is at that distance, and it leans over the tip toward whoever looks up: flat as it is, from below it would be
+    /// a thin line behind the tree. Only a picture, too far away to compare with anything; where it is touched never moves.
     /// </summary>
     [DefaultExecutionOrder(410)] // after the camera has moved
     public class StarGlow : MonoBehaviour
@@ -36,13 +37,16 @@ namespace TwelveChimes.World
         [SerializeField, Min(1f)] private float trueWithin = 32f;
         [Tooltip("It never gets bigger than this many times its true size (the ceiling is near).")]
         [SerializeField, Min(1f)] private float biggest = 3.8f;
-        [Tooltip("It rises this far (units) for each time its true size, or it would sink into the tree.")]
-        [SerializeField] private float rise = 1.35f;
+        [Tooltip("From its middle down to where it stands on the tree (units). It grows and leans from there.")]
+        [SerializeField] private float foot = 1.35f;
+        [Tooltip("It leans at most this far toward somebody below (degrees).")]
+        [SerializeField, Range(0f, 80f)] private float lean = 62f;
+        [Tooltip("Its brightness from afar before the chimes, as a share of full brightness. Up close Evening counts.")]
+        [SerializeField, Range(0f, 1f)] private float eveningFromAfar = 0.42f;
 
         private static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
         private MaterialPropertyBlock block;
-        private float level, shine = -1f;
-        private Quaternion turned;
+        private float level, shine = -1f, far;
 
         /// <summary>0 to 1: how bright it is now.</summary>
         public float Level => level;
@@ -79,9 +83,9 @@ namespace TwelveChimes.World
 
             if (shine >= 0f) target = shine;
             level = Mathf.MoveTowards(level, target, Time.deltaTime / Mathf.Max(0.01f, changeTime));
-            block.SetColor(EmissionId, color * (emission * level));
-            body.SetPropertyBlock(block);
             Grow(size);
+            block.SetColor(EmissionId, color * (emission * Mathf.Max(level, eveningFromAfar * far)));
+            body.SetPropertyBlock(block);
             glow.color = color;
             glow.range = lightRange;
             glow.intensity = lightIntensity * level;
@@ -89,23 +93,25 @@ namespace TwelveChimes.World
 
         private void Grow(float size)
         {
-            Transform star = body.transform;
             float times = 1f;
-            turned = transform.rotation;
+            Quaternion turned = transform.rotation;
+            far = 0f;
             if (Camera.main != null)
             {
                 Vector3 toEye = Camera.main.transform.position - transform.position;
                 times = Mathf.Clamp(toEye.magnitude / trueWithin, 1f, biggest);
-                toEye.y = 0f;
-                // From afar it also turns its flat side to the camera, like the ending does close up. It is the same on both sides.
-                if (times > 1f && toEye.sqrMagnitude > 1f)
+                far = Mathf.InverseLerp(1f, 1.5f, times);
+                var flat = new Vector3(toEye.x, 0f, toEye.z);
+                // From afar it turns its flat side to the camera, like the ending does close up.
+                if (far > 0f && flat.sqrMagnitude > 1f)
                 {
-                    Quaternion facing = Quaternion.LookRotation(Vector3.Dot(toEye, transform.forward) < 0f ? -toEye : toEye);
-                    turned = Quaternion.Slerp(turned, facing, Mathf.InverseLerp(1f, 1.5f, times));
+                    float down = Mathf.Min(Mathf.Atan2(-toEye.y, flat.magnitude) * Mathf.Rad2Deg, lean);
+                    turned = Quaternion.Slerp(turned, Quaternion.LookRotation(flat) * Quaternion.Euler(Mathf.Max(down, 0f), 0f, 0f), far);
                 }
             }
-            star.localScale = Vector3.one * (size * times);
-            star.SetPositionAndRotation(transform.position + Vector3.up * ((times - 1f) * rise), turned);
+            Vector3 stands = transform.position + Vector3.down * foot;
+            body.transform.localScale = Vector3.one * (size * times);
+            body.transform.SetPositionAndRotation(stands + turned * Vector3.up * (foot * times), turned);
         }
     }
 }

@@ -21,6 +21,7 @@ namespace TwelveChimes.World
         [SerializeField, Range(0f, 90f)] private float needles = 58f;
 
         private const float Radius = 0.5f, BulbRoom = 0.75f;
+        private const int PointRings = 8;
         private Mesh woodMesh, greenMesh;
 
         private void OnEnable() => Grow();
@@ -43,20 +44,25 @@ namespace TwelveChimes.World
             Vector3 side = Vector3.Cross(Vector3.up, up);
             var toWorldLike = Matrix4x4.TRS(Vector3.down * length / 2f, Quaternion.LookRotation(Vector3.up, up), Vector3.one); // z = along, y = up, x = across
 
-            // Bark: thinner toward the tip, but its top stays level.
+            // Bark: thinner toward the tip, but its top stays level. The end runs out to a point, or it would look sawn off:
+            // in the prickly part toward the middle, where the red needles grow; without needles he can stand there, so its top stays level.
             var bark = new MeshLab { UvSize = Mathf.PI / 2f, Place = toWorldLike };
-            int rings = Mathf.CeilToInt(length / 0.45f);
+            bool pricks = prickly > 1f;
+            float point = pricks ? prickly * 0.95f : 0.9f, whole = length - point;
+            int thickRings = Mathf.CeilToInt(whole / 0.45f), rings = thickRings + PointRings;
             const int around = 18;
             int first = 0;
             for (int i = 0; i <= rings; i++)
             {
-                float t = i / (float)rings, z = t * (length - 0.12f), flare = Mathf.Exp(-z * 1.1f) * 0.35f;
-                float r = Mathf.Lerp(Radius + 0.02f, 0.3f, t * t) + flare;
+                float end = Mathf.Clamp01((i - thickRings) / (float)PointRings); // 0 up to where the point begins, 1 at the very end
+                float z = i <= thickRings ? whole * i / thickRings : whole + point * end, t = z / length, flare = Mathf.Exp(-z * 1.1f) * 0.35f;
+                float full = Mathf.Lerp(Radius + 0.02f, 0.3f, t * t) + flare, r = Mathf.Lerp(full, 0.03f, Mathf.Pow(end, 0.75f));
+                float middle = pricks ? (Radius - full) * (1f - end) : Radius - r;
                 for (int s = 0; s <= around; s++)
                 {
                     float a = s * Mathf.PI * 2f / around, c = Mathf.Cos(a), h = Mathf.Sin(a);
-                    float bump = (Mathf.PerlinNoise(c * 1.4f + 9f + seed, z * 0.9f + h * 1.4f) - 0.5f) * 0.12f * (1f - 0.75f * Mathf.Max(0f, h));
-                    float y = h * (r + bump) + (Radius - r) * Mathf.Clamp01(1f - flare);
+                    float bump = (Mathf.PerlinNoise(c * 1.4f + 9f + seed, z * 0.9f + h * 1.4f) - 0.5f) * 0.12f * (1f - 0.75f * Mathf.Max(0f, h)) * (1f - end);
+                    float y = h * (r + bump) + middle * Mathf.Clamp01(1f - flare);
                     bark.Add(new Vector3(c * (r + bump), y, z), new Vector3(c, h, 0f), new Vector2(s * 2f / around, z / Mathf.PI * 2f));
                 }
             }
@@ -87,7 +93,7 @@ namespace TwelveChimes.World
             {
                 float t = i / (float)steps;
                 thick[i] = Mathf.Lerp(Radius, 0.32f, t * t);
-                line[i] = new Vector3(0f, Radius - thick[i], Mathf.Lerp(0.7f, length - prickly * 0.6f, t));
+                line[i] = new Vector3(0f, Radius - thick[i], Mathf.Lerp(0.7f, length - prickly * 0.95f, t));
             }
             NeedleLab.Needles(leaves, random, line, thick, needles, 0.95f, 0.06f, 1f, 0.05f, 0.25f, InBulb);
 
@@ -100,10 +106,20 @@ namespace TwelveChimes.World
                 Vector3 direction = Quaternion.AngleAxis(hand * R(42f, 58f), Vector3.up) * Vector3.forward + Vector3.down * R(0.02f, 0.18f);
                 twigs.Add((NeedleLab.Droop(new Vector3(hand * 0.2f, -0.12f, at), direction.normalized, size, R(0.06f, 0.18f), 5), NeedleLab.Taper(0.1f, 0.035f, 5)));
             }
-            foreach (var twig in twigs)
+            // The tip itself: a fan of young shoots around it, below where he walks: the red needles are the warning and must be seen.
+            int young = twigs.Count;
+            foreach (float turn in pricks ? new[] { -46f, -24f, 25f, 44f, -8f } : new[] { -30f, 28f })
             {
+                float size = (pricks ? 1.75f : 1.1f) * R(0.8f, 1.1f) * (1f - Mathf.Abs(turn) / 140f);
+                Vector3 direction = Quaternion.AngleAxis(turn + R(-5f, 5f), Vector3.up) * Vector3.forward + Vector3.down * (pricks ? R(0.3f, 0.55f) : R(0.05f, 0.3f));
+                var root = new Vector3(Mathf.Sign(turn) * 0.1f, pricks ? -0.08f : 0.2f, length - point * R(0.75f, 1f));
+                twigs.Add((NeedleLab.Droop(root, direction.normalized, size, R(0.02f, 0.12f), 5), NeedleLab.Taper(0.085f, 0.025f, 5)));
+            }
+            for (int n = 0; n < twigs.Count; n++)
+            {
+                var twig = twigs[n];
                 bark.Tube(twig.path, twig.radii, 6, false);
-                NeedleLab.Needles(leaves, random, twig.path, twig.radii, needles * 0.62f, 0.8f, 0.055f, 0f, 0.15f, 0.6f, InBulb);
+                NeedleLab.Needles(leaves, random, twig.path, twig.radii, needles * 0.62f, n < young ? 0.8f : 0.58f, 0.055f, 0f, 0.15f, 0.6f, InBulb);
             }
 
             // Cotton wool: "snow" the way families here have always made it. Pulled thin, with gaps.
