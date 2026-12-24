@@ -892,8 +892,12 @@ slots "Ambience" and "Moment". Levels measured; nobody has listened to them yet.
 write a new text in English, show it with Words.Get or Words.Format, add a row to Assets/StreamingAssets/Languages/texts.csv, and run Tools > Twelve Chimes > Check Translations (missing, unused, wrong {0}, too long). **Correcting an English sentence means correcting it in the
 table too**, or its translations are lost. The first start follows the computer's language; the first row in Settings changes it. Uzbek uses U+02BB and U+02BC (oʻ, gʻ, maʼno). The family corrects translations in the table, see LANGUAGES.md. Not needed: Codex's branch and stash (their
 menu texts were read and reused; both are still there). All menu pages, hints, messages, subtitles and cards were measured and seen in pictures in both languages, but no native reader has checked a line. The logo stays "Twelve Chimes" in every language.
+8. The tree's top and the ending, Dec 24, 2026 [John]: the star is pressed glass in gilded wire on a socket, the sawn trunk has cotton wool and young shoots round it (Stage1GreyboxBuilder.Top.cs, pictures only), bulbs look like lit glass, needles keep their green
+in warm light (TreeLit: _Keep, _Core, _Tinted). At 12:07 AM Momiq and the family are both in view; in the morning the star is shown twice as big from across the room (Ending, Star From Afar). A soft light on Momiq also in the evening (RoomLightTuning, Momiq = 3).
+Saved evenings at 10 PM and 11:30 PM continue correctly from the title (people, cat and song are where they belong). For test scripts: a person at the Mac can move Momiq, because the Editor also gets their keys. Switch the real devices off during a test
+(InputSystem.DisableDevice) and on again afterwards.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
-Still to check: a saved evening after 10 PM continued from the title; found pages of the album and subtitles over bright backgrounds; the frame rate.
+Still to check: found pages of the album and subtitles over bright backgrounds; the frame rate.
 Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 

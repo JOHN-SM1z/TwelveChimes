@@ -25,10 +25,16 @@ namespace TwelveChimes.EditorTools
 
         private static GameObject BuildStar(Transform tree)
         {
-            // Its own material: the glow comes through Emission (StarGlow sets the strength).
-            Material mat = Glowing("GB_TreeStar", new Color(1f, 0.74f, 0.2f));
-            mat.SetFloat("_Metallic", 0.55f); // gilded glass, not yellow paint
-            mat.SetFloat("_Smoothness", 0.78f);
+            // Pressed glass with a light in it (StarGlow sets how strong), held by gilded wire.
+            Material glass = TreeMaterial("RM_StarGlass", Color.white, 0.86f, 0.25f), wire = Finish("RM_Brass", new Color(0.83f, 0.62f, 0.3f), 0.72f, 1f);
+            glass.SetFloat("_Tinted", 1f);
+            glass.SetFloat("_Loose", 0f);
+            glass.SetTexture("_BumpMap", TextureLab.Bumps("StarGlass", 256, 256, 5f, (u, v) =>
+            {
+                float Saw(float x) => Mathf.Abs(x - Mathf.Floor(x) - 0.5f) * 2f;
+                return Mathf.Max(Saw((u + v) * 5f), Saw((u - v) * 5f)); // small diamonds
+            }));
+            glass.EnableKeyword("_NORMALMAP");
             var star = new GameObject("Star") { layer = LayerIgnoreRaycast, tag = "Goal" };
             star.transform.SetParent(tree, false);
             star.transform.position = new Vector3(0f, StarHeight, 0f);
@@ -41,12 +47,19 @@ namespace TwelveChimes.EditorTools
             body.transform.SetParent(star.transform, false);
             body.AddComponent<MeshFilter>().sharedMesh = StarMesh();
             var shine = body.AddComponent<MeshRenderer>();
-            shine.sharedMaterial = mat;
+            shine.sharedMaterials = new[] { glass, wire };
             // Looks only: nothing to stand on or grab.
             float stemTop = StarHeight - StarRadius * 0.5f;
             var stem = Prim(PrimitiveType.Cylinder, "Stem", star.transform, new Vector3(0f, (TrunkHeight + stemTop) / 2f, 0f), Quaternion.identity,
-                new Vector3(0.25f, (stemTop - TrunkHeight) / 2f, 0.25f), LayerIgnoreRaycast, Mat("GB_StarStem", new Color(0.55f, 0.42f, 0.12f)));
+                new Vector3(0.2f, (stemTop - TrunkHeight) / 2f, 0.2f), LayerIgnoreRaycast, Mat("GB_StarStem", new Color(0.24f, 0.17f, 0.12f)));
             Object.DestroyImmediate(stem.GetComponent<Collider>());
+            var socket = new MeshLab();
+            socket.Lathe(new[] { new Vector2(0.17f, 0f), new Vector2(0.24f, 0.04f), new Vector2(0.2f, 0.12f), new Vector2(0.15f, 0.5f), new Vector2(0.26f, 0.62f), new Vector2(0.22f, 0.7f), new Vector2(0.1f, 0.95f) }, 18);
+            var holder = new GameObject("Socket") { layer = LayerIgnoreRaycast };
+            holder.transform.SetParent(star.transform, false);
+            holder.transform.position = new Vector3(0f, stemTop - 0.75f, 0f);
+            holder.AddComponent<MeshFilter>().sharedMesh = socket.Fill(MeshAsset("StarSocket"));
+            holder.AddComponent<MeshRenderer>().sharedMaterial = wire;
 
             var glow = new GameObject("Glow").AddComponent<Light>();
             glow.transform.SetParent(star.transform, false);
@@ -58,25 +71,34 @@ namespace TwelveChimes.EditorTools
             return star;
         }
 
-        // A five-pointed star with a raised middle on both sides, like the ones on real tree tops. Every facet has
-        // its own corners, so the light catches each one differently.
+        // A five-pointed star with a raised middle on both sides, like the ones on real tree tops: ten flat panes of glass on
+        // each side, light in the middle and amber at the tips, with gilded wire along every edge.
         private static Mesh StarMesh()
         {
-            Mesh mesh = MeshAsset("TreeStar");
-            var corners = new System.Collections.Generic.List<Vector3>();
+            Color heart = new Color(1f, 0.86f, 0.5f, 0f), dent = new Color(1f, 0.6f, 0.14f, 0f), tip = new Color(0.86f, 0.3f, 0.03f, 0f);
+            var lab = new MeshLab();
+            for (int side = -1; side <= 1; side += 2)
+                for (int i = 0; i < 10; i++)
+                {
+                    Vector3 middle = Vector3.forward * (StarHalfThickness * side), a = Corner(i), b = Corner(i + 1);
+                    if (side > 0) (a, b) = (b, a);
+                    Vector3 n = Vector3.Cross(a - middle, b - middle).normalized;
+                    int Pane(Vector3 p, Color c) { lab.Tint = c; return lab.Add(p, n, new Vector2(p.x, p.y) * 0.8f); }
+                    bool tipFirst = i % 2 == 0 == side < 0;
+                    lab.Triangle(Pane(middle, heart), Pane(a, tipFirst ? tip : dent), Pane(b, tipFirst ? dent : tip));
+                }
+            lab.Tint = new Color(1f, 1f, 1f, 0f);
+            lab.Part(1);
+            var thin = new[] { 0.022f, 0.022f };
             for (int i = 0; i < 10; i++)
             {
-                Vector3 a = Corner(i), b = Corner(i + 1);
-                corners.AddRange(new[] { Vector3.back * StarHalfThickness, a, b, Vector3.forward * StarHalfThickness, b, a });
+                lab.Tube(new[] { Corner(i), Corner(i + 1) }, new[] { 0.045f, 0.045f }, 8);
+                lab.Ball(Corner(i), Vector3.one * (i % 2 == 0 ? 0.07f : 0.045f), 8);
+                for (int side = -1; side <= 1; side += 2) lab.Tube(new[] { Vector3.forward * (StarHalfThickness * side), Corner(i) }, thin, 6, false);
             }
-            var order = new int[corners.Count];
-            for (int i = 0; i < order.Length; i++) order[i] = i;
-            mesh.Clear();
-            mesh.SetVertices(corners);
-            mesh.SetTriangles(order, 0);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
-            EditorUtility.SetDirty(mesh);
+            for (int side = -1; side <= 1; side += 2) lab.Ball(Vector3.forward * (StarHalfThickness * side), Vector3.one * 0.08f, 10);
+            Mesh mesh = lab.Fill(MeshAsset("TreeStar"), true);
+            mesh.RecalculateTangents();
             return mesh;
 
             // Tips and dents in turn, clockwise from the top.

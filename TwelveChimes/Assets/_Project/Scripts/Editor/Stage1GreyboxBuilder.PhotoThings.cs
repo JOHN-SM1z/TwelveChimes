@@ -54,7 +54,7 @@ namespace TwelveChimes.EditorTools
                 return t;
             }
 
-            public Transform Star(Vector3 at, Quaternion turn, float size) => PutMesh("TreeStar", at, turn, size, Own("GB_TreeStar"));
+            public Transform Star(Vector3 at, Quaternion turn, float size) => PutMesh("TreeStar", at, turn, size, Own("RM_StarGlass"), Own("RM_Brass"));
 
             // The glass pine cone, 1.9 long in its own size.
             public Transform Cone(Vector3 at, Quaternion turn, float size) => PutMesh("PineCone", at, turn, size, Dye("GB_Memory", new Color(0.62f, 0.42f, 0.18f), Color.black));

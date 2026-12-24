@@ -59,6 +59,10 @@ namespace TwelveChimes.World
             float widest = 0f;
             foreach (Ring r in rings) widest = Mathf.Max(widest, r.X + r.Z);
             float repeat = Mathf.Max(1f, Mathf.Round(widest * Mathf.PI / cloth));
+            // How far up the cloth each row is, measured along it: on a shoulder, which is nearly flat, a pattern would be pulled into stripes.
+            var along = new float[rows + 1];
+            along[0] = low;
+            for (int y = 1; y <= rows; y++) along[y] = along[y - 1] + (Vector3.Distance(At(0f, y / (float)rows), At(0f, (y - 1f) / rows)) + Vector3.Distance(At(0.25f, y / (float)rows), At(0.25f, (y - 1f) / rows))) / 2f;
             for (int face = 0; face < (inside ? 2 : 1); face++)
             {
                 int first = Shape.Points.Count;
@@ -69,7 +73,7 @@ namespace TwelveChimes.World
                     Vector3 du = At(u + 0.004f, iv) - At(u - 0.004f, iv), dv = At(u, iv + 0.004f) - At(u, iv - 0.004f), n = Vector3.Cross(dv, du);
                     n = n.sqrMagnitude > 1e-14f ? n / n.magnitude : v < 0.5f ? Vector3.down : Vector3.up;
                     Vector3 p = At(u, v);
-                    Shape.Add(p, face == 0 ? n : -n, new Vector2(u * repeat, p.y / cloth));
+                    Shape.Add(p, face == 0 ? n : -n, new Vector2(u * repeat, along[y] / cloth));
                 }
                 for (int y = 0; y < rows; y++)
                 for (int s = 0; s < sides; s++)

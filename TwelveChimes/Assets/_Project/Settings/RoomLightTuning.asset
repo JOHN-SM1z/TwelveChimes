@@ -21,7 +21,7 @@ MonoBehaviour:
     walls: 13000
     shades: 3.2
     window: 900
-    momiq: 0
+    momiq: 3
     haze: {r: 0.16, g: 0.11, b: 0.08, a: 1}
   night:
     above: {r: 0.085, g: 0.095, b: 0.15, a: 1}

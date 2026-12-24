@@ -139,7 +139,7 @@ namespace TwelveChimes.EditorTools
             SetRef(ending, "dadDoor", Spot("DadDoor", DadDoor, Vector3.zero));
             SetRef(ending, "momDoor", Spot("MomDoor", new Vector3(108f, 0f, 120f), DadDoor));
             SetRef(ending, "layloDoor", Spot("LayloDoor", new Vector3(108f, 0f, 84f), DadDoor));
-            SetRef(ending, "doorShot", Spot("Shot_Door", top - toDoor * 6.5f + side * 3.4f + Vector3.up * 4.2f, new Vector3(120f, 58f, 80f)));
+            SetRef(ending, "doorShot", Spot("Shot_Door", top - toDoor * 6.2f + side * 4.3f + Vector3.up * 2.9f, new Vector3(61f, 120f, 64f)));
             SetRef(ending, "morning", morning);
             SetRef(ending, "familyShot", Spot("Shot_Family", new Vector3(135f, 70f, 22f), new Vector3(0f, 112f, 6f)));
             SetRef(ending, "momiqShot", Spot("Shot_Momiq", top + new Vector3(2.2f, 1.3f, 5.8f), top + new Vector3(-0.3f, 1.6f, -0.2f)));

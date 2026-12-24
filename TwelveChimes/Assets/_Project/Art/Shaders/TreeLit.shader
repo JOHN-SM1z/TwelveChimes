@@ -3,6 +3,8 @@
 // - it moves a little by itself, and a lot while the family's stomps shake the tree (vertex colour alpha = how loose it is),
 // - light shines through needles (Through),
 // - the branches Momiq climbs (Wood) dissolve only close around him and never under his feet, so the camera can fly through them,
+// - needles keep their green in the lamp's yellow light (Keep), a lit bulb is brightest in its middle (Core), and the star
+//   glows in the colours of its mesh (Tinted),
 // - the long boughs (Far) show only when the camera is far from the tree, and never hide somebody who watches (FarTree).
 Shader "TwelveChimes/TreeLit"
 {
@@ -18,6 +20,9 @@ Shader "TwelveChimes/TreeLit"
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Hide", Float) = 2
         [Normal] _BumpMap ("Bumps", 2D) = "bump" {}
         _BumpScale ("Depth of the bumps", Float) = 1
+        _Keep ("Keeps its own colour in coloured light", Range(0, 1)) = 0
+        _Core ("Glow: brightest in the middle, like a bulb", Range(0, 1)) = 0
+        _Tinted ("Glow: in the mesh's own colours", Range(0, 1)) = 0
         [Toggle] _Wood ("Wood: what he stands on stays", Float) = 0
         [Toggle] _Far ("Only seen from far away", Float) = 0
     }
@@ -31,7 +36,7 @@ Shader "TwelveChimes/TreeLit"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _EmissionColor;
-            half _Smoothness, _Metallic, _Through, _Loose, _Cull, _Far, _Wood, _BumpScale;
+            half _Smoothness, _Metallic, _Through, _Loose, _Cull, _Far, _Wood, _BumpScale, _Keep, _Core, _Tinted;
         CBUFFER_END
         float4 _SeeThrough;  // Momiq's middle, and how wide the view of him stays free (0 = nothing dissolves)
         float _MomiqFeet;    // the height of his feet
@@ -147,10 +152,14 @@ Shader "TwelveChimes/TreeLit"
                 s.smoothness = _Smoothness;
                 s.occlusion = 1;
                 s.alpha = 1;
-                s.emission = _EmissionColor.rgb;
+                half facing = saturate(dot(SafeNormalize(i.n), d.viewDirectionWS));
+                s.emission = _EmissionColor.rgb * lerp(half3(1, 1, 1), s.albedo, _Tinted)
+                    * lerp(half3(1, 1, 1), lerp(half3(0.42, 0.13, 0.03), half3(1.7, 1.55, 1.3), facing * facing), _Core);
                 Light sun = GetMainLight(d.shadowCoord);
                 s.emission += s.albedo * sun.color * (saturate(-dot(d.normalWS, sun.direction)) * _Through * 0.6 * sun.shadowAttenuation);
                 half4 c = UniversalFragmentPBR(d, s);
+                // Dark green mirrors more of the yellow wallpaper than it shows of itself, and a fir would look dead.
+                c.rgb = lerp(c.rgb, Luminance(c.rgb) * s.albedo / max(Luminance(s.albedo), 0.001), _Keep);
                 c.rgb = MixFog(c.rgb, d.fogCoord);
                 return half4(min(c.rgb, 24), 1); // right next to a bulb the light would be endless, and one such dot glows over half the screen
             }

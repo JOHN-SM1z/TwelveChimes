@@ -24,9 +24,11 @@ namespace TwelveChimes.World
         [Tooltip("Brightness on the eleventh chime, as a share of full brightness. The twelfth takes the rest, so it stands out.")]
         [Range(0f, 1f)] [SerializeField] private float beforeLast = 0.45f;
         [Tooltip("Full brightness: of the star itself, and of the light around it.")]
-        [SerializeField] private float emission = 1.1f;
+        [SerializeField] private float emission = 2f;
         [SerializeField] private float lightIntensity = 30f;
         [SerializeField] private float lightRange = 26f;
+        [Tooltip("In the story scenes Momiq stands right under it: a share of its light is enough, or his coat burns out.")]
+        [SerializeField, Range(0f, 1f)] private float inScenes = 0.3f;
         [Tooltip("How much it swells while it listens, and how often per second (slow: never a flash).")]
         [SerializeField] private float swell = 0.18f;
         [Range(0f, 2f)] [SerializeField] private float swellsPerSecond = 1f;
@@ -85,10 +87,10 @@ namespace TwelveChimes.World
             level = Mathf.MoveTowards(level, target, Time.deltaTime / Mathf.Max(0.01f, changeTime));
             Grow(size);
             block.SetColor(EmissionId, color * (emission * Mathf.Max(level, eveningFromAfar * far)));
-            body.SetPropertyBlock(block);
+            body.SetPropertyBlock(block, 0); // the glass; the wire round it doesn't glow
             glow.color = color;
             glow.range = lightRange;
-            glow.intensity = lightIntensity * level;
+            glow.intensity = lightIntensity * level * (Cutscene.Playing ? inScenes : 1f);
         }
 
         private void Grow(float size)

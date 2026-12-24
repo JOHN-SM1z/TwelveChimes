@@ -54,6 +54,9 @@ namespace TwelveChimes.Core
         [SerializeField] private Transform dadMorning;
         [SerializeField] private Television television;
 
+        [Tooltip("In the picture with the family the star is this many times bigger, to be seen at all.")]
+        [SerializeField, Min(1f)] private float starFromAfar = 2f;
+
         [Header("Pacing (s)")]
         [Tooltip("He holds on to the star this long before the picture changes.")]
         [SerializeField] private float touchTime = 0.9f;
@@ -75,6 +78,7 @@ namespace TwelveChimes.Core
         [SerializeField] private AudioClip doorbellClip;
         [Range(0f, 1f)] [SerializeField] private float doorbellVolume = 0.8f;
 
+        private Vector3 starAt;
         private const float FaceHeight = 90f; // where grown-ups look at each other
 
         /// <summary>For tests: which part is on.</summary>
@@ -94,6 +98,7 @@ namespace TwelveChimes.Core
             }
             if (doorbellClip == null) doorbellClip = GuestBehaviour.MakePlaceholderDoorbell();
             hallLight.enabled = false;
+            starAt = star.position;
         }
 
         private void OnEnable() => GameEvents.OnGoalReached += HandleGoal;
@@ -182,8 +187,14 @@ namespace TwelveChimes.Core
             if (person.Phase == DancerPhase.Walking) person.Watch(spot, face, false);
         }
 
-        // The star is flat: from the side it would be only a line.
-        private void ShowStar(Transform shot) => star.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(shot.position - star.position, Vector3.up));
+        // The star is flat: from the side it would be only a line. From across the room it is shown bigger, or nobody would see
+        // where Momiq is. It grows from its foot, so he stays beside it.
+        private void ShowStar(Transform shot, float size = 1f)
+        {
+            star.rotation = Quaternion.LookRotation(Vector3.ProjectOnPlane(shot.position - star.position, Vector3.up));
+            star.localScale = Vector3.one * size;
+            star.position = starAt + Vector3.up * (starAt.y - topSpot.position.y) * (size - 1f);
+        }
 
         // Behind the black screen: daylight, the guest has gone home, the family stands under the tree.
         private void SetMorning()
@@ -203,7 +214,7 @@ namespace TwelveChimes.Core
 
         private IEnumerator NextMorning()
         {
-            ShowStar(familyShot);
+            ShowStar(familyShot, starFromAfar);
             Shot(familyShot);
             screen.Clear();
             yield return screen.Fade(0f, fadeTime);

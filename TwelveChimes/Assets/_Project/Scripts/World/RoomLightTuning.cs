@@ -29,7 +29,7 @@ namespace TwelveChimes.World
         public Mood evening = new Mood
         {
             above = new Color(0.4f, 0.36f, 0.32f), beside = new Color(0.33f, 0.29f, 0.26f), below = new Color(0.24f, 0.18f, 0.13f),
-            keyKelvin = 4300f, key = 1.6f, walls = 13000f, shades = 3.2f, window = 900f, haze = new Color(0.16f, 0.11f, 0.08f)
+            keyKelvin = 4300f, key = 1.6f, walls = 13000f, shades = 3.2f, window = 900f, momiq = 3f, haze = new Color(0.16f, 0.11f, 0.08f)
         };
         [Tooltip("From 10 PM. The main light's brightness is set by GarlandTuning (Room Light), as before.")]
         public Mood night = new Mood

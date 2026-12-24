@@ -142,12 +142,13 @@ namespace TwelveChimes.EditorTools
 
             // Skirting boards, a moulding under the ceiling and the door's frame.
             var trim = new MeshLab();
-            void Trim(float x1, float z1, float x2, float z2)
+            void Trim(float x1, float z1, float x2, float z2, bool foot = true, bool top = true)
             {
                 Vector3 a = new Vector3(x1, 0f, z1), b = new Vector3(x2, 0f, z2);
                 float length = Vector3.Distance(a, b);
                 trim.At((a + b) / 2f, Quaternion.LookRotation(Vector3.Cross(Vector3.up, b - a)));
-                trim.Box(new Vector3(0f, 3f, 0f), new Vector3(length, 6f, 2f), 0.5f);
+                if (foot) trim.Box(new Vector3(0f, 3f, 0f), new Vector3(length, 6f, 2f), 0.5f);
+                if (!top) return;
                 trim.Box(new Vector3(0f, RoomTop - 2f, 0f), new Vector3(length, 4f, 7f), 1.4f);
                 trim.Box(new Vector3(0f, RoomTop - 5.5f, 0f), new Vector3(length, 3f, 3f), 1f);
             }
@@ -155,7 +156,8 @@ namespace TwelveChimes.EditorTools
             Trim(RoomMaxX, RoomMinZ, RoomMaxX, DoorZ - DoorWidth / 2f - 5f);
             Trim(RoomMaxX, DoorZ + DoorWidth / 2f + 5f, RoomMaxX, RoomMaxZ);
             Trim(RoomMaxX, RoomMinZ, InnerWallX + 6f, RoomMinZ);
-            Trim(InnerWallX + 6f, RoomMinZ, InnerWallX + 6f, -50f); // the cabinet begins here
+            Trim(InnerWallX + 6f, RoomMinZ, InnerWallX + 6f, -50f, true, false); // the cabinet begins here
+            Trim(InnerWallX + 6f, RoomMinZ, InnerWallX + 6f, NicheZ + 3.5f, false); // over the cabinet, round the corner
             Trim(InnerWallX + 6f, NicheZ, RoomMinX, NicheZ);
             Trim(RoomMinX, NicheZ, RoomMinX, RoomMaxZ);
             trim.At(new Vector3(RoomMaxX, 0f, DoorZ));

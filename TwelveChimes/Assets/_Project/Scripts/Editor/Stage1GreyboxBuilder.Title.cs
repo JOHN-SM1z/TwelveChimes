@@ -92,7 +92,7 @@ namespace TwelveChimes.EditorTools
             Material glass = Glowing("RM_TitleBulb", new Color(0.2f, 0.18f, 0.16f));
             return labs.Select((lab, i) =>
             {
-                var go = new GameObject($"String_{i}") { layer = LayerIgnoreRaycast };
+                var go = new GameObject($"String_{i}") { layer = LayerWatcher }; // not in the picture that glass reflects: the shelves got hard green and blue bands
                 go.transform.SetParent(root, false);
                 go.AddComponent<MeshFilter>().sharedMesh = lab.Fill(MeshAsset($"TitleBulbs_{i}"));
                 var shown = go.AddComponent<MeshRenderer>();

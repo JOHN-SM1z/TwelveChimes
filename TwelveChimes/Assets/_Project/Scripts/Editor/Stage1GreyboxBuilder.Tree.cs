@@ -17,7 +17,7 @@ namespace TwelveChimes.EditorTools
         private static void DressTree(Transform tree)
         {
             Material bark = BarkMaterial("RM_Bark", 1f), branchBark = BranchBark(bark), twig = TreeMaterial("RM_Twig", new Color(0.24f, 0.17f, 0.12f), 0.15f);
-            Material needles = TreeMaterial("RM_Needles", Color.white, 0.42f, 0f, 0.75f, true), cotton = TreeMaterial("RM_Cotton", new Color(1f, 1f, 1f), 0.05f, 0f, 0.6f, true);
+            Material needles = NeedleMaterial("RM_Needles", 0.42f, 0.75f), cotton = TreeMaterial("RM_Cotton", new Color(1f, 1f, 1f), 0.05f, 0f, 0.6f, true);
             cotton.SetColor("_EmissionColor", new Color(0.05f, 0.05f, 0.055f)); // cotton wool is never really dark
             Material foil = TreeMaterial("RM_Foil", new Color(0.92f, 0.93f, 0.96f), 0.86f, 1f, 0f, true);
             Mesh burst = PrickleMesh();
@@ -30,6 +30,7 @@ namespace TwelveChimes.EditorTools
             DressTrunk(tree, bark);
             GrowFoliage(tree, twig, needles, foil);
             DressBulbs();
+            DressTop(tree, twig, needles, foil, cotton);
             DressSpecialOrnaments();
         }
 
@@ -128,7 +129,7 @@ namespace TwelveChimes.EditorTools
                 float lumps = Mathf.PerlinNoise(Mathf.Cos(a) * r * 0.9f + 30f, Mathf.Sin(a) * r * 0.9f + 30f);
                 float y = (1f - v) * (1f - v) * 1.2f + lumps * 0.75f * Mathf.Sqrt(Mathf.Clamp01((1f - v) * 3f)) - 0.02f;
                 return new Vector3(Mathf.Cos(a) * r, y, Mathf.Sin(a) * r);
-            }, new Vector2(1f, 1f), true);
+            }, new Vector2(1f, 1f)); // one side: cotton wool is drawn from both, and two would fight
             var heap = new GameObject("CottonHeap") { layer = LayerIgnoreRaycast };
             heap.transform.SetParent(tree, false);
             heap.AddComponent<MeshFilter>().sharedMesh = snow.Fill(MeshAsset("CottonHeap"), true);
@@ -145,9 +146,10 @@ namespace TwelveChimes.EditorTools
             // What the twigs must stay clear of: Momiq's ways, and everything he should see from afar.
             var ways = Object.FindObjectsByType<BranchBend>(FindObjectsInactive.Include, FindObjectsSortMode.None)
                 .Select(b => (y: b.transform.position.y, angle: Mathf.Atan2(b.transform.position.z, b.transform.position.x) * Mathf.Rad2Deg)).ToList();
-            var keepFree = new List<(Vector3 at, float radius)>();
+            List<(Vector3 at, float radius)> keepFree = new List<(Vector3 at, float radius)>(), tinsel = new List<(Vector3 at, float radius)>();
             foreach (var strand in Object.FindObjectsByType<TinselStrand>(FindObjectsInactive.Include, FindObjectsSortMode.None))
-                foreach (Collider piece in strand.GetComponentsInChildren<Collider>(true)) keepFree.Add((piece.transform.position + Vector3.up, 4.5f));
+                foreach (Collider piece in strand.GetComponentsInChildren<Collider>(true)) tinsel.Add((piece.transform.position + Vector3.up, 4.5f));
+            keepFree.AddRange(tinsel);
             foreach (var swing in Object.FindObjectsByType<BaubleSwing>(FindObjectsInactive.Include, FindObjectsSortMode.None)) keepFree.Add((swing.transform.position + Vector3.down * 4.5f, 8f));
             foreach (var talker in Object.FindObjectsByType<TalkingOrnament>(FindObjectsInactive.Include, FindObjectsSortMode.None)) keepFree.Add((talker.transform.position, 3f));
             foreach (var candy in Object.FindObjectsByType<CandyOrnament>(FindObjectsInactive.Include, FindObjectsSortMode.None)) keepFree.Add((candy.transform.position, 3f));
@@ -182,20 +184,20 @@ namespace TwelveChimes.EditorTools
             root.SetParent(tree, false);
             PlantTwigs(root, twigs, bark, needles, foil, false);
             HangOrnaments(root, twigs, random, false);
-            GrowFarBoughs(tree, keepFree);
+            GrowFarBoughs(tree, tinsel);
         }
 
         // The full fir that is only seen from across the room (World/FarTree): boughs up to 38 u long, short at the top.
         private static List<TreeFoliage.Twig> farBoughs; // the title hangs its bulbs on them
-        private static void GrowFarBoughs(Transform tree, List<(Vector3 at, float radius)> keepFree)
+        private static void GrowFarBoughs(Transform tree, List<(Vector3 at, float radius)> tinsel)
         {
             var random = new System.Random(FoliageSeed + 11);
             float R(float a, float b) => a + (float)random.NextDouble() * (b - a);
             Material Far(Material mat) { mat.SetFloat("_Far", 1f); return mat; }
             Material bark = Far(TreeMaterial("RM_BoughWood", new Color(0.2f, 0.14f, 0.1f), 0.1f));
-            Material needles = Far(TreeMaterial("RM_BoughNeedles", Color.white, 0.3f, 0f, 0.6f, true));
+            Material needles = Far(NeedleMaterial("RM_BoughNeedles", 0.3f, 0.6f));
             Material foil = Far(TreeMaterial("RM_BoughFoil", new Color(0.92f, 0.93f, 0.96f), 0.86f, 1f, 0f, true));
-            const float lowest = 22f, highest = 146.5f, longest = 38f, shortest = 7.5f;
+            const float lowest = 22f, highest = 148.5f, longest = 38f, shortest = 6f;
             var twigs = new List<TreeFoliage.Twig>();
             float y = lowest;
             for (int n = 0; y < highest; n++)
@@ -211,7 +213,9 @@ namespace TwelveChimes.EditorTools
                     foil = R(0f, 1f) < 0.3f ? 3 : 0,
                 };
                 y += Mathf.Lerp(1.3f, 0.42f, up);
-                if (!TreeFoliage.Line(twig).Any(p => keepFree.Any(k => k.radius < 5f && (p - k.at).sqrMagnitude < 36f))) twigs.Add(twig); // the tinsels stay in view
+                // The star and whoever stands beside it are seen from the whole room: up there the boughs lie flatter.
+                for (int tries = 0; tries < 6 && TreeFoliage.Line(twig).Max(p => p.y) > TrunkHeight - 0.4f; tries++) twig.direction = (twig.direction + Vector3.down * 0.2f).normalized;
+                if (!TreeFoliage.Line(twig).Any(p => tinsel.Any(k => (p - k.at).sqrMagnitude < 36f))) twigs.Add(twig); // the tinsels stay in view
             }
             var root = new GameObject("FarBoughs").transform;
             root.SetParent(tree, false);
@@ -346,12 +350,15 @@ namespace TwelveChimes.EditorTools
             var socket = new MeshLab();
             socket.Lathe(new[] { new Vector2(0.12f, -0.62f), new Vector2(0.2f, -0.58f), new Vector2(0.21f, -0.3f), new Vector2(0.15f, -0.26f) }, 12);
             Mesh foot = socket.Fill(MeshAsset("BulbSocket"));
-            Material plastic = Finish("RM_Cable", new Color(0.03f, 0.1f, 0.05f), 0.5f);
+            Material plastic = Finish("RM_Cable", new Color(0.03f, 0.1f, 0.05f), 0.5f), lit = TreeMaterial("RM_BulbGlass", new Color(0.30f, 0.24f, 0.18f), 0.88f);
+            lit.SetFloat("_Core", 1f);
+            lit.SetFloat("_Loose", 0f); // it moves with its branch only
             foreach (GarlandBulb lamp in Object.FindObjectsByType<GarlandBulb>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 Transform ball = lamp.transform.Find("Glass"), wire = lamp.transform.Find("Wire");
                 ball.rotation = wire.rotation; // it stands on its wire
                 ball.GetComponent<MeshFilter>().sharedMesh = glass;
+                ball.GetComponent<Renderer>().sharedMaterial = lit;
                 wire.GetComponent<Renderer>().sharedMaterial = plastic;
                 var holder = new GameObject("Socket") { layer = LayerIgnoreRaycast };
                 holder.transform.SetParent(lamp.transform, false);
@@ -359,7 +366,6 @@ namespace TwelveChimes.EditorTools
                 holder.AddComponent<MeshFilter>().sharedMesh = foot;
                 holder.AddComponent<MeshRenderer>().sharedMaterial = plastic;
             }
-            AssetDatabase.LoadAssetAtPath<Material>(MaterialsDir + "/GB_GarlandBulb.mat").SetFloat("_Smoothness", 0.88f);
         }
 
         private static void DressSpecialOrnaments()
@@ -541,6 +547,13 @@ namespace TwelveChimes.EditorTools
             mat.SetFloat("_Metallic", metallic);
             mat.SetFloat("_Through", through);
             mat.SetFloat("_Cull", bothSides ? (float)CullMode.Off : (float)CullMode.Back);
+            return mat;
+        }
+
+        private static Material NeedleMaterial(string name, float smoothness, float through)
+        {
+            Material mat = TreeMaterial(name, Color.white, smoothness, 0f, through, true);
+            mat.SetFloat("_Keep", 0.5f);
             return mat;
         }
 

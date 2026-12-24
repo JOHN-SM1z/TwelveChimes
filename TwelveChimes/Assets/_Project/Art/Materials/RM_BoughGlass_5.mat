@@ -35,12 +35,15 @@ Material:
     m_Ints: []
     m_Floats:
     - _BumpScale: 1
+    - _Core: 0
     - _Cull: 2
     - _Far: 1
+    - _Keep: 0
     - _Loose: 1
     - _Metallic: 0.85
     - _Smoothness: 0.93
     - _Through: 0
+    - _Tinted: 0
     - _Wood: 0
     m_Colors:
     - _BaseColor: {r: 0.45, g: 0.12, b: 0.5, a: 1}
