@@ -38,6 +38,7 @@ namespace TwelveChimes.Core
 
         // Raise when the file layout changes, and migrate older data in ReadFile.
         public const int CurrentVersion = 5;
+        private const double SaveRetrySeconds = 2d;
 
         [Tooltip("File name inside Application.persistentDataPath.")]
         [SerializeField] private string fileName = "save.json";
@@ -52,6 +53,7 @@ namespace TwelveChimes.Core
         private readonly HashSet<string> heardOrnaments = new HashSet<string>(StringComparer.Ordinal);
         private readonly HashSet<string> foundMemories = new HashSet<string>(StringComparer.Ordinal);
         private bool dirty;
+        private double retrySaveAt;
         private int finishedEvenings;
         private readonly HashSet<string> achievements = new HashSet<string>(StringComparer.Ordinal);
 
@@ -170,16 +172,20 @@ namespace TwelveChimes.Core
 
         private void LateUpdate()
         {
-            if (!dirty) return;
-            dirty = false;
-            Save();
+            if (dirty && Time.unscaledTimeAsDouble >= retrySaveAt) Save();
+        }
+
+        private void OnApplicationQuit()
+        {
+            if (dirty && isActiveAndEnabled) Save();
         }
 
         public void Save()
         {
             var manager = CheckpointManager.Instance;
             if (manager == null || manager.Current == null) return;
-            Write(StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0, manager.Current.Order, manager.Current.name);
+            dirty = !Write(StageClock.Instance != null ? Mathf.Max(0, StageClock.Instance.StageIndex) : 0, manager.Current.Order, manager.Current.name);
+            retrySaveAt = dirty ? Time.unscaledTimeAsDouble + SaveRetrySeconds : 0d;
         }
 
         /// <summary>The ending is over: the next start is a new evening at 7 PM. The found memories stay.</summary>
@@ -201,7 +207,7 @@ namespace TwelveChimes.Core
             enabled = false; // nothing of the old evening may be saved over it
         }
 
-        private void Write(int stage, int checkpointOrder, string checkpointName)
+        private bool Write(int stage, int checkpointOrder, string checkpointName)
         {
             var data = new SaveData
             {
@@ -219,20 +225,7 @@ namespace TwelveChimes.Core
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
 
-            string temp = FilePath + ".tmp";
-            try
-            {
-                Directory.CreateDirectory(Path.GetDirectoryName(FilePath));
-                // Write a temp file first, then swap it in, so a crash mid-write never leaves half a save.
-                File.WriteAllText(temp, JsonUtility.ToJson(data, true));
-                if (File.Exists(FilePath)) File.Replace(temp, FilePath, null);
-                else File.Move(temp, FilePath);
-            }
-            catch (Exception e)
-            {
-                // A full disk or a locked file must not stop the game; the next checkpoint tries again.
-                Debug.LogWarning($"SaveSystem: could not write {FilePath}: {e.Message}", this);
-            }
+            return SafeFile.Write(FilePath, data);
         }
 
         /// <summary>Deletes the save file. The next start begins at 7 PM under the tree.</summary>

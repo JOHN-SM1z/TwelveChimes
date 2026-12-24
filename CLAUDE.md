@@ -926,6 +926,7 @@ Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 Still to check: performance through the full evening, a full evening played by a person, and the Windows 1080p hardware target.
 Dec 24, 2026 [John]: legacy profile migration now imports a missing save and missing settings independently, leaves existing files in place, and records completion. In Unity 6000.3.30f1 it passed fresh, partial, cloud-save, split-folder, interrupted, and reset cases using temporary profiles.
 Dec 24, 2026 [John]: controller Menu and keyboard Escape now leave a rebind without changing the selected control. Malformed saved bindings fall back to the defaults. A Unity Play Mode check exercised cancellation, release handling, and a successful new binding saved to a temporary profile and loaded again. The localized prompts passed Check Translations.
+Dec 24, 2026 [John]: autosave retries a failed write using unscaled time, including while the game is paused, and makes a final attempt when the game quits. In Unity Play Mode a blocked save folder caused a write to fail. Once the folder became available, the same pending progress was saved without another in-game event.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 
 ## Code rules
