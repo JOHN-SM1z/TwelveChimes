@@ -23,7 +23,7 @@ Shader "TwelveChimes/TreeLit"
         _Keep ("Keeps its own colour in coloured light", Range(0, 1)) = 0
         _Core ("Glow: brightest in the middle, like a bulb", Range(0, 1)) = 0
         _Tinted ("Glow: in the mesh's own colours", Range(0, 1)) = 0
-        [Toggle] _Stays ("Never dissolves", Float) = 0
+        [ToggleUI] _Stays ("Never dissolves", Float) = 0
         [Toggle] _Wood ("Wood: what he stands on stays", Float) = 0
         [Toggle] _Far ("Only seen from far away", Float) = 0
     }

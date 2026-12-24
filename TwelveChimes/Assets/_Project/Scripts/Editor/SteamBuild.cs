@@ -58,6 +58,8 @@ namespace TwelveChimes.EditorTools
             if (!MomiqModelSetup.FilesPresent || !MomiqModelSetup.FilesLinked) missing.Add("Momiq's model is not on this computer, so he would be a grey capsule (see Art/Characters/README.md).");
             if (PlayerSettings.companyName.Trim() == "" || PlayerSettings.companyName == "DefaultCompany")
                 missing.Add("The studio's name is not set: Edit > Project Settings > Player > Company Name. The save folder is named after it, so it can't change after the release.");
+            if (PlayerSettings.productName != AppName)
+                missing.Add($"The window's title is still '{PlayerSettings.productName}'. Type '{AppName}' into Product Name, right below Company Name. Change both on the same day: the save folder is named after them.");
             string id = PlayerSettings.GetApplicationIdentifier(NamedBuildTarget.Standalone);
             if (id.IndexOf("template", StringComparison.OrdinalIgnoreCase) >= 0 || id.IndexOf("DefaultCompany", StringComparison.OrdinalIgnoreCase) >= 0)
                 missing.Add($"The Mac's name for the app is still Unity's example ({id}): Project Settings > Player > Other Settings > Bundle Identifier, for example com.studio.twelvechimes.");

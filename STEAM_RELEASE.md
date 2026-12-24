@@ -86,7 +86,7 @@ First draft of the short description, for Abduraim to change:
 | Library header | 920 × 430 | Artwork and name |
 | Library hero | 3840 × 1240 PNG | No words; the important part in the middle 860 × 380 |
 | Library logo | 1280 wide or 720 tall, PNG | Only the name, see-through background |
-| App icon | 184 × 184 JPG | |
+| App icon | 184 × 184 JPG | Can be made from `Art/UI/AppIcon.png` |
 | Shortcut icon | 256 × 256, ICO or PNG | |
 | Mac icon | ICNS | Only for the Mac version |
 
@@ -104,7 +104,7 @@ Steam asks what is in the game and makes the age ratings from the answers. No se
 
 Draft of the answer, true as of today:
 
-> The game's code was written with an AI assistant (Claude). That code also creates most of the 3D shapes, textures, sounds, music and the twelve family photographs. Drafts of the story lines and the translations were written with the same assistant and checked by the authors. No AI runs while the game is being played.
+> The game's code was written with AI assistants (Claude, Codex). That code also creates most of the 3D shapes, textures, sounds, music and the twelve family photographs. Drafts of the story lines and the translations were written with AI assistants and checked by the authors. No AI runs while the game is being played.
 
 **Before sending it, answer two questions:**
 1. **Where does Momiq's 3D model come from?** Our notes say Mixamo. The name of his texture file (`texture_pbr_20250901`) looks like a file from a 3D generator. If he was made with one, he belongs in the answer too, and that generator's rules must allow selling the game.
@@ -148,14 +148,49 @@ Sources: [Price](https://partner.steamgames.com/doc/store/pricing) · [Refunds](
 
 ## Step 9 · Upload the game (Claude prepares, John logs in, 1 to 2 hours the first time)
 
-1. Claude makes the Windows build and the upload files. Steam's upload program is called SteamPipe.
+**Once, before the very first upload,** in Unity:
+
+1. **Edit → Project Settings → Player.** Type the studio's name into **Company Name** and `Twelve Chimes` into **Product Name** (it is the window's title). The folder of the save file is named after both, so they can't change after the release. (Old saves from the test versions are copied over by themselves.)
+2. On the same page, open **Other Settings** and type the **Bundle Identifier**, for example `com.studio.twelvechimes`: small letters, no spaces.
+3. **Tools → Twelve Chimes → Build Steam → Check.** A window lists everything that is still missing. When it says "Everything a Steam build needs is there", go on.
+
+**Then, for every version:**
+
+1. **Tools → Twelve Chimes → Build Steam → Windows.** This version has no cheat keys, no debug text and no test log. The steps of SteamPipe, Steam's upload program, are prepared by Claude.
 2. John types his Steam password and the phone code himself. Never send them to anybody, not to Claude either.
 3. The build goes to a hidden test branch first. John installs it through Steam and plays it.
 4. Then it goes to the main ("default") branch, and John presses **Mark as ready for review**. Steam starts the game on a clean PC and compares it with the store page: every language, the gamepad, achievements and cloud saves must really work if the page says so.
 5. Send it at least 7 working days before the release.
 
 **Windows first.** Steam asks for Mac apps to be signed and checked ("notarized") by Apple. That needs the Apple Developer Program: $99 a year, and you must be of legal age. The Mac version can come later.
-Sources: [Upload](https://partner.steamgames.com/doc/sdk/uploading) · [Mac](https://partner.steamgames.com/doc/store/application/platforms) · [Apple](https://developer.apple.com/help/account/membership/program-enrollment/)
+**Cloud saves (15 minutes, no code).** In Steamworks open **App Admin → Steam Cloud**. Steam's name for this way is "Auto-Cloud".
+
+| Field | Value |
+|---|---|
+| Byte quota per user | 1048576 (1 MB; a save is about 1 KB) |
+| Number of files allowed per user | 5 |
+| Root | `WinAppDataLocalLow` |
+| Subdirectory | `<studio name>/Twelve Chimes`, exactly as in Unity |
+| Pattern | `save.json` |
+| OS restriction | leave it at Cross-Platform |
+| Root override for the Mac | `MacAppSupport`, same subdirectory |
+
+Only `save.json`. The other small files (`settings.json`, `picture.json`) belong to one computer. Press **Save**, then **Publish**.
+
+**Achievements (1 hour, plus a small piece of code from Claude).** The game already notices and remembers eight of them. They have to be typed into Steamworks with exactly these IDs, plus a name, a sentence and two small pictures each (one grey, one in colour). The names below are drafts; Abduraim decides.
+
+| ID | Draft of the name | For |
+|---|---|---|
+| `FIRST_BRANCH` | Off the floor | Reaching the first branch |
+| `ACROSS_THE_ROOM` | The long way round | Crossing the room to the cabinet, over the carpet and back |
+| `LIGHTS_ON` | Hot bulbs | Reaching 10 PM |
+| `FIRST_MEMORY` | 1 of 12 | Finding a memory |
+| `ALL_MEMORIES` | Grandma's album | Finding all twelve |
+| `OUT_OF_REACH` | Out of reach | Reaching 11:55 PM without Mosh hitting him once during the chase |
+| `TWELFTH_CHIME` | The twelfth chime | Touching the star |
+| `NOBODY_SAW` | Just an ornament | A whole evening without being caught or skipping a climb |
+
+Sources: [Cloud](https://partner.steamgames.com/doc/features/cloud) · [Achievements](https://partner.steamgames.com/doc/features/achievements) · [Upload](https://partner.steamgames.com/doc/sdk/uploading) · [Mac](https://partner.steamgames.com/doc/store/application/platforms) · [Apple](https://developer.apple.com/help/account/membership/program-enrollment/)
 
 ## Step 10 · Launch day (John, one evening)
 
@@ -223,8 +258,8 @@ Kept up to date in [WHATS_LEFT.md](WHATS_LEFT.md). For Steam these count most:
 
 1. Five strangers who had fun with it. Nobody outside the team has played it yet.
 2. A full evening played by hand on a **Windows PC**, with the keyboard and with a real gamepad.
-3. An icon, credits, a version number, graphics settings, no cheat keys in the version that is sold.
+3. **You two:** the studio's name, and a look at the credits page (title → Credits): are both names written correctly? The icon, the version number, the picture settings and a version without cheat keys are done.
 4. English, Uzbek and Russian, checked by people who speak them.
-5. Achievements and cloud saves. Steam can copy the save files by itself ("Auto-Cloud"), without new code, but the company name must be final first: it decides where the save is stored.
+5. Achievements and cloud saves: the game's side is ready, the rest happens in Steamworks (Step 9).
 6. A decision about the length.
 7. **This repository is public.** Everybody can read the code and build the game for free. Decide before the launch whether to make it private.

@@ -36,7 +36,7 @@ jobs:
           if ($exe.Count -ne 1) { throw "Expected one game executable, found $($exe.Count)." }
 
           $log = Join-Path $env:RUNNER_TEMP 'TwelveChimesPlayer.log'
-          $sessions = Join-Path $env:USERPROFILE 'AppData\LocalLow\*\TwelveChimes\Playtests\play_*.csv' # any studio name
+          $sessions = Join-Path $env:USERPROFILE 'AppData\LocalLow\*\Twelve*Chimes\Playtests\play_*.csv' # any studio name, title with or without a space
           $args = "-batchmode -nographics -testrun -logFile `"$log`""
           $player = Start-Process -FilePath $exe[0].FullName -WorkingDirectory $exe[0].DirectoryName -ArgumentList $args -PassThru
 

@@ -10,6 +10,14 @@ namespace TwelveChimes.EditorTools
     // PersonLook and CatLook draw real figures over them when the scene opens.
     public static partial class Stage1GreyboxBuilder
     {
+// Without the flag Unity takes the glow away again when it builds an app.
+        private static void Glowing(Material mat, Color light)
+        {
+            mat.EnableKeyword("_EMISSION");
+            mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.RealtimeEmissive;
+            mat.SetColor("_EmissionColor", light);
+        }
+
         private static void DressPeople()
         {
             Material skin = Finish("RM_Skin", new Color(0.95f, 0.74f, 0.6f), 0.34f), oldSkin = Finish("RM_SkinOld", new Color(0.9f, 0.7f, 0.58f), 0.3f), youngSkin = Finish("RM_SkinYoung", new Color(0.98f, 0.78f, 0.65f), 0.36f);
@@ -52,8 +60,7 @@ namespace TwelveChimes.EditorTools
             var screen = new MeshLab();
             screen.Quad(new Vector3(0f, 0f, -0.45f), Vector3.right, Vector3.up, 3.5f, 7.2f);
             Material glow = Finish("RM_PhoneScreen", new Color(0.1f, 0.14f, 0.2f), 0.9f);
-            glow.EnableKeyword("_EMISSION");
-            glow.SetColor("_EmissionColor", new Color(0.5f, 0.75f, 1.1f));
+            Glowing(glow, new Color(0.5f, 0.75f, 1.1f));
             Held(phone, "Screen", screen.Fill(MeshAsset("Look_PhoneScreen")), glow, 1f);
 
             new GameObject("PeopleReady").AddComponent<PeopleReady>();
@@ -171,8 +178,7 @@ namespace TwelveChimes.EditorTools
             }), hairs, 0.9f);
             Material white = Textured("RM_FurWhite", new Color(0.86f, 0.83f, 0.78f), 0.12f, null, hairs, 0.8f);
             Material eyes = Finish("RM_CatEyes", new Color(0.42f, 0.55f, 0.08f), 0.95f);
-            eyes.EnableKeyword("_EMISSION"); // a cat's eyes catch the light
-            eyes.SetColor("_EmissionColor", new Color(0.16f, 0.22f, 0.02f));
+            Glowing(eyes, new Color(0.16f, 0.22f, 0.02f)); // a cat's eyes catch the light
             var look = mosh.gameObject.AddComponent<CatLook>();
             SetRef(look, "cat", mosh);
             SetRef(look, "body", mosh.transform.Find("Body"));
