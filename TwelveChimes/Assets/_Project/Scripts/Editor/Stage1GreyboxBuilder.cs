@@ -323,9 +323,11 @@ namespace TwelveChimes.EditorTools
             composer.TargetOffset = new Vector3(0f, 1.2f, 0f);
             vcamGo.AddComponent<CinemachineInputAxisController>(); // its Reset adds the default mouse/right-stick look bindings
             vcamGo.AddComponent<LookSettings>();
-            // Pull the camera in front of branches/trunk/furniture so Momiq stays visible.
+            // Pull the camera in front of the trunk and furniture so Momiq stays visible. Branches dissolve instead (TreeLit):
+            // they are so close together that the camera would rush into his back on every climb.
             var deoccluder = vcamGo.AddComponent<CinemachineDeoccluder>();
             deoccluder.CollideAgainst = (1 << LayerClimbable) | (1 << LayerObstacle) | (1 << LayerCameraOccluder);
+            deoccluder.IgnoreTag = "Branch";
             deoccluder.AvoidObstacles.Enabled = true;
             deoccluder.AvoidObstacles.CameraRadius = 0.2f;
 

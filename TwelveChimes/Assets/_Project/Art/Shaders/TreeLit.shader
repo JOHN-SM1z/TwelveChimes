@@ -2,6 +2,7 @@
 // - it dissolves where it would hide Momiq from the camera, and right in front of the lens,
 // - it moves a little by itself, and a lot while the family's stomps shake the tree (vertex colour alpha = how loose it is),
 // - light shines through needles (Through),
+// - the branches Momiq climbs (Wood) dissolve only close around him and never under his feet, so the camera can fly through them,
 // - the long boughs (Far) show only when the camera is far from the tree, and never hide somebody who watches (FarTree).
 Shader "TwelveChimes/TreeLit"
 {
@@ -15,6 +16,9 @@ Shader "TwelveChimes/TreeLit"
         [HDR] _EmissionColor ("Glow", Color) = (0, 0, 0, 1)
         _Loose ("Looseness when the mesh says nothing", Range(0, 1)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Hide", Float) = 2
+        [Normal] _BumpMap ("Bumps", 2D) = "bump" {}
+        _BumpScale ("Depth of the bumps", Float) = 1
+        [Toggle] _Wood ("Wood: what he stands on stays", Float) = 0
         [Toggle] _Far ("Only seen from far away", Float) = 0
     }
     SubShader
@@ -23,12 +27,14 @@ Shader "TwelveChimes/TreeLit"
         HLSLINCLUDE
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
         TEXTURE2D(_BaseMap); SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_BumpMap); SAMPLER(sampler_BumpMap);
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _EmissionColor;
-            half _Smoothness, _Metallic, _Through, _Loose, _Cull, _Far;
+            half _Smoothness, _Metallic, _Through, _Loose, _Cull, _Far, _Wood, _BumpScale;
         CBUFFER_END
         float4 _SeeThrough;  // Momiq's middle, and how wide the view of him stays free (0 = nothing dissolves)
+        float _MomiqFeet;    // the height of his feet
         float _TreeShake;    // 0..1, set by TreeShake
         float _FarTree;      // 0..1, how much of the long boughs is there; set by FarTree
         float4 _Onlookers[4]; // the eyes of everybody who watches, and how wide the view of them stays free; set by FarTree
@@ -58,7 +64,18 @@ Shader "TwelveChimes/TreeLit"
             if (_SeeThrough.w <= 0 && !bough) return;
             float3 eye = _WorldSpaceCameraPos;
             float close = distance(p, eye), keep = 1;
-            if (_SeeThrough.w > 0) keep = min(smoothstep(0.7, 2.6, close), View(p, eye, _SeeThrough, 0.35));
+            if (_SeeThrough.w > 0)
+            {
+                float4 him = _SeeThrough;
+                float hides = 1;
+                if (_Wood > 0.5)
+                {
+                    him.w *= 0.5;
+                    // What is under his feet carries him, so it stays; unless we look up at him from below.
+                    hides = max(smoothstep(_MomiqFeet + 0.05, _MomiqFeet + 0.5, p.y), smoothstep(_MomiqFeet, _MomiqFeet - 1.5, eye.y));
+                }
+                keep = min(smoothstep(0.7, 2.6, close), lerp(1, View(p, eye, him, 0.35), hides));
+            }
             if (bough)
             {
                 keep = min(keep, min(_FarTree, smoothstep(9, 18, close)));
@@ -77,6 +94,7 @@ Shader "TwelveChimes/TreeLit"
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
+            #pragma shader_feature_local _NORMALMAP
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile _ _ADDITIONAL_LIGHTS
             #pragma multi_compile_fragment _ _REFLECTION_PROBE_BLENDING
@@ -88,8 +106,8 @@ Shader "TwelveChimes/TreeLit"
             #include_with_pragmas "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Fog.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
-            struct Attributes { float4 p : POSITION; float3 n : NORMAL; float2 uv : TEXCOORD0; half4 c : COLOR; };
-            struct Varyings { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; half3 c : COLOR; float fog : TEXCOORD3; };
+            struct Attributes { float4 p : POSITION; float3 n : NORMAL; float4 t : TANGENT; float2 uv : TEXCOORD0; half4 c : COLOR; };
+            struct Varyings { float4 cs : SV_POSITION; float3 ws : TEXCOORD0; float3 n : TEXCOORD1; float2 uv : TEXCOORD2; half3 c : COLOR; float fog : TEXCOORD3; float4 t : TEXCOORD4; };
 
             Varyings Vert(Attributes v)
             {
@@ -97,6 +115,7 @@ Shader "TwelveChimes/TreeLit"
                 o.ws = Sway(TransformObjectToWorld(v.p.xyz), v.c.a * _Loose);
                 o.cs = TransformWorldToHClip(o.ws);
                 o.n = TransformObjectToWorldNormal(v.n);
+                o.t = float4(TransformObjectToWorldDir(v.t.xyz), v.t.w * GetOddNegativeScale());
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.c = v.c.rgb;
                 o.fog = ComputeFogFactor(o.cs.z);
@@ -110,6 +129,10 @@ Shader "TwelveChimes/TreeLit"
                 d.positionWS = i.ws;
                 d.positionCS = i.cs;
                 d.normalWS = SafeNormalize(i.n) * ((front || _Through > 0) ? 1 : -1);
+                #ifdef _NORMALMAP
+                half3 bump = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, i.uv), _BumpScale);
+                d.normalWS = SafeNormalize(bump.x * i.t.xyz + bump.y * i.t.w * cross(i.n, i.t.xyz) + bump.z * i.n);
+                #endif
                 d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.ws);
                 #if defined(MAIN_LIGHT_CALCULATE_SHADOWS)
                 d.shadowCoord = TransformWorldToShadowCoord(i.ws);

@@ -9,7 +9,8 @@ namespace TwelveChimes.World
     /// <summary>
     /// Keeps Momiq sharp and lets the room behind him go soft, as a camera does that looks at something 3 cm tall: the
     /// people become blurred giants. In the story scenes everything is sharp. Who is watching stays readable: the eye
-    /// icons are drawn over the picture. It also tells the tree's needles where he is, so they never hide him.
+    /// icons are drawn over the picture. It also tells the tree where he is, so needles and
+    /// branches between him and the camera dissolve.
     /// </summary>
     public class LensFocus : MonoBehaviour
     {
@@ -23,7 +24,7 @@ namespace TwelveChimes.World
         [Tooltip("Needles and ornaments between the camera and Momiq dissolve this far around him (units).")]
         [SerializeField, Min(0f)] private float seeThrough = 2.1f;
 
-        private static readonly int SeeThroughId = Shader.PropertyToID("_SeeThrough");
+        private static readonly int SeeThroughId = Shader.PropertyToID("_SeeThrough"), FeetId = Shader.PropertyToID("_MomiqFeet");
         private DepthOfField focus;
 
         private void Start()
@@ -41,6 +42,7 @@ namespace TwelveChimes.World
             Vector4 middle = momiq.position + Vector3.up * 0.9f;
             middle.w = Cutscene.Playing ? 0f : seeThrough;
             Shader.SetGlobalVector(SeeThroughId, middle);
+            Shader.SetGlobalFloat(FeetId, momiq.position.y);
             focus.active = !Cutscene.Playing;
             if (!focus.active) return;
             float distance = Vector3.Distance(transform.position, momiq.position);

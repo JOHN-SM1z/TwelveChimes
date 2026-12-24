@@ -16,7 +16,7 @@ namespace TwelveChimes.EditorTools
 
         private static void DressTree(Transform tree)
         {
-            Material bark = BarkMaterial("RM_Bark", 1f), twig = TreeMaterial("RM_Twig", new Color(0.24f, 0.17f, 0.12f), 0.15f);
+            Material bark = BarkMaterial("RM_Bark", 1f), branchBark = BranchBark(bark), twig = TreeMaterial("RM_Twig", new Color(0.24f, 0.17f, 0.12f), 0.15f);
             Material needles = TreeMaterial("RM_Needles", Color.white, 0.42f, 0f, 0.75f, true), cotton = TreeMaterial("RM_Cotton", new Color(1f, 1f, 1f), 0.05f, 0f, 0.6f, true);
             cotton.SetColor("_EmissionColor", new Color(0.05f, 0.05f, 0.055f)); // cotton wool is never really dark
             Material foil = TreeMaterial("RM_Foil", new Color(0.92f, 0.93f, 0.96f), 0.86f, 1f, 0f, true);
@@ -26,7 +26,7 @@ namespace TwelveChimes.EditorTools
 
             int seed = 1;
             foreach (BranchBend branch in Object.FindObjectsByType<BranchBend>(FindObjectsInactive.Include, FindObjectsSortMode.None).OrderBy(b => b.transform.position.y).ThenBy(b => b.name))
-                DressBranch(branch.transform, seed++, bark, needles, cotton, burst, prickles);
+                DressBranch(branch.transform, seed++, branchBark, needles, cotton, burst, prickles);
             DressTrunk(tree, bark);
             GrowFoliage(tree, twig, needles, foil);
             DressBulbs();
@@ -533,6 +533,19 @@ namespace TwelveChimes.EditorTools
             mat.SetFloat("_Metallic", metallic);
             mat.SetFloat("_Through", through);
             mat.SetFloat("_Cull", bothSides ? (float)CullMode.Off : (float)CullMode.Back);
+            return mat;
+        }
+
+        // The same bark for the branches he climbs, but it dissolves where it would hide him: the camera flies through the
+        // branches (Deoccluder: Ignore Tag) instead of being pushed into his back on every climb.
+        private static Material BranchBark(Material bark)
+        {
+            Material mat = TreeMaterial("RM_BranchBark", Color.white, bark.GetFloat("_Smoothness"));
+            foreach (string map in new[] { "_BaseMap", "_BumpMap" }) mat.SetTexture(map, bark.GetTexture(map));
+            mat.SetFloat("_BumpScale", bark.GetFloat("_BumpScale"));
+            mat.EnableKeyword("_NORMALMAP");
+            mat.SetFloat("_Wood", 1f);
+            mat.SetFloat("_Loose", 0f); // it moves with its branch only
             return mat;
         }
 
