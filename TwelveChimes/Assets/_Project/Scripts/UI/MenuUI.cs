@@ -18,7 +18,7 @@ namespace TwelveChimes.UI
     /// </summary>
     // After the SaveSystem's Start (is there something to continue?), before the OpeningWish's.
     [DefaultExecutionOrder(10)]
-    [RequireComponent(typeof(Canvas), typeof(CanvasGroup))]
+    [RequireComponent(typeof(Canvas), typeof(CanvasGroup), typeof(CanvasScaler))]
     public class MenuUI : MonoBehaviour
     {
         private enum Page { Title, Pause, Settings, Picture, Size, Assists, Keys, Album, Credits, Question }
@@ -87,6 +87,8 @@ namespace TwelveChimes.UI
         {
             canvas = GetComponent<Canvas>();
             group = GetComponent<CanvasGroup>();
+            // Keep the six-column album and long vertical lists inside the view when a window is resized.
+            GetComponent<CanvasScaler>().screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
             canvas.enabled = false;
             foreach (UnityEngine.Object field in new UnityEngine.Object[] { input, tuning, dim, heading, logo, version, column, noteText, rowTemplate, photoTemplate, memoryCard, memoryTuning, titleScene, hud, credits })
             {

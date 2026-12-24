@@ -916,8 +916,8 @@ For test scripts: the Editor's Mute Audio button also silences AudioRenderer rec
 already earned; one skipped climb no longer costs the later achievements; an evening with cheat keys earns none (save field cheatedThisEvening); a build leaves no changed picture settings behind (Editor/KeptSettings) and a failed one no half-finished folder;
 photographs and signs stay sharp on the quality level Low; the Windows check on GitHub also works after the studio's name has changed.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
-Still to check: found pages of the album and subtitles over bright backgrounds; the frame rate.
-Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.
+15. Dec 24, 2026 [John]: found photos fit narrow windows, and the subtitle plate tracks new line breaks while resizing. Verified in Unity, including simulated album navigation, three languages, and a large subtitle over white. The local 0.9.0 Windows ZIP was repaired and verified as an archive. See [Phase 10 preview](Playtest/PHASE10_PREVIEW.md) for the evidence and the remaining Windows and human checks.
+Still to check: a measured standalone test build, a full evening played by a person, and the Windows 1080p hardware target.
 The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
 
 ## Code rules

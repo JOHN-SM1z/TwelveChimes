@@ -1,0 +1,24 @@
+# Twelve Chimes 0.9.0 preview and release checks
+
+The Mac app and Windows ZIP are local in `TwelveChimes/Builds/Phase10_2026-12-24/`. The latest public GitHub preview is [0.8.0](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.8.0). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
+
+## Start the 0.9.0 preview
+
+1. **Mac** — Open `Mac/Twelve Chimes.app`.
+2. **Windows** — Extract `TwelveChimes-0.9.0-Windows.zip` into a new folder. Open `Twelve Chimes.exe` from that folder so it can load `UnityPlayer.dll` and `Twelve Chimes_Data` alongside it.
+
+The original Windows ZIP was incomplete. The replacement was packaged from the existing Windows build and passed a CRC check of all 179 entries. It includes the English, Uzbek, and Russian text table. Windows startup, rendering, sound, and performance still need a physical PC check for 0.9.0.
+
+## Unity verification after 0.9.0
+
+- Rebuilt `Stage1_UnderTree` in Unity 6000.3.30f1. All 44 branch transitions passed, including the room detour and the bauble. All twelve memories and the cool sections of the garland route passed the reach check.
+- The translation checker found all 306 entries for each of Uzbek and Russian and zero marked as reviewed by a person.
+- At 591 × 411 the album previously clipped the 1992 and 2025 photos. In Play Mode all twelve found photos and Back fit at 1920 × 1080, 960 × 720, 2560 × 1080 and 720 × 960 in all three languages. Simulated D-pad and A selected and opened a photo. The title and menu still need hands-on controller testing.
+- Large subtitles over a white test background reflowed when resized from 1920 × 1080 to 720 × 960 and back. The plate tracked the wrapped lines, then faded out with the text. The album and subtitle fixes are newer than the local 0.9.0 preview.
+
+## Still open
+
+- One full hands-on evening, with movement, camera, stealth cues, lighting, menus, sound, and the ending checked. Repeat on Windows with real keyboard, mouse and controller.
+- Windows performance at 1920 × 1080 on the target PC. Record the CPU, GPU, quality level, and timing in the 8 PM detour and 11:30 PM chase. Use this evidence to set the minimum specs on Steam.
+- Five first-time players on the original Phase 1 app. Record the results separately.
+- Studio name, stable bundle identifier, asset rights, credits, and language review. The build from **Tools → Twelve Chimes → Build Steam → Windows** requires final project identity settings. See the [Steam release guide](../STEAM_RELEASE.md) and [store copy](../Store/STORE_PAGE.md).
