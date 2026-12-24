@@ -314,6 +314,7 @@ The PDF dates mostly line up. These fill the gaps:
 ### C12. Business and launch details the PDF leaves out
 - **Apple Developer Program, $99/year.** Needed to sign and notarize a Mac build for Steam.
   Not in the PDF budget. Skip it if Mac launches later.
+- **Steam, tax and store rules were checked on Dec 24, 2026: see [STEAM_RELEASE.md](STEAM_RELEASE.md). It replaces the three points below where they differ (21 days, not 30; US tax 0% by treaty).**
 - **Steam timing rules [VERIFY current rules]:** release no earlier than 30 days after paying the $100 fee,
   and the store page should be "Coming Soon" for at least 2 weeks before release (aim for months, to collect wishlists).
   The Apr 30, 2027 page date is good.

@@ -7,3 +7,5 @@
 To resume in a new Codex chat, use this prompt:
 
 > Continue Twelve Chimes from `WHATS_LEFT.md` and the newest phase in `CLAUDE.md` (Phase 9: movement and realism). The evening can be played from the title to the ending. The newest playable app is preview 0.8.0; everything from Phase 9 is only in the Unity project so far.
+
+How the game gets onto Steam, step by step: [STEAM_RELEASE.md](STEAM_RELEASE.md).
