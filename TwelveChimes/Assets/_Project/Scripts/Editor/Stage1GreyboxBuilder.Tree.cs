@@ -431,19 +431,25 @@ namespace TwelveChimes.EditorTools
                 lab.Ball(new Vector3(side * 0.135f, -0.63f, 0.035f), new Vector3(0.115f, 0.075f, 0.16f), 14);
                 lab.Ball(new Vector3(side * 0.3f, -0.16f, 0.2f), new Vector3(0.075f, 0.075f, 0.075f), 12);
             }
-            lab.Part(2); // visor
+            lab.Part(2); // his face, in the opening
             lab.Ball(new Vector3(0f, 0.375f, 0.085f), new Vector3(0.215f, 0.185f, 0.225f), 24);
             lab.Part(3); // gold: rim of the visor, collar, cap
             lab.At(new Vector3(0f, 0.375f, 0.17f), Quaternion.Euler(90f, 0f, 0f)).Tube(Enumerable.Range(0, 25).Select(i => { float a = i / 24f * Mathf.PI * 2f; return new Vector3(Mathf.Cos(a) * 0.215f, 0f, Mathf.Sin(a) * 0.185f); }).ToArray(), Enumerable.Repeat(0.022f, 25).ToArray(), 8, false);
             lab.At(Vector3.zero).Lathe(new[] { new Vector2(0.19f, 0.12f), new Vector2(0.225f, 0.14f), new Vector2(0.225f, 0.18f), new Vector2(0.17f, 0.2f) }, 20);
             lab.At(new Vector3(0f, 0.67f, 0f)).Lathe(new[] { new Vector2(0.09f, -0.05f), new Vector2(0.085f, 0.03f), new Vector2(0f, 0.06f) }, 14);
+            lab.Part(4); // the crack in the helmet: he fell once (his 1979 secret)
+            Vector3 On(float side, float up) => new Vector3(0f, 0.38f, 0f) + Quaternion.Euler(-up, side, 0f) * Vector3.forward * 0.291f;
+            void Crack(params Vector3[] line) => lab.At(Vector3.zero).Tube(line, Enumerable.Range(0, line.Length).Select(i => 0.0085f * (1f - 0.6f * i / line.Length)).ToArray(), 5);
+            Crack(On(14f, 47f), On(24f, 53f), On(27f, 62f), On(44f, 63f), On(52f, 72f), On(80f, 70f));
+            Crack(On(27f, 62f), On(18f, 70f), On(2f, 71f));
+            Crack(On(44f, 63f), On(56f, 57f), On(60f, 48f));
             var figure = new GameObject("Figure") { layer = LayerIgnoreRaycast };
             figure.transform.SetParent(root, false);
             Vector3 outward = Vector3.ProjectOnPlane(root.position, Vector3.up);
             figure.transform.rotation = Quaternion.LookRotation(outward) * Quaternion.Euler(0f, 25f, 0f);
             figure.AddComponent<MeshFilter>().sharedMesh = lab.Fill(MeshAsset("Kosmonavt"));
             figure.AddComponent<MeshRenderer>().sharedMaterials = new[] { Finish("GB_Kosmonavt", new Color(0.82f, 0.84f, 0.9f), 0.86f, 0.35f), Finish("GB_KosmonavtHelmet", new Color(0.75f, 0.07f, 0.05f), 0.88f, 0.25f),
-                Finish("RM_Visor", new Color(0.02f, 0.03f, 0.06f), 0.95f, 0.2f), gold };
+                Finish("RM_OrnamentSkin", new Color(0.87f, 0.6f, 0.46f), 0.8f), gold, Finish("RM_Crack", new Color(0.06f, 0.03f, 0.03f), 0.2f) };
         }
 
         private static void DressSoat(Transform soat, Material gold)
