@@ -39,6 +39,8 @@ The original Windows ZIP was incomplete. The replacement was packaged from the e
 
 - Verified Steam preflight in an isolated copy with Unity 6000.3.30f1. A clean baseline reported the missing release identity. A deliberate unsaved edit to `GB_Glass.mat` was reported and stayed in memory. All material files remained byte-for-byte unchanged.
 
+- In Unity 6000.3.30f1 Play Mode, a checkpoint restore cleared a buffered jump, the previous ground contact, and the swat and grab lockout. In a floor-to-10 PM restore, ten camera samples over roughly 0.7 seconds kept Momiq in frame. The maximum sampled camera distance fell from 17.1 to 7.04 Unity units after resetting camera damping on restore. The rebuilt stage passed all 44 branch transitions and all 12 memory checks. These changes are newer than the packaged 0.9.2 preview.
+
 ## Still open
 
 - One full hands-on evening, with movement, camera, stealth cues, lighting, menus, sound, and the ending checked. Repeat on Windows with real keyboard, mouse and controller.

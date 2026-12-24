@@ -29,8 +29,25 @@ namespace TwelveChimes.Player
         private const float Above = 1.5f; // the ground is looked for from this far above Momiq's feet
         private readonly RaycastHit[] hits = new RaycastHit[8];
         private CinemachineOrbitalFollow orbit;
+        private MomiqController trackedMomiq;
         private float lowest, tilt;
         private bool known;
+
+        protected override void OnEnable()
+        {
+            base.OnEnable();
+            Transform target = ComponentOwner.Follow;
+            if (target != null && target.TryGetComponent(out trackedMomiq))
+                trackedMomiq.Teleported += ResetCamera;
+        }
+
+        private void OnDisable()
+        {
+            if (trackedMomiq != null) trackedMomiq.Teleported -= ResetCamera;
+        }
+
+        // Instant relocation starts a fresh camera solve at the destination.
+        private void ResetCamera() => ComponentOwner.PreviousStateIsValid = false;
 
         protected override void PostPipelineStageCallback(CinemachineVirtualCameraBase vcam, CinemachineCore.Stage stage, ref CameraState state, float deltaTime)
         {

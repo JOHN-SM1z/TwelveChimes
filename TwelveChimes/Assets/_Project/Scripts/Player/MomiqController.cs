@@ -108,6 +108,7 @@ namespace TwelveChimes.Player
 
         public event Action<MomiqState> StateChanged;
         public event Action<bool> FrozenChanged;
+        public event Action Teleported;
 
         private void Awake()
         {
@@ -684,10 +685,23 @@ namespace TwelveChimes.Player
             controller.enabled = true;
             launchSpeed = 0f;
             ownJump = false;
+            // A checkpoint starts a new movement state even if Momiq was already airborne.
+            lastGroundedTime = float.NegativeInfinity;
+            lastJumpPressedTime = float.NegativeInfinity;
+            knockedUntil = float.NegativeInfinity;
+            grabCooldownUntil = float.NegativeInfinity;
+            justReleased = null;
+            justReleasedUntil = float.NegativeInfinity;
+            platform = null;
             standingOn = null;
+            GroundCollider = null;
+            GroundTag = null;
+            GroundTravelSpeed = 0f;
+            IsMoving = false;
             carried = false;
             Caught = false;
             SetState(MomiqState.Airborne);
+            Teleported?.Invoke();
         }
 
         /// <summary>Held in a hand, with his feet here. Teleport puts him down again.</summary>
