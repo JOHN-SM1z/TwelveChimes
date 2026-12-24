@@ -15,6 +15,7 @@ namespace TwelveChimes.EditorTools
     public sealed class KeptSettings : IDisposable
     {
         private static readonly string[] Folders = { "Assets/Settings", "Assets/_Project/Settings", "Assets/_Project/Art/Materials" };
+        private const string ProjectFile = "ProjectSettings/ProjectSettings.asset";
         private readonly Dictionary<string, byte[]> before = new Dictionary<string, byte[]>();
 
         public KeptSettings()
@@ -22,6 +23,7 @@ namespace TwelveChimes.EditorTools
             AssetDatabase.SaveAssets(); // what somebody has just changed in the Inspector belongs into the build and stays
             foreach (string path in Folders.Where(Directory.Exists).SelectMany(f => Directory.GetFiles(f, "*", SearchOption.AllDirectories)).Where(f => f.EndsWith(".asset") || f.EndsWith(".mat")))
                 before[path] = File.ReadAllBytes(path);
+            before[ProjectFile] = File.ReadAllBytes(ProjectFile); // the Input System adds itself to its list for the length of the build
         }
 
         public void Dispose()

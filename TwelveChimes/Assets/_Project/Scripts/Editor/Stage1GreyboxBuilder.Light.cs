@@ -24,7 +24,7 @@ namespace TwelveChimes.EditorTools
         {
             var root = new GameObject("RoomShell").transform;
             var tuning = LoadOrCreate<RoomLightTuning>(SettingsDir + "/RoomLightTuning.asset");
-            Material wall = Finish("RM_Wallpaper", new Color(0.6f, 0.58f, 0.47f), 0.12f), ceiling = Finish("RM_Ceiling", new Color(0.82f, 0.79f, 0.73f), 0.08f);
+            Material wall = Finish("RM_Wallpaper", new Color(0.72f, 0.68f, 0.55f), 0.16f), ceiling = Finish("RM_Ceiling", new Color(0.82f, 0.79f, 0.73f), 0.08f);
             Material paint = Finish("RM_WhitePaint", new Color(0.86f, 0.84f, 0.79f), 0.45f), brass = Finish("RM_Brass", new Color(0.83f, 0.62f, 0.3f), 0.72f, 1f);
             BuildWalls(root, wall, ceiling, paint);
             Renderer view = BuildWindow(root, paint);
