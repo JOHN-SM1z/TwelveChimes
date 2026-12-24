@@ -31,6 +31,7 @@ namespace TwelveChimes.Core
             public int finishedEvenings; // how often the star was touched (since v4)
             public int caughtThisEvening;          // (since v5)
             public bool skippedThisEvening;        // "Skip this climb" was used (since v5)
+            public bool cheatedThisEvening;        // a cheat key of the test versions was used (since v5)
             public string[] achievements = Array.Empty<string>(); // IDs, see Achievements.cs (since v5)
             public string savedAt;      // local time, only for people reading the file
         }
@@ -56,6 +57,10 @@ namespace TwelveChimes.Core
 
         public int CaughtThisEvening { get; private set; }
         public bool SkippedThisEvening { get; private set; }
+        /// <summary>This evening earns no achievements: a tester used the cheat keys.</summary>
+        public bool CheatedThisEvening { get; private set; }
+        public int FinishedEvenings => finishedEvenings;
+        public void MarkCheated() { CheatedThisEvening = true; dirty = true; }
         public bool HasEarned(string achievement) => achievements.Contains(achievement);
 
         /// <summary>Remembers an achievement. False if he had it already.</summary>
@@ -136,6 +141,7 @@ namespace TwelveChimes.Core
             heardOrnaments.UnionWith(data.heardOrnaments);
             CaughtThisEvening = data.caughtThisEvening;
             SkippedThisEvening = data.skippedThisEvening;
+            CheatedThisEvening = data.cheatedThisEvening;
             // A new evening after the ending: only the memories came along. Nothing to continue.
             if (data.checkpointOrder == 0 && heardOrnaments.Count == 0) return;
             Loaded = data;
@@ -189,6 +195,7 @@ namespace TwelveChimes.Core
             heardOrnaments.Clear();
             CaughtThisEvening = 0;
             SkippedThisEvening = false;
+            CheatedThisEvening = false;
             Write(0, 0, "");
             dirty = false;
             enabled = false; // nothing of the old evening may be saved over it
@@ -207,6 +214,7 @@ namespace TwelveChimes.Core
                 finishedEvenings = finishedEvenings,
                 caughtThisEvening = CaughtThisEvening,
                 skippedThisEvening = SkippedThisEvening,
+                cheatedThisEvening = CheatedThisEvening,
                 achievements = new List<string>(achievements).ToArray(),
                 savedAt = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss")
             };
@@ -228,7 +236,12 @@ namespace TwelveChimes.Core
         }
 
         /// <summary>Deletes the save file. The next start begins at 7 PM under the tree.</summary>
-        public void DeleteSave() => DeleteFile(FilePath);
+        public void DeleteSave()
+        {
+            dirty = false;
+            enabled = false; // or the end of this frame would write it again
+            DeleteFile(FilePath);
+        }
 
         public static void DeleteFile(string path)
         {
@@ -254,6 +267,8 @@ namespace TwelveChimes.Core
                 data.heardOrnaments ??= Array.Empty<string>();
                 data.foundMemories ??= Array.Empty<string>(); // v1 and v2 saves have none
                 data.achievements ??= Array.Empty<string>(); // none before v5
+                // Before v5 nobody counted, so an evening that had already begun can't prove that he was never caught.
+                if (data.version < 5 && (data.checkpointOrder > 0 || data.heardOrnaments.Length > 0)) data.caughtThisEvening = 1;
                 data.version = CurrentVersion;
                 return data;
             }

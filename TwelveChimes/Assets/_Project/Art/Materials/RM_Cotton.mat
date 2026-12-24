@@ -41,6 +41,7 @@ Material:
     - _Loose: 1
     - _Metallic: 0
     - _Smoothness: 0.05
+    - _Stays: 0
     - _Through: 0.6
     - _Tinted: 0
     - _Wood: 0

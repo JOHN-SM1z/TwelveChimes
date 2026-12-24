@@ -161,6 +161,7 @@ namespace TwelveChimes.EditorTools
             string oldVersion = PlayerSettings.bundleVersion;
             if (version != null) PlayerSettings.bundleVersion = version;
             BuildSummary summary;
+            using var kept = new KeptSettings();
             try { summary = BuildPipeline.BuildPlayer(options).summary; }
             finally { PlayerSettings.bundleVersion = oldVersion; }
             ok = summary.result == BuildResult.Succeeded;

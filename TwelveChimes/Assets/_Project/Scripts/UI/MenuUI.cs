@@ -76,7 +76,7 @@ namespace TwelveChimes.UI
         private bool gamepadKeys;
         private float timeScaleBefore = 1f;
         private bool away; // another window is in front
-        private bool shownFullScreen;
+        private (int, int, bool) shownScreen;
         private int handledFrame = -1; // Esc is both "back" for the menu and "pause" for the game: once per press
 
         /// <summary>For tests: what is on the page.</summary>
@@ -120,7 +120,8 @@ namespace TwelveChimes.UI
             // Also when he left during a memory and it has ended behind the other window.
             if (away && !IsOpen && !MemoryCardUI.IsOpen) { Open(Page.Pause); return; }
             // The screen changes a moment after the row was pressed (or with the window's own button).
-            if (IsOpen && shownFullScreen != Screen.fullScreen) { shownFullScreen = Screen.fullScreen; RefreshRows(); }
+            var screen = (Screen.width, Screen.height, Screen.fullScreen);
+            if (IsOpen && shownScreen != screen) { shownScreen = screen; RefreshRows(); }
             if (!input.PausePressed || handledFrame == Time.frameCount || MemoryCardUI.IsOpen || !group.interactable) return;
             if (IsOpen) Back();
             else Open(Page.Pause);
@@ -274,7 +275,8 @@ namespace TwelveChimes.UI
             if (!Application.isEditor)
             {
                 Switch("Full screen", "", () => Screen.fullScreen, PictureSettings.FullScreen, "Off", "On", Use);
-                Do("Picture size", $"{Screen.width} \u00d7 {Screen.height}", () => Show(Page.Size));
+                // Read again and again: Unity changes the size only at the end of a frame.
+                Add(rowTemplate, "Picture size", "", () => Show(Page.Size), null, () => $"{Screen.width} \u00d7 {Screen.height}");
             }
             const float least = 0.5f, step = 0.1f;
             Choose("Sharpness", T("Less is faster"), 6, () => Mathf.RoundToInt((p.sharpness - least) / step), i => p.sharpness = least + i * step, i => Percent(least + i * step), Use);

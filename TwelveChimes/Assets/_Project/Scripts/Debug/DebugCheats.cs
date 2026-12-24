@@ -41,6 +41,10 @@ namespace TwelveChimes.DebugTools
             if (UI.MenuUI.IsOpen) return;
             if (Cutscene.Playing) return; // a story scene has Momiq and the camera: Jump goes on
 
+            // First of all: what a cheat reaches must not count as an achievement.
+            if (SaveSystem.Instance != null && (kb.f2Key.wasPressedThisFrame || kb.f3Key.wasPressedThisFrame || kb.f4Key.wasPressedThisFrame
+                || kb.f7Key.wasPressedThisFrame || kb.f8Key.wasPressedThisFrame)) SaveSystem.Instance.MarkCheated();
+
             if (kb.f2Key.wasPressedThisFrame)
             {
                 bool moved = CheckpointManager.Instance != null && CheckpointManager.Instance.SkipToNextCheckpoint();

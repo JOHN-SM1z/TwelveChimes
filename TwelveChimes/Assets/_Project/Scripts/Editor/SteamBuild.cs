@@ -7,6 +7,7 @@ using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 using Debug = UnityEngine.Debug;
 
 namespace TwelveChimes.EditorTools
@@ -62,7 +63,10 @@ namespace TwelveChimes.EditorTools
                 missing.Add($"The Mac's name for the app is still Unity's example ({id}): Project Settings > Player > Other Settings > Bundle Identifier, for example com.studio.twelvechimes.");
             if (PlayerSettings.GetIcons(NamedBuildTarget.Unknown, IconKind.Any).All(i => i == null)) missing.Add("There is no app icon. Run Tools > Twelve Chimes > Draw the App Icon.");
             string words = LanguageChecker.Run();
-            if (!words.StartsWith("All translations")) missing.Add("The translations have gaps. Run Tools > Twelve Chimes > Check Translations.");
+            if (!words.StartsWith("All translations")) missing.Add($"Translations: {words.Split('\n')[0]} (Tools > Twelve Chimes > Check Translations)");
+            AssetDatabase.SaveAssets(); // or git doesn't see what was only changed in the Inspector
+            for (int i = 0; i < SceneManager.sceneCount; i++)
+                if (SceneManager.GetSceneAt(i).isDirty) missing.Add("The open scene has changes that are not saved. Run Tools > Twelve Chimes > Build Stage 1 Grey Box.");
             string changes = Git("status --porcelain");
             if (changes == null) missing.Add("Git could not be asked whether everything is saved.");
             else if (changes.Trim() != "") missing.Add("Some changes are not committed. A version for players must be one that can be found again on GitHub.");
@@ -85,12 +89,20 @@ namespace TwelveChimes.EditorTools
             if (Directory.Exists(root)) return $"There is a build of version {PlayerSettings.bundleVersion} already: {root}\nRaise the version (Project Settings > Player > Version), or move that folder away.";
             outputPath = Path.Combine(root, mac ? AppName + ".app" : AppName + ".exe");
             if (mac) UnityEditor.OSXStandalone.UserBuildSettings.architecture = OSArchitecture.x64ARM64;
-            BuildSummary summary = BuildPipeline.BuildPlayer(new BuildPlayerOptions
-            {
-                scenes = new[] { ScenePath }, target = target, targetGroup = BuildTargetGroup.Standalone, locationPathName = outputPath, options = BuildOptions.None
-            }).summary;
+            BuildSummary summary;
+            using (new KeptSettings())
+                summary = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                {
+                    scenes = new[] { ScenePath }, target = target, targetGroup = BuildTargetGroup.Standalone, locationPathName = outputPath, options = BuildOptions.None
+                }).summary;
             ok = summary.result == BuildResult.Succeeded;
-            if (!ok) return $"The build {summary.result} with {summary.totalErrors} error(s). See the Console.";
+            if (!ok)
+            {
+                // Half a build must not look like a finished one. The folder was not there before (see above), so all of it is ours.
+                try { if (Directory.Exists(root)) Directory.Delete(root, true); }
+                catch (Exception e) { Debug.LogWarning($"Half a build is left in {root}: {e.Message}"); }
+                return $"The build {summary.result} with {summary.totalErrors} error(s). See the Console.";
+            }
             // Unity's notes for the developer, which it has just made itself.
             foreach (string folder in Directory.GetDirectories(root).Where(d => d.EndsWith("_DoNotShip") || d.EndsWith("_ButDontShipItWithYourGame"))) Directory.Delete(folder, true);
             return $"Steam build {PlayerSettings.bundleVersion} is ready: {outputPath} ({summary.totalSize / (1024f * 1024f):0} MB). Commit {Git("rev-parse --short HEAD")?.Trim()}.";

@@ -50,6 +50,7 @@ namespace TwelveChimes.EditorTools
             importer.npotScale = TextureImporterNPOTScale.None;
             importer.wrapMode = TextureWrapMode.Clamp;
             importer.mipmapEnabled = true; // the album shows it small
+            importer.ignoreMipmapLimit = true; // sharp on the quality level Low, too
             importer.maxTextureSize = 1024;
             importer.SaveAndReimport();
         }

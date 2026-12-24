@@ -1,0 +1,38 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using UnityEditor;
+
+namespace TwelveChimes.EditorTools
+{
+    /// <summary>
+    /// While it builds an app, Unity writes notes for its shaders into the picture settings (Assets/Settings, Settings/Quality).
+    /// Without this, every build would leave changed files behind, and the next Steam build would refuse because of them.
+    /// Use it as: using (new KeptSettings()) { build }.
+    /// </summary>
+    public sealed class KeptSettings : IDisposable
+    {
+        private static readonly string[] Folders = { "Assets/Settings", "Assets/_Project/Settings" };
+        private readonly Dictionary<string, byte[]> before = new Dictionary<string, byte[]>();
+
+        public KeptSettings()
+        {
+            AssetDatabase.SaveAssets(); // what somebody has just changed in the Inspector belongs into the build and stays
+            foreach (string path in Folders.Where(Directory.Exists).SelectMany(f => Directory.GetFiles(f, "*.asset", SearchOption.AllDirectories)))
+                before[path] = File.ReadAllBytes(path);
+        }
+
+        public void Dispose()
+        {
+            bool changed = false;
+            foreach (KeyValuePair<string, byte[]> file in before)
+            {
+                if (File.Exists(file.Key) && File.ReadAllBytes(file.Key).AsSpan().SequenceEqual(file.Value)) continue;
+                File.WriteAllBytes(file.Key, file.Value);
+                changed = true;
+            }
+            if (changed) AssetDatabase.Refresh();
+        }
+    }
+}

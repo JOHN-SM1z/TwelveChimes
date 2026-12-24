@@ -353,6 +353,7 @@ namespace TwelveChimes.EditorTools
             Material plastic = Finish("RM_Cable", new Color(0.03f, 0.1f, 0.05f), 0.5f), lit = TreeMaterial("RM_BulbGlass", new Color(0.30f, 0.24f, 0.18f), 0.88f);
             lit.SetFloat("_Core", 1f);
             lit.SetFloat("_Loose", 0f); // it moves with its branch only
+            lit.SetFloat("_Stays", 1f); // it is hot: the player must always see it
             foreach (GarlandBulb lamp in Object.FindObjectsByType<GarlandBulb>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 Transform ball = lamp.transform.Find("Glass"), wire = lamp.transform.Find("Wire");

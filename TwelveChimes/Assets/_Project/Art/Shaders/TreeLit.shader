@@ -4,7 +4,7 @@
 // - light shines through needles (Through),
 // - the branches Momiq climbs (Wood) dissolve only close around him and never under his feet, so the camera can fly through them,
 // - needles keep their green in the lamp's yellow light (Keep), a lit bulb is brightest in its middle (Core), and the star
-//   glows in the colours of its mesh (Tinted),
+//   glows in the colours of its mesh (Tinted). Hot bulbs never dissolve (Stays),
 // - the long boughs (Far) show only when the camera is far from the tree, and never hide somebody who watches (FarTree).
 Shader "TwelveChimes/TreeLit"
 {
@@ -23,6 +23,7 @@ Shader "TwelveChimes/TreeLit"
         _Keep ("Keeps its own colour in coloured light", Range(0, 1)) = 0
         _Core ("Glow: brightest in the middle, like a bulb", Range(0, 1)) = 0
         _Tinted ("Glow: in the mesh's own colours", Range(0, 1)) = 0
+        [Toggle] _Stays ("Never dissolves", Float) = 0
         [Toggle] _Wood ("Wood: what he stands on stays", Float) = 0
         [Toggle] _Far ("Only seen from far away", Float) = 0
     }
@@ -36,7 +37,7 @@ Shader "TwelveChimes/TreeLit"
         CBUFFER_START(UnityPerMaterial)
             float4 _BaseMap_ST;
             half4 _BaseColor, _EmissionColor;
-            half _Smoothness, _Metallic, _Through, _Loose, _Cull, _Far, _Wood, _BumpScale, _Keep, _Core, _Tinted;
+            half _Smoothness, _Metallic, _Through, _Loose, _Cull, _Far, _Wood, _BumpScale, _Keep, _Core, _Tinted, _Stays;
         CBUFFER_END
         float4 _SeeThrough;  // Momiq's middle, and how wide the view of him stays free (0 = nothing dissolves)
         float _MomiqFeet;    // the height of his feet
@@ -66,7 +67,7 @@ Shader "TwelveChimes/TreeLit"
         void Dissolve(float3 p, float2 pixel)
         {
             bool bough = _Far > 0.5;
-            if (_SeeThrough.w <= 0 && !bough) return;
+            if (_Stays > 0.5 || (_SeeThrough.w <= 0 && !bough)) return;
             float3 eye = _WorldSpaceCameraPos;
             float close = distance(p, eye), keep = 1;
             if (_SeeThrough.w > 0)

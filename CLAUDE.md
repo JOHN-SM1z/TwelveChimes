@@ -912,6 +912,9 @@ e) The save folder carries the company's name. When it is no longer "DefaultComp
 13. Balance of all sounds, Dec 24, 2026 [John] (measured from recordings of the whole mix, nobody has listened to it yet): Core/MixLimiter sits next to the AudioListener: +2.5 dB for everything, and loud moments are held at -1.5 dB, so nothing crackles.
 The garland's hum was louder than Grandma's needles and never stopped, so it hid her silence: hum 0.12 (was 0.25), needles 1.0 (0.8), the table's chatter 0.45 (0.6). Measured at 11:30 PM: -18.9 LUFS, peak -0.7 dB (before: +0.8 dB), 5 dB quieter in her warning than while she claps.
 For test scripts: the Editor's Mute Audio button also silences AudioRenderer recordings. Lift it only while recording and set it back.
+14. Fixed after a code review of points 9 to 12 (three readers, one checker, 13 findings, all fixed), Dec 24, 2026 [John]: a hot bulb no longer dissolves when it is between the camera and Momiq (TreeLit: _Stays); old saves get the achievements they had
+already earned; one skipped climb no longer costs the later achievements; an evening with cheat keys earns none (save field cheatedThisEvening); a build leaves no changed picture settings behind (Editor/KeptSettings) and a failed one no half-finished folder;
+photographs and signs stay sharp on the quality level Low; the Windows check on GitHub also works after the studio's name has changed.
 Checked again after all this: 11:30 PM first hit after 23.9 s standing still.
 Still to check: found pages of the album and subtitles over bright backgrounds; the frame rate.
 Still to do: the balance of all sounds, app icon, credits, version number, graphics settings, achievements, no cheat keys in the release build, a measured test build.

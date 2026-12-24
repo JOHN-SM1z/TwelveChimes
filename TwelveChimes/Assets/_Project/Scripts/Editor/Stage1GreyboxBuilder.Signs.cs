@@ -133,6 +133,7 @@ namespace TwelveChimes.EditorTools
             var importer = (TextureImporter)AssetImporter.GetAtPath(path);
             importer.spriteBorder = Vector4.one * border;
             importer.mipmapEnabled = true; // they are shown smaller than they are drawn
+            importer.ignoreMipmapLimit = true; // sharp on the quality level Low, too
             importer.wrapMode = TextureWrapMode.Clamp;
             var settings = new TextureImporterSettings();
             importer.ReadTextureSettings(settings);

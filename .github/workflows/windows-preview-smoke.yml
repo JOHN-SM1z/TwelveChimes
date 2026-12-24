@@ -36,7 +36,7 @@ jobs:
           if ($exe.Count -ne 1) { throw "Expected one game executable, found $($exe.Count)." }
 
           $log = Join-Path $env:RUNNER_TEMP 'TwelveChimesPlayer.log'
-          $sessions = Join-Path $env:USERPROFILE 'AppData\LocalLow\DefaultCompany\TwelveChimes\Playtests'
+          $sessions = Join-Path $env:USERPROFILE 'AppData\LocalLow\*\TwelveChimes\Playtests\play_*.csv' # any studio name
           $args = "-batchmode -nographics -testrun -logFile `"$log`""
           $player = Start-Process -FilePath $exe[0].FullName -WorkingDirectory $exe[0].DirectoryName -ArgumentList $args -PassThru
 
@@ -47,7 +47,7 @@ jobs:
               if ($player.HasExited) {
                 throw "The preview exited before the startup check completed (code $($player.ExitCode))."
               }
-              $session = Get-ChildItem -LiteralPath $sessions -Filter 'play_*.csv' -ErrorAction SilentlyContinue |
+              $session = Get-ChildItem -Path $sessions -ErrorAction SilentlyContinue |
                 Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
               if ($session) {
                 $events = Import-Csv -LiteralPath $session.FullName
