@@ -10,6 +10,10 @@ Use **0.9.3** (December 25, 2026, commit `73b1d29`): download it from GitHub, or
 
 **Checked in the finished 0.9.3 Mac app** (Apple M1, 1920 × 1080 window, High, VSync, on battery, with Unity open beside it): `-benchmark 9 High` measured 11:30 PM with the dance and Mosh's chase: **58 FPS** on average, slowest 1% **56 FPS**, no errors. The title starts and offers "Continue" for an existing save, which stayed byte for byte the same. The Windows package passed a check of all 179 files; nobody has seen it on a real PC yet.
 
+**Checked on Windows:** the 0.9.3 download starts without errors on GitHub's Windows computer (Actions > "Windows preview startup", December 25). That computer has no screen, so nobody has seen or heard the Windows version yet.
+
+**Newer than 0.9.3** (on `main`, not in the download): the glass bauble at 9 PM (calm camera, a leap that works also when the key is let go early, clear glass in front of Momiq), a finer tinsel, and golden cones and candies that no longer hide him.
+
 ## Repeatable performance test
 
 On a physical Windows PC, open PowerShell in the extracted **0.9.3** folder and run the following. Use a 1920 × 1080 display or select that resolution first.

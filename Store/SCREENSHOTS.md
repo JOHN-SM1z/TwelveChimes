@@ -33,5 +33,26 @@ A drawn picture by an illustrator would still sell better: the capsule is the fi
 | Library hero, 3840 × 1240, no words | [hero](Capsules/library-hero-3840x1240.png) |
 | Library logo, 1280 × 720, see-through | [logo](Capsules/library-logo-1280x720.png) |
 
-The [title screen](Reference/title-screen.jpg) is a reference for artwork. Still missing: the trailer.
+The [title screen](Reference/title-screen.jpg) is a reference for artwork.
+
+## Trailer: DRAFT
+
+[TwelveChimes_Trailer_Draft.mp4](Trailer/TwelveChimes_Trailer_Draft.mp4): 44 seconds, 1920 × 1080, 30 pictures per second, 27 MB, made on December 25, 2026. Everything is filmed in the game with its own camera, signs and sounds, played by a script. At 11:30 PM the garland was held in its bright phase for the chase.
+It is not uploaded anywhere. Loudness −16 LUFS, no peak over −1.4 dB (measured; nobody has listened to it yet).
+
+| Seconds | Scene | Words on the picture (suggestions, Abduraim decides) |
+|---|---|---|
+| 0 | 9 PM: Mosh finds Momiq | |
+| 2 | 7 PM: over the carpet to the gifts | Momiq is three centimetres tall. |
+| 6 | 7 PM: up the gifts | The star is two and a half metres up. |
+| 10 | 8 PM: on the tinsel the needles and the music stop, Grandma looks up | When they look, freeze. |
+| 14 | 8 PM: he moves, and the hand comes | |
+| 17 | 9 PM: Mosh pounces | Freezing does not fool the cat. |
+| 20 | 9 PM: the swing on the glass bauble | |
+| 24 | 10 PM: the lights | One evening. One tree. Twelve chimes. |
+| 27 | 11:30 PM: the dance, then Mosh's chase | |
+| 34 | 11:59 PM: the first chime, the star on the twelfth | |
+| 41 | The name, with one last chime | |
+
+There is no "Coming to Steam" at the end, because there is no store page yet. The single scenes are on John's Mac, so other words or another order take a few minutes.
 [Steam's rules for store pictures](https://partner.steamgames.com/doc/store/assets/standard)

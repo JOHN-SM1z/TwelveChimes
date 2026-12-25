@@ -946,6 +946,7 @@ where he leapt to (leapToward): 11 of 12 caught Branch_23 and one the side branc
 has its own material RM_BaubleGlass with the tree's shader, so the glass dissolves where it would hide Momiq (pictures from nine places, also from below). The cord inside the tinsel is a thin silver thread instead of a dark tube: it showed wherever the foil in front of Momiq dissolved.
 d) The golden cones of the memories and the candies hid Momiq completely when they hung between him and the camera (seen on Branch_37 at 11:30 PM). They have the tree's shader now (RM_MemoryCone, RM_CandyPaper, RM_CandyFoil) and dissolve in front of him like the needles.
 For things that hang near the way: use TreeMaterial, not Finish. Still(...) keeps them from swaying in the draught.
+24. Dec 25, 2026 [John]: a trailer draft of 44 seconds, filmed in the game by script: Store/Trailer, the scenes and words are listed in Store/SCREENSHOTS.md. Its words are suggestions for Abduraim. It is not uploaded anywhere. The Windows version of 0.9.3 passed the startup check on GitHub.
 The disk of John's Mac is nearly full: check it before every rebuild and never build a finished app with less than 2 GB free. Most of the missing space is memory that the Mac parks on the disk: closing Unity freed 2.6 GB, and opening an empty scene before a build another 1 GB.
 
 ## Code rules

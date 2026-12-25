@@ -19,12 +19,12 @@ The newest version is **0.9.3 for Mac and Windows** (December 25), public on [Gi
 | **Guests** | 1 of 3 (planned that way until the launch plan is chosen). |
 | **Story scenes** | The wish, the phone call and the ending. Planned: about 8. |
 | **Menus and signs** | New look on December 24: a title picture with the lit tree, own letters, a small clock, readable eyes and subtitles. New pages: Picture (quality, size, brightness and more) and Credits. |
-| **Steam** | The whole way to a release is written down in `STEAM_RELEASE.md`. Ready: icon, credits, picture settings, a version without cheat keys, eleven screenshots, drafts of all capsules and library pictures, the icon exports ([Store](Store/SCREENSHOTS.md)) and the page's texts ([drafts](Store/STORE_PAGE.md)). Still open: the studio name, the Steam account, the trailer, the store page review, and the code that tells Steam about the eight achievements (it needs the app ID). |
+| **Steam** | The whole way to a release is written down in `STEAM_RELEASE.md`. Ready: icon, credits, picture settings, a version without cheat keys, eleven screenshots, drafts of all capsules and library pictures, the icon exports, a 44-second trailer draft ([Store](Store/SCREENSHOTS.md)) and the page's texts ([drafts](Store/STORE_PAGE.md)). Still open: the studio name, the Steam account, the family's word on the trailer, the store page review, and the code that tells Steam about the eight achievements (it needs the app ID). |
 | **Texts** | All lines, names and years are drafts for Abduraim. |
 
 ## 2. Built, but never played by hand
 
-- The glass bauble and the mirror (9 PM), Laylo and the guest
+- The glass bauble and the mirror (9 PM), Laylo and the guest. Better since December 25, but not in the 0.9.3 download yet: a calm camera, a leap that no longer misses, and glass, cones and candies that never hide Momiq
 - Lights and heat (10 PM), the dance and both cat chases (11 PM)
 - The room detour at 8 PM, which every player must take
 - The twelve chimes and the ending

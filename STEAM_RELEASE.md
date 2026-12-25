@@ -100,7 +100,7 @@ The [Steam icon exports](Store/Icons/) are ready for review. The app icon is a 1
 
 The first four are the most important pictures of the whole project: most people see only them. Drafts made from the game are in [Store/Capsules](Store/Capsules/). Good money to spend, if there is any, is an artist for this one picture.
 
-**Trailer** (required): 1920 × 1080, 30 or 60 pictures per second, MP4. Show gameplay in the first seconds, because many people watch less than 10 seconds and without sound. 45 to 60 seconds is plenty.
+**Trailer** (required): 1920 × 1080, 30 or 60 pictures per second, MP4. Show gameplay in the first seconds, because many people watch less than 10 seconds and without sound. 45 to 60 seconds is plenty. A draft of 44 seconds is ready: [Store/Trailer](Store/SCREENSHOTS.md#trailer-draft).
 
 Sources: [Pictures](https://partner.steamgames.com/doc/store/assets/standard) · [Library](https://partner.steamgames.com/doc/store/assets/libraryassets) · [Icons](https://partner.steamgames.com/doc/store/assets/community) · [Rules](https://partner.steamgames.com/doc/store/assets/rules) · [Trailer](https://partner.steamgames.com/doc/store/trailer) · [Texts](https://partner.steamgames.com/doc/store/page/description) · [Languages](https://partner.steamgames.com/doc/store/localization/languages)
 
