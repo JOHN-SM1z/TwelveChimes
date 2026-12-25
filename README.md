@@ -14,7 +14,7 @@ These pictures are from the game as it is on December 25, 2026. It is still in d
 
 ## Play it
 
-Test versions for Mac and Windows are under [Releases](https://github.com/JOHN-SM1z/TwelveChimes/releases). The newest one, [0.9.3](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.3) from December 25, 2026, looks like the pictures above. Its page says how to open it, which keys to use, and what has not been tested yet.
+Test versions for Mac and Windows are under [Releases](https://github.com/JOHN-SM1z/TwelveChimes/releases). The newest one, [0.9.4](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.4) from December 25, 2026, looks like the pictures above. Its page says how to open it, which keys to use, and what has not been tested yet.
 
 ## Open the project
 

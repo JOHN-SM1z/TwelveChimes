@@ -1,22 +1,26 @@
 # Twelve Chimes Phase 10 previews and release checks
 
-The latest public GitHub preview is [0.9.3](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.3). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
+The latest public GitHub preview is [0.9.4](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.4). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
 
 ## Start the current preview
 
-Use **0.9.3** (December 25, 2026, commit `73b1d29`): download it from GitHub, or take it from `TwelveChimes/Builds/Phase10_2026-12-25/`. The Mac app is in `Mac/`. Extract `TwelveChimes-0.9.3-Windows.zip` and start `Twelve Chimes.exe` from the extracted folder.
+Use **0.9.4** (December 25, 2026, commit `f49fda9`): download it from GitHub, or take it from `TwelveChimes/Builds/Phase10_0.9.4_2026-12-25/`. The Mac app is in `Mac/`. Extract `TwelveChimes-0.9.4-Windows.zip` and start `Twelve Chimes.exe` from the extracted folder.
 
-**New since 0.9.2:** Direct3D 11 as the only Windows graphics path, saves that survive a blocked file or a full disk, repeated autosaves, moving old saves, keys that can always be cancelled, the camera after a checkpoint, Mosh's new face, and a benchmark that starts with the stories already heard.
+**New since 0.9.3:** the glass bauble at 9 PM (a calmer camera, and a leap that works also when the key is let go early), glass, its gold cap, golden cones and candies that dissolve where they would hide Momiq, and a finer tinsel.
 
-**Checked in the finished 0.9.3 Mac app** (Apple M1, 1920 × 1080 window, High, VSync, on battery, with Unity open beside it): `-benchmark 9 High` measured 11:30 PM with the dance and Mosh's chase: **58 FPS** on average, slowest 1% **56 FPS**, no errors. The title starts and offers "Continue" for an existing save, which stayed byte for byte the same. The Windows package passed a check of all 179 files; nobody has seen it on a real PC yet.
+**Checked in the Editor by script:** three leaps off the bauble with the final version, pictures of Momiq on the cap from nine sides, and all level checks. The climb from Branch_22 to Branch_28 passed just before the last change, which only touched the look of the cap.
 
-**Checked on Windows:** the 0.9.3 download starts without errors on GitHub's Windows computer (Actions > "Windows preview startup", December 25). That computer has no screen, so nobody has seen or heard the Windows version yet.
+**Checked in the finished 0.9.4 Mac app** (Apple M1, 1920 × 1080 window, High, VSync, with Unity open beside it): `-benchmark 9 High` measured 11:30 PM with the dance and Mosh's chase: **59 FPS** on average, slowest 1% **56 FPS**. 9 PM: 58 on average, slowest 1% 56. No errors. The title starts and offers "Continue" for an existing save, which stayed byte for byte the same. The Windows package passed a check of all 179 files.
 
-**Newer than 0.9.3** (on `main`, not in the download): the glass bauble at 9 PM (calm camera, a leap that works also when the key is let go early, clear glass in front of Momiq), a finer tinsel, and golden cones and candies that no longer hide him.
+**Still to look at:** the first run of an earlier 0.9.4 build at 9 PM averaged 55 FPS although its slowest 1% was 56, so 2 to 3 seconds were lost in very few frames. A later run was normal. Probably the graphics driver prepares the shaders once on the first start; this has not been proven.
+
+**Checked on Windows:** the 0.9.4 download loads the level and runs the opening without errors on GitHub's Windows computer (Actions > "Windows preview startup", December 25). That computer has no graphics or sound, so nobody has seen or heard the Windows version yet.
+
+**0.9.3** (December 25, commit `73b1d29`) is still on GitHub: Direct3D 11 as the only Windows graphics path, saves that survive a blocked file or a full disk, repeated autosaves, moving old saves, keys that can always be cancelled, the camera after a checkpoint, Mosh's new face, and a benchmark that starts with the stories already heard.
 
 ## Repeatable performance test
 
-On a physical Windows PC, open PowerShell in the extracted **0.9.3** folder and run the following. Use a 1920 × 1080 display or select that resolution first.
+On a physical Windows PC, open PowerShell in the extracted **0.9.4** folder and run the following. Use a 1920 × 1080 display or select that resolution first.
 
 ```powershell
 Start-Process -FilePath '.\Twelve Chimes.exe' -Wait -ArgumentList '-benchmark 6 High -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -logFile benchmark-10pm-high.log'
