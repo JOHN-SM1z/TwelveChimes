@@ -944,6 +944,8 @@ MomiqController.FindCatch, the forecast takes steps as long as the computer's fr
 c) After a code review (4 findings, all confirmed and fixed): letting go of the movement key after Jump made him miss the branch every time (0 of 7), because in the air he looked and reached where he had faced on the cap. Now he keeps turning and reaching
 where he leapt to (leapToward): 11 of 12 caught Branch_23 and one the side branch BaubleHanger beside it, at the same height; one more key press and he is up. The cap has the tag "Branch" as well (the camera still jumped because of it), and the ball
 has its own material RM_BaubleGlass with the tree's shader, so the glass dissolves where it would hide Momiq (pictures from nine places, also from below). The cord inside the tinsel is a thin silver thread instead of a dark tube: it showed wherever the foil in front of Momiq dissolved.
+d) The golden cones of the memories and the candies hid Momiq completely when they hung between him and the camera (seen on Branch_37 at 11:30 PM). They have the tree's shader now (RM_MemoryCone, RM_CandyPaper, RM_CandyFoil) and dissolve in front of him like the needles.
+For things that hang near the way: use TreeMaterial, not Finish. Still(...) keeps them from swaying in the draught.
 The disk of John's Mac is nearly full: check it before every rebuild and never build a finished app with less than 2 GB free. Most of the missing space is memory that the Mac parks on the disk: closing Unity freed 2.6 GB, and opening an empty scene before a build another 1 GB.
 
 ## Code rules

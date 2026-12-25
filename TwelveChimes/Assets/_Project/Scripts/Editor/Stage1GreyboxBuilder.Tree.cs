@@ -376,8 +376,7 @@ namespace TwelveChimes.EditorTools
             // The big ball he swings on: silvered glass that shows the whole room.
             Finish("GB_Glass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f);
             // The ball itself is the same glass in the tree's shader, so that it can dissolve.
-            Material glass = TreeMaterial("RM_BaubleGlass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f);
-            glass.SetFloat("_Loose", 0f); // it swings as a whole
+            Material glass = Still(TreeMaterial("RM_BaubleGlass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f));
             var crown = new MeshLab();
             crown.Lathe(new[] { new Vector2(0.62f, -0.62f), new Vector2(0.6f, -0.1f), new Vector2(0.5f, 0.12f), new Vector2(0.2f, 0.22f), new Vector2(0f, 0.23f) }, 24, true, 0.04f, 12);
             crown.Tube(Enumerable.Range(0, 17).Select(i => { float a = i / 16f * Mathf.PI * 2f; return new Vector3(Mathf.Cos(a) * 0.2f, 0.42f + Mathf.Sin(a) * 0.24f, 0f); }).ToArray(), Enumerable.Repeat(0.05f, 17).ToArray(), 8, false);
@@ -495,13 +494,14 @@ namespace TwelveChimes.EditorTools
             fan.Lathe(flare, 36, true, 0.2f, 9);
             fan.Lathe(flare.Reverse().ToArray(), 36, true, 0.2f, 9);
             Mesh fanMesh = fan.Fill(MeshAsset("CandyTwist"));
-            var paper = Finish("GB_Candy", Color.white, 0.78f, 0.1f);
+            // In the tree's shader, so that a candy in front of Momiq dissolves like the needles do.
+            var paper = Still(TreeMaterial("RM_CandyPaper", Color.white, 0.78f, 0.1f));
             paper.SetTexture("_BaseMap", TextureLab.Paint("CandyPaper", 256, 256, (u, v) =>
             {
                 float stripe = Mathf.Repeat(u * 5f + v * 2f, 1f);
                 return stripe < 0.5f ? new Color(0.8f, 0.05f, 0.1f) : stripe < 0.56f || stripe > 0.94f ? new Color(0.9f, 0.65f, 0.15f) : new Color(0.95f, 0.92f, 0.85f);
             }));
-            var foil = Finish("GB_CandyWrapper", new Color(0.95f, 0.72f, 0.28f), 0.8f, 0.85f);
+            var foil = Still(TreeMaterial("RM_CandyFoil", new Color(0.95f, 0.72f, 0.28f), 0.8f, 0.85f));
             foreach (CandyOrnament candy in Object.FindObjectsByType<CandyOrnament>(FindObjectsInactive.Include, FindObjectsSortMode.None))
                 foreach (MeshFilter part in candy.GetComponentsInChildren<MeshFilter>(true))
                 {
@@ -527,8 +527,12 @@ namespace TwelveChimes.EditorTools
                 lab.At(turn * Vector3.forward * r * 0.8f + Vector3.up * Mathf.Lerp(-0.9f, 0.86f, t), turn * Quaternion.Euler(-32f, 0f, 0f)).Ball(Vector3.zero, new Vector3(0.14f, 0.035f, 0.17f) * Mathf.Lerp(1.1f, 0.55f, t), 8);
             }
             Mesh cone = lab.Fill(MeshAsset("PineCone"));
+            Material amber = Still(TreeMaterial("RM_MemoryCone", new Color(0.62f, 0.42f, 0.18f), 0.8f)); // it dissolves in front of Momiq, too
             foreach (MemoryOrnament memory in Object.FindObjectsByType<MemoryOrnament>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
                 memory.transform.Find("Glass").GetComponent<MeshFilter>().sharedMesh = cone;
+                memory.transform.Find("Glass").GetComponent<Renderer>().sharedMaterial = amber;
+            }
         }
 
         private static GameObject AddPart(Transform parent, string name, Mesh mesh, Material mat, Vector3 at, Quaternion rotation, float size)
@@ -552,6 +556,13 @@ namespace TwelveChimes.EditorTools
             mat.SetFloat("_Metallic", metallic);
             mat.SetFloat("_Through", through);
             mat.SetFloat("_Cull", bothSides ? (float)CullMode.Off : (float)CullMode.Back);
+            return mat;
+        }
+
+        // For things that move as a whole, not in the draught like needles.
+        private static Material Still(Material mat)
+        {
+            mat.SetFloat("_Loose", 0f);
             return mat;
         }
 
