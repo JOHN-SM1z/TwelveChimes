@@ -375,8 +375,9 @@ namespace TwelveChimes.EditorTools
 
             // The big ball he swings on: silvered glass that shows the whole room.
             Finish("GB_Glass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f);
-            // The ball itself is the same glass in the tree's shader, so that it can dissolve.
-            Material glass = Still(TreeMaterial("RM_BaubleGlass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f));
+            // The ball itself is the same glass in the tree's shader, and its cap the same brass, so that they can dissolve.
+            Material glass = Still(TreeMaterial("RM_BaubleGlass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f)), capGold = Still(TreeMaterial("RM_BaubleCap", new Color(0.83f, 0.62f, 0.3f), 0.72f, 1f));
+            capGold.SetFloat("_Wood", 1f); // only where it really covers him: what he holds on to stays
             var crown = new MeshLab();
             crown.Lathe(new[] { new Vector2(0.62f, -0.62f), new Vector2(0.6f, -0.1f), new Vector2(0.5f, 0.12f), new Vector2(0.2f, 0.22f), new Vector2(0f, 0.23f) }, 24, true, 0.04f, 12);
             crown.Tube(Enumerable.Range(0, 17).Select(i => { float a = i / 16f * Mathf.PI * 2f; return new Vector3(Mathf.Cos(a) * 0.2f, 0.42f + Mathf.Sin(a) * 0.24f, 0f); }).ToArray(), Enumerable.Repeat(0.05f, 17).ToArray(), 8, false);
@@ -385,7 +386,7 @@ namespace TwelveChimes.EditorTools
             {
                 Transform cap = swing.transform.Find("Swing/Cap");
                 cap.GetComponent<MeshFilter>().sharedMesh = crownMesh;
-                cap.GetComponent<Renderer>().sharedMaterial = gold;
+                cap.GetComponent<Renderer>().sharedMaterial = capGold;
                 swing.transform.Find("Swing/Ball").GetComponent<Renderer>().sharedMaterial = glass;
             }
 
