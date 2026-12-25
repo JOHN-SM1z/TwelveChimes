@@ -375,6 +375,9 @@ namespace TwelveChimes.EditorTools
 
             // The big ball he swings on: silvered glass that shows the whole room.
             Finish("GB_Glass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f);
+            // The ball itself is the same glass in the tree's shader, so that it can dissolve.
+            Material glass = TreeMaterial("RM_BaubleGlass", new Color(0.62f, 0.78f, 0.92f), 0.96f, 0.9f);
+            glass.SetFloat("_Loose", 0f); // it swings as a whole
             var crown = new MeshLab();
             crown.Lathe(new[] { new Vector2(0.62f, -0.62f), new Vector2(0.6f, -0.1f), new Vector2(0.5f, 0.12f), new Vector2(0.2f, 0.22f), new Vector2(0f, 0.23f) }, 24, true, 0.04f, 12);
             crown.Tube(Enumerable.Range(0, 17).Select(i => { float a = i / 16f * Mathf.PI * 2f; return new Vector3(Mathf.Cos(a) * 0.2f, 0.42f + Mathf.Sin(a) * 0.24f, 0f); }).ToArray(), Enumerable.Repeat(0.05f, 17).ToArray(), 8, false);
@@ -384,6 +387,7 @@ namespace TwelveChimes.EditorTools
                 Transform cap = swing.transform.Find("Swing/Cap");
                 cap.GetComponent<MeshFilter>().sharedMesh = crownMesh;
                 cap.GetComponent<Renderer>().sharedMaterial = gold;
+                swing.transform.Find("Swing/Ball").GetComponent<Renderer>().sharedMaterial = glass;
             }
 
             // Yaltiroq: shiny new plastic, with a painted belt.

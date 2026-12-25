@@ -69,7 +69,7 @@ namespace TwelveChimes.Player
         private Vector3 lastBeside;
         private float launchSpeed;
         private bool leapWanted; // Jump was pressed on a swing: he leaps as soon as the leap gets him somewhere
-        private Vector3 leapToward;
+        private Vector3 leapToward; // where he leaps to; also in the air, until he is somewhere (zero = no leap)
         private float leapWantedTime;
         private Collider justReleased;
         private float justReleasedUntil;
@@ -195,8 +195,9 @@ namespace TwelveChimes.Player
             {
                 Vector3 wish = CameraRelative(input.Move);
                 horizontal = LaunchedSteer(horizontal, wish, launchSpeed, input.RunHeld, tuning, dt);
-                if (wish.sqrMagnitude > 0.0001f)
-                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(wish, Vector3.up), tuning.turnSpeed * dt);
+                Vector3 look = wish.sqrMagnitude > 0.0001f ? wish : leapToward;
+                if (look.sqrMagnitude > 0.0001f)
+                    transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(look, Vector3.up), tuning.turnSpeed * dt);
             }
             else
             {
@@ -338,7 +339,9 @@ namespace TwelveChimes.Player
         private bool TryCatch()
         {
             Vector3 wish = CameraRelative(input.Move);
-            Vector3 ahead = wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward;
+            // Without a key held: where he leapt to (that is what the forecast in SwingLeap looked at), or where he looks.
+            Vector3 ahead = wish.sqrMagnitude > 0.01f ? wish.normalized
+                : LeaptOffSwing && leapToward != Vector3.zero ? leapToward : transform.forward;
             Collider ignore = Time.time < justReleasedUntil ? justReleased : jumpedFrom;
             if (!FindCatch(transform.position, ahead, velocity.y, jumpedFromHeight, controller.center, tuning, ignore, out GrabHold found, out float t))
                 return false;
@@ -552,9 +555,11 @@ namespace TwelveChimes.Player
         private void LetGo(bool jump)
         {
             Collider from = hold.Collider;
+            Vector3 toward = leapToward;
             Drop();
             if (jump)
             {
+                leapToward = toward;
                 velocity.y += JumpSpeed;
                 BeginOwnJump(from);
             }
@@ -651,6 +656,7 @@ namespace TwelveChimes.Player
                 grabCooldownUntil = Time.time + tuning.grabCooldownAfterDrop;
             }
             hold = null;
+            leapToward = Vector3.zero;
             controller.enabled = true;
             SetState(MomiqState.Airborne);
             launchSpeed = swinging ? new Vector3(velocity.x, 0f, velocity.z).magnitude : 0f;

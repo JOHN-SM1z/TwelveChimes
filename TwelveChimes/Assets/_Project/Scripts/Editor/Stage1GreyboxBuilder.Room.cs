@@ -436,10 +436,10 @@ namespace TwelveChimes.EditorTools
                 Put(p2, 0.8f, 0.3f, out int a2, out int b2);
                 lab.Triangle(a0, a1, b0); lab.Triangle(b0, a1, b1); lab.Triangle(a1, a2, b1); lab.Triangle(b1, a2, b2);
             }
-            // The cord inside: thin and dark, only to fill the middle.
-            lab.Tint = new Color(0.12f, 0.12f, 0.14f, 0f);
+            // The cord inside: a thin silver thread. It shows wherever the foil in front of Momiq dissolves.
+            lab.Tint = new Color(0.6f, 0.6f, 0.64f, 0f);
             int from = lab.Points.Count;
-            lab.Tube(new[] { Vector3.down * (half + radius * 0.6f), Vector3.up * (half + radius * 0.6f) }, new[] { radius * 0.25f, radius * 0.25f }, 8, false);
+            lab.Tube(new[] { Vector3.down * (half + radius * 0.6f), Vector3.up * (half + radius * 0.6f) }, new[] { radius * 0.09f, radius * 0.09f }, 8, false);
             for (int i = from; i < lab.Points.Count; i++)
             {
                 Vector3 p = lab.Points[i];

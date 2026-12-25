@@ -941,6 +941,9 @@ Dec 25, 2026 [John]: version 0.9.3 (Mac and Windows, commit 73b1d29) is public: 
 0.4 u in five of seven directions; now 5 u or more in six, once 3.4 u, and Momiq is in view from all sides). b) The leap off it: the forecast (Player/SwingLeap) counted a grab earlier than the game does, so he sometimes leapt too early and fell. Now both use
 MomiqController.FindCatch, the forecast takes steps as long as the computer's frames, and he waits up to 7 s for the right moment (Leap Wait, was 4). Measured at 20, 30 and 60 pictures per second, aiming up to 20 degrees to either side: 23 of 24 leaps get up
 (before: 20 of 24); the one left aims 20 degrees wrong. Branch_22 to 28 in 15 s, 5 jumps, none repeated. All level checks pass. Checked by script, not yet played by hand, and not in the public 0.9.3.
+c) After a code review (4 findings, all confirmed and fixed): letting go of the movement key after Jump made him miss the branch every time (0 of 7), because in the air he looked and reached where he had faced on the cap. Now he keeps turning and reaching
+where he leapt to (leapToward): 11 of 12 caught Branch_23 and one the side branch BaubleHanger beside it, at the same height; one more key press and he is up. The cap has the tag "Branch" as well (the camera still jumped because of it), and the ball
+has its own material RM_BaubleGlass with the tree's shader, so the glass dissolves where it would hide Momiq (pictures from nine places, also from below). The cord inside the tinsel is a thin silver thread instead of a dark tube: it showed wherever the foil in front of Momiq dissolved.
 The disk of John's Mac is nearly full: check it before every rebuild and never build a finished app with less than 2 GB free. Most of the missing space is memory that the Mac parks on the disk: closing Unity freed 2.6 GB, and opening an empty scene before a build another 1 GB.
 
 ## Code rules

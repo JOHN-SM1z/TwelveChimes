@@ -1474,13 +1474,14 @@ namespace TwelveChimes.EditorTools
             Object.DestroyImmediate(str.GetComponent<Collider>());
 
             // The cap is what Momiq grabs (Climbable). Its grab sphere is a bit bigger than it looks.
+            // Cap and ball have the branches' tag, because the camera ignores that one (Deoccluder: Ignore Tag): otherwise it
+            // jumps into the glass while Momiq swings. Like a branch, the glass dissolves where it would hide him.
             var cap = Prim(PrimitiveType.Sphere, "Cap", swing, capCenter, Quaternion.identity,
-                new Vector3(1f, 0.8f, 1f), LayerClimbable, capMat, "Bauble");
+                new Vector3(1f, 0.8f, 1f), LayerClimbable, capMat, "Branch");
             var capCol = cap.GetComponent<SphereCollider>();
             capCol.radius = BaubleCapRadius;
 
-            // The glass (Obstacle): solid, and humans can't see through it, so it is cover. Its tag tells the camera to ignore
-            // it, like a branch (Deoccluder: Ignore Tag): otherwise the camera jumps into the glass while Momiq swings.
+            // The glass (Obstacle): solid, and humans can't see through it, so it is cover.
             var ball = Prim(PrimitiveType.Sphere, "Ball", swing, ballCenter, Quaternion.identity,
                 Vector3.one * (BaubleRadius * 2f), LayerObstacle, glassMat, "Branch");
 
