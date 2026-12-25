@@ -36,9 +36,9 @@ MonoBehaviour:
   armSharpness: 14
   lookGapMin: 4
   lookGapMax: 8
-  shoutWarning: 0.6
-  lookMin: 1.5
-  lookMax: 2.5
+  shoutWarning: 1
+  lookMin: 2
+  lookMax: 3
   warningTurn: 0.15
   lookTurnSharpness: 8
   lookHeightJitter: 10

@@ -59,7 +59,7 @@ namespace TwelveChimes.World
         [Tooltip("He has to step this much further away (units) before the same glass can ring again.")]
         [Range(0.05f, 2f)] public float glassStepAway = 0.4f;
         [Tooltip("Seconds from the ring until everyone's eyes are on the glass: the time to freeze.")]
-        [Range(0.1f, 2f)] public float glassLookDelay = 0.35f;
+        [Range(0.1f, 2f)] public float glassLookDelay = 0.7f;
         [Tooltip("Seconds everyone looks. The same as for a crashing candy (StartleTuning).")]
         [Range(0.5f, 6f)] public float glassLookTime = 2.5f;
         [Tooltip("How far the glass tips when it is bumped (degrees). Looks only.")]

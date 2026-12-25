@@ -22,10 +22,10 @@ MonoBehaviour:
   chatMax: 8
   chatterVolume: 0.45
   chatterFadeTime: 0.1
-  glanceWarning: 0.6
+  glanceWarning: 1
   warningTurn: 0.15
-  lookMin: 1.5
-  lookMax: 3
+  lookMin: 2
+  lookMax: 3.5
   lookHeightJitter: 10
   lookTurnSharpness: 8
   returnTime: 0.5

@@ -304,6 +304,7 @@ namespace TwelveChimes.Watchers
             // She only notices Momiq while actually looking at the tree. Walking she watches her
             // step and the plates; that is what makes the footsteps-stop warning safe to react to.
             watcher.Attentive = next == MomPhase.Looking;
+            watcher.AboutToLook = next == MomPhase.GlanceWarning;
             phaseStart = Time.time;
             phaseDuration = duration;
         }

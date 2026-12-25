@@ -28,9 +28,9 @@ MonoBehaviour:
   glanceRange: 70
   glanceGapMin: 4
   glanceGapMax: 9
-  giggleWarning: 0.4
+  giggleWarning: 1
   giggleVolume: 0.8
-  lookMin: 0.5
-  lookMax: 1
+  lookMin: 1
+  lookMax: 1.8
   lookHeightJitter: 8
   lookTurnSharpness: 14

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using TwelveChimes.Core;
 using TwelveChimes.Player;
+using TwelveChimes.Watchers;
 using TwelveChimes.World;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -158,6 +159,8 @@ namespace TwelveChimes.UI
             if (input != null) input.MenuOpen = false;
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             if (root == Page.Title && titleScene != null) titleScene.Hide();
+            // Holding "freeze" ends in a menu, and somebody may be looking right now.
+            foreach (Watcher w in Watcher.All) w.HoldOff(tuning.graceAfterMenu);
         }
 
         private void Back()

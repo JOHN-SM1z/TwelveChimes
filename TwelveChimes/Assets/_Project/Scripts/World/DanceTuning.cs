@@ -64,10 +64,10 @@ namespace TwelveChimes.World
         [Min(0f)] public float lookGapMin = 4f;
         [Min(0f)] public float lookGapMax = 8f;
         [Tooltip("Shout to look (s): the player's time to freeze.")]
-        [Min(0f)] public float shoutWarning = 0.6f;
+        [Min(0f)] public float shoutWarning = 1f;
         [Tooltip("How long the look lasts (s).")]
-        [Min(0f)] public float lookMin = 1.5f;
-        [Min(0f)] public float lookMax = 2.5f;
+        [Min(0f)] public float lookMin = 2f;
+        [Min(0f)] public float lookMax = 3f;
         [Tooltip("How far they already turn during the shout (0-1).")]
         [Range(0f, 1f)] public float warningTurn = 0.15f;
         [Tooltip("How quickly they turn. Higher = snappier.")]

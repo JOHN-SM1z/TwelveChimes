@@ -120,7 +120,7 @@ namespace TwelveChimes.Watchers
                     break;
 
                 case GrandmaPhase.GlanceWarning:
-                    // Head lifts a little: a visible hint, but the cone is not on the tree yet.
+                    // Head lifts a little: a visible hint. She sees nothing yet.
                     Quaternion partial = Quaternion.Slerp(fromRotation, LookRotationTo(lookPoint), tuning.warningLift);
                     head.rotation = Quaternion.Slerp(fromRotation, partial, Mathf.SmoothStep(0f, 1f, t));
                     if (t >= 1f) EnterLooking();
@@ -145,7 +145,6 @@ namespace TwelveChimes.Watchers
             clapsAlong = false; // or her hands would hang in the air, stopped in the middle of a clap
             if (leftHand != null && rightHand != null) ShowHands(false);
             SetPhase(GrandmaPhase.Watching, 0f);
-            watcher.Attentive = false;
         }
 
         // The song has begun: she puts the knitting away and claps for as long as she would have knitted.
@@ -204,9 +203,10 @@ namespace TwelveChimes.Watchers
         private void SetPhase(GrandmaPhase next, float duration)
         {
             phase = next;
-            // Knitting, her gaze on her lap keeps the tree out of her sight. Watching the dancers it doesn't,
-            // so from 11 PM on she only notices Momiq during the look itself.
-            if (clapsAlong) watcher.Attentive = next == GrandmaPhase.Looking;
+            // She only notices Momiq during the look itself. Her wide cone reaches the gifts and the floor while her head
+            // is still on its way up or down again: she used to notice him there before the warning was over.
+            watcher.Attentive = next == GrandmaPhase.Looking;
+            watcher.AboutToLook = next == GrandmaPhase.GlanceWarning;
             if (next == GrandmaPhase.Clapping) lastClap = ClapNumber; // she joins in on the next beat, not between two
             phaseStart = Time.time;
             phaseDuration = duration;

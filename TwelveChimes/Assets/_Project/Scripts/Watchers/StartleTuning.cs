@@ -13,7 +13,7 @@ namespace TwelveChimes.Watchers
         [Tooltip("People within this distance of the noise hear it (units). 1000 = the whole flat.")]
         [Min(0f)] public float hearingRange = 1000f;
         [Tooltip("Seconds from the crash to their eyes being on the tree. Momiq's time to freeze.")]
-        [Min(0f)] public float reactionDelay = 0.35f;
+        [Min(0f)] public float reactionDelay = 0.7f;
         [Tooltip("How long they stare at the tree (s).")]
         [Min(0f)] public float lookTime = 2.5f;
         [Tooltip("How fast their heads snap round (higher = faster).")]

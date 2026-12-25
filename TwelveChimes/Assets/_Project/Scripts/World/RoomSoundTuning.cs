@@ -24,7 +24,7 @@ namespace TwelveChimes.World
         [Range(0f, 1f)] public float musicVolume = 0.15f;
         [Tooltip("What is left of the tune while Momiq is frozen, and while Grandma is about to look or looks.")]
         [Range(0f, 1f)] public float hushedMusic = 0.25f;
-        [Tooltip("How fast it gets quiet and loud again (4 = in a quarter of a second). Her warning lasts only 0.6 s.")]
+        [Tooltip("How fast it gets quiet and loud again (4 = in a quarter of a second). Her warning lasts only 1 s.")]
         public float hushSpeed = 6f;
         [Tooltip("Beats per minute.")]
         public float tempo = 84f;

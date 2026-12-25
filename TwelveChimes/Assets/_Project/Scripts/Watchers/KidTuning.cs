@@ -63,13 +63,13 @@ namespace TwelveChimes.Watchers
         [Tooltip("Longest time between two glances (s).")]
         public float glanceGapMax = 9f;
         [Tooltip("Time (s) from the giggle to her eyes reaching the tree. The player's cue to freeze. She skids to a stop meanwhile.")]
-        public float giggleWarning = 0.4f;
+        public float giggleWarning = 1f;
         [Tooltip("Giggle volume.")]
         [Range(0f, 1f)] public float giggleVolume = 0.8f;
         [Tooltip("Shortest glance (s).")]
-        public float lookMin = 0.5f;
+        public float lookMin = 1f;
         [Tooltip("Longest glance (s).")]
-        public float lookMax = 1f;
+        public float lookMax = 1.8f;
         [Tooltip("She looks at the tree near Momiq's height, plus or minus this many units.")]
         public float lookHeightJitter = 8f;
         [Tooltip("How snappily she turns to the tree. Higher = faster. Kids are quick.")]

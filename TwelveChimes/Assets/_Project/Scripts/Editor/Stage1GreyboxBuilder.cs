@@ -131,6 +131,7 @@ namespace TwelveChimes.EditorTools
                 t.closeDistance = KidCloseDistance;
                 t.closeMultiplier = KidCloseMultiplier;
                 t.farDistance = KidFarDistance;
+                t.focusTime = KidFocusTime;
             });
             var branchTuning = LoadOrCreate<BranchTuning>(SettingsDir + "/BranchTuning.asset");
             var baubleTuning = LoadOrCreate<BaubleTuning>(SettingsDir + "/BaubleTuning.asset");
@@ -661,7 +662,7 @@ namespace TwelveChimes.EditorTools
         };
         private static readonly Vector3 KidKitchenSpot = new Vector3(245f, 0f, 45f); // behind the wall, out of Mom's way
         private const float KidRadius = 8f, KidHeight = 75f, KidEyeHeight = 69f;     // ~1.25 m tall, eyes ~1.15 m
-        private const float KidViewDistance = 200f, KidBaseRate = 40f, KidCloseDistance = 80f, KidCloseMultiplier = 2.5f, KidFarDistance = 160f;
+        private const float KidViewDistance = 200f, KidBaseRate = 40f, KidCloseDistance = 80f, KidCloseMultiplier = 1.6f, KidFarDistance = 160f, KidFocusTime = 0.3f;
 
         private static GameObject BuildKid(WatcherTuning watcherTuning, KidTuning kidTuning, MomiqController momiq, Transform trunk, Material bodyMat)
         {

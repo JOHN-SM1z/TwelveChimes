@@ -27,7 +27,7 @@ MonoBehaviour:
   glanceChance: 0.5
   glanceFrom: 0.3
   glanceTo: 0.7
-  glanceWarning: 0.6
+  glanceWarning: 1
   warningTurn: 0.15
   lookMin: 2.5
   lookMax: 4

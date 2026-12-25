@@ -24,6 +24,8 @@ namespace TwelveChimes.Watchers
         [Header("Suspicion")]
         [Tooltip("Suspicion gained per second when Momiq moves in plain view at mid range.")]
         public float baseRate = 35f;
+        [Tooltip("A look starts softly: suspicion grows from nothing to its full speed over this time (s). 0 = full speed at once.")]
+        [Min(0f)] public float focusTime = 0.5f;
         [Tooltip("Closer than this, suspicion grows faster.")]
         public float closeDistance = 60f;
         [Tooltip("Multiplier when closer than Close Distance.")]
@@ -44,7 +46,7 @@ namespace TwelveChimes.Watchers
         public float decayDelay = 0.5f;
         [Tooltip("Suspicion at or above this shows as 'suspicious' (yellow).")]
         public float suspiciousThreshold = 50f;
-        [Tooltip("After a respawn, suspicion can't rise for this long (s).")]
-        public float graceAfterRespawn = 1f;
+        [Tooltip("After a respawn, suspicion can't rise for this long (s). It starts while the picture is still black (0.4 s fade).")]
+        public float graceAfterRespawn = 2f;
     }
 }

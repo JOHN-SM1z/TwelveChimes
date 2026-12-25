@@ -33,7 +33,7 @@ MonoBehaviour:
     value: 1.3
   - name: Very big
     value: 1.6
-  lookSpeedMin: 0.4
+  lookSpeedMin: 0.2
   lookSpeedMax: 2
   lookSpeedStep: 0.2
   volumeSteps: 10

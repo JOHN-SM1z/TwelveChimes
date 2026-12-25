@@ -71,7 +71,7 @@ namespace TwelveChimes.World
             if (SubtitleUI.Speaks(speaker)) return Syllables();
             if (InTheRing && dancer.Phase == DancerPhase.Shouting) return tuning.shouting;
             if (Startled) return tuning.surprised;
-            // The guest's chatter: it stops 0.6 s before she looks, and so does her mouth.
+            // The guest's chatter: it stops a moment before she looks, and so does her mouth.
             if (guest != null && guest.enabled && guest.Phase == GuestPhase.Chatting) return Syllables();
             if (kid != null && kid.enabled && kid.Phase == KidPhase.Giggle) return Syllables();
             return 0f;

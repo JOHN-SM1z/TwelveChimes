@@ -74,6 +74,7 @@ namespace TwelveChimes.Watchers
             if (step == Step.Looking) { stepStart = Time.time; return; } // already staring: stare longer
             if (step == Step.Returning) watcher.Startled = false;
             SetStep(Step.Hearing);
+            watcher.AboutToStare = true;
             if (agent != null && !speedSaved) { savedSpeed = agent.speed; speedSaved = true; }
             HoldStill();
         }
@@ -90,6 +91,7 @@ namespace TwelveChimes.Watchers
                     {
                         startledRotation = head.rotation;
                         watcher.Startled = true;
+                        watcher.AboutToStare = false;
                         SetStep(Step.Looking);
                     }
                     break;
@@ -133,7 +135,7 @@ namespace TwelveChimes.Watchers
 
         private void Finish()
         {
-            watcher.Startled = false;
+            watcher.Startled = watcher.AboutToStare = false;
             RestoreSpeed();
             step = Step.None;
         }

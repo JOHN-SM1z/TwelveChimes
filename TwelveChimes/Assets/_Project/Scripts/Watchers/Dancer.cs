@@ -93,7 +93,7 @@ namespace TwelveChimes.Watchers
             if (Phase != DancerPhase.Routine) return true;
             if (!ready || !routine.TryStop(atOnce)) return false;
             watcher.enabled = true; // Laylo's was off while she was in the kitchen
-            watcher.Attentive = false;
+            watcher.Attentive = watcher.AboutToLook = false; // the routine may have been stopped in the middle of either
             ShowArms(true);
             return true;
         }
@@ -253,6 +253,7 @@ namespace TwelveChimes.Watchers
         {
             Phase = next;
             watcher.Attentive = next == DancerPhase.Looking;
+            watcher.AboutToLook = next == DancerPhase.Shouting;
             phaseStart = Time.time;
             phaseDuration = duration;
         }

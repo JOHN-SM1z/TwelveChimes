@@ -212,6 +212,7 @@ namespace TwelveChimes.Watchers
             phase = next;
             // Chatting or walking she is busy with the people at the table; only the look sees Momiq.
             watcher.Attentive = next == GuestPhase.Looking;
+            watcher.AboutToLook = next == GuestPhase.GlanceWarning;
             phaseStart = Time.time;
             phaseDuration = duration;
         }

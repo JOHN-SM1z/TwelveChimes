@@ -20,6 +20,7 @@ MonoBehaviour:
     m_Bits: 2304
   checkInterval: 0.1
   baseRate: 35
+  focusTime: 0.5
   closeDistance: 60
   closeMultiplier: 1.5
   farDistance: 180
@@ -30,4 +31,4 @@ MonoBehaviour:
   decayRate: 20
   decayDelay: 0.5
   suspiciousThreshold: 50
-  graceAfterRespawn: 1
+  graceAfterRespawn: 2

@@ -170,7 +170,8 @@ to know the max.
 - **Three raycasts** (head, chest, feet). Visibility = fraction of rays that reach Momiq (0, ⅓, ⅔, 1).
   The rate is multiplied by that fraction, so being half behind a branch half-protects you.
 - Layer mask for the ray: Obstacle + Climbable + Momiq. If the first thing hit is Momiq, that ray counts as visible.
-- **Rate formula:** `rate = base(35) × distanceMult × edgeMult × visibility × stillnessMult × lightMult`
+- **Rate formula:** `rate = base(35) × distanceMult × edgeMult × visibility × stillnessMult × focus × lightMult`
+  - focus (since Dec 25, 2026): grows from 0 to 1 over the first 0.5 s of every look (Laylo 0.3 s). Nobody spots a tiny ornament in the first instant.
   - distanceMult: 1.5 under 60 u, 1.0 up to 180 u, 0.75 beyond.
   - edgeMult: 0.5 in the outer 15° of the cone, otherwise 1.0.
   - stillnessMult: 1.0 moving, 0.3 still and unfrozen (B5).
@@ -178,19 +179,22 @@ to know the max.
 - **Decay:** 20/s, starting **0.5 s** after he stops being seen. That short pause gives a
   "did she notice?" beat. Tunable, can be set to 0.
 - **Caught (100):** input off, 0.4 s fade, respawn at checkpoint, **all** watchers' suspicion reset to 0,
-  grip reset to 100, 1 s grace period during which suspicion cannot rise. Raise `GameEvents.OnCaught(watcher)`.
-- **Eye icon UI:** closed eye under 1, open grey eye at 1–50, open yellow eye at 50–99 with a pulse,
+  grip reset to 100, 2 s grace period during which suspicion cannot rise (it starts while the picture is black). A look that is
+  still going on at that moment doesn't count any more. Raise `GameEvents.OnCaught(watcher)`.
+- **Eye icon UI:** closed eye while the person is busy. It opens and grows when the warning begins and stays open during the look
+  (since Dec 25, 2026). Open grey eye up to 50, open yellow eye at 50–99 with a pulse,
   red at 100. Shape and pulse change too, not only colour (accessibility rule in the PDF).
 
 **Sanity check:** in full view, moving, at mid-range he is caught after ~2.9 s.
-Close up ~1.9 s, at the cone edge ~5.7 s. Grandma's 0.6 s "glance warning" plus 0.08 s freeze
-time leaves a fair window.
+Close up ~1.9 s, at the cone edge ~5.7 s, plus about 0.25 s for the soft start of the look. Grandma's "glance warning" was 0.6 s, which was
+too short: pulling himself up takes 0.6 s and can't be interrupted. All warnings are 1 s now, 0.7 s after a crash.
+Measured before and after: `Playtest/NOTICING.md`.
 
 ### C4. Grandma behaviour
 | Phase | Duration | Head / cone | Sound |
 |---|---|---|---|
 | Knitting | 4–9 s random | looking down at her lap (cone points to the floor in front of the chair) | needle click loop, ~3 clicks/s |
-| Glance warning | 0.6 s | head starts to lift, cone still not on the tree | **clicks stop** |
+| Glance warning | 1 s | head starts to lift; she notices nothing yet | **clicks stop** |
 | Looking at tree | 2–5 s | cone aimed at a point on the tree near Momiq's height ± 10 u | silence, a soft sigh at the start |
 | Back to knitting | 0.4 s | head lowers | clicks restart |
 

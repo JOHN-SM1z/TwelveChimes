@@ -277,6 +277,7 @@ namespace TwelveChimes.Watchers
             phase = next;
             // Running she watches where she is going; only the glance sees Momiq.
             watcher.Attentive = next == KidPhase.Glancing;
+            watcher.AboutToLook = next == KidPhase.Giggle;
             phaseStart = Time.time;
             phaseDuration = duration;
         }

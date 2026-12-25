@@ -36,13 +36,13 @@ namespace TwelveChimes.Watchers
 
         [Header("Glance at the tree (danger)")]
         [Tooltip("Time (s) between the chatter going quiet and her eyes reaching the tree. The player's cue to freeze.")]
-        public float glanceWarning = 0.6f;
+        public float glanceWarning = 1f;
         [Tooltip("How far (0–1) her head turns toward the tree during the warning.")]
         [Range(0f, 0.6f)] public float warningTurn = 0.15f;
         [Tooltip("Shortest look (s).")]
-        public float lookMin = 1.5f;
+        public float lookMin = 2f;
         [Tooltip("Longest look (s).")]
-        public float lookMax = 3f;
+        public float lookMax = 3.5f;
         [Tooltip("She looks at the tree near Momiq's height, plus or minus this many units.")]
         public float lookHeightJitter = 10f;
         [Tooltip("How snappily she turns to the tree once the warning ends. Higher = faster.")]

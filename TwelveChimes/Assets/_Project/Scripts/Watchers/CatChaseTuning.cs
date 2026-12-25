@@ -59,7 +59,7 @@ namespace TwelveChimes.Watchers
         [Tooltip("Last checkpoint reached: seconds until Mom shouts at him. Long enough to finish climbing onto the branch.")]
         [Min(0f)] public float shoutDelay = 0.5f;
         [Tooltip("Seconds from her shout until everyone looks at the tree: the player's time to freeze.")]
-        [Min(0f)] public float shoutWarning = 0.8f;
+        [Min(0f)] public float shoutWarning = 1f;
         [Tooltip("How long everyone looks (s).")]
         [Min(0f)] public float shoutLook = 3f;
         [Tooltip("Seconds from her shout until he jumps down.")]

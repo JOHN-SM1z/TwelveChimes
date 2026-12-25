@@ -20,8 +20,8 @@ MonoBehaviour:
   clapsPerBeat: 2
   clapVolume: 0.8
   handSpread: 9
-  glanceWarning: 0.6
-  warningLift: 0.1
+  glanceWarning: 1
+  warningLift: 0.3
   lookMin: 2
   lookMax: 5
   lookHeightJitter: 10

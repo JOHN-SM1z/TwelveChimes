@@ -7,9 +7,10 @@ using UnityEngine.UI;
 namespace TwelveChimes.UI
 {
     /// <summary>
-    /// One eye icon per watcher. Closed eye = calm; open grey = noticing; open yellow and
-    /// pulsing = suspicious; red and big = caught. Shape, size and pulse change as well as
-    /// colour, so it reads without colour vision.
+    /// One eye icon per watcher. Closed eye = busy with something else. It opens and grows when the warning sounds
+    /// (freeze now!) and stays open while the person looks; the plate behind it fills with suspicion. Yellow and pulsing =
+    /// suspicious; red and big = caught. Shape, size and pulse change as well as colour, so it reads without colour
+    /// vision, and the warning can be seen without hearing it.
     /// </summary>
     public class SuspicionUI : MonoBehaviour
     {
@@ -28,6 +29,11 @@ namespace TwelveChimes.UI
         [Tooltip("Pulse speed (per second) and extra size while suspicious.")]
         [SerializeField] private float pulseHz = 2.5f;
         [SerializeField] private float pulseScale = 0.2f;
+        [Tooltip("Extra size of the eye while a look is coming, and while the person looks.")]
+        [SerializeField] private float warningScale = 0.4f;
+        [SerializeField] private float lookingScale = 0.15f;
+        [Tooltip("How quickly the eye grows and shrinks. Higher = faster.")]
+        [SerializeField] private float growSharpness = 12f;
 
         private class Icon
         {
@@ -36,6 +42,7 @@ namespace TwelveChimes.UI
             public Image eye;
             public Image fill;
             public Text label;
+            public float size = 1f;
         }
 
         private readonly List<Icon> icons = new List<Icon>();
@@ -101,7 +108,9 @@ namespace TwelveChimes.UI
 
                 float s = icon.watcher.Suspicion;
                 WatcherAlert alert = icon.watcher.Alert;
-                bool open = s >= openThreshold && !World.TreeShake.HidesMovement; // the shaking tree hides him: eyes shut
+                bool hidden = World.TreeShake.HidesMovement; // the shaking tree hides him: eyes shut
+                bool warns = icon.watcher.Warns && !hidden, looks = icon.watcher.LooksNow && !hidden;
+                bool open = warns || looks || s >= openThreshold && !hidden;
 
                 icon.eye.sprite = open ? eyeOpen : eyeClosed;
                 icon.eye.color = alert == WatcherAlert.Caught ? caughtColor
@@ -112,7 +121,9 @@ namespace TwelveChimes.UI
                     icon.fill.color = icon.eye.color;
                 }
 
-                float scale = 1f;
+                float rest = warns ? 1f + warningScale : looks ? 1f + lookingScale : 1f;
+                icon.size = Mathf.Lerp(icon.size, rest, 1f - Mathf.Exp(-growSharpness * Time.deltaTime));
+                float scale = icon.size;
                 if (alert == WatcherAlert.Suspicious) scale += pulseScale * (0.5f + 0.5f * Mathf.Sin(Time.time * pulseHz * Mathf.PI * 2f));
                 else if (alert == WatcherAlert.Caught) scale += pulseScale * 2f;
                 icon.root.localScale = Vector3.one * scale;

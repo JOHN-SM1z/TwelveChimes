@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: StartleTuning
   m_EditorClassIdentifier: Assembly-CSharp::TwelveChimes.Watchers.StartleTuning
   hearingRange: 1000
-  reactionDelay: 0.35
+  reactionDelay: 0.7
   lookTime: 2.5
   lookTurnSharpness: 14
   returnTime: 0.6

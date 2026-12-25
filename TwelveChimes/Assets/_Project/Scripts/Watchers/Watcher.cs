@@ -42,6 +42,8 @@ namespace TwelveChimes.Watchers
         private float nextCheckTime;
         private float lastSeenTime = float.NegativeInfinity;
         private float graceUntil;
+        private bool looking, lookForgiven; // forgiven: it was already going on when he was put back on the tree
+        private float lookStart;
         private bool caughtRaised; // raise Caught once per catch, not every tick until the respawn
 
         /// <summary>The twelve chimes: everyone looks at the TV and nobody notices anything on the tree. Set by the Finale.</summary>
@@ -49,11 +51,20 @@ namespace TwelveChimes.Watchers
         public string DisplayName => displayName;
         /// <summary>
         /// False while the person is busy and not watching (Mom walking, at the table, in the kitchen).
-        /// Set by the behaviour script. Grandma doesn't need it: her knitting gaze points at her lap.
+        /// Set by the behaviour script.
         /// </summary>
         public bool Attentive { get; set; } = true;
         /// <summary>Set by StartleReaction: a loud noise has this person staring at the tree, whatever their routine says.</summary>
         public bool Startled { get; set; }
+        /// <summary>Set by the behaviour script: the warning is on (needles or steps stop, a giggle, a shout), the look comes next.</summary>
+        public bool AboutToLook { get; set; }
+        /// <summary>Set by StartleReaction: heard the crash, but the eyes are not on the tree yet.</summary>
+        public bool AboutToStare { get; set; }
+        /// <summary>Eyes on the tree, and this look can catch him.</summary>
+        public bool LooksNow => HasEyesOnTheTree && !lookForgiven;
+        /// <summary>A look is coming: the player's time to freeze.</summary>
+        public bool Warns => (AboutToLook || AboutToStare) && !HasEyesOnTheTree && !EveryoneAtTheTv;
+        private bool HasEyesOnTheTree => (Attentive || Startled) && !EveryoneAtTheTv;
         public float Suspicion { get; private set; }
         public float Suspicion01 => Suspicion / MaxSuspicion;
         /// <summary>Fraction of Momiq visible at the last check (0, 1/3, 2/3, 1).</summary>
@@ -92,6 +103,7 @@ namespace TwelveChimes.Watchers
 
         private void Tick(float dt)
         {
+            FollowTheLook();
             Visibility = 0f;
             float rate = 0f;
 
@@ -101,7 +113,7 @@ namespace TwelveChimes.Watchers
                 if (visibility > 0f && !target.IsFrozen && !Blind)
                 {
                     float stillness = target.IsMoving ? 1f : tuning.stillUnfrozenMultiplier;
-                    rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness
+                    rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness * Focus
                         * tuning.lightMultiplier * GameSettings.Current.suspicion // the assist in the menu
                         * Garland.Exposure // the 10 PM lights: lit = faster, dark = slower
                         * WallCarpet.Exposure; // red and white in front of the red and white carpet
@@ -129,10 +141,22 @@ namespace TwelveChimes.Watchers
             }
         }
 
+        // Remembers when a look began. A forgiven one ends when the eyes leave the tree; the next one counts again.
+        private void FollowTheLook()
+        {
+            if (!HasEyesOnTheTree) { looking = lookForgiven = false; return; }
+            if (looking) return;
+            looking = true;
+            lookStart = Time.time;
+        }
+
+        // Nobody spots a tiny ornament in the first instant: from 0 to 1 over the first moments of a look.
+        private float Focus => tuning.focusTime <= 0f ? 1f : Mathf.Clamp01((Time.time - lookStart) / tuning.focusTime);
+
         private bool TryGetViewFactors(out float distanceMult, out float edgeMult, out float visibility)
         {
             distanceMult = edgeMult = visibility = 0f;
-            if (EveryoneAtTheTv || !Attentive && !Startled) return false;
+            if (!LooksNow) return false;
             Vector3 eye = eyes.position;
             Vector3 chest = target.transform.position + Vector3.up * SamplePointHeights[1];
             Vector3 toTarget = chest - eye;
@@ -161,11 +185,15 @@ namespace TwelveChimes.Watchers
             return true;
         }
 
-        /// <summary>Back to calm, and no suspicion for a short grace period. Used after a respawn.</summary>
+        /// <summary>
+        /// Back to calm, and no suspicion for a short grace period. Used after a respawn. Whoever is looking at that moment
+        /// (usually the one who caught him) finishes that look without noticing: there was no warning the player could still hear.
+        /// </summary>
         public void ResetSuspicion()
         {
             Suspicion = 0f;
             caughtRaised = false;
+            lookForgiven = HasEyesOnTheTree;
             graceUntil = Time.time + tuning.graceAfterRespawn;
         }
 
@@ -181,7 +209,7 @@ namespace TwelveChimes.Watchers
         {
             if (eyes == null || tuning == null) return;
             Gizmos.color = !Application.isPlaying ? Color.green
-                : !Attentive && !Startled ? Color.gray
+                : !LooksNow ? Color.gray
                 : Alert == WatcherAlert.Caught ? Color.red
                 : Alert == WatcherAlert.Suspicious ? Color.yellow : Color.green;
 

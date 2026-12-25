@@ -50,7 +50,7 @@ namespace TwelveChimes.Watchers
         [Tooltip("...and this part (0 = start of the walk, 1 = the end).")]
         [Range(0f, 1f)] public float glanceTo = 0.7f;
         [Tooltip("Time (s) between her footsteps stopping and her eyes reaching the tree. The player's cue to freeze.")]
-        public float glanceWarning = 0.6f;
+        public float glanceWarning = 1f;
         [Tooltip("How far (0–1) she turns toward the tree during the warning.")]
         [Range(0f, 0.6f)] public float warningTurn = 0.15f;
         [Tooltip("Shortest look (s).")]
