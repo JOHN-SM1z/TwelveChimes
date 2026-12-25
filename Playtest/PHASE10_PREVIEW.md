@@ -1,22 +1,24 @@
 # Twelve Chimes Phase 10 previews and release checks
 
-The latest public GitHub preview is [0.8.0](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.8.0). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
+The latest public GitHub preview is [0.9.3](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.3). For the January 31 first-time player sessions, use the original Phase 1 app and the [playtest kit](PLAYTEST_KIT.md).
 
 ## Start the current preview
 
-**Newer than 0.9.2:** Direct3D 11 as the only Windows graphics path, saves that survive a locked file or a full disk, repeated autosaves, moving old saves, keys that can always be cancelled, the camera after a checkpoint, Mosh's new face, and a benchmark that starts with the stories already heard. A new test build has to wait until the Mac has 2 GB of free disk space.
+Use **0.9.3** (December 25, 2026, commit `73b1d29`): download it from GitHub, or take it from `TwelveChimes/Builds/Phase10_2026-12-25/`. The Mac app is in `Mac/`. Extract `TwelveChimes-0.9.3-Windows.zip` and start `Twelve Chimes.exe` from the extracted folder.
 
-Use **0.9.2** from `TwelveChimes/Builds/Phase10_Benchmark_2026-12-24/`. The Mac app is in `Mac/`. Extract `TwelveChimes-0.9.2-Windows.zip` and start `Twelve Chimes.exe` from the extracted folder. Both are local test builds. The Windows ZIP passed CRC checks for all 179 entries.
+**New since 0.9.2:** Direct3D 11 as the only Windows graphics path, saves that survive a blocked file or a full disk, repeated autosaves, moving old saves, keys that can always be cancelled, the camera after a checkpoint, Mosh's new face, and a benchmark that starts with the stories already heard.
+
+**Checked in the finished 0.9.3 Mac app** (Apple M1, 1920 × 1080 window, High, VSync, on battery, with Unity open beside it): `-benchmark 9 High` measured 11:30 PM with the dance and Mosh's chase: **58 FPS** on average, slowest 1% **56 FPS**, no errors. The title starts and offers "Continue" for an existing save, which stayed byte for byte the same. The Windows package passed a check of all 179 files; nobody has seen it on a real PC yet.
 
 ## Repeatable performance test
 
-On a physical Windows PC, open PowerShell in the extracted **0.9.2** folder and run the following. Use a 1920 × 1080 display or select that resolution first.
+On a physical Windows PC, open PowerShell in the extracted **0.9.3** folder and run the following. Use a 1920 × 1080 display or select that resolution first.
 
 ```powershell
 Start-Process -FilePath '.\Twelve Chimes.exe' -Wait -ArgumentList '-benchmark 6 High -screen-fullscreen 1 -screen-width 1920 -screen-height 1080 -logFile benchmark-10pm-high.log'
 ```
 
-`6` starts at 10 PM. Use `3` for 8 PM and `9` for 11:30 PM. **With 0.9.2 use only `3` and `6`:** there, `9` ends before the dance and the chase begin. It measures them from the next test build on; until then, measure 11:30 PM in a normal launch. Presets are `Low`, `Medium`, and `High`. The run ends automatically after 45 seconds. Open the log and follow the `Results` path to the summary in its `Playtests` folder. Keep the summary and record the PC's CPU and GPU, actual resolution, and quality level. The mode uses its own data folder and ignores the keyboard, mouse and gamepad. Use a normal launch for the hands-on climb.
+`6` starts at 10 PM. Use `3` for 8 PM and `9` for 11:30 PM. (In 0.9.2 and older, `9` ended before the dance and the chase began.) Presets are `Low`, `Medium`, and `High`. The run ends automatically after 45 seconds. Open the log and follow the `Results` path to the summary in its `Playtests` folder. Keep the summary and record the PC's CPU and GPU, actual resolution, and quality level. The mode uses its own data folder and ignores the keyboard, mouse and gamepad. Use a normal launch for the hands-on climb.
 
 Run with a display and verify the summary reports 1920 × 1080. Unity's `-batchmode` produced 640 × 480 with no meaningful display pacing in the Mac test, so leave that flag out of performance runs.
 

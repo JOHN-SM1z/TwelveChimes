@@ -936,7 +936,8 @@ Dec 25, 2026 [John]: a second code review (two readers, one checker, 13 findings
 was begun meanwhile, memories, finished evenings and achievements come along. SafeFile never writes over a file it could not read before there is a copy, and copies never replace each other (.bad, .2.bad). Tested in Play Mode with held, freed and broken files. Mosh's mouth lies on the muzzle also from the side, and
 his lids sink into the fur at the corners (seen from eight sides, eyes open and shut).
 Dec 25, 2026 [John]: Store/ has five new screenshots (07 to 11) and drafts of all capsules and library pictures, made from one frame of the game; the list is Store/SCREENSHOTS.md. Achievements are NOT connected to Steam yet: the library and the app ID are missing.
-The disk of John's Mac is nearly full (176 MB free on Dec 24): check it before every rebuild and never build a finished app with less than 2 GB free.
+Dec 25, 2026 [John]: version 0.9.3 (Mac and Windows, commit 73b1d29) is public: https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.3. The finished Mac app at 11:30 PM with the dance and the chase: 58 FPS on average, slowest 1% 56 (M1, 1920x1080 window, High, VSync).
+The disk of John's Mac is nearly full: check it before every rebuild and never build a finished app with less than 2 GB free. Most of the missing space is memory that the Mac parks on the disk: closing Unity freed 2.6 GB, and opening an empty scene before a build another 1 GB.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.

@@ -2,7 +2,7 @@
 
 Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_ADDENDUM.md` and the test reports. The game can be finished from the first jump to the ending, with the keyboard alone or with a gamepad alone (both played by a script, not by a person).
 
-The latest local preview is **0.9.2 for Mac and Windows**. The fixes of December 25 (saving, keys, Mosh's face) are newer than it: play the Editor's version until there is a new test build, which needs 2 GB of free disk space. See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for the build locations, archive checks, Mac player measurements, and the command for a repeatable Windows benchmark. The hands-on, physical Windows, and original Phase 1 playtests are still open.
+The newest version is **0.9.3 for Mac and Windows** (December 25), public on [GitHub](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.3). In the finished Mac app the heaviest moment, 11:30 PM with the dance and Mosh's chase, runs at 58 FPS on John's M1 (slowest 1%: 56). See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for the build locations, archive checks, Mac player measurements, and the command for a repeatable Windows benchmark. The hands-on, physical Windows, and original Phase 1 playtests are still open.
 
 ## 1. Missing, or only a stand-in
 
