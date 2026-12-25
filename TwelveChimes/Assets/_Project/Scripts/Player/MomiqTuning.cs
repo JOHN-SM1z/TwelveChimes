@@ -68,7 +68,7 @@ namespace TwelveChimes.Player
         [Tooltip("Farthest the cap may be sideways. A little more than where he hangs on it (BaubleTuning, Hang Distance).")]
         public float swingGrabHorizontal = 3f;
         [Tooltip("Jump pressed on a swinging bauble: he waits for the moment that throws him onto a branch, at most this long (s), then leaps anyway.")]
-        public float leapWait = 4f;
+        public float leapWait = 7f;
         [Tooltip("How fast he pulls himself to a hold he has just caught (u/s), and the shortest and longest time that takes (s).")]
         public float reachSpeed = 9f;
         public float reachTimeMin = 0.06f;

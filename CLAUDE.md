@@ -937,6 +937,10 @@ was begun meanwhile, memories, finished evenings and achievements come along. Sa
 his lids sink into the fur at the corners (seen from eight sides, eyes open and shut).
 Dec 25, 2026 [John]: Store/ has five new screenshots (07 to 11) and drafts of all capsules and library pictures, made from one frame of the game; the list is Store/SCREENSHOTS.md. Achievements are NOT connected to Steam yet: the library and the app ID are missing.
 Dec 25, 2026 [John]: version 0.9.3 (Mac and Windows, commit 73b1d29) is public: https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.3. The finished Mac app at 11:30 PM with the dance and the chase: 58 FPS on average, slowest 1% 56 (M1, 1920x1080 window, High, VSync).
+23. Dec 25, 2026 [John]: the glass bauble at 9 PM, after version 0.9.3. a) The camera no longer jumps into the glass while Momiq swings and the player looks aside: the ball has the tag "Branch", so the Deoccluder ignores it (before: as near as
+0.4 u in five of seven directions; now 5 u or more in six, once 3.4 u, and Momiq is in view from all sides). b) The leap off it: the forecast (Player/SwingLeap) counted a grab earlier than the game does, so he sometimes leapt too early and fell. Now both use
+MomiqController.FindCatch, the forecast takes steps as long as the computer's frames, and he waits up to 7 s for the right moment (Leap Wait, was 4). Measured at 20, 30 and 60 pictures per second, aiming up to 20 degrees to either side: 23 of 24 leaps get up
+(before: 20 of 24); the one left aims 20 degrees wrong. Branch_22 to 28 in 15 s, 5 jumps, none repeated. All level checks pass. Checked by script, not yet played by hand, and not in the public 0.9.3.
 The disk of John's Mac is nearly full: check it before every rebuild and never build a finished app with less than 2 GB free. Most of the missing space is memory that the Mac parks on the disk: closing Unity freed 2.6 GB, and opening an empty scene before a build another 1 GB.
 
 ## Code rules

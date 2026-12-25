@@ -1479,9 +1479,10 @@ namespace TwelveChimes.EditorTools
             var capCol = cap.GetComponent<SphereCollider>();
             capCol.radius = BaubleCapRadius;
 
-            // The glass (Obstacle): solid, and humans can't see through it, so it is cover.
+            // The glass (Obstacle): solid, and humans can't see through it, so it is cover. Its tag tells the camera to ignore
+            // it, like a branch (Deoccluder: Ignore Tag): otherwise the camera jumps into the glass while Momiq swings.
             var ball = Prim(PrimitiveType.Sphere, "Ball", swing, ballCenter, Quaternion.identity,
-                Vector3.one * (BaubleRadius * 2f), LayerObstacle, glassMat, "Bauble");
+                Vector3.one * (BaubleRadius * 2f), LayerObstacle, glassMat, "Branch");
 
             var audio = root.AddComponent<AudioSource>();
             audio.playOnAwake = false;

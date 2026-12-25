@@ -340,16 +340,30 @@ namespace TwelveChimes.Player
             Vector3 wish = CameraRelative(input.Move);
             Vector3 ahead = wish.sqrMagnitude > 0.01f ? wish.normalized : transform.forward;
             Collider ignore = Time.time < justReleasedUntil ? justReleased : jumpedFrom;
+            if (!FindCatch(transform.position, ahead, velocity.y, jumpedFromHeight, controller.center, tuning, ignore, out GrabHold found, out float t))
+                return false;
+            EnterHang(found, t);
+            return true;
+        }
+
+        /// <summary>
+        /// The catch rule in one place: what would he catch here, flying up or down at this speed after a jump from that height?
+        /// Static so the forecast of a leap (SwingLeap) uses exactly this rule.
+        /// </summary>
+        public static bool FindCatch(Vector3 feet, Vector3 ahead, float verticalSpeed, float jumpedFromHeight, Vector3 controllerCenter,
+            MomiqTuning tuning, Collider ignore, out GrabHold hold, out float holdT)
+        {
             foreach (float turn in CatchTurns)
             {
                 Vector3 toward = Quaternion.AngleAxis(turn, Vector3.up) * ahead;
-                if (!FindGrab(transform.position, toward, controller.center, tuning, out GrabHold candidate, out float t, ignore)) continue;
-                float height = candidate.PointAt(t).y;
+                if (!FindGrab(feet, toward, controllerCenter, tuning, out hold, out holdT, ignore)) continue;
+                float height = hold.PointAt(holdT).y;
                 if (height < jumpedFromHeight - tuning.catchBelowJump) continue;
-                if (velocity.y > 0f && height - transform.position.y > tuning.catchReach) continue;
-                EnterHang(candidate, t);
+                if (verticalSpeed > 0f && height - feet.y > tuning.catchReach) continue;
                 return true;
             }
+            hold = null;
+            holdT = 0f;
             return false;
         }
 
