@@ -20,6 +20,7 @@ namespace TwelveChimes.Core
         public static bool Benchmark => BenchmarkCheckpoint.HasValue;
         public static int? BenchmarkCheckpoint { get; private set; }
         public static string BenchmarkQuality { get; private set; }
+        public static float? BenchmarkSeconds { get; private set; } // -seconds, or the usual length
         public static string DataPath => benchmarkPath ?? Application.persistentDataPath;
 
         private static string benchmarkPath;
@@ -42,6 +43,8 @@ namespace TwelveChimes.Core
 
             BenchmarkCheckpoint = checkpoint;
             BenchmarkQuality = args[flag + 2];
+            int length = Array.IndexOf(args, "-seconds");
+            if (length >= 0 && length + 1 < args.Length && int.TryParse(args[length + 1], out int seconds) && seconds > 0) BenchmarkSeconds = seconds;
             Application.runInBackground = true;
             Debug.Log($"Benchmark checkpoint {checkpoint}, {BenchmarkQuality}. Results: {benchmarkPath}");
         }

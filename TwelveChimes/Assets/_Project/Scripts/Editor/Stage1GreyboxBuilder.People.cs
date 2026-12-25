@@ -64,6 +64,9 @@ namespace TwelveChimes.EditorTools
             Held(phone, "Screen", screen.Fill(MeshAsset("Look_PhoneScreen")), glow, 1f);
 
             new GameObject("PeopleReady").AddComponent<PeopleReady>();
+            string[] lists = AssetDatabase.FindAssets("t:GraphicsStateCollection", new[] { "Assets/_Project/Settings" });
+            SetRefs(new GameObject("GraphicsReady").AddComponent<GraphicsReady>(), "lists",
+                lists.Select(id => AssetDatabase.LoadAssetAtPath<UnityEngine.Experimental.Rendering.GraphicsStateCollection>(AssetDatabase.GUIDToAssetPath(id))).ToArray());
             DressMosh();
         }
 

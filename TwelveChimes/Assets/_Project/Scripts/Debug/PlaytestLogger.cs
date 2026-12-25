@@ -164,7 +164,7 @@ namespace TwelveChimes.DebugTools
 
         private void Start()
         {
-            if (TestTools.Benchmark) benchmarkDeadline = Time.realtimeSinceStartupAsDouble + BenchmarkSeconds;
+            if (TestTools.Benchmark) benchmarkDeadline = Time.realtimeSinceStartupAsDouble + (TestTools.BenchmarkSeconds ?? BenchmarkSeconds);
             grandma = FindAnyObjectByType<GrandmaBehaviour>();
             if (csv != null) Write("session_start", $"{Application.version} {Application.platform} {DateTime.Now:yyyy-MM-dd HH:mm}");
             NoteAssists();
@@ -181,7 +181,7 @@ namespace TwelveChimes.DebugTools
             if (csv == null) return;
             // The first stage starts without an event (a new game, or a loaded save).
             if (!frameRateStarted && StageClock.Instance != null && StageClock.Instance.Current != null) StartFrameRateStage();
-            if (!UI.MenuUI.IsOpen) frameRate.AddFrame(Time.unscaledDeltaTime);
+            if (!UI.MenuUI.IsOpen && frameRate.AddFrame(Time.unscaledDeltaTime)) Write("stop", $"{Time.unscaledDeltaTime * 1000f:0} ms");
             stats.maxHeight = Mathf.Max(stats.maxHeight, momiq.transform.position.y);
             if (sampleInterval > 0f && Time.time >= nextSample)
             {

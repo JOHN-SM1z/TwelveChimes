@@ -8,7 +8,7 @@ Use **0.9.4** (December 25, 2026, commit `f49fda9`): download it from GitHub, or
 
 **New since 0.9.3:** the glass bauble at 9 PM (a calmer camera, and a leap that works also when the key is let go early), glass, its gold cap, golden cones and candies that dissolve where they would hide Momiq, and a finer tinsel.
 
-**Checked in the Editor by script:** three leaps off the bauble with the final version, pictures of Momiq on the cap from nine sides, and all level checks. The climb from Branch_22 to Branch_28 passed just before the last change, which only touched the look of the cap.
+**Checked in the Editor by script:** with the cap's new look three leaps off the bauble (one of them with the final setting), pictures of Momiq on the final cap from six sides, and all level checks. The climb from Branch_22 to Branch_28 passed just before the last change, which only touched the look of the cap.
 
 **Checked in the finished 0.9.4 Mac app** (Apple M1, 1920 × 1080 window, High, VSync, with Unity open beside it): `-benchmark 9 High` measured 11:30 PM with the dance and Mosh's chase: **59 FPS** on average, slowest 1% **56 FPS**. 9 PM: 58 on average, slowest 1% 56. No errors. The title starts and offers "Continue" for an existing save, which stayed byte for byte the same. The Windows package passed a check of all 179 files.
 
