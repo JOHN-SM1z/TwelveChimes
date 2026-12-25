@@ -19,7 +19,7 @@ namespace TwelveChimes.Core
         {
             new Line("Idea, design and character", "Abduraim Rahmonqulov"),
             new Line("Development", "Jahonshoh Qo\u02bbshaboyev, Abduraim Rahmonqulov"),
-            new Line("Program, shapes, sounds and translations made with the help of AI", "Claude (Anthropic), Codex (OpenAI)"),
+            new Line("Program, shapes, sounds, texts and translations made with the help of AI", "Claude (Anthropic), Codex (OpenAI)"),
             new Line("Momiq's movements", "Mixamo (Adobe)"),
             new Line("Letters", "Lora \u00a9 The Lora Project Authors, SIL Open Font License 1.1"),
             new Line("Made with Unity", "Unity is a trademark of Unity Technologies."),

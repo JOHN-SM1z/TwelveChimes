@@ -59,7 +59,7 @@ Scripts say that all of it works. They can't say whether it is fun.
 | John and Abduraim agree, and whose account | **Yes** |
 | One person plays it from the title to the ending | **Yes.** Nobody ever has |
 | Started once on a real Windows PC | **Yes** for the Windows archive. The Mac archive can go first |
-| New screenshots from 0.9.5 | **Yes.** Two of the old ones are no longer true |
+| New screenshots from 0.9.5 | **Yes.** Three of the old ones are no longer true |
 | Where Momiq's 3D model comes from | **Yes.** It must be allowed, and it belongs into the credits |
 | Voices, real music, a real gamepad | No, if the page says so (it does) |
 | Uzbek and Russian read by the family | No, if the page calls them drafts (it does) |

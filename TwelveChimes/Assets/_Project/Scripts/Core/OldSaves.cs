@@ -1,17 +1,22 @@
 using System;
 using System.IO;
+using System.Linq;
 using UnityEngine;
 
 namespace TwelveChimes.Core
 {
     /// <summary>
-    /// The folder of the save has the company's name in it. Until the first Steam version that name was Unity's own
-    /// "DefaultCompany". Whoever played a test version keeps the evening, the memories and the settings: they are copied once,
-    /// before anything reads them. The old files stay where they are.
+    /// The folder of the save has the company's and the game's name in it. The test versions used Unity's own "DefaultCompany",
+    /// the version on itch.io the game's name twice, because the studio had no name yet. Whoever played one of them keeps the
+    /// evening, the memories and the settings: they are copied once, before anything reads them. The old files stay where they are.
     /// </summary>
     public static class OldSaves
     {
         public const string OldCompany = "DefaultCompany", OldProduct = "TwelveChimes";
+        /// <summary>Used by ItchBuild. Never change them once a version is on itch.io, or its players lose their evening.</summary>
+        public const string ItchCompany = "Twelve Chimes", ItchProduct = "Twelve Chimes";
+
+        private static readonly (string company, string product)[] Earlier = { (ItchCompany, ItchProduct), (OldCompany, OldProduct) }; // the newest first
         private const string CompleteFile = ".legacy-import-complete";
         private static readonly string[] Files = { "save.json", "settings.json" };
 
@@ -27,7 +32,7 @@ namespace TwelveChimes.Core
             string home = Application.platform == RuntimePlatform.WindowsPlayer || Directory.GetParent(now)?.Name == Application.companyName
                 ? Directory.GetParent(now)?.Parent?.FullName : Directory.GetParent(now)?.FullName;
             if (home == null) return;
-            Bring(now, Path.Combine(home, OldCompany, OldProduct), Path.Combine(home, $"unity.{OldCompany}.{OldProduct}"));
+            Bring(now, Earlier.SelectMany(e => new[] { Path.Combine(home, e.company, e.product), Path.Combine(home, $"unity.{e.company}.{e.product}") }).ToArray());
         }
 
         /// <summary>Copies each missing file from the first old folder that contains it. An interrupted import can resume.</summary>

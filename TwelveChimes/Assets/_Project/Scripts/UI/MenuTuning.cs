@@ -28,6 +28,8 @@ namespace TwelveChimes.UI
         [Header("Back in the game")]
         [Tooltip("After the pause menu nobody gets more suspicious for this long (s): time to find the keys again.")]
         [Min(0f)] public float graceAfterMenu = 1f;
+        [Tooltip("And not again for this long (s), or pressing pause over and over would hide him from everybody.")]
+        [Min(0f)] public float graceAgainAfter = 10f;
 
         [Header("Settings")]
         [Tooltip("Size of the spoken lines.")]

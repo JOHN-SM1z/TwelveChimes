@@ -123,16 +123,16 @@ respawn at the checkpoint instead. That is a safety net for gaps in level design
 | | slopeLimit | 45° | |
 | | handHeight | 1.4 | grab cast origin |
 | Move | walkSpeed / runSpeed | 4 / 6.5 | given |
-| | acceleration / deceleration | 30 / 40 u/s² | snappy but not instant |
+| | acceleration / deceleration | 20 / 26 u/s² (30 / 40 until Dec 23, 2026) | snappy but not instant |
 | | airControl | 0.6 | fraction of ground control |
-| | turnSpeed | 720 °/s | |
+| | turnSpeed | 600 °/s (720 until Dec 23, 2026) | |
 | Jump | jumpHeight / gravity | 2.2 / −25 | given |
 | | fallGravityMultiplier | 1.4 | faster fall feels less floaty |
 | | maxFallSpeed | 30 u/s | |
 | | coyoteTime | 0.12 s | jump just after walking off an edge |
 | | jumpBuffer | 0.12 s | jump pressed just before landing still counts |
 | Hang | shimmySpeed | 1.5 | given |
-| | climbUpDuration | 0.45 s | "mantle" onto the top of the branch |
+| | climbUpDuration | 0.6 s (0.45 s until Dec 23, 2026) | "mantle" onto the top of the branch |
 | | grabCooldownAfterDrop | 0.3 s | stops instant re-grab |
 | Freeze | freezeEnterTime | 0.08 s | almost instant, but readable |
 | | unfreezeDelay | 0.1 s | |
@@ -144,7 +144,7 @@ respawn at the checkpoint instead. That is a safety net for gaps in level design
   Freeze in the air is **allowed**: no air control, he drops like an ornament (fits the lore).
 - **Hanging**: hold position. A/D shimmy along the branch axis. W or Jump → Climbing.
   S or Grab again → drop. Shimmy stops 0.5 u before the branch tip.
-- **Climbing**: a short scripted move (0.45 s) onto the top of the branch, then Grounded.
+- **Climbing**: a short scripted move (0.6 s; 0.45 s until Dec 23, 2026) onto the top of the branch, then Grounded.
   Input is locked and the climb counts as "moving".
 - **Frozen**: not a separate place. It is a *flag* on Grounded, Hanging or Airborne. While
   frozen there is no input movement, and gravity and grip still apply. Code it as

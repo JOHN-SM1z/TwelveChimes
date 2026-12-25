@@ -16,7 +16,7 @@ stop() { echo "STOP: $*" >&2; exit 1; }
 [ -f "$windows" ] || stop "there is no Windows build in $builds/Windows"
 
 # Nothing that is only for us, and no raw Mixamo files: those may not be passed on.
-extra="$(find "$builds/Mac" "$builds/Windows" \( -name '*_DoNotShip' -o -name '*_ButDontShipItWithYourGame' -o -iname '*.fbx' -o -name '.DS_Store' \) -print)"
+extra="$(find "$builds/Mac" "$builds/Windows" \( -name '*_DoNotShip' -o -name '*_ButDontShipItWithYourGame' -o -iname '*.fbx' \) -print)"
 [ -z "$extra" ] || stop "these files don't belong into a version for players:
 $extra"
 
@@ -30,11 +30,14 @@ codesign --verify --deep "$mac" || stop "the Mac's seal on the app is broken: pl
 shown="$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' "$mac/Contents/Info.plist")"
 [ "$shown" = "$version" ] || stop "the Mac app says it is version $shown, not $version"
 
+work="$(mktemp -d)"
+trap 'rm -rf "${work:?}"' EXIT
 for system in Windows Mac; do
     name="TwelveChimes-$version-$system"
-    stage="$(mktemp -d)/Twelve Chimes"
-    mkdir "$stage"
+    stage="$work/$system/Twelve Chimes"
+    mkdir -p "$stage"
     ditto "$builds/$system" "$stage"
+    find "$stage" -name .DS_Store -delete # Finder's own notes, only in this copy
     cp "$here/READ_ME_FIRST.txt" "$licence" "$stage/"
     # Notepad on older Windows shows a text without \r in one single line.
     [ "$system" = Windows ] && perl -pi -e 's/\r?\n/\r\n/' "$stage/READ_ME_FIRST.txt" "$stage/Lora-OFL.txt"
@@ -43,7 +46,7 @@ for system in Windows Mac; do
     unzip -tq "$builds/$name.zip" >/dev/null || stop "$name.zip can't be opened again"
     # The app must still be sealed after it was packed and unpacked, as it is for a player.
     if [ "$system" = Mac ]; then
-        again="$(mktemp -d)"
+        again="$work/again"
         ditto -x -k "$builds/$name.zip" "$again"
         codesign --verify --deep "$again/Twelve Chimes/Twelve Chimes.app" || stop "the app lost its seal in the archive"
     fi

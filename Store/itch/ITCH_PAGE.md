@@ -8,7 +8,7 @@ itch.io's rules were read on December 25, 2026 on its own pages; the links are a
 
 1. John and Abduraim both say yes to a release on itch.io, and decide whose account it is. The game is planned for Steam, and the page can be the first thing people see of it.
 2. The owner of the account is at least 18 or has a parent's consent (itch.io's terms, section 2).
-3. Both archives are made with `Store/itch/pack.sh`, and each has been started once on its own system. **On Windows that needs a real PC: the game has never been seen on a Windows screen.**
+3. Both archives are made with `Store/itch/pack.sh`. **Every archive that is uploaded has been started once on its own system.** For Windows that needs a real PC: the game has never been seen on a Windows screen. Until then upload only the Mac archive, and take the Windows lines out of the text.
 4. One person has played the evening from the title to the ending.
 5. The screenshots below are taken again from the build that is uploaded.
 6. Abduraim says where Momiq's 3D model comes from (its picture is called `texture_pbr_20250901`, which looks like an AI tool for 3D models). It belongs into the credits. The rules of Adobe's Mixamo for games: Adobe's page did not let itself be read by Claude, so John reads [the FAQ](https://helpx.adobe.com/creative-cloud/faq/mixamo-faq.html) once himself.
@@ -58,11 +58,11 @@ itch.io's rules were read on December 25, 2026 on its own pages; the links are a
 > |---|---|---|
 > | Move | W A S D | Left stick |
 > | Look | Mouse | Right stick |
-> | Run | Hold Left Ctrl | Click the left stick |
+> | Run | Hold Left Ctrl | Hold the left stick pressed in |
 > | Jump and climb up | Space | A / Cross |
 > | Grab, let go | E or right mouse button | RT / R2 |
-> | Freeze | Hold Left Shift | LT / L2 |
-> | Look into a glass ball | Hold Q | LB / L1 |
+> | Freeze | Hold Left Shift | Hold LT / L2 |
+> | Look into a glass ball | Hold Q | Hold LB / L1 |
 > | Pause | Esc | Start |
 >
 > ### What you need
@@ -95,13 +95,14 @@ Russian readers: the first paragraphs are in [STORE_PAGE.md](../STORE_PAGE.md) i
 
 ## Screenshots
 
-itch.io recommends 3 to 5, in any size. The pictures in `Store/Screenshots` are real frames of the game, but **older than 0.9.5**. In 0.9.5 the eye of everybody who warns or looks is open and larger, so two of them are no longer true:
+itch.io recommends 3 to 5, in any size. The pictures in `Store/Screenshots` are real frames of the game, but **older than 0.9.5**. In 0.9.5 the eye of everybody who warns or looks is open and larger, and since 0.9.4 the tinsel has a thin silver thread instead of a thick dark cord. So three of them are no longer true:
 
 | Picture | Still true in 0.9.5? |
 |---|---|
 | 11, Grandma looks up | **No.** Her eye is closed while she looks |
 | 08, The crystal rang | **No.** "Everyone looks", but Mom's eye is closed |
-| 07, Mosh creeps up · 09, Behind the dancers · 10, Mosh is close · 03, Tinsel crossing · 05, Garland | Nothing in them is known to have changed, but they are not from the build that is uploaded |
+| 03, Tinsel crossing | **No.** The thick dark cord below Momiq is a thin silver thread now |
+| 07, Mosh creeps up · 09, Behind the dancers · 10, Mosh is close · 05, Garland | Nothing in them is known to have changed, but they are not from the build that is uploaded |
 
 So take five new ones from the finished 0.9.5: Mosh behind Momiq (9 PM), Grandma looking up with her eye open (8 PM), the tinsel (8 PM), the lights (10 PM), the dancers (11:30 PM).
 The cover is a real frame of the game (Mosh stalks Momiq at 9 PM, signs hidden, a little brighter), with the name in the game's own letters.
@@ -115,7 +116,7 @@ The trailer draft shows version 0.9.3 and the old eyes: don't use it on this pag
 4. In the Terminal: `bash Store/itch/pack.sh 0.9.5`. It refuses test versions with cheat keys, a broken Mac app and a wrong version number, and prints the sizes.
 5. Start the Mac app from the unpacked archive: title, new evening, first branch, quit, continue. Press F1: nothing may happen.
 6. The Windows archive on a real PC: the same.
-7. Upload both on the page. itch.io doesn't say how large a file may be on a new account; 0.9.4 had 67 and 78 MB. If it refuses, use itch.io's own program butler: `butler push "TwelveChimes/Builds/Itch_0.9.5/Windows" <account>/twelve-chimes:windows` and the same with `Mac` and `:mac`.
+7. Upload the tested archives on the page. itch.io doesn't say how large a file may be on a new account; 0.9.4 had 67 and 78 MB. If it refuses, use itch.io's own program butler: `butler push "TwelveChimes/Builds/Itch_0.9.5/TwelveChimes-0.9.5-Windows.zip" <account>/twelve-chimes:windows` and the same with `TwelveChimes-0.9.5-Mac.zip` and `:mac` (not tried yet).
 8. Look at the page in a private browser window, where nobody is signed in: that is what a friend sees.
 
 The version on itch.io keeps its saves in a folder named "Twelve Chimes". A later Steam version finds them there (`Core/OldSaves`).

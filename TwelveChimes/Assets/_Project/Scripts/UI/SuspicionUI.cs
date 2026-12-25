@@ -43,6 +43,7 @@ namespace TwelveChimes.UI
             public Image fill;
             public Text label;
             public float size = 1f;
+            public bool warned; // this look was announced, and began while the tree shook
         }
 
         private readonly List<Icon> icons = new List<Icon>();
@@ -109,7 +110,9 @@ namespace TwelveChimes.UI
                 float s = icon.watcher.Suspicion;
                 WatcherAlert alert = icon.watcher.Alert;
                 bool hidden = World.TreeShake.HidesMovement; // the shaking tree hides him: eyes shut
-                bool warns = icon.watcher.Warns && !hidden, looks = icon.watcher.LooksNow && !hidden;
+                bool warns = icon.watcher.Warns; // also while it shakes: the look outlasts the shaking
+                icon.warned = warns || icon.warned && hidden && icon.watcher.LooksNow;
+                bool looks = icon.watcher.LooksNow && (!hidden || icon.warned); // never shut right after a warning
                 bool open = warns || looks || s >= openThreshold && !hidden;
 
                 icon.eye.sprite = open ? eyeOpen : eyeClosed;

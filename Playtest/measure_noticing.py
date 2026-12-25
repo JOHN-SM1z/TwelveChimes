@@ -72,13 +72,14 @@ hear={'Grandma':.35,'Mom':.5,'Guest':.1} # how long it takes to hear that a rhyt
 def react(n): return hear.get(n,0)+random.uniform(.35,.7)+.08+(random.uniform(0,.35) if random.random()<.3 else 0)
 random.seed(7); N=400
 b,a=world(OLD),world(None); H=SPOTS['middle (h 40)']
+AT={n:(-5,120,3) for n in('Mom / guest, dancing','Laylo, dancing')} # they only dance while he is at the top
 def f(p,**k): return avg(lambda: run(p,H,look=45,**k)[0],12)
 def share(p,l): return 100*sum(run(p,H,light=l,look=random.uniform(*p['look']),jitter=random.uniform(-p['jit'],p['jit']))[0] is not None for _ in range(N))/N
 def calm(n,p):
     x=[run(p,H,freeze_at=react(n),look=random.uniform(*p['look']))[1] for _ in range(N)]; return 100*sum(v==0 for v in x)/N,sum(x)/N
 print(f"{'':22s} dist | warning | caught after (s) | lit | assist slower | very slow | normal reaction: meter untouched | avg meter | never freezes, caught per look: normal light | lit")
 for n in b:
-    p,q=b[n],a[n]; d=math.dist(p['eye'],add(H,(0,.9,0))); c,e=calm(n,p),calm(n,q)
+    H=AT.get(n,SPOTS['middle (h 40)']); p,q=b[n],a[n]; d=math.dist(p['eye'],add(H,(0,.9,0))); c,e=calm(n,p),calm(n,q)
     print(f"{n:22s} {d:4.0f} | {p['warn']:.2f}->{q['warn']:.2f} | {f(p):4.1f}->{f(q):4.1f} | {f(p,light=1.5):4.1f}->{f(q,light=1.5):4.1f} | {f(p,assist=.6):4.1f}->{f(q,assist=.6):4.1f} | {f(p,assist=.3):4.1f}->{f(q,assist=.3):4.1f} | {c[0]:3.0f}%->{e[0]:3.0f}% | {c[1]:2.0f}->{e[1]:2.0f} | {share(p,1):3.0f}%->{share(q,1):3.0f}% | {share(p,1.5):3.0f}%->{share(q,1.5):3.0f}%")
 print('by distance (Grandma-like adult looking, time from the START OF THE LOOK):')
 for d in (40,100,150,200):

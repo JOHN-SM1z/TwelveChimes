@@ -96,6 +96,7 @@ namespace TwelveChimes.Core
             if (star != null) star.FromBelow = false;
             momiq.transform.rotation = stood;
             GiveBack();
+            Watcher.ResetAll(); // if Grandma is looking right now, her warning came while nobody could act on it
             GameEvents.RaiseDialogueFinished(this);
             GameEvents.RaiseWishMade();
         }

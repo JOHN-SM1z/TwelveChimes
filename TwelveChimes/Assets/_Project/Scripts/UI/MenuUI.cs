@@ -77,6 +77,7 @@ namespace TwelveChimes.UI
         private bool gamepadKeys;
         private float timeScaleBefore = 1f;
         private bool away; // another window is in front
+        private float nextGrace; // game time
         private (int, int, bool) shownScreen;
         private int handledFrame = -1; // Esc is both "back" for the menu and "pause" for the game: once per press
 
@@ -160,6 +161,8 @@ namespace TwelveChimes.UI
             if (EventSystem.current != null) EventSystem.current.SetSelectedGameObject(null);
             if (root == Page.Title && titleScene != null) titleScene.Hide();
             // Holding "freeze" ends in a menu, and somebody may be looking right now.
+            if (Time.time < nextGrace) return;
+            nextGrace = Time.time + tuning.graceAgainAfter;
             foreach (Watcher w in Watcher.All) w.HoldOff(tuning.graceAfterMenu);
         }
 

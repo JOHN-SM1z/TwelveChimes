@@ -17,11 +17,11 @@ Mac
 CONTROLS                      Keyboard and mouse         Gamepad
   Move                        W A S D                    Left stick
   Look around                 Mouse                      Right stick
-  Run                         Hold Left Ctrl             Click the left stick
+  Run                         Hold Left Ctrl             Hold the left stick pressed in
   Jump and climb up           Space                      A / Cross
   Grab, let go                E or right mouse button    RT / R2
-  Freeze                      Hold Left Shift            LT / L2
-  Look into a glass ball      Hold Q                     LB / L1
+  Freeze                      Hold Left Shift            Hold LT / L2
+  Look into a glass ball      Hold Q                     Hold LB / L1
   Pause                       Esc                        Start
 
 Too hard?     Pause > Settings > Help with the climb, or Pause > Skip this climb.
@@ -38,7 +38,7 @@ IF SOMETHING GOES WRONG
 CREDITS
   Idea, design and character   Abduraim Rahmonqulov
   Development                  Jahonshoh Qo'shaboyev, Abduraim Rahmonqulov
-  Program, shapes, sounds and translations were made with the help of AI: Claude (Anthropic), Codex (OpenAI).
+  Program, shapes, sounds, texts and translations were made with the help of AI: Claude (Anthropic), Codex (OpenAI).
   Momiq's movements: Mixamo (Adobe).
   Letters: Lora, (c) The Lora Project Authors, SIL Open Font License 1.1 (see Lora-OFL.txt).
   Made with Unity.

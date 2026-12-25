@@ -113,7 +113,7 @@ namespace TwelveChimes.Watchers
                 if (visibility > 0f && !target.IsFrozen && !Blind)
                 {
                     float stillness = target.IsMoving ? 1f : tuning.stillUnfrozenMultiplier;
-                    rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness * Focus
+                    rate = tuning.baseRate * distanceMult * edgeMult * visibility * stillness
                         * tuning.lightMultiplier * GameSettings.Current.suspicion // the assist in the menu
                         * Garland.Exposure // the 10 PM lights: lit = faster, dark = slower
                         * WallCarpet.Exposure; // red and white in front of the red and white carpet
@@ -122,19 +122,24 @@ namespace TwelveChimes.Watchers
 
             // The tree is shaking from the dancers' stomp: every ornament moves, so his moving means nothing.
             // It doesn't calm anyone down either. A frozen or hidden Momiq (rate 0) does, as always.
-            if (rate > 0f && TreeShake.HidesMovement) return;
+            // Whoever is still looking when it stops has to find him again: the look starts softly once more.
+            if (TreeShake.HidesMovement)
+            {
+                lookStart = Time.time;
+                if (rate > 0f) return;
+            }
 
             if (rate > 0f && Time.time >= graceUntil)
             {
                 lastSeenTime = Time.time;
-                Suspicion = Mathf.Min(MaxSuspicion, Suspicion + rate * dt);
+                Suspicion = Mathf.Min(MaxSuspicion, Suspicion + rate * Focus * dt);
                 if (Suspicion >= MaxSuspicion && !caughtRaised)
                 {
                     caughtRaised = true;
                     GameEvents.RaiseCaught(this);
                 }
             }
-            else if (Time.time - lastSeenTime >= tuning.decayDelay)
+            else if (rate <= 0f && Time.time - lastSeenTime >= tuning.decayDelay)
             {
                 Suspicion = Mathf.Max(0f, Suspicion - tuning.decayRate * dt);
                 if (Suspicion < MaxSuspicion) caughtRaised = false;

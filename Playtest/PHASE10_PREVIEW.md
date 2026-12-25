@@ -44,7 +44,7 @@ The original Windows ZIP was incomplete. The replacement was packaged from the e
 ## Unity verification after 0.9.0
 
 - Rebuilt `Stage1_UnderTree` in Unity 6000.3.30f1. All 44 branch transitions passed, including the room detour and the bauble. All twelve memories and the cool sections of the garland route passed the reach check.
-- The translation checker found all 306 entries (308 since December 25) for each of Uzbek and Russian and zero marked as reviewed by a person.
+- The translation checker found all 306 entries (the table has 309 since December 25) for each of Uzbek and Russian and zero marked as reviewed by a person.
 - At 591 × 411 the album previously clipped the 1992 and 2025 photos. In Play Mode all twelve found photos and Back fit at 1920 × 1080, 960 × 720, 2560 × 1080 and 720 × 960 in all three languages. Simulated D-pad and A selected and opened a photo. The title and menu still need hands-on controller testing.
 - Large subtitles over a white test background reflowed when resized from 1920 × 1080 to 720 × 960 and back. The plate tracked the wrapped lines, then faded out with the text. The album and subtitle fixes are newer than the local 0.9.0 preview.
 - Rebuilt the 0.9.1 preview for Mac and Windows. After both builds and after saving the project again, the tracked Unity assets and settings matched their state before the build. The project version remained 0.9.0.
