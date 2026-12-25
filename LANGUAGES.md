@@ -5,7 +5,7 @@ Somebody in the family should read every line. No Unity and no code is needed.
 
 ## The table
 
-All texts are in one table: `TwelveChimes/Assets/StreamingAssets/Languages/texts.csv` (272 lines).
+All texts are in one table: `TwelveChimes/Assets/StreamingAssets/Languages/texts.csv` (309 texts).
 
 | Column | What it is |
 |---|---|

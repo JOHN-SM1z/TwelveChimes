@@ -26,6 +26,7 @@ Test versions for Mac and Windows are under [Releases](https://github.com/JOHN-S
 
 - [What is left to do](WHATS_LEFT.md)
 - [How to release it on Steam](STEAM_RELEASE.md)
+- [The free version on itch.io: page, pictures, steps](Store/itch/ITCH_PAGE.md) (prepared, not online)
 - [Correcting the translations](LANGUAGES.md)
 - [Store pictures](Store/SCREENSHOTS.md) and [store texts](Store/STORE_PAGE.md)
 - [Project brief and history](CLAUDE.md)

@@ -960,6 +960,9 @@ The disk of John's Mac is nearly full: check it before every rebuild and never b
 (WatcherTuning: Focus Time), the eye icon opens and grows with the warning (Watcher.Warns), Grandma notices nothing before the look itself, a look that is still going on after a catch doesn't count (Watcher.ResetSuspicion), 1 s of peace after the pause menu, and Laylo is 1.6 instead of 2.5 times as fast close up.
 The guest, the dancers and Laylo look a little longer in return. The look speed in the settings goes down to 20% (was 40%). The numbers were changed in the Settings assets and in the code defaults alike. Playtest/measure_noticing.py measures it without Unity.
 Written on a computer without Unity: NOT compiled and NOT played yet. First thing to do in Unity: open the project, read the Console, build the grey box, Check Branch Reach, Check Translations, then play 7 PM and 10 PM.
+28. Dec 25, 2026 [on the branch release/itch]: a free version for itch.io is prepared, nothing is online. Editor/ItchBuild (Tools > Twelve Chimes > Build itch.io > Check / Mac / Windows) makes 0.9.5 without test tools and shares its checks with SteamBuild (MissingInProject, Make). It uses the names
+"Twelve Chimes" / "Twelve Chimes" and io.itch.twelvechimes only while it builds; Core/OldSaves brings those saves into a later Steam version. Then `bash Store/itch/pack.sh 0.9.5` makes and checks both archives (tried on a made-up build). The page, field by field, and what has to happen first: Store/itch/ITCH_PAGE.md.
+Not compiled and not built yet: Unity and Momiq's model files are missing on that computer.
 
 ## Code rules
 - Small focused MonoBehaviours, [SerializeField] private fields with [Tooltip], no magic numbers.

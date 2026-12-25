@@ -17,6 +17,7 @@ Steam shows the first four most often, so this order is suggested:
 | spare | 7:00, 9:00, 11:30 PM | [Under the tree](Screenshots/01-under-the-tree.jpg), [From the gifts](Screenshots/02-from-the-gifts.jpg), [Glass belt](Screenshots/04-glass-belt.jpg), [Half an hour left](Screenshots/06-half-an-hour-left.jpg) | |
 
 Pictures 01 to 06 were taken on Dec 24, 2026 at commit `f0c6af2`, before Mosh got his new face; he isn't in them. 07 to 11 are from Dec 25, 2026.
+**Since the change of Dec 25, 2026 (0.9.5) the eye of everybody who warns or looks is open and larger.** So 08 and 11, and the trailer, show signs that no longer look like this: take them again. What itch.io needs is in [itch/ITCH_PAGE.md](itch/ITCH_PAGE.md).
 
 ## Capsules and library pictures: DRAFTS
 

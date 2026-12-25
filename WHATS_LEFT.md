@@ -2,7 +2,9 @@
 
 Checked against the project itself (scene, code, assets), the spec PDF, `SPEC_ADDENDUM.md` and the test reports. The game can be finished from the first jump to the ending, with the keyboard alone or with a gamepad alone (both played by a script, not by a person).
 
-The newest version is **0.9.4 for Mac and Windows** (December 25), public on [GitHub](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.4). In the finished Mac app the heaviest moment, 11:30 PM with the dance and Mosh's chase, runs at 59 FPS on John's M1 (slowest 1%: 56). See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for the build locations, archive checks, Mac player measurements, and the command for a repeatable Windows benchmark. The hands-on, physical Windows, and original Phase 1 playtests are still open.
+**On the branch `release/itch` (December 25), not in any app yet:** the family notices Momiq less suddenly ([what and why, with numbers](Playtest/NOTICING.md)), and everything for a free release on itch.io is prepared ([the page and the steps](Store/itch/ITCH_PAGE.md)). It was written on a computer without Unity and without Momiq's model files. **It has not been compiled, checked in Unity or played.**
+
+The newest version is **0.9.4 for Mac and Windows** (December 25), public on [GitHub](https://github.com/JOHN-SM1z/TwelveChimes/releases/tag/v0.9.4). It still has the cheat keys and the old, fast noticing. In the finished Mac app the heaviest moment, 11:30 PM with the dance and Mosh's chase, runs at 59 FPS on John's M1 (slowest 1%: 56). See [the Phase 10 preview and verification report](Playtest/PHASE10_PREVIEW.md) for the build locations, archive checks, Mac player measurements, and the command for a repeatable Windows benchmark. The hands-on, physical Windows, and original Phase 1 playtests are still open.
 
 ## 1. Missing, or only a stand-in
 
@@ -24,6 +26,7 @@ The newest version is **0.9.4 for Mac and Windows** (December 25), public on [Gi
 
 ## 2. Built, but never played by hand
 
+- The new noticing and the eye that opens with every warning (December 25, branch `release/itch`): not even in Unity yet
 - The glass bauble and the mirror (9 PM), Laylo and the guest. Better since 0.9.4: a calmer camera, a leap that no longer misses when the key is let go early, and glass, cones and candies that turn see-through in front of Momiq. Newer than 0.9.4: no more short stops when the game runs on a Mac for the first time
 - Lights and heat (10 PM), the dance and both cat chases (11 PM)
 - The room detour at 8 PM, which every player must take
@@ -45,4 +48,20 @@ Scripts say that all of it works. They can't say whether it is fun.
 5. **Ask the family** what Uzbek TV shows at midnight, check the lines, names and years, and read the Uzbek and Russian texts (`LANGUAGES.md`).
 6. **Say** how the studio is called, and whether both names on the Credits page are written correctly.
 7. **Decide:** launch on November 16, 2027 with less (it can join the Winter Sale; December 2 can't), or in 2028 with everything · is Grandpa alive · is the wall carpet too safe.
-8. **Steam:** account and fee ($100), tax form, store page. Every step and date is in `STEAM_RELEASE.md`.
+8. **itch.io:** both agree, whose account, and the last clicks (`Store/itch/ITCH_PAGE.md`).
+9. **Steam:** account and fee ($100), tax form, store page. Every step and date is in `STEAM_RELEASE.md`.
+
+## 4. What holds up a release on itch.io
+
+| | Holds it up? |
+|---|---|
+| Unity and Momiq's model files on the computer that builds; the checks in Unity | **Yes.** Without them there is no 0.9.5 |
+| John and Abduraim agree, and whose account | **Yes** |
+| One person plays it from the title to the ending | **Yes.** Nobody ever has |
+| Started once on a real Windows PC | **Yes** for the Windows archive. The Mac archive can go first |
+| New screenshots from 0.9.5 | **Yes.** Two of the old ones are no longer true |
+| Where Momiq's 3D model comes from | **Yes.** It must be allowed, and it belongs into the credits |
+| Voices, real music, a real gamepad | No, if the page says so (it does) |
+| Uzbek and Russian read by the family | No, if the page calls them drafts (it does) |
+| Studio name, Steam account, achievements on Steam | No |
+| The playtest with five people until January 31 | No. But a public release shows the game to people before it is known whether freezing is fun |
