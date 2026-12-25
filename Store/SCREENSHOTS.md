@@ -2,7 +2,7 @@
 
 ## Screenshots (at least 5, 1920 × 1080)
 
-All are real frames of the game with its own camera and signs, not cropped and not retouched. A test script put Momiq in place and waited for the right moment. For picture 07 Laylo was already in the kitchen, which normally happens only after 10 PM: it should be taken again before it goes to Steam.
+All are real frames of the game with its own camera and signs, not cropped and not retouched. A test script put Momiq in place and waited for the right moment.
 Steam shows the first four most often, so this order is suggested:
 
 | Order | Time | Picture | Why |
@@ -20,7 +20,7 @@ Pictures 01 to 06 were taken on Dec 24, 2026 at commit `f0c6af2`, before Mosh go
 
 ## Capsules and library pictures: DRAFTS
 
-Made from one frame of the game (Mosh and Momiq at 9 PM, no signs, a little brighter) with the name in the game's own letters. They have the sizes Steam asks for. The library hero still has to be made again: in narrow windows Steam shows only its middle (860 × 380), and Mosh's eyes are outside it.
+Made from one moment of the game (Mosh stalks Momiq at 9 PM; time was held, the signs were hidden, the camera stood on the carpet, and the picture is a little brighter), with the name in the game's own letters. They have the sizes Steam asks for. In narrow windows Steam shows only the middle of the library hero (860 × 380): Mosh's eyes and Momiq's face reach into it.
 A drawn picture by an illustrator would still sell better: the capsule is the first thing anybody sees. That is a decision about money for John and Abduraim.
 
 | Where | File |
@@ -30,7 +30,7 @@ A drawn picture by an illustrator would still sell better: the capsule is the fi
 | Main capsule, 1232 × 706 | [main](Capsules/main-1232x706.jpg) |
 | Vertical capsule, 748 × 896 | [vertical](Capsules/vertical-748x896.jpg) |
 | Library capsule, 600 × 900 | [library](Capsules/library-600x900.jpg) |
-| Library hero, 3840 × 1240, no words | [hero](Capsules/library-hero-3840x1240.jpg) |
+| Library hero, 3840 × 1240, no words | [hero](Capsules/library-hero-3840x1240.png) |
 | Library logo, 1280 × 720, see-through | [logo](Capsules/library-logo-1280x720.png) |
 
 The [title screen](Reference/title-screen.jpg) is a reference for artwork. Still missing: the trailer.
