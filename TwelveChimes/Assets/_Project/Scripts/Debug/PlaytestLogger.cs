@@ -35,6 +35,7 @@ namespace TwelveChimes.DebugTools
         private const string FolderName = "Playtests";
         private const string Header = "time_s,event,detail,x,y,z,state,grip,suspicion,grandma_phase";
         private const float BenchmarkSeconds = 45f;
+        private const float LoadingSeconds = 0.1f; // the first two pictures still belong to the loading
 
         private StreamWriter csv;
         private string summaryPath;
@@ -181,7 +182,7 @@ namespace TwelveChimes.DebugTools
             if (csv == null) return;
             // The first stage starts without an event (a new game, or a loaded save).
             if (!frameRateStarted && StageClock.Instance != null && StageClock.Instance.Current != null) StartFrameRateStage();
-            if (!UI.MenuUI.IsOpen && frameRate.AddFrame(Time.unscaledDeltaTime)) Write("stop", $"{Time.unscaledDeltaTime * 1000f:0} ms");
+            if (!UI.MenuUI.IsOpen && Time.timeSinceLevelLoad > LoadingSeconds && frameRate.AddFrame(Time.unscaledDeltaTime)) Write("stop", $"{Time.unscaledDeltaTime * 1000f:0} ms");
             stats.maxHeight = Mathf.Max(stats.maxHeight, momiq.transform.position.y);
             if (sampleInterval > 0f && Time.time >= nextSample)
             {

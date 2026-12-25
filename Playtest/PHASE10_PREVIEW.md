@@ -12,7 +12,9 @@ Use **0.9.4** (December 25, 2026, commit `f49fda9`): download it from GitHub, or
 
 **Checked in the finished 0.9.4 Mac app** (Apple M1, 1920 × 1080 window, High, VSync, with Unity open beside it): `-benchmark 9 High` measured 11:30 PM with the dance and Mosh's chase: **59 FPS** on average, slowest 1% **56 FPS**. 9 PM: 58 on average, slowest 1% 56. No errors. The title starts and offers "Continue" for an existing save, which stayed byte for byte the same. The Windows package passed a check of all 179 files.
 
-**Still to look at:** the first run of an earlier 0.9.4 build at 9 PM averaged 55 FPS although its slowest 1% was 56, so 2 to 3 seconds were lost in very few frames. A later run was normal. Probably the graphics driver prepares the shaders once on the first start; this has not been proven.
+**Known in 0.9.4:** on a computer that starts the game for the first time, the picture stops several times for 0.1 to 0.4 s in the first seconds, and once more at the first message with two lines. From the second start on it doesn't.
+
+**Newer than 0.9.4** (on `main`, not in the download): the game gets its graphics and letters ready while it loads. Measured on the M1 with copies that macOS had never seen: 9 PM went from 48 FPS with seven stops in the first 17 seconds to 57 FPS with no stop after loading. The same at 10 PM and 11:30 PM (one stop of 0.12 s in the first moment at 10 PM), and in Medium and Low. The first loading takes about 3 s longer, later ones don't. The lists were recorded on a Mac, so on Windows only the letters get ready; the test log now writes down every stop over 0.1 s, which will show whether Windows needs a list, too.
 
 **Checked on Windows:** the 0.9.4 download loads the level and runs the opening without errors on GitHub's Windows computer (Actions > "Windows preview startup", December 25). That computer has no graphics or sound, so nobody has seen or heard the Windows version yet.
 

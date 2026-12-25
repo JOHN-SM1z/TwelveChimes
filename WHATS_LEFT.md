@@ -24,7 +24,7 @@ The newest version is **0.9.4 for Mac and Windows** (December 25), public on [Gi
 
 ## 2. Built, but never played by hand
 
-- The glass bauble and the mirror (9 PM), Laylo and the guest. Better since 0.9.4: a calmer camera, a leap that no longer misses when the key is let go early, and glass, cones and candies that turn see-through in front of Momiq. Still to check: the very first start of a brand-new app once lost 2 to 3 seconds at 9 PM; the second start didn't
+- The glass bauble and the mirror (9 PM), Laylo and the guest. Better since 0.9.4: a calmer camera, a leap that no longer misses when the key is let go early, and glass, cones and candies that turn see-through in front of Momiq. Newer than 0.9.4: no more short stops when the game runs on a Mac for the first time
 - Lights and heat (10 PM), the dance and both cat chases (11 PM)
 - The room detour at 8 PM, which every player must take
 - The twelve chimes and the ending
