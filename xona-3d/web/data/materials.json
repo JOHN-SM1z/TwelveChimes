@@ -14,6 +14,22 @@
 "roughness": 0.86,
 "metalness": 0,
 "vertexColors": true,
+"near": {
+"kind": "drape",
+"tile": "paint",
+"grid": [
+0.4,
+0.4,
+0.3,
+0.05
+],
+"stuff": [
+0.35,
+0.3,
+0,
+0.5
+]
+},
 "castShadow": false,
 "receiveShadow": true,
 "doubleSide": true
@@ -21,9 +37,25 @@
 "RM_WhitePaint": {
 "kind": "std",
 "color": "#ffffff",
-"roughness": 0.55,
+"roughness": 0.46,
 "metalness": 0,
 "vertexColors": true,
+"near": {
+"kind": "paint",
+"tile": "paint",
+"grid": [
+0.3,
+0.42,
+0.045,
+0.03
+],
+"stuff": [
+0.6,
+0.13,
+0,
+0.2
+]
+},
 "castShadow": false,
 "receiveShadow": true
 },
@@ -71,8 +103,16 @@
 "metalness": 0,
 "vertexColors": true,
 "map": "tex/parquet.webp",
-"normalMap": "tex/parquet_n.webp",
-"normalScale": 0.7,
+"near": {
+"kind": "boards",
+"tile": "grain",
+"stuff": [
+0.2,
+0.5,
+0,
+0.34
+]
+},
 "castShadow": false,
 "receiveShadow": true,
 "repeat": [
@@ -87,12 +127,22 @@
 "metalness": 0,
 "vertexColors": true,
 "map": "tex/wood.webp",
-"normalMap": "tex/wood_n.webp",
-"normalScale": 0.5,
-"normalRepeat": [
-42,
-54
+"near": {
+"kind": "wood",
+"tile": "grain",
+"grid": [
+7,
+15,
+0.9,
+3.7
 ],
+"stuff": [
+0.28,
+0.5,
+0,
+0.28
+]
+},
 "castShadow": true,
 "receiveShadow": true,
 "repeat": [
@@ -107,8 +157,16 @@
 "metalness": 0,
 "vertexColors": true,
 "map": "tex/wallpaper.webp",
-"normalMap": "tex/wallpaper_n.webp",
-"normalScale": 1,
+"near": {
+"kind": "paper",
+"tile": "paper",
+"stuff": [
+0.1,
+0,
+0,
+0.1
+]
+},
 "castShadow": false,
 "receiveShadow": true,
 "repeat": [
@@ -123,12 +181,22 @@
 "metalness": 0,
 "vertexColors": true,
 "map": "tex/rug.webp",
-"normalMap": "tex/pile_n.webp",
-"normalScale": 0.8,
-"normalRepeat": [
-46.6667,
-60
+"near": {
+"kind": "yarn",
+"tile": "knots",
+"grid": [
+1120,
+1440,
+1,
+9
 ],
+"stuff": [
+0.8,
+1.1,
+0.3,
+0.7
+]
+},
 "castShadow": false,
 "receiveShadow": true
 },
@@ -139,12 +207,22 @@
 "metalness": 0,
 "vertexColors": true,
 "map": "tex/wallcarpet.webp",
-"normalMap": "tex/pile_n.webp",
-"normalScale": 0.8,
-"normalRepeat": [
-20.25,
-24.1667
+"near": {
+"kind": "yarn",
+"tile": "knots",
+"grid": [
+440,
+524,
+1,
+7
 ],
+"stuff": [
+0.8,
+1.1,
+0.3,
+0.6
+]
+},
 "castShadow": false,
 "receiveShadow": true
 },
@@ -155,8 +233,22 @@
 "metalness": 0,
 "vertexColors": true,
 "map": "tex/upholstery.webp",
-"normalMap": "tex/upholstery_n.webp",
-"normalScale": 0.8,
+"near": {
+"kind": "yarn",
+"tile": "rep",
+"grid": [
+208,
+208,
+0.5,
+0.7
+],
+"stuff": [
+0.7,
+0.8,
+0.25,
+0.3
+]
+},
 "castShadow": true,
 "receiveShadow": true,
 "repeat": [
@@ -171,6 +263,16 @@
 "metalness": 0,
 "vertexColors": true,
 "map": "tex/tablecloth.webp",
+"near": {
+"kind": "cloth",
+"tile": "linen",
+"stuff": [
+0.6,
+0.5,
+0,
+0
+]
+},
 "castShadow": true,
 "receiveShadow": true,
 "doubleSide": true,
@@ -341,7 +443,7 @@
 "GB_TvScreen": {
 "kind": "std",
 "color": "#141a24",
-"roughness": 0.5,
+"roughness": 0.12,
 "metalness": 0,
 "vertexColors": true,
 "emissive": "#16243a",

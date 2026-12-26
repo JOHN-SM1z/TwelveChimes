@@ -6,7 +6,7 @@ soft shade is worked out for every point (rays through a 1-unit grid of the room
 everything is painted into the points and merged by material."""
 import json, os, time
 import numpy as np
-import unity, room_tex, room_colliders
+import unity, room_tex, room_colliders, room_shapes as rs
 from glb import Glb
 from simplify import simplify, subdivide, lathe
 np.seterr(all='ignore')
@@ -16,13 +16,14 @@ SKIP = ('Tree', 'Bauble_00', 'Kosmonavt', 'Kosmonavt_1979', 'Yaltiroq', 'Memory_
 SKIP_PATH = ('Room/Television/Clock',)                    # only shown at midnight
 
 # triangles to keep: a number, or ('error', units the surface may move)
-KEEP = {'Room_Curtains': 1700, 'Look_Tablecloth': 1650, 'Look_ArmchairCloth': 2000, 'Look_ArmchairLace': 200, 'Look_Grapes': 800, 'Look_Tangerines': 660, 'Look_Bread': 420,
+KEEP = {'Look_Tablecloth': 1650, 'Look_ArmchairCloth': 2000, 'Look_ArmchairLace': 200, 'Look_Bread': 800,
         'Look_WallCarpetCloth': 420, 'Look_WallCarpetRows': 640, 'Look_CabinetBrass': 640,
-        'Room_CeilingLamp': 700, 'Room_FloorLamp': 170, 'Teapot': 420, 'Look_Bottle': 170, 'Look_BottleFoil': 120, 'Look_Stalks': 130, 'Look_Gift_Large_Ribbon': 500, 'Look_Gift_Medium_Ribbon': 500, 'Look_Gift_Small_Ribbon': 500,
-        'SwitchBox': 420, 'SwitchButton': 180, 'SwitchCord': 300, 'Look_TvKnobs': 120, 'Look_ArmchairFeet': 160}
-LATHE = {'CrystalGlass': (20, .035), 'CrystalFar': (10, .06), 'Piala': (14, .05), 'Plate': (18, .05), 'Bowl': (18, .07), 'LampShade': (15, .1), 'Room_FloorLampShade': None}
-TWICE = {'Room_Curtains': lambda c, p: np.tile((0, 0, 1.), (len(c), 1)), 'Look_Tablecloth': lambda c, p: c - p.mean(0), 'Look_ArmchairLace': lambda c, p: c - (0, 45, 168)}   # cloth stored with a front and a back: one is enough (doubleSide); the side toward the room stays
-FINE = {'Look_WallFaces': 9, 'Room_Walls': 9, 'Room_Ceiling': 13, 'Look_CabinetWood': 8, 'Look_TvStand': 10, 'Room_Trim': 45, 'Look_ShelfEdges': None}
+        'Room_CeilingLamp': 700, 'Teapot': 860, 'Look_Bottle': 300, 'Look_BottleFoil': 200, 'Look_Gift_Large_Ribbon': 500, 'Look_Gift_Medium_Ribbon': 500, 'Look_Gift_Small_Ribbon': 500,
+        'SwitchBox': 420, 'SwitchButton': 180, 'SwitchCord': 300, 'Look_TvKnobs': 120}
+LATHE = {'CrystalGlass': (16, .06), 'CrystalFar': (12, .06), 'LampShade': (18, .1)}
+GROWN = ('Room_FloorLamp', 'Room_FloorLampShade', 'Room_Curtains', 'Room_CurtainRail', 'Room_Trim', 'Look_ArmchairFeet', 'Look_Beet', 'Look_Olivier', 'Look_Tangerines', 'Look_Stalks', 'Look_Grapes', 'Bowl')      # room_shapes.py draws these anew
+TWICE = {'Look_Tablecloth': lambda c, p: c - p.mean(0), 'Look_ArmchairLace': lambda c, p: c - (0, 45, 168)}   # cloth stored with a front and a back: one is enough (doubleSide); the side toward the room stays
+FINE = {'Look_WallFaces': 9, 'Room_Walls': 9, 'Room_Ceiling': 13, 'Look_CabinetWood': 8, 'Look_TvStand': 10, 'Look_ShelfEdges': None}
 
 SOFT = ('Look_CabinetWood', 'Look_TableWood', 'Look_TvStand', 'Room_WindowFrame', 'Look_KitchenThings', 'Look_KitchenSteel', 'Look_Frame_Registan', 'Look_TvFoot', 'Look_Covers_GB_BookBlue', 'Look_Covers_GB_BookGreen', 'Look_Covers_GB_BookRed')
 
@@ -58,30 +59,6 @@ def islands(pos, tri):
     for a, b, c in k[tri].tolist(): up[f(a)] = f(b); up[f(b)] = f(c)
     return np.array([f(a) for a in k])
 
-def fringe(pos, nrm, uv, tri, every=1):
-    """threads: round ones become flat ribbons"""
-    out = [[], [], []]; r = islands(pos, tri)
-    for i, k in enumerate(np.unique(r)):
-        if i % every: continue
-        p = pos[r == k]; c = p.mean(0); u, s, v = np.linalg.svd(p - c, full_matrices=False); t = (p - c) @ v[0]; a, b = p[t < t.min() + 1e-2 * np.ptp(t) + .02].mean(0), p[t > t.max() - 1e-2 * np.ptp(t) - .02].mean(0); m = p[np.abs(t - (t.min() + t.max()) / 2) < .3 * np.ptp(t)].mean(0)
-        yield a, m, b
-
-def boxes(pos, tri, every=1, grow=1.):
-    """little blocks with bevelled edges -> plain blocks"""
-    r = islands(pos, tri); P, N, T = [], [], []; whole = []
-    for j, k in enumerate(np.unique(r)):
-        own = r == k; t = tri[own[tri[:, 0]]]
-        if own.sum() != 72: whole.append(t); continue
-        if j % every: continue
-        c = np.cross(pos[t[:, 1]] - pos[t[:, 0]], pos[t[:, 2]] - pos[t[:, 0]]); a = np.linalg.norm(c, axis=1); x = c[a.argmax()] / a.max(); side = c - (c @ x)[:, None] * x; side[np.abs(c @ x) > .2 * a] = 0; l = np.linalg.norm(side, axis=1); y = side[l.argmax()] / l.max(); z = np.cross(x, y)
-        R = np.array([x, y, z]); q = pos[own] @ R.T; lo, hi = q.min(0), q.max(0); m, h = (lo + hi) / 2, (hi - lo) / 2 * grow
-        for ax in range(3):
-            for sg in (-1, 1):
-                n = np.zeros(3); n[ax] = sg; u = np.zeros(3); u[(ax + 1) % 3] = 1; v = np.cross(n, u); b = len(P); P += [(m + h * (n + u * i + v * o)) @ R for i, o in ((-1, -1), (1, -1), (1, 1), (-1, 1))]; N += [n @ R] * 4; T += [[b, b+1, b+2], [b, b+2, b+3]]
-    if whole:
-        w = np.concatenate(whole); used, back = np.unique(w, return_inverse=True); T = np.vstack([np.array(T), back.reshape(-1, 3) + len(P)]); P = np.vstack([P, pos[used]]); N = np.vstack([N, (whole_normals[used])]) if (whole_normals := boxes.nrm) is not None else N
-    return np.array(P), np.array(N), np.array(T)
-
 def soften(pos, nrm, uv, tri):
     """Blocks with bevelled edges: the bevels borrow the points of the big faces beside them. A third of the points, and the edges shine as if they were round."""
     r = islands(pos, tri); _, k = np.unique(np.round(pos, 3), axis=0, return_inverse=True); k = k.reshape(-1); new = np.arange(len(pos)); c = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]); a = np.linalg.norm(c, axis=1); n = c / np.maximum(a, 1e-12)[:, None]; of = r[tri[:, 0]]
@@ -94,6 +71,12 @@ def soften(pos, nrm, uv, tri):
         if flat.all() or not flat.any(): continue
         best = dict(zip(k[v[flat]].tolist(), v[flat].tolist())); new[v[~flat]] = [best.get(q, p) for q, p in zip(k[v[~flat]].tolist(), v[~flat].tolist())]
     return new[tri]
+
+def meet(pos, tri):
+    """The game's cushions are two halves that miss each other lengthwise by .03 to .7: a slit one can look through. Their open edges are put on each other."""
+    q, k = np.unique(np.round(pos, 4), axis=0, return_inverse=True); k = k.reshape(-1); e, c = np.unique(np.sort(np.vstack([k[tri[:, [i, (i + 1) % 3]]] for i in range(3)]), axis=1), axis=0, return_counts=True); rim = np.unique(e[c == 1]); to = q.copy()
+    for i in rim: d = np.abs(q[rim] - q[i]); to[i] = q[rim[(d[:, 0] + d[:, 1] < .003) & (d[:, 2] < .8)].min()]
+    return to[k]
 
 def front(name, pos, tri):
     """of two triangles in the same place, the one that looks toward the room"""
@@ -120,33 +103,60 @@ def gather(scene):
         r = unity.node_materials(n); m = unity.node_mesh(n)
         if not r or not r[0] or m is None: continue
         if m.name.startswith('Tuft_'): many.setdefault('Tinsel', []).append(n.matrix); many['Tinsel_mesh'] = m; continue
-        if m.name in ('CrystalGlass', 'Piala', 'Plate'): k = 'CrystalFar' if m.name == 'CrystalGlass' and 'RoomLook' in n.path else m.name; many.setdefault(k, []).append(n.matrix); many[k + '_mesh'] = m; continue
+        if m.name in ('CrystalGlass', 'Piala', 'Plate'): k = 'CrystalFar' if m.name == 'CrystalGlass' and 'RoomLook' in n.path and n.matrix[1, 3] > 60 else m.name; many.setdefault('Drinks', []).extend([n.matrix] if m.name == 'CrystalGlass' and 'RoomLook' in n.path and k == m.name else []); many.setdefault(k, []).append(n.matrix); many[k + '_mesh'] = m; continue
         A, t = n.matrix[:3, :3], n.matrix[:3, 3]; B = np.linalg.inv(A).T
+        if m.name in GROWN:
+            if m.name == 'Look_Grapes': w = m.pos @ A.T + t; k = islands(w, np.concatenate(m.parts)); many['grapes'] = [((w[k == i].min(0) + w[k == i].max(0)) / 2, np.ptp(w[k == i], axis=0) / 2) for i in np.unique(k)]
+            if m.name == 'Bowl': many.setdefault('bowls', []).append(n.matrix)
+            continue
+        if n.name == 'Teapot' and t[2] < -100: c, s = np.cos(.7), np.sin(.7); A = np.array([[c, 0, -s], [0, 1, 0], [s, 0, c]]) @ A; B = np.linalg.inv(A).T      # its spout stood in the bottle
         for part, mat in zip(m.parts, r[1]):
             pos, nrm, uv, tri = m.pos.astype(float), m.nrm.astype(float), m.uv.astype(float), part
             if m.name in SOFT: tri = soften(pos, nrm, uv, tri)
+            if m.name not in LATHE and 'Fringe' not in m.name and m.name != 'Look_WallFaces': tri = rs.close(pos, nrm, tri)   # not the wallpaper: its pieces share places, not uv
+            if m.name in ('Room_WindowFrame', 'Look_TvStand'):   # radiator, sill and the four little feet are drawn anew; two boards of the window lay in one plane
+                w = pos @ A.T + t; k = islands(w, tri); lo, hi = (np.array([f(w[k == i], 0) for i in np.unique(k)])[np.unique(k, return_inverse=True)[1].reshape(-1)] for f in (np.min, np.max)); tri = tri[(lo[:, 1] >= 42.4 if m.name == 'Room_WindowFrame' else hi[:, 1] > 4)[tri[:, 0]]]
+                if m.name == 'Room_WindowFrame': bar = (hi[:, 0] - lo[:, 0] < 6) & (w[:, 2] > -182); pos[bar] = (w[bar] - (0, 0, .06) - t) @ B
+            if m.name == 'Teapot': k = islands(pos, tri); tri = tri[[pos[k == i, 0].min() < 3.6 and pos[k == i, 1].min() < 8.2 for i in k[tri[:, 0]]]]      # its lid and spout: room_shapes.py
+            if m.name == 'Look_ArmchairCloth': pos = meet(pos, tri)
             used, back = np.unique(tri, return_inverse=True); pos, nrm, uv, tri = pos[used], nrm[used], uv[used], back.reshape(-1, 3)
-            if m.name in ('Look_RugFringe', 'Look_WallCarpetFringe'):
-                q, k, w = [], [], []
-                for a, b, c in fringe(pos, nrm, uv, tri):
-                    d = c - a; flat = m.name == 'Look_RugFringe'; side = np.cross(d, (0, 1, 0) if flat else (1, 0, 0)); side = side / np.linalg.norm(side) * .24; i = len(q)
-                    q += [a + side, a - side, c + side * .7, c - side * .7]; k += [(0, 1, 0) if flat else (1, 0, 0)] * 4; w += [[i, i+1, i+2], [i+1, i+3, i+2]]
-                pos, nrm, tri = np.array(q), np.array(k, float), np.array(w); uv = np.zeros((len(pos), 2)); g = np.cross(pos[tri[:, 1]] - pos[tri[:, 0]], pos[tri[:, 2]] - pos[tri[:, 0]]); bad = (g * nrm[tri[:, 0]]).sum(1) < 0; tri[bad] = tri[bad][:, ::-1]
-            elif m.name in ('Look_Beet', 'Look_Olivier', 'Room_Trim'):
-                boxes.nrm = nrm; dice = m.name != 'Room_Trim'; pos, nrm, tri = boxes(pos, tri, 3 if dice else 1, 1.6 if dice else 1.); uv = np.zeros((len(pos), 2))
-                if dice: k, tri = simplify(pos, nrm, uv, tri, target=560); pos, nrm, uv = pos[k], nrm[k], uv[k]
+            if m.name in ('Look_RugFringe', 'Look_WallCarpetFringe'): continue   # web/js/surfaces.js grows them, with knots
             else:
                 if m.name in TWICE: tri = front(m.name, pos, tri); used, back = np.unique(tri, return_inverse=True); pos, nrm, uv, tri = pos[used], nrm[used], uv[used], back.reshape(-1, 3)
-                if m.name == 'Room_FloorLampShade': pos[:, [0, 2]] = (pos[:, [0, 2]] - (44, -t[2] + 164)) * .9 + (44, -t[2] + 164)   # in the game its back rim sticks in the wall
                 if m.name == 'Look_BookGold':   # rings round the spines: only the half that looks out of the shelf
                     w = pos @ A.T; r3 = islands(pos, tri); mid = np.zeros(len(pos)); [mid.__setitem__(r3 == i, w[r3 == i, 0].mean()) for i in np.unique(r3)]; tri = tri[w[tri, 0].mean(1) - mid[tri[:, 0]] > -.3]; used, back = np.unique(tri, return_inverse=True); pos, nrm, uv, tri = pos[used], nrm[used], uv[used], back.reshape(-1, 3)
-                done = lathe(pos, nrm, uv, tri, *LATHE[m.name]) if LATHE.get(m.name) else None
-                if done is None and KEEP.get(m.name): done = simplify(pos, nrm, uv, tri, target=KEEP[m.name] * len(part) // sum(len(x) for x in m.parts))
+                done = None
+                if LATHE.get(m.name): pos, nrm, uv, tri = lathe(pos, nrm, uv, tri, *LATHE[m.name])
+                elif KEEP.get(m.name): done = simplify(pos, nrm, uv, tri, target=KEEP[m.name] * len(part) // sum(len(x) for x in m.parts))
                 if done is not None: k, tri = done; pos, nrm, uv = pos[k], nrm[k], uv[k]
             mat2, tint = P.get(mat, (mat, None))
+            if mat2 in ('RM_Wood', 'RM_Upholstery') or mat2.startswith('RM_Paper'): pos, nrm, uv, tri, _ = rs.unfold(pos, nrm, uv, tri, *((3.6, 3) if mat2 == 'RM_Upholstery' else ()))
+            if m.name == 'Look_WallFaces': i = len(pos); pos = np.vstack([pos, (np.array([(156., 0, -180), (156, 164, -180), (156, 164, -190), (156, 0, -190)]) - t) @ B]); nrm = np.vstack([nrm, [(1., 0, 0)] * 4 @ A]); uv = np.vstack([uv, [(.8333, 0), (.8333, 2.7333), (1, 2.7333), (1, 0)]]); tri = np.vstack([tri, [[i, i+2, i+1], [i, i+3, i+2]]])      # the game left a hole beside the kitchen's back wall
             if m.name == 'Look_BookGold': mat2, tint = 'VC_Ribbon', lin(np.array((1., .72, .26)))   # gilding: pure metal would stay black in the shade of the shelf
             pieces.append(Piece(m.name, mat2, tint, pos @ A.T + t, nrm @ B.T, uv, tri))
+            if m.name == 'SwitchCord': w = pieces[-1].pos; w[:, 1] -= np.clip((5.5 - np.hypot(w[:, 0], w[:, 2])) * .6, 0, .4)      # it goes under the cotton wool at the foot of the fir, one does not see it end there
+            if m.name == 'Teapot':
+                for name, mat3, tint3, g in (('TeapotLid', mat2, None, rs.teapot()), ('SpoutDark', 'VC_Matte', np.array((.012, .008, .005)), rs.spout_dark())): pieces.append(Piece(name, mat3, tint3, g[0] @ A.T + t, g[1] @ B.T, g[2], g[3]))
     return pieces, many
+
+def grown(many):
+    """what room_shapes.py draws, painted"""
+    M = unity.materials(); P = painted(M); red, paint, brass = P['RM_Curtain'][1], P['RM_WhitePaint'][1], P['RM_Brass'][1]; red = lin(np.array(M['RM_Curtain']['c']['_BaseColor'][:3])); out = []
+    def add(name, mat, g, tint=None): c = g[4]; out.append(Piece(name, mat, c if tint is None else tint if c is None else c * tint, g[0], g[1], g[2], g[3]))
+    add('Radiator', 'RM_WhitePaint', rs.radiator(), paint); add('Sill', 'RM_WhitePaint', rs.sill(), paint); a, b = rs.mouldings(); add('Skirting', 'RM_WhitePaint', a, paint); add('Cornice', 'RM_WhitePaint', b, paint)
+    add('Curtains', 'RM_Curtain', rs.curtains(), red); add('CurtainRail', 'RM_Brass', rs.rail(), brass); add('LampBrass', 'RM_Brass', rs.lamp_brass(), brass); add('LampShade', 'RM_FloorLampShade', rs.lamp_shade())
+    add('Plinth', 'VC_Satin', rs.plinth(), np.array((.012, .007, .005))); add('Skirt', 'RM_Upholstery', rs.skirt(.0385))
+    # the table
+    cups = many['Piala']; laid = [A for A in cups if A[1, 3] < 60]; at = lambda g, A: (g[0] @ A[:3, :3].T + A[:3, 3], g[1] @ np.linalg.inv(A[:3, :3]), g[2], g[3], g[4])
+    add('Tea', 'VC_Gloss', rs.join(*[at(rs.tea_cup(), A) for A in laid])); add('Cups', 'RM_Pakhta', rs.join(*[at(rs.lining(), A) for A in cups if A[1, 3] > 60])); add('Drink', 'VC_Gloss', rs.join(*[at(rs.drink(), A) for A in many['Drinks']])); add('Bowls', 'RM_Pakhta', rs.join(*[at(rs.bowl(), A) for A in many['bowls']]))
+    fruit = ((-90.98, 46.88, -136, .3), (-75.5, 46.87, -116, 0), (-73.6, 46.87, -112.4, .25), (-73.5, 49.97, -114.6, .2), (-71.4, 46.87, -115.4, -.3), (-65, 46.84, -112, .35), (-46, 46.87, -134, .1))      # x, y, z, leaning
+    lean = lambda i, q: rs.move((np.eye(3), np.eye(3), 0, 0, 0), turn=2.1 * i)[0].T @ np.array([[1, 0, 0], [0, np.cos(q), -np.sin(q)], [0, np.sin(q), np.cos(q)]]) * (.97 + .03 * (i % 3)); loose = many['loose'] = []      # small things that lie about in numbers: one shape, many places, a colour for each: name, material, shape, places, colours, how much the shade counts
+    loose.append(('Tangerine', 'VC_Satin', rs.tangerine((.9, .19, .005)), [np.block([[lean(i, q), np.array([[x], [y - .06], [z]])], [np.zeros((1, 3)), np.ones((1, 1))]]) for i, (x, y, z, q) in enumerate(fruit)], np.array([(.94 - .1 * (i % 2), .66 + .32 * (i * .37 % 1), 1) for i in range(7)])))
+    berries, stem = rs.grapes(many['grapes']); loose.append(('Grape', 'VC_Gloss', rs.grape((.030, .004, .022)), berries, np.ones((len(berries), 3)))); add('GrapeStem', 'VC_Matte', stem); cubes, paints = [], []
+    white, orange, green, pink, beet = (.74, .60, .30), (.74, .20, .015), (.24, .30, .04), (.62, .20, .15), (.115, .003, .014)
+    for A, kinds, cream, seed, peas in zip(sorted(many['bowls'], key=lambda A: A[0, 3]), (((white, 5), (orange, 2), (green, 2), (pink, 2), ((.84, .82, .74), 2)), ((beet, 6), (white, 2), (orange, 1.6), (green, 1.4))), ((.78, .66, .42), (.16, .008, .025)), (3, 7), (16, 6)):
+        heap, dice, balls = rs.salad(A[:3, 3], kinds, cream, seed, peas=peas); pea = rs.turned(rs.ball(1, 6, 4)[1:], 7); cubes += [B for B, _ in dice]; paints += [c for _, c in dice]; add('Salad', 'VC_Satin', rs.join(heap, *[rs.paint(at(pea, B), c) for B, c in balls]))
+    loose.append(('SaladCubes', 'VC_Satin', rs.paint(rs.die(), 1.), cubes, np.array(paints))); return out
 
 def ground():
     """The parquet, with a hole where the rug lies, and the rug; both as grids (the game: one flat piece each)"""
@@ -162,18 +172,23 @@ def ground():
         used, back = np.unique(t, return_inverse=True); p = p[used]; out.append(Piece(name, mat, None, p, np.tile((0., 1, 0), (len(p), 1)), uv(p), back.reshape(-1, 3)))
     # uv as in the game: (-150,180) -> (-2.77789,-.25254), (-150,-180) -> (.25254, 2.77789), (150,-180) -> (2.77789, .25254)
     fl = lambda p: np.c_[-2.7778928 + (180 - p[:, 2]) * 3.0304284 / 360 + (p[:, 0] + 150) * 2.5253572 / 300, -.2525357 + (180 - p[:, 2]) * 3.0304284 / 360 - (p[:, 0] + 150) * 2.5253572 / 300]
-    lay('Floor', 'RM_Parquet', *grid(cut(-150, -87, -54.4, 84.4, 150), cut(-180, -64.4, -30, 114.4, 180), 0, (-54.4, 84.4, -64.4, 114.4)), fl); lay('KitchenFloor', 'RM_Parquet', *grid(cut(150, 270), cut(-190, -30), 0), fl)
-    lay('Rug', 'RM_Rug', *grid(cut(-55, 85), cut(-65, 115), .035), lambda p: np.c_[(p[:, 0] + 55) / 140, (115 - p[:, 2]) / 180]); return out
+    lay('Floor', 'RM_Parquet', *grid(cut(-150, -87, -56.2, -55.1, -54.4, 84.4, 85.1, 86.2, 150), cut(-180, -69.4, -68.4, -65.1, -64.4, -30, 114.4, 115.1, 118.4, 119.4, 180), 0, (-54.4, 84.4, -64.4, 114.4)), fl); lay('KitchenFloor', 'RM_Parquet', *grid(cut(150, 270), cut(-190, -30), 0), fl)
+    lay('Rug', 'RM_Rug', *grid(cut(-54.75, 84.75), cut(-64.75, 114.75), .035), lambda p: np.c_[(p[:, 0] + 55) / 140, (115 - p[:, 2]) / 180]); return out
+
+def by_rug(p):
+    """the soft shadow of the rug's edge (rolled, .17 high) on the parquet round it, and a faint one under the fringe"""
+    ends = np.maximum(p[:, 2] - 115, -65 - p[:, 2]); sides = np.maximum(p[:, 0] - 85, -55 - p[:, 0]); d = np.maximum(np.maximum(sides, ends), 0)
+    return (1 - .5 * np.exp(-d / .55)) * (1 - .22 * (sides <= 0) * (ends > -1) * np.clip((3.9 - ends) / .8, 0, 1))
 
 def table_top(scene):
     """The top of the tablecloth as a grid inside its own outline (the game: a fan of long splinters, which cannot carry shade)"""
     n = scene.find('Room/RoomLook/TableclothTop'); m = unity.node_mesh(n); p = m.pos @ n.matrix[:3, :3].T + n.matrix[:3, 3]; lo, hi = p.min(0), p.max(0); c, h = (lo + hi) / 2, (hi - lo) / 2
     rim = scene.find('Room/RoomLook/Tablecloth'); q = unity.node_mesh(rim).pos @ rim.matrix[:3, :3].T + rim.matrix[:3, 3]; q = q[q[:, 1] > q[:, 1].max() - .02]   # exactly where the hanging part begins, so that no slit is left at the corners
-    lo, hi = q.min(0), q.max(0); c, h = (lo + hi) / 2, (hi - lo) / 2; a = np.arctan2(q[:, 2] - c[2], q[:, 0] - c[0]); o = np.argsort(a); a, r = a[o], np.hypot(q[:, 0] - c[0], q[:, 2] - c[2])[o]; X, Z = np.meshgrid(np.linspace(-1, 1, 31), np.linspace(-1, 1, 19)); X, Z = X.ravel() * h[0], Z.ravel() * h[2]
+    lo, hi = q.min(0), q.max(0); c, h = (lo + hi) / 2, (hi - lo) / 2; a = np.arctan2(q[:, 2] - c[2], q[:, 0] - c[0]); o = np.argsort(a); a, r = a[o], np.hypot(q[:, 0] - c[0], q[:, 2] - c[2])[o]; lines = lambda l, n: np.concatenate([[-l, .4 - l, 1 - l, 1.8 - l, 2.7 - l], np.linspace(3.8 - l, l - 3.8, n), [l - 2.7, l - 1.8, l - 1, l - .4, l]]); xs, zs = lines(h[0], 27), lines(h[2], 15); nx = len(xs); X, Z = np.meshgrid(xs, zs); X, Z = X.ravel(), Z.ravel()
     d = np.maximum(np.hypot(X, Z), 1e-9); ang = np.arctan2(Z, X); edge = d / np.maximum(np.maximum(np.abs(X) / h[0], np.abs(Z) / h[2]), 1e-9); full = np.interp(ang, a, r, period=2 * np.pi); k = np.minimum((full + .14) / edge, 1.01); pos = np.c_[c[0] + X * k, np.full(len(X), hi[1]), c[2] + Z * k]; t = []
-    for j in range(18):
-        for i in range(30): b = j * 31 + i; t += [[b, b+31, b+1], [b+1, b+31, b+32]] if (i < 15) == (j < 9) else [[b, b+31, b+32], [b, b+32, b+1]]
-    return Piece('TableTop', 'RM_Tablecloth', None, pos, np.tile((0., 1, 0), (len(pos), 1)), np.c_[(pos[:, 0] - c[0]) / 60, .8 + (pos[:, 2] - c[2]) / 300], np.array(t))
+    for j in range(len(zs) - 1):
+        for i in range(nx - 1): b = j * nx + i; t += [[b, b+nx, b+1], [b+1, b+nx, b+nx+1]] if (i < nx // 2) == (j < len(zs) // 2) else [[b, b+nx, b+nx+1], [b, b+nx+1, b+1]]
+    return Piece('TableTop', 'RM_Tablecloth', None, pos, np.tile((0., 1, 0), (len(pos), 1)), np.c_[(pos[:, 0] - c[0]) / 60, .95 + (pos[:, 2] - c[2]) / 1000], np.array(t))
 
 class Shade:
     """How much of the sky each point sees: rays through a grid of 1-unit cells"""
@@ -235,11 +250,12 @@ ZONES = (('Dining', lambda c: c[0] < 0 and c[2] < -80), ('Cabinet', lambda c: c[
 SPLIT = {'RM_Wood': ('Dining', 'Cabinet', 'East')}
 
 def build():
-    t0 = time.time(); scene = unity.Scene(); pieces, many = gather(scene); pieces = [p for p in pieces if p.name not in ('Look_Floor', 'Look_Rug', 'Look_TableclothTop')] + ground() + [table_top(scene)]
+    t0 = time.time(); scene = unity.Scene(); pieces, many = gather(scene); pieces = [p for p in pieces if p.name not in ('Look_Floor', 'Look_Rug', 'Look_TableclothTop')] + ground() + [table_top(scene)] + grown(many)
     shapes = {'CrystalGlass': None, 'CrystalFar': None, 'Piala': None, 'Plate': None}
-    for k in shapes: m = many[k + '_mesh']; i, t = lathe(m.pos, m.nrm, m.uv, np.concatenate(m.parts), *LATHE[k]); shapes[k] = (m.pos[i], m.nrm[i], m.uv[i], t)
+    for k in shapes: m = many[k + '_mesh']; shapes[k] = lathe(m.pos, m.nrm, m.uv, np.concatenate(m.parts), *LATHE[k]) if k in LATHE else (rs.piala if k == 'Piala' else rs.plate)()[:4]
     # the grid of solid things (also the trunk; not the glasses)
-    solids = [(p.pos, p.tri) for p in pieces if p.mat not in ('RM_ShelfGlass', 'GB_Crystal') and p.name not in ('Look_RugFringe', 'Look_WallCarpetFringe', 'Room_CurtainRail', 'Look_WallCarpetRows')]
+    solids = [(p.pos, p.tri) for p in pieces if p.mat not in ('RM_ShelfGlass', 'GB_Crystal') and p.name not in ('Look_RugFringe', 'Look_WallCarpetFringe', 'CurtainRail', 'Look_WallCarpetRows', 'Tea', 'Drink')]
+    for _, _, m, places, _ in many['loose'][:2]: solids += [(m[0] @ A[:3, :3].T + A[:3, 3], m[3]) for A in places]
     for k in ('Piala', 'Plate'): solids += [(shapes[k][0] @ A[:3, :3].T + A[:3, 3], shapes[k][3]) for A in many[k]]
     sh = Shade(solids); a = np.linspace(0, 2 * np.pi, 24); y = np.arange(0, 150, .5); sh.mark(np.stack([np.outer(np.ones(300), np.cos(a)) * 1.8, np.outer(y, np.ones(24)), np.outer(np.ones(300), np.sin(a)) * 1.8], -1).reshape(-1, 3)); print('grid', sh.g.sum(), '%.1fs' % (time.time() - t0))
     for p in pieces:
@@ -247,18 +263,21 @@ def build():
         if p.mat in ('RM_NightWindow', 'RM_LampShade', 'RM_FloorLampShade', 'GB_TvScreen', 'RM_ShelfGlass'): continue
         p.ao = sh.look(inward(p), p.nrm)
         flat = p.name in ('Floor', 'KitchenFloor', 'Rug', 'TableTop') or FINE.get(p.name)
-        if flat: p.ao = calm(sh, p)
+        if flat or p.name in ('Skirting', 'Cornice', 'Sill', 'Curtains'): p.ao = calm(sh, p)
         if p.name in ('Floor', 'Rug'): r = np.hypot(p.pos[:, 0], p.pos[:, 2]); p.ao *= 1 - .3 * np.exp(-(r / 24) ** 2)      # under the fir
+        if p.name == 'Floor': p.ao *= by_rug(p.pos)
         if flat:
-            if p.mat in ('RM_Wood', 'RM_WhitePaint', 'RM_Wallpaper'): p.tri = p.tri[p.ao[p.tri].max(1) > .05]     # shut in on all sides: nobody ever sees it
-            keep, tri = simplify(p.pos, p.nrm, p.uv, p.tri, error=.075, extra=p.ao[:, None] * {'RM_Wood': .7, 'RM_Wallpaper': 1.1, 'RM_Tablecloth': 1.}.get(p.mat, 1.6)); p.take(keep, tri)
+            if p.mat == 'RM_Wallpaper': p.tri = p.tri[p.ao[p.tri].max(1) > .05]     # shut in on all sides: nobody ever sees it
+            if p.mat == 'RM_Wood': f = rs.faces(p.pos, p.tri); f = f[:, 1] / np.maximum(np.linalg.norm(f, axis=1), 1e-9); p.tri = p.tri[(p.ao[p.tri].max(1) > .05) | (f < -.5) | (p.pos[p.tri, 1].min(1) < 8)]     # but he is small: what looks down, and what is near the floor, he does see
+            keep, tri = simplify(p.pos, p.nrm, p.uv, p.tri, error=.075, extra=p.ao[:, None] * {'RM_Wood': .7, 'RM_Wallpaper': .8, 'RM_Tablecloth': 1.}.get(p.mat, 1.6)); p.take(keep, tri)
     for p in pieces: p.clean()
     print('shade %.1fs' % (time.time() - t0))
     g = Small(); groups = {}; J = json.load(open(MATS))
     for p in pieces:
         c = (p.pos.min(0) + p.pos.max(0)) / 2; zone = next((z for z, f in ZONES if z in SPLIT.get(p.mat, ()) and f(c)), '')
         groups.setdefault((p.mat, zone), []).append(p)
-    plain = lambda m: m.startswith('VC_') or m in ('RM_Curtain', 'RM_WhitePaint', 'RM_Brass', 'RM_FloorLampShade', 'RM_LampShade', 'GB_TvScreen')
+    J['GB_TvScreen']['roughness'] = .12      # a sheet of glass: the lights of the room stand in it
+    plain = lambda m: m.startswith('VC_') or m in ('RM_Curtain', 'RM_WhitePaint', 'RM_Brass', 'RM_LampShade', 'GB_TvScreen')
     count, points = {}, {}
     for (mat, zone), ps in sorted(groups.items()):
         n = np.cumsum([0] + [len(p.pos) for p in ps]); part = dict(material=mat, pos=np.vstack([p.pos for p in ps]), nrm=np.vstack([p.nrm for p in ps]), idx=np.vstack([p.tri + k for p, k in zip(ps, n)]))
@@ -269,6 +288,9 @@ def build():
     for k, mat in (('CrystalGlass', 'GB_Crystal'), ('CrystalFar', 'GB_Crystal'), ('Piala', 'RM_Pakhta'), ('Plate', 'RM_Pakhta')):
         pos, nrm, uv, t = shapes[k]; y = pos[:, 1] / pos[:, 1].max(); col = warm(np.clip(.72 + .28 * y, 0, 1)) if mat == 'RM_Pakhta' else None
         g.node(k, mesh=g.mesh(k, [dict(material=mat, pos=pos, nrm=nrm, uv=uv if mat == 'RM_Pakhta' else None, col=col, idx=t)]), instances=many[k]); count[k] = len(t) * len(many[k])
+    for k, mat, (pos, nrm, uv, t, col), places, tint in many['loose']:   # one shade for the whole thing, darker below
+        shade = np.array([sh.look(pos[::3] @ A[:3, :3].T + A[:3, 3], nrm[::3] @ A[:3, :3].T).mean() for A in places]); y = pos[:, 1]; low = warm(np.clip(.8 + .2 * (y - y.min()) / np.ptp(y), 0, 1)) if k != 'SaladCubes' else 1.
+        g.node(k, mesh=g.mesh(k, [dict(material=mat, pos=pos, nrm=nrm, col=col * low, idx=t)]), instances=places, tints=tint * warm(np.clip(shade * 1.25, 0, 1))); count[k] = len(t) * len(places)
     pos, nrm, col, t = tuft(many['Tinsel_mesh']); g.node('Tinsel', mesh=g.mesh('Tinsel', [dict(material='RM_TinselFoil', pos=pos, nrm=nrm, col=col, idx=t)]), instances=many['Tinsel']); count['Tinsel'] = len(t) * len(many['Tinsel'])
     out = os.path.join(unity.WEB, 'data', 'room.glb'); g.save(out); json.dump(J, open(MATS, 'w'), indent=0)
     top = {k: v for k, v in count.items() if ':' not in k}; print(len(top), 'draw calls,', sum(top.values()), 'triangles'); print(', '.join(f'{k} {v}' for k, v in sorted(count.items(), key=lambda x: -x[1])[:46])); print('points:', sum(points.values()), sorted(points.items(), key=lambda x: -x[1])[:16]); print('%.1fs' % (time.time() - t0)); return scene

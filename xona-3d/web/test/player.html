@@ -5,14 +5,16 @@
 <canvas id="c"></canvas><div id="ui"></div><div id="log">...</div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <script type="module">
-// ?auto=1 scripted tests -> window.__report   (?only=climb,walk,... picks some)   without it: play in a world of plain shapes (?at=x,y,z&yaw=)
+// ?auto=1 scripted tests -> window.__report   (?only=climb,objects,... picks some; &tries= per object, &walks= at random)   without it: play in a world of plain shapes (?at=x,y,z&yaw=)
 import * as THREE from 'three';
 import { FollowCamera, VIEW } from '../js/camera.js';
 import { Controls } from '../js/controls.js';
 import { Player, Solids, solidsOf, FEEL } from '../js/player.js';
+import { giftBoxes } from '../js/gifts.js';
+import { bench } from './climbs.js';
 const q = new URLSearchParams(location.search), get = async u => { try { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
 const colliders = await get('../data/colliders.json'), places = await get('../data/places.json'), log = document.getElementById('log');
-const V = (x, y, z) => ({ x, y, z }), DT = 1 / 60, S = solidsOf(colliders);
+const heap = await get('../data/gifts.json'), V = (x, y, z) => ({ x, y, z }), DT = 1 / 60, S = solidsOf(colliders), climbs = bench({ Player, solidsOf }, FollowCamera, heap ? { ...colliders, boxes: [...colliders.boxes, ...giftBoxes(heap)] } : colliders); // (the older tests: the room without the heap of presents)
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const say = t => { log.textContent += '\n' + t; };
 
@@ -47,11 +49,10 @@ const tests = {
     r.straight = climb(route, V(14, 0, 13)); r.sloppy20 = climb(route, V(14, 0, 13), { error: .35 }); r.sloppy40 = climb(route, V(14, 0, 13), { error: .7 }); r.letsGoInAir = climb(route, V(14, 0, 13), { always: false }); r.slowTaps = climb(route, V(14, 0, 13), { tap: 1 });
     const upper = stairs.filter(b => b.ay > 57 && b.ay < 76), top = stairs.filter(b => b.ay > 80); r.b16to22 = climb(upper.slice(1), nearestOn(upper[0], V(0, 0, 6))); r.b23to47 = climb(top.slice(1), nearestOn(top[0], V(0, 0, -6)));
     r.wholeTree = climb(stairs.slice(1), nearestOn(stairs[0], V(9, 0, -6))); r.wholeTree30 = climb(stairs.slice(1), nearestOn(stairs[0], V(9, 0, -6)), { error: .52 }); // no step missing between the first branch and the top
-    const box = (x, y, z) => S.all.find(s => s.kind === 0 && Math.hypot(s.cx - x, s.cy - y, s.cz - z) < .3), cap = S.all.filter(s => s.kind === 2).sort((a, b) => b.cy - a.cy)[0], as = (s, t) => Object.assign(Object.create(s), t);
+    const box = (x, y, z) => S.all.find(s => s.kind === 0 && Math.hypot(s.cx - x, s.cy - y, s.cz - z) < .3), cap = S.all.filter(s => s.kind === 2 && s.tag === 'Branch').sort((a, b) => b.cy - a.cy)[0], as = (s, t) => Object.assign(Object.create(s), t);
     const ball = as(cap, { ax: cap.cx, ay: cap.cy, az: cap.cz, bx: cap.cx + .01, by: cap.cy, bz: cap.cz }), b22 = stairs.find(b => Math.abs(b.ay - 74.8) < .1), b23 = stairs.find(b => Math.abs(b.ay - 81) < .1); // over the glass bauble
     r.bauble = climb([ball, b23], nearestOn(b22, V(b22.bx, 0, b22.bz)));
     r.books = climb([[-63.5, 44.8, 41.75], [-63.5, 46.4, 43.05], [-63.5, 48, 44.35], [-63.5, 49.6, 45.65], [-63.5, 51.2, 46.95], [-74, 51.5, 53.5]].map(a => box(...a)).filter(Boolean), V(-63.5, 44.05, 30));
-    r.carpet = climb([...ofTag('Carpet').sort((a, b) => a.ay - b.ay), box(-74, 62.7, 53.5)].filter(Boolean), V(-84, 52.05, 56));
     const across = (y0, y1) => ofTag('Tinsel').filter(b => b.cy > y0 && b.cy < y1); // over the tinsel, only the stick
     for (const [name, list, to] of [['tinselOut', across(42, 47), V(-65, 0, 10.8)], ['tinselBack', across(57, 63), V(0, 0, 6)]]) {
       const p = new Player(colliders), a = name === 'tinselOut' ? list.reduce((m, s) => s.cx > m.cx ? s : m) : list.reduce((m, s) => s.cx < m.cx ? s : m); p.teleport(V(a.cx, a.cy + a.r + .1, a.cz)); let t = 0, fell = 0;
@@ -59,6 +60,10 @@ const tests = {
     }
     return r;
   },
+  objects() { return climbs.objects(+(q.get('tries') || 3), q.get('name') || ''); }, // from the carpet to the top of everything and down again
+  wander() { return climbs.wander(+(q.get('walks') || 200), 30); },
+  past() { return climbs.past(); },
+  outline() { return climbs.outline(); },
   walls() { // runs, walks and jumps against every side and corner of every box and upright round thing
     let runs = 0, embedded = 0, inside = 0, deepest = 0; const bad = {};
     for (const s of S.all) {
@@ -109,7 +114,7 @@ const tests = {
   },
   still() { // 60 s on every branch, put down 0.25 u beside its middle
     let n = 0, fell = 0, worst = 0, off = 0; const odd = [];
-    for (const g of S.all.filter(s => s.round)) {
+    for (const g of S.all.filter(s => s.round && s.tag !== 'Wire')) { // (the wires of the lamp are under its glass)
       const p = new Player(colliders), a = nearestOn(g, V(g.bx, 0, g.bz)), x = a.x - g.dz * .25, z = a.z + g.dx * .25; p.teleport(V(x, a.y + .05, z)); for (let t = 0; t < 1; t += DT) p.update(DT); const at = [p.x, p.y, p.z]; n++;
       for (let t = 0; t < 60; t += DT) p.update(DT); worst = Math.max(worst, Math.hypot(p.x - at[0], p.y - at[1], p.z - at[2])); if (p.y < a.y - .5) fell++; const o = Math.abs((p.x - a.x) * -g.dz + (p.z - a.z) * g.dx); off = Math.max(off, o); if (o > .1 || Math.hypot(p.x - at[0], p.z - at[2]) > .01) odd.push([Math.hypot(p.x - at[0], p.z - at[2]).toFixed(2), (p.y - at[1]).toFixed(2), g.tag, g.ay, g.az, +o.toFixed(2), p.groundTag, +p.gy.toFixed(2)].join(' '));
     } return { branches: n, fell, worstDrift: +worst.toFixed(5), offMiddle: +off.toFixed(3), odd: odd.slice(0, 12) };
@@ -151,7 +156,9 @@ async function play() {
     const grid = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#999'; g.strokeRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 72); return t; })();
     const color = s => ({ Floor: '#8a5a36', Wall: '#7d7452', Gift: '#d6a02c', Trunk: '#5a3b26', Branch: '#6f8a45', Tinsel: '#d8c070', Carpet: '#a33a34' })[s.tag] || '#a07a55';
     for (const s of S.all) {
-      const geo = s.kind === 0 ? new THREE.BoxGeometry(s.hx * 2, s.hy * 2, s.hz * 2) : s.kind === 1 ? new THREE.CapsuleGeometry(s.r, s.len, 4, 10) : new THREE.SphereGeometry(s.r, 20, 14), m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: color(s), map: s.tag === 'Floor' ? grid : null })); m.position.set(s.cx, s.cy, s.cz);
+      let geo = s.kind === 0 ? new THREE.BoxGeometry(s.hx * 2, s.hy * 2, s.hz * 2) : s.kind === 1 ? new THREE.CapsuleGeometry(s.r, s.len, 4, 10) : s.kind === 3 ? new THREE.CylinderGeometry(s.r1, s.r0, 2 * s.hy, 24) : new THREE.SphereGeometry(s.r, 20, 14);
+      if (s.fold) { const f = s.fold, rows = f.a.length; geo = new THREE.PlaneGeometry(1, 1, f.n - 1, rows - 1); const at = geo.attributes.position; for (let j = 0; j < rows; j++) for (let i = 0; i < f.n; i++) at.setXYZ((rows - 1 - j) * f.n + i, f.a[j] + (f.b[j] - f.a[j]) * i / (f.n - 1), s.hy * (2 * j / (rows - 1) - 1), s.hz + f.d[j * f.n + i]); geo.computeVertexNormals(); }
+      const m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: color(s), map: s.tag === 'Floor' ? grid : null })); m.position.set(s.cx, s.cy, s.cz);
       if (s.kind === 0) m.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(s.m[0], s.m[3], s.m[6], 0, s.m[1], s.m[4], s.m[7], 0, s.m[2], s.m[5], s.m[8], 0, 0, 0, 0, 1)); if (s.kind === 1) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(s.bx - s.ax, s.by - s.ay, s.bz - s.az).normalize()); scene.add(m);
     }
   }

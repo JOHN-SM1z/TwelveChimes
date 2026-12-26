@@ -131,7 +131,7 @@ def cat():
     J[1] = bones['middle'][1]; J[2] = CAT_HEAD
     def posed(p, n, pairs): W = sum(x[1] for x in pairs); return sum(((p - r0) @ r.T + t)*(x/W)[:, None] for (r, t, r0), x in pairs), unit(sum((n @ r.T)*(x/W)[:, None] for (r, t, r0), x in pairs))
     lay = lambda d: (d[0] @ rx(90).T, d[1] @ rx(90).T, d[2], d[3])
-    p, n, uv, t = lay(loft([(-12.6, .6, .6, -1), (-11.6, 3.4, 3.4, -.4), (-8, 5, 5, .2), (-3, 5.3, 5, .7), (2, 5, 4.9, .5), (6.5, 4.7, 5.1, .2), (10, 4, 4.4, -.5), (11.6, 2.7, 3, -.8), (12.4, .1, .1, -1)], 20, 17, 24.)); z = p[:, 2] # the head lies on this end, so it simply closes
+    p, n, uv, t = lay(loft([(-12.6, .6, .6, -1), (-11.6, 3.4, 3.4, -.4), (-8, 5, 5, .2), (-3, 5.3, 5, .7), (2, 5, 4.9, .5), (6.5, 4.7, 5.1, .2), (10, 4, 4.4, -.5), (11.6, 2.7, 3, -.8), (12.4, .1, .1, -1)], 28, 17, 24.)); z = p[:, 2] # the head lies on this end, so it simply closes
     bk, fr = step(2, -7, z), step(-2, 7, z); m = np.maximum(0, 1 - bk - fr); q, nq = posed(p, n, [(bones['hips'], bk), (bones['middle'], m), (bones['chest'], fr)])
     breath = step(-11, -3, z)*step(9, 1, z)*.9; s.add(fur, q, nq, uv, t, lambda _: mix([(0, 1 - breath), (1, breath)]))
     p, n, uv, t = lay(loft([(2, 1, .4, 4.7), (5.5, 2.9, 2.4, 3.2), (9, 3.1, 3.2, 1.75), (12, 2.5, 2.6, .6), (13, .1, .1, .3)], 12, 7, 24.)); q, nq = posed(p, n, [(bones['chest'], np.ones(len(p)))]); s.add(pale, q, nq, uv, t, 0, WHITE_FUR)
@@ -141,7 +141,7 @@ def cat():
         f1, f2 = reach(joint, ground, up, low, bend); knee = joint + f1*up; end = knee + f2*low
         def hanging(way): ah = V(0, 0, 1) - way*way[2]; return look(ah, -way) if ah @ ah > .01 else pointing(way)
         U, L, P = (hanging(f1), joint, V(X, top, Z)), (hanging(f2), knee, V(X, jt, Z)), (eye3, end, V(X, an, Z))
-        p, n, uv, t = loft([(an - .2, 1.15, 1.2), (an + 2, 1.2, 1.3), (jt - 1.4, 1.5 if front else 1.45, 1.6 if front else 1.8), (jt + 1.4, 1.8 if front else 2.1, 2 if front else 2.8), (top - 2, 2.3 if front else 2.9, 3 if front else 4.3), (top + 1.4, 2 if front else 2.6, 2.8 if front else 4), (top + 3.2, .6, .8)], 10, 9, 12.); p = p + V(X, 0, Z)
+        p, n, uv, t = loft([(an - .2, 1.15, 1.2), (an + 2, 1.2, 1.3), (jt - 1.4, 1.5 if front else 1.45, 1.6 if front else 1.8), (jt + 1.4, 1.8 if front else 2.1, 2 if front else 2.8), (top - 2, 2.3 if front else 2.9, 3 if front else 4.3), (top + 1.4, 2 if front else 2.6, 2.8 if front else 4), (top + 3.2, .6, .8)], 14, 9, 12.); p = p + V(X, 0, Z)
         a, c = step(an - .6, an + 1, p[:, 1]), step(jt - 1.8, jt + 1.8, p[:, 1]); q, nq = posed(p, n, [(P, 1 - a), (L, a*(1 - c)), (U, a*c)]); s.add(fur, q, nq, uv, t, 0)
         s.at(end); p, n, uv, t = ball((0, -.1, .5), (1.4, 1.05, 1.8), 10); s.add(pale, p, n, uv*V(.5, .25), t, 0, WHITE_FUR)
         for k in range(4): p, n, uv, t = ball(((k - 1.5)*.7, -.34, 1.72 - abs(k - 1.5)*.3), (.47, .64, .95), 7, rings=4); s.add(pale, p, n, None, t, 0, WHITE_FUR)
@@ -255,7 +255,7 @@ def main():
     print('  triangles', count)
     std = lambda color='#ffffff', **k: dict(dict(kind='std', color=color, roughness=.7, metalness=0), **k); both = lambda a: [round(float(x), 4) for x in a]
     mats = dict(PP_Eyes=std(map='tex/people_eyes.webp', roughness=.1),
-        PP_Fur=std('#d3dbe6', map='tex/people_fur.webp', normalMap='tex/people_fur_n.webp', normalScale=.9, repeat=both(rF), roughness=.84), PP_FurPale=std(vertexColors=True, normalMap='tex/people_fur_n.webp', normalScale=.8, repeat=both(rP), roughness=.86))
+        PP_Fur=std('#d3dbe6', map='tex/people_fur.webp', normalMap='tex/people_fur_n.webp', normalScale=1.3, repeat=both(rF), roughness=.93), PP_FurPale=std(vertexColors=True, normalMap='tex/people_fur_n.webp', normalScale=.8, repeat=both(rP), roughness=.86))
     for m in mats.values(): m['castShadow'] = m['receiveShadow'] = True
     with open(os.path.join(unity.WEB, 'data', 'materials.people.json'), 'w') as h: json.dump(mats, h, indent=1)
     print(f'  all together {(os.path.getsize(out) + textures())/1024:.0f} KB')

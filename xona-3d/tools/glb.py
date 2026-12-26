@@ -53,7 +53,7 @@ class Glb:
             prims.append(pr)
         self.j['meshes'].append(dict(name=name, primitives=prims)); i = len(self.j['meshes']) - 1
         self.offset[i] = None if (skinned or any(p.get('morphs') for p in parts)) else (mid, half); return i
-    def node(self, name, mesh=None, matrix=None, parent=None, instances=None, extras=None, skin=None, translation=None, rotation=None, scale=None):
+    def node(self, name, mesh=None, matrix=None, parent=None, instances=None, extras=None, skin=None, translation=None, rotation=None, scale=None, tints=None):
         """matrix: 4x4 (numpy). A quantised mesh gets one more child node that undoes the quantisation, so names and matrices stay what you gave."""
         n = dict(name=name)
         if matrix is not None: n['matrix'] = [float(x) for x in np.asarray(matrix, float).T.reshape(-1)]
@@ -71,6 +71,7 @@ class Glb:
             if off is not None: fix[:3, :3] *= off[1]; fix[:3, 3] = off[0]
             t, r, s = zip(*[decompose(np.asarray(m, float) @ fix) for m in instances]); self.ext.add('EXT_mesh_gpu_instancing')
             n['mesh'] = mesh; n['extensions'] = dict(EXT_mesh_gpu_instancing=dict(attributes=dict(TRANSLATION=self._acc(np.array(t, '<f4'), 5126, 'VEC3'), ROTATION=self._acc(np.array(r, '<f4'), 5126, 'VEC4'), SCALE=self._acc(np.array(s, '<f4'), 5126, 'VEC3'))))
+            if tints is not None: n['extensions']['EXT_mesh_gpu_instancing']['attributes']['_COLOR_0'] = self._acc(np.round(np.clip(np.c_[np.asarray(tints, float), np.ones(len(tints))], 0, 1) * 255).astype('u1'), 5121, 'VEC4', True)      # a colour for each, multiplied with the points' own
         elif off is None: n['mesh'] = mesh
         else:
             self.j['nodes'].append(dict(name=name + '~', mesh=mesh, translation=[float(x) for x in off[0]], scale=[float(off[1])] * 3)); n.setdefault('children', []).append(len(self.j['nodes']) - 1)

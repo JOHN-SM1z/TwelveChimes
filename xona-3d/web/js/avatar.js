@@ -399,6 +399,7 @@ function grow(cfg) {
   const skirtAt = (a, v, grow = 0) => { const k = .007 + .036 * smooth(0, .6, v) * (girl ? .8 : 1), r = skirtR(v) + folds(a, v) * k + grow; return [sin(a) * r, mix(top, hemY, v) + .012 * v * sin(a * 3 + .6), cos(a) * r * .885 + .012 - .012 * v]; };
   S.sheet(50, 7, (u, v) => skirtAt(mix(gap(v), TAU - gap(v), u), v), { wrap: false, reg: R.skirt, uv: (u, v) => [mix(gap(v), TAU - gap(v), u) / TAU, v], on: (x, y, z, u, v) => tail(u * TAU, v), dark: (u, v) => (1 - .5 * bell(v, .1)) * (1 - .2 * sat(-folds(u * TAU, v)) * smooth(0, .3, v)) });
   S.sheet(6, 3, (u, v) => { const a = mix(-.62, .62, u), r = skirtR(v * .96) - .03 - .03 * smooth(0, .4, v); return [sin(a) * r, mix(.92, hemY + .015, v), cos(a) * r * .885 + .012]; }, { wrap: false, tint: linear(shadow), on: (x, y, z, u, v) => { return tail(mix(-.62, .62, u), v); }, dark: () => .8 });
+  S.sheet(16, 2, (u, v) => { const a = u * TAU, r = [skirtR(.62) - .035, .15, 0][v * 2 + .5 | 0]; return [sin(a) * r, .565 + .03 * (1 - v), cos(a) * r * .885 + .008]; }, { reg: R.skirt, uv: (u, v) => [u, .3], tint: linear(shadow), out: -1, ao: false, dark: () => .3, on: (x, y, z, u, v) => tail(u * TAU, v < .3 ? .62 : 0) }); // the coat is closed inside: hanging from a branch he is seen from below
   const ringLump = (a, u, k = .07) => 1 + k * (sin(a * 3 + u * TAU * 4) * .6 + sin(a * 2 - u * TAU * 7 + 1) * .6);
   const wool = (n, len, w, dir, lean = .5) => len ? { n, len, w, dir, lean } : null, lump = (a, b, k = .07) => 1 + k * (sin(a * 3 + b * 41) * .6 + sin(a * 2 - b * 67 + 1) * .6);
   // hem, front edges, shawl collar
@@ -535,9 +536,9 @@ function grow(cfg) {
     for (let i = 0; i < 6; i++) { const p = torsoAt(-.68 + i * .04 - .02, .99, .055); S.rope(4, 2, v => [p[0] + .001, .988 - v * .05, p[2]], v => [.007 * (1 - v * .4), .007 * (1 - v * .4)], [0, 0, 1], { reg: R.plain, tint: linear(cfg.coat === 'emerald' || cfg.coat === 'gold' ? '#fff4e0' : '#f0b040'), on: ch }); }
   } else if (cfg.extra === 'sack') {
     const s0 = on('sack'), T = [[0, 0], [.04, .1], [.2, .175], [.45, .195], [.7, .15], [.84, .065], [.9, .055], [1, .085]];
-    S.rope(14, 11, v => [-.02 - .1 * smooth(.55, 1, v), mix(.83, 1.42, v), -.44 + .11 * smooth(.6, .95, v)], (v, a) => { const r = row(T, v, 1), f = 1 + .05 * sin(a * 7 + 2) * smooth(.5, .85, v) + .04 * sin(a * 3 + v * 7); return [r * f, r * .8 * f]; }, [0, 0, 1], { reg: R.sack, uv: (u, v) => [1 - abs(u * 2 - 1), 1 - v], on: s0 });
-    G.rope(6, 14, v => { const a = v * TAU; return [-.12 + sin(a) * .066, 1.342, -.335 + cos(a) * .056]; }, () => [.013, .013], [0, 1, 0], { reg: R.gold, on: s0 });
-    const strap = [[0, -.12, 1.345, -.29], [.25, -.17, 1.42, -.14], [.45, -.185, 1.375, .06], [.65, -.125, 1.22, .262], [.85, .03, 1.06, .318], [1, .15, .96, .262]]; S.rope(5, 14, v => [row(strap, v, 1), row(strap, v, 2), row(strap, v, 3)], () => [.024, .01], v => { const x = row(strap, v, 1), z = row(strap, v, 3); return [x * .6, .5 * smooth(.6, .2, v), z + .02]; }, { reg: R.leather, repV: 4, tint: linear('#ffe0b0'), on: (x, y) => body(x, y) });
+    S.rope(14, 11, v => [-.02 - .1 * smooth(.55, 1, v), mix(.83, 1.42, v), -.345 + .06 * smooth(.6, .95, v)], (v, a) => { const r = row(T, v, 1), f = 1 + .05 * sin(a * 7 + 2) * smooth(.5, .85, v) + .04 * sin(a * 3 + v * 7); return [r * f, r * (sin(a) > 0 ? .5 : .8) * f]; } /* it lies on his back: flat on that side */, [0, 0, 1], { reg: R.sack, uv: (u, v) => [1 - abs(u * 2 - 1), 1 - v], on: s0 });
+    G.rope(6, 14, v => { const a = v * TAU; return [-.12 + sin(a) * .066, 1.342, -.287 + cos(a) * .056]; }, () => [.013, .013], [0, 1, 0], { reg: R.gold, on: s0 });
+    const strap = [[0, -.12, 1.345, -.25], [.25, -.17, 1.425, -.13], [.45, -.185, 1.375, .06], [.65, -.125, 1.22, .262], [.85, .03, 1.06, .318], [1, .15, .96, .262]]; S.rope(5, 14, v => [row(strap, v, 1), row(strap, v, 2), row(strap, v, 3)], () => [.024, .01], v => { const x = row(strap, v, 1), z = row(strap, v, 3); return [x * .6, .5 * smooth(.6, .2, v), z + .02]; }, { reg: R.leather, repV: 4, tint: linear('#ffe0b0'), on: (x, y) => body(x, y) });
   } else if (cfg.extra === 'star') {
     const p = torsoAt(.7, 1.11, .012), n = unit([sin(.7), .02, cos(.7)]), sx = unit(cross([0, 1, 0], n)), sy = cross(n, sx);
     G.sheet(10, 3, (u, v) => { const k = u * 10 + .5 | 0, a = k / 10 * TAU, r = (v > .9 ? 0 : k % 2 ? .024 : .056), h = v < .1 ? -.004 : v < .5 ? .004 : .02, x = sin(a) * r, y = cos(a) * r; return [p[0] + sx[0] * x + sy[0] * y + n[0] * h, p[1] + sx[1] * x + sy[1] * y + n[1] * h, p[2] + sx[2] * x + sy[2] * y + n[2] * h]; }, { reg: R.plain, tint: (u) => linear((u * 10 + .5 | 0) % 2 ? '#d08a1e' : '#ffd763'), on: body, out: 1, ao: false });
@@ -557,7 +558,7 @@ function collarPoint(v, torsoAt) {
 // ---------------------------------------------------------------- how he moves
 // A pose is a list of numbers. Every state writes a whole pose, the poses are mixed by weight, and hands and feet are reached for (two-bone reach), so any mix stays a possible one.
 let _n = 0; const ch = () => _n++, ch3 = () => (_n += 3) - 3;
-const HIPS = ch3(), HR = ch3(), SR = ch3(), CR = ch3(), NR = ch3(), LH = ch3(), RH = ch3(), LE = ch3(), RE = ch3(), LW = ch3(), RW = ch3(), LF = ch3(), RF = ch3(), LFP = ch(), RFP = ch(), LFY = ch(), RFY = ch(), BROW = ch(), LID = ch(), FREE = ch(), PROP = ch(), SPREAD = ch(), HOP = ch(), N = _n;
+const HIPS = ch3(), HR = ch3(), SR = ch3(), CR = ch3(), NR = ch3(), LH = ch3(), RH = ch3(), LE = ch3(), RE = ch3(), LW = ch3(), RW = ch3(), LF = ch3(), RF = ch3(), LFP = ch(), RFP = ch(), LFY = ch(), RFY = ch(), BROW = ch(), LID = ch(), FREE = ch(), PROP = ch(), SPREAD = ch(), HOP = ch(), LG = ch3(), LN = ch3(), RG = ch3(), RN = ch3(), N = _n; // the last four: a mitten that holds on: where the fingers point, where the palm looks (0 = a loose hand)
 const set3 = (p, i, x, y, z) => { p[i] = x; p[i + 1] = y; p[i + 2] = z; };
 const FOOT_X = .115, STAND = new Float32Array(N);
 set3(STAND, LH, .415, .868, .075); set3(STAND, RH, -.415, .868, .075); set3(STAND, LE, .5, -.2, -1); set3(STAND, RE, -.5, -.2, -1); set3(STAND, LW, 0, 0, -.12); set3(STAND, RW, 0, 0, .12);
@@ -598,27 +599,44 @@ const WRITE = { // (pose, me)
     const t = m.time * 9; p[HR] = .05; p[SR] = .08; p[CR] = .02; p[NR] = .18; set3(p, LH, .5, 1.46 + .04 * sin(t), .06 + .05 * cos(t)); set3(p, RH, -.5, 1.46 + .04 * cos(t), .06 + .05 * sin(t)); set3(p, LE, .3, -1, -.4); set3(p, RE, -.3, -1, -.4); p[LW + 2] = .45; p[RW + 2] = -.45;
     set3(p, LF, .15, .2 + .035 * sin(t * .8), .07 + .06 * cos(t * .8)); set3(p, RF, -.15, .2 - .035 * sin(t * .8), -.03 - .06 * cos(t * .8)); p[LFP] = .5; p[RFP] = .65; p[BROW] = 1; p[LID] = -.12; p[SPREAD] = .2;
   },
-  hang(p, m) {
-    const w = m.swing, t = m.time; p[FREE] = 1; set3(p, LH, .235, 1.8, .22); set3(p, RH, -.235, 1.8, .22); set3(p, LE, 1, -.35, -.35); set3(p, RE, -1, -.35, -.35); p[LW] = -.55; p[RW] = -.55;
-    p[HIPS + 1] = .03; p[HR] = -.06 - w * .5; p[HR + 2] = .03 * sin(t * 1.3); p[HIPS + 2] = -.02 + w * .1; p[CR] = -.06; p[NR] = -.38; p[NR + 1] = m.lookY * .3;
+  hang(p, m) { // the mittens lie over the branch or on the edge; along it they take turns, and the one that holds stays where it is
+    const w = m.swing, t = m.time, h = m.hold, go = m.going, d = m.dir; p[FREE] = 1;
+    for (let i = 0; i < 2; i++) {
+      const s = i ? -1 : 1, H = i ? RH : LH, ph = m.along + i * .5, q = ph - Math.floor(ph), rest = q < .6, x = go * .17 * (rest ? 1 - q / .3 : -1 + 2 * smooth(.6, 1, q)), up = rest ? 0 : go * .1 * sin(PI * (q - .6) / .4), a = x * d;
+      set3(p, H, s * m.wide + a * (1 - m.under), h.y - h.up - h.ny * up, h.z - h.on - h.nz * up + a * m.under); set3(p, i ? RG : LG, -s * .1, h.dy, h.dz); set3(p, i ? RN : LN, -s * m.bar * m.under, h.ny, h.nz); set3(p, i ? RE : LE, s, -.6, -.5);
+    }
+    p[HIPS + 1] = .03; p[HR] = -.06 - w * .5; p[HR + 2] = .03 * sin(t * 1.3) + .07 * go * sin(m.along * TAU); p[HIPS + 2] = -.02 + w * .1; p[CR] = -.06; p[NR] = -.3; p[NR + 1] = mix(m.lookY * .3 + .3 * sin(t * .5), d * .5 * (1 - m.under), go);
     set3(p, LF, .09 + .012 * sin(t * 1.3), .155, -.02 + w * .5 + .05 * sin(t * 2.1)); set3(p, RF, -.09 + .012 * sin(t * 1.3), .125, -.02 + w * .5 - .05 * sin(t * 2.1)); p[LFP] = .65; p[RFP] = .75; p[BROW] = .5;
   },
   climb(p, m) {
     const q = sat(m.since / .36), up = smooth(0, .7, q), mid = sin(PI * q), end = smooth(.72, 1, q); p[FREE] = 1 - end;
-    set3(p, LH, mix(mix(.235, .33, up), .415, end), mix(mix(1.8, .72, up), .868, end), mix(mix(.22, .24, up), .075, end)); set3(p, RH, -p[LH], p[LH + 1], p[LH + 2]); set3(p, LE, 1, .3 * up, -.5); set3(p, RE, -1, .3 * up, -.5); p[LW] = -.8 * mid; p[RW] = -.8 * mid;
-    p[HIPS + 1] = -.2 * smooth(.3, .62, q) * (1 - end); p[HR] = .5 * mid; p[SR] = .22 * mid; p[CR] = .12 * mid; p[NR] = -.45 * mid;
+    set3(p, LH, mix(mix(.235, .33, up), .415, end), mix(mix(m.hold.y - m.hold.up, .72, up), .868, end), mix(mix(m.hold.z - m.hold.on, .24, up), .075, end)); set3(p, RH, -p[LH], p[LH + 1], p[LH + 2]); set3(p, LE, 1, .3 * up, -.5); set3(p, RE, -1, .3 * up, -.5); const on = 1 - smooth(.6, .85, q); for (let i = 0; i < 2; i++) { set3(p, i ? RG : LG, 0, .25 * on * (1 - up), on); set3(p, i ? RN : LN, 0, -on, .25 * on * (1 - up)); } // the palms stay on the edge
+    p[HIPS + 1] = -.2 * smooth(.3, .62, q) * (1 - end); p[HR] = .36 * mid; p[SR] = .18 * mid; p[CR] = .1 * mid; p[NR] = -.4 * mid;
     const kL = smooth(.2, .5, q) * (1 - smooth(.62, .85, q)), kR = smooth(.42, .7, q) * (1 - smooth(.78, 1, q)); set3(p, LF, .13, ANKLE + .34 * kL, .17 * kL); set3(p, RF, -.13, ANKLE + .26 * kR, .12 * kR - .1 * (1 - up)); p[LFP] = .3 * kL; p[RFP] = .5 * (1 - up) + .3 * kR; p[BROW] = -.5 * mid; p[LID] = .25 * mid;
     if (m.wall > .003) { WALLED.set(STAND); overHand(WALLED, m); for (let i = 0; i < N; i++) p[i] += (WALLED[i] - p[i]) * m.wall; }
   },
   frozen(p, m) { set3(p, LH, .47, .905, .01); set3(p, RH, -.47, .905, .01); p[LW + 2] = 0; p[RW + 2] = 0; p[LFY] = .1; p[RFY] = -.1; p[BROW] = .35; p[LID] = -.1; },
 };
-// Hand over hand up a wall that stands right before his chest: m.grip counts the holds (one hand and the other foot at a time) and runs backwards on the way down.
-const WALLED = new Float32Array(N);
+// Hand over hand up a wall that stands right before his chest (at WALL_Z, see feel()): m.grip counts the holds (one hand and the other foot at a time) and runs backwards on the way down.
+// m.wide: half the distance of his hands, m.bend: 1 / radius of a round thing, m.soft: cloth, m.rope: thin enough for a fist. The palms lie on the surface, the fingers point up; in cloth they dig in, round a wire they close.
+const WALLED = new Float32Array(N), WALL_Z = .41;
 function overHand(p, m) {
-  const a = m.grip * TAU, c = cos(a), s = sin(a), up = max(0, -s), other = max(0, s), rest = .012 * sin(m.time * 1.9); p[FREE] = 1; // up: the left hand is on its way to the next hold, off the wall
-  set3(p, LH, .25 + .05 * up, 1.44 + .3 * c, .37 - .12 * up); set3(p, RH, -.25 - .05 * other, 1.44 - .3 * c, .37 - .12 * other); set3(p, LE, 1, -.5, -.45); set3(p, RE, -1, -.5, -.45); p[LW] = -.7 - .3 * up; p[RW] = -.7 - .3 * other;
-  set3(p, LF, .17, .27 - .17 * c, .2 - .1 * other); set3(p, RF, -.17, .27 + .17 * c, .2 - .1 * up); p[LFP] = .12 + .5 * other; p[RFP] = .12 + .5 * up; p[LFY] = .35; p[RFY] = -.35;
-  p[HIPS] = .035 * c; p[HIPS + 1] = -.03 + .02 * abs(s) + rest; p[HIPS + 2] = -.07; p[HR] = .1; p[HR + 2] = -.06 * c; p[SR] = .06; p[CR] = -.03; p[CR + 1] = -.16 * c; p[CR + 2] = .1 * c; p[NR] = -.42; p[NR + 1] = .12 * c + m.lookY * .35; p[NR + 2] = -.05 * c; p[BROW] = .45;
+  const a = m.grip * TAU, c = cos(a), s = sin(a), rest = .012 * sin(m.time * 1.9), foot = min(.17, m.wide * .75 + .02), deep = .035 * m.soft; p[FREE] = 1;
+  for (let i = 0; i < 2; i++) {
+    const k = i ? -1 : 1, off = max(0, -s * k), x = m.wide * mix(1, .35, m.rope) + .05 * off, e = min(.85, x * m.bend), back = m.bend ? (1 - sqrt(1 - e * e)) / m.bend : 0, w = 1 - .75 * off, n = sqrt(1 - e * e); // off: this hand is on its way to the next hold; back: the round thing gives way to the side
+    set3(p, i ? RG : LG, k * mix(.1, -.9, m.rope) * w, mix(1, .4, m.rope) * w, (.55 * m.soft + .25 * m.rope) * w); set3(p, i ? RN : LN, -e * k * w, 0, n * w); set3(p, i ? RH : LH, k * x, 1.37 + (.3 - .06 * m.rope) * c * k, WALL_Z - .05 + back + deep - .11 * off); set3(p, i ? RE : LE, k, -.55, -.45);
+    set3(p, i ? RF : LF, k * foot, .27 - .17 * c * k, .2 + deep + m.toes + (m.bend ? .5 * foot * foot * m.bend : 0) - .1 * max(0, s * k)); p[i ? RFP : LFP] = .12 + .5 * max(0, s * k); p[i ? RFY : LFY] = .35 * k * (1 - m.rope);
+  }
+  p[HIPS] = .035 * c; p[HIPS + 1] = -.03 + .02 * abs(s) + rest; p[HIPS + 2] = -.05; p[HR] = .1; p[HR + 2] = -.06 * c; p[SR] = .06; p[CR] = -.03; p[CR + 1] = -.16 * c; p[CR + 2] = .1 * c; p[NR] = -.42; p[NR + 1] = .12 * c + m.lookY * .35; p[NR + 2] = -.05 * c; p[BROW] = .45;
+}
+/** Where a mitten lies while he hangs, in the plane before him (y, z from his feet): over a branch, on an edge with the fingers on top, or against something over his head. up, on: so far the whole figure goes up and forward for it, for his arms are short. */
+const HANG = 1.9, ARM_LONG = 1.12;
+function holdOn(m) {
+  const h = m.hold, r = m.top, f = m.edge ? 1.45 : .95, side = m.side; let y, z;
+  if (m.under > .5) { const b = m.bar; y = HANG - .06 + .06 * b; z = .05 * (1 - b); h.dy = b; h.dz = 1 - b; h.ny = 1 - b; h.nz = 0; } // under a board: flat hands; under a bar (a wire): the palms on both sides of it
+  else if (m.edge) { y = HANG + r; z = side + .05; h.dy = .1; h.dz = .995; h.ny = -.995; h.nz = .1; }
+  else { y = HANG + r * cos(f); z = side - r * sin(f); h.dy = sin(f); h.dz = cos(f); h.ny = -cos(f); h.nz = sin(f); }
+  h.y = y - h.dy * .11 - h.ny * .045; h.z = z - h.dz * .11 - h.nz * .045; h.on = m.under > .5 ? 0 : m.edge ? .1 : 0; const l = (UPPER + FORE) * ARM_LONG * .97, d = min(l * .9, h.z - h.on); h.up = h.y - sqrt(l * l - d * d) - 1.335;
 }
 const LENGTH = { wave: 2.3, hide: 2.7, find: 3, cheer: 2.6, hush: 2.6 };
 const hopping = (t, from, every, n) => { const q = (t - from) / every, k = q - Math.floor(q); return q < 0 || q >= n ? 0 : 4 * k * (1 - k); };
@@ -663,16 +681,22 @@ const euler = (q, x, y, z) => q.setFromEuler(_e.set(x, y, z, 'YXZ'));
 function frame(q, dir, normal) { _y.crossVectors(normal, dir); return q.setFromRotationMatrix(_m.makeBasis(dir, _y, normal)); }
 class Limb {
   constructor(upper, lower, l1, l2, dir, pole) { this.a = upper; this.b = lower; this.l1 = l1; this.l2 = l2; const d = new THREE.Vector3(...dir).normalize(), n = V().crossVectors(d, new THREE.Vector3(...pole)).normalize(); this.rest = frame(Q(), d, n).invert(); this.joint = V(); this.end = V(); this.q2 = Q(); this.q1 = Q(); this.n = V(); }
-  reach(parentQ, from, to, pole) {
-    _d.subVectors(to, from); const L = min(max(_d.length(), abs(this.l1 - this.l2) + .02), (this.l1 + this.l2) * .9995); _d.normalize();
-    const al = (this.l1 * this.l1 + L * L - this.l2 * this.l2) / (2 * L), h = sqrt(max(0, this.l1 * this.l1 - al * al));
+  reach(parentQ, from, to, pole, long = 1) {
+    const l1 = this.l1 * long, l2 = this.l2 * long; _d.subVectors(to, from); const L = min(max(_d.length(), abs(l1 - l2) + .02), (l1 + l2) * .9995); _d.normalize();
+    const al = (l1 * l1 + L * L - l2 * l2) / (2 * L), h = sqrt(max(0, l1 * l1 - al * al));
     _b.copy(pole).addScaledVector(_d, -pole.dot(_d)).normalize(); this.n.crossVectors(_d, _b).normalize(); this.end.copy(from).addScaledVector(_d, L); this.joint.copy(from).addScaledVector(_d, al).addScaledVector(_b, h);
     _j.subVectors(this.joint, from).normalize(); frame(this.q1, _j, this.n).multiply(this.rest); _j.subVectors(this.end, this.joint).normalize(); frame(this.q2, _j, this.n).multiply(this.rest);
     this.a.quaternion.copy(parentQ).invert().multiply(this.q1); this.b.quaternion.copy(this.q1).invert().multiply(this.q2);
   }
 }
 
-let blobMap; const blobTexture = () => { if (blobMap) return blobMap; const c = canvasOf(64, 64), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 32); g.addColorStop(0, 'rgba(0,0,0,.78)'); g.addColorStop(.45, 'rgba(0,0,0,.45)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return blobMap = new THREE.CanvasTexture(c); };
+// His shadow: dark and small under the boots, and a longer soft one away from the lamp over the table (the light with the big shadows comes from x 52, y 68, z -60). One picture of SHADE[0] x SHADE[1] u (red: the dark spot, green: the long part, which comes and goes by itself), he stands at SHADE[2].
+const SHADE = [2.3, 1.3, .58], AWAY = [-.655, .756];
+let blobMap; const blobTexture = () => {
+  if (blobMap) return blobMap; const c = canvasOf(64, 64), x = c.getContext('2d'); x.fillRect(0, 0, 64, 64); x.globalCompositeOperation = 'lighter'; x.scale(64 / SHADE[0], 64 / SHADE[1]);
+  const spot = (color, at, long, wide, ...stops) => { x.save(); x.translate(at, SHADE[1] / 2); x.scale(long, wide); const g = x.createRadialGradient(0, 0, 0, 0, 0, 1); stops.forEach((a, i) => g.addColorStop(i / (stops.length - 1), `rgba(${color},${a})`)); x.fillStyle = g; x.fillRect(-1, -1, 2, 2); x.restore(); };
+  spot('0,255,0', 1.18, 1.1, .56, .42, .37, .25, .1, 0); spot('255,0,0', SHADE[2], .56, .56, .8, .78, .58, .22, 0); return blobMap = new THREE.CanvasTexture(c);
+};
 
 const regionTest = r => `(p.x > ${r[0]}. && p.x < ${r[0] + r[2]}. && p.y > ${r[1]}. && p.y < ${r[1] + r[3]}.)`;
 /** Wool and hair end in little threads: where the surface turns away from the eye it is cut by fine noise, so no edge of the shape is seen as a straight line. */
@@ -702,8 +726,8 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
   const bones = BONES.map(([name, , at]) => { const b = new THREE.Bone(); b.name = name; b.userData.at = at; return b; });
   BONES.forEach(([, parent, at], i) => { const b = bones[i]; if (parent === -1) { b.position.set(...at); root.add(b); } else { const o = BONES[B[parent]][2]; b.position.set(at[0] - o[0], at[1] - o[1], at[2] - o[2]); bones[B[parent]].add(b); } });
   root.updateMatrixWorld(true); const skeleton = new THREE.Skeleton(bones), bone = n => bones[B[n]];
-  const blob = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.35), new THREE.MeshBasicMaterial({ map: blobTexture(), color: 0, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-  blob.rotation.x = -PI / 2; blob.position.y = .07; blob.renderOrder = 1; blob.name = 'blob'; blob.raycast = () => {}; group.add(blob); group.userData.blob = blob; group.userData.own = own;
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ map: blobTexture(), color: '#1c0d05', transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+  blob.rotation.x = -PI / 2; blob.renderOrder = 1; /* its place: shade() */ const tailOf = { value: 1 }; blob.material.onBeforeCompile = m => { m.uniforms.uTail = tailOf; m.fragmentShader = m.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uTail;').replace('#include <map_fragment>', 'vec4 spot = texture2D(map, vMapUv); diffuseColor.a *= 1. - (1. - spot.r) * (1. - spot.g * uTail);'); }; blob.material.customProgramCacheKey = () => 'blob'; blob.name = 'blob'; blob.raycast = () => {}; group.add(blob); group.userData.blob = blob; group.userData.own = own;
 
   let cfg = null, meshes = [], loans = [], shapeKey = '';
   function setConfig(c) {
@@ -720,11 +744,12 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
   // Skeleton inverses were taken at rest once, so a new shape can be bound at any time.
   setConfig(config);
 
-  const me = { time: Math.random() * 20, since: 0, phase: 0, pace: 0, lookX: 0, lookY: 0, swing: 0, wall: 0, grip: 0 }, weight = { idle: 1 }, pose = new Float32Array(N), one = new Float32Array(N), sum = new Float32Array(N);
+  const me = { time: Math.random() * 20, since: 0, phase: 0, pace: 0, lookX: 0, lookY: 0, swing: 0, wall: 0, grip: 0, wide: .235, bend: 0, soft: 0, rope: 0, toes: 0, top: .5, side: .75, edge: false, under: 0, bar: 0, along: 0, going: 0, dir: 1, hold: { y: 1.8, z: .22, dy: 1, dz: 0, ny: 0, nz: 1, up: 0, on: 0 } }, weight = { idle: 1 }, pose = new Float32Array(N), one = new Float32Array(N), sum = new Float32Array(N);
   for (const s of STATES) weight[s] = s === 'idle' ? 1 : 0;
   let state = 'idle', asked = 0, first = true, emote = '', emoteT = 0, emoteW = 0, landT = 9, landK = 0, airT = 0, blink = 2, blinkT = 9, wobble = 9, lookT = 1, wantX = 0, wantY = 0, eyeX = 0, eyeY = 0;
   let walled = false, slide = 0, speed = 0, accel = 0, yaw = 0, turn = 0, py = 0, vy = 0, lastX = 0, lastZ = 0, swingV = 0, beardX = 0, beardV = 0, beardZ = 0, beardZV = 0, bump = 0, bumpV = 0;
   const grip = { obj: null, on: false, eye: null, reach: null, w: 0, side: 0, left: false, wait: 0, give: 0, stow: 0, pats: 9, k: 1, lean: 0, free: [0, 0], fresh: true }, gEye = V(), gAt = V(), gN = V(), gU = V(), gX = V(), gO = V(), gR = V(), gP = V(), gQ = Q(); // see hold()
+  const touch3 = { wait: 0, sole: 0, lie: 0, lieTo: 0, soleTo: 0, push: 0, pushTo: 0, toesTo: 0, topTo: 0, barTo: 0, lean: 0, up: 0, hung: false, vx: 0, vz: 0 }, floor = { y: 0, on: null, tail: 1, fade: 1 }, PALMS = [1, -1].map(k => frame(Q(), _x.set(ARM_DIR[0] * k, ARM_DIR[1], 0), _z.set(ARM_DIR[1] * k, -ARM_DIR[0], 0)).invert()), sO = V(), sD = V(), sN = V(), sX = V(), sQ = Q(); holdOn(me); // see feel(), shade()
   const pH = V(), qH = Q(), qS = Q(), qC = Q(), qc = Q(), pS = V(), pC = V(), from = V(), to = V(), pole = V(), qi = Q(), free = V();
   const arms = [new Limb(bone('armL'), bone('foreL'), UPPER, FORE, ARM_DIR, [.25, 0, -1]), new Limb(bone('armR'), bone('foreR'), UPPER, FORE, [-ARM_DIR[0], ARM_DIR[1], 0], [-.25, 0, -1])];
   const legs = [new Limb(bone('thighL'), bone('shinL'), THIGH, SHIN, [0, -1, 0], [0, 0, 1]), new Limb(bone('thighR'), bone('shinR'), THIGH, SHIN, [0, -1, 0], [0, 0, 1])];
@@ -736,20 +761,76 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     const wall = s === 'scale'; if (s === 'scale') s = 'climb'; if (wall !== walled) { walled = wall; if (s === state) me.since = 0; else if (wall) me.wall = 1; }
     asked = Number.isFinite(v) ? max(0, v) : -1; if (s === 'land') { if (state === 'jump' || state === 'fall') touch(); s = asked > .5 ? 'run' : 'idle'; } if (!WRITE[s]) s = 'idle'; if (s === state) return;
     if ((state === 'jump' || state === 'fall') && (s === 'idle' || s === 'run' || s === 'frozen')) touch(); if (s === 'frozen') { wobble = 0; } if (s === 'hang') swingV += 2.2; if (s === 'jump' && state !== 'fall') bumpV += 2;
-    if (s !== 'idle' && s !== 'run' && s !== 'frozen') emote = ''; if (s === 'jump' || s === 'fall') { if (state !== 'jump' && state !== 'fall') airT = 0; } state = s; me.since = 0;
+    if (s !== 'idle' && s !== 'run' && s !== 'frozen') emote = ''; if (s === 'jump' || s === 'fall') { if (state !== 'jump' && state !== 'fall') airT = 0; } if (s === 'climb') touch3.hung = state === 'hang'; else if (s === 'hang') touch3.hung = true; state = s; me.since = 0;
   }
   function touch() { landT = 0; landK = min(1, .45 + airT * .7); }
 
-  function update(dt) {
+  // ---- what he touches ----
+  /** The hard shapes are a little thicker or thinner than what is drawn, and a wall may lean: so in the picture he is moved to where his boots, his chest and his mittens touch it. The hard shape is asked in
+      every frame, the drawn one (around.see, a ray against the meshes) ten times a second. Only the picture moves: the player, the camera and the letters know nothing of it. */
+  function feel(dt, around) {
+    const f = touch3, g = group.position, body = around?.body, S = around?.solids, k = 1 - exp(-dt * 10), sx = sin(yaw), cz = cos(yaw), look = !!around?.see && (f.wait -= dt) < 0; if (look) f.wait = .1;
+    f.lean += (((walled || me.wall > .02) && body?.lean || 0) - f.lean) * (1 - exp(-dt * 30)); const on = walled ? body?.wallOn : null;
+    if (on) { // against a wall
+      const c = cos(f.lean), n = sin(f.lean), rowY = g.y + 1.3; let r = 0, half = 9; if (on.kind === 1) half = r = on.r; else if (on.kind === 3) half = r = max(.1, on.r0 + on.lean * (min(on.cy + on.hy, max(on.cy - on.hy, rowY)) - on.cy + on.hy)); else if (on.kind === 0) half = abs(cz * on.m[0] - sx * on.m[2]) * on.hx + abs(cz * on.m[6] - sx * on.m[8]) * on.hz;
+      me.wide += (min(body.grip >= .23 || !body.grip ? .25 : body.grip, max(.07, half * .8)) - me.wide) * k; me.bend += ((r ? 1 / r : 0) - me.bend) * k; me.soft += ((on.surface === 'Cloth' ? 1 : 0) - me.soft) * k; me.rope += (smooth(.6, .3, half) - me.rope) * k;
+      sD.set(sx * c, -n, cz * c);
+      if (look || !around.see) { const d = gap(on, around, 1.12, look); if (d >= 0) f.pushTo = max(-.15, min(1.1, d - WALL_Z)); const low = gap(on, around, .3, look); f.toesTo = low < 0 ? 0 : max(-.12, min(.2, low - WALL_Z - f.pushTo)); }
+    } else { f.pushTo = f.toesTo = 0; if (!me.wall) { me.wide = .235; me.bend = me.soft = me.rope = 0; } }
+    f.push += (f.pushTo - f.push) * k; me.toes += (f.toesTo - me.toes) * k;
+    const h = state === 'hang' ? body?.hold : null; // on a branch or an edge
+    if (h?.shape) {
+      const fresh = me.since <= dt, round = h.shape.kind === 1 || h.shape.kind === 2, q = fresh ? 1 : k; me.edge = !round; me.side = h.side || (round ? .75 : .45); me.under += ((h.under ? 1 : 0) - me.under) * (fresh ? 1 : 1 - exp(-dt * 16)); if (look && h.under) { const a = around.see(sO.set(g.x + sx * .03, g.y + 1.1, g.z + cz * .03), sD.set(0, 1, 0), 1.1); f.barTo = a && a.distance < .72 ? 1 : 0; } me.bar += (f.barTo - me.bar) * k; const top = round ? h.shape.r : 0; if (fresh || !around.see) f.topTo = top;
+      if (look) { sO.set(g.x + sx * me.side, g.y + HANG + top + .5, g.z + cz * me.side); if (!round) { sO.x += sx * .12; sO.z += cz * .12; } const a = around.see(sO, sD.set(0, -1, 0), 1.2), y = a ? top + .5 - a.distance : top; f.topTo = abs(y - top) < .38 ? y : top; } me.top += (f.topTo - me.top) * q; holdOn(me);
+      const v = me.under > .5 ? f.vz : f.vx, go = sat(abs(v) / 1.4); me.going += (go - me.going) * k; if (abs(v) > .2) me.dir = v < 0 ? -1 : 1; me.along += abs(v) * dt / .57; if (me.along > 1000) me.along %= 1;
+    } else if (!h) { me.going = 0; if (state !== 'climb') { me.edge = false; me.top = .5; me.side = .75; me.under = 0; holdOn(me); } }
+    f.up += ((state === 'hang' ? 1 : state === 'climb' && f.hung && !walled ? 1 - smooth(0, .16, me.since) : 0) - f.up) * (1 - exp(-dt * 26));
+    const stands = state === 'idle' || state === 'run' || state === 'frozen'; // on his feet
+    if (!stands || !around?.see) f.soleTo = 0; else if (look) { const a = around.see(sO.set(g.x, g.y + .9, g.z), sD.set(0, -1, 0), 1.4), y = a ? .9 - a.distance : 0; f.soleTo = abs(y) < .34 ? y : 0; } f.sole += (f.soleTo - f.sole) * (1 - exp(-dt * 12));
+    if (stands) f.lieTo = f.soleTo; else if (look && !walled && floor.on) { const a = around.see(sO.set(g.x, g.y + .9, g.z), sD.set(0, -1, 0), 9), y = a ? g.y + .9 - a.distance - floor.y : 0; f.lieTo = abs(y) < .34 ? y : 0; } f.lie += (f.lieTo - f.lie) * (1 - exp(-dt * 12)); // in the air his shadow, too, lies on what is drawn
+  }
+  /** From his middle, y up along his body, to the wall before him: the drawn one, or else the hard shape. -1: nothing there. */
+  function gap(on, { solids, see }, y, look) {
+    const g = group.position, c = cos(touch3.lean), n = sin(touch3.lean); sO.set(g.x + sin(yaw) * n * y, g.y + c * y, g.z + cos(yaw) * n * y); const d = solids ? solids.rayOne(on, sO.x, sO.y, sO.z, sD.x, sD.y, sD.z, 2.4, 0) : -1, h = look ? see(sO, sD, 2.4) : null; return h && (d < 0 || h.distance < d + 1.05) ? h.distance : d;
+  }
+  const slope = s => (2 * s.hy - s.cup[1]) / max(.01, s.r1 - s.cup[0]); // how steeply the inside of a dish rises from its flat middle to the rim
+  /** The one dark spot: on the floor under him, wider and paler the higher he jumps; on a branch along the branch; on a wall behind his chest. */
+  function shade(dt, around) {
+    const g = group.position, m = blob.material, S = around?.solids, f = floor, wall = me.wall > .5; let long = 1, wide = 1, dark = 1; f.on = null; f.y = g.y;
+    if (wall) { // the wall is at WALL_Z of his own space, wherever that leans
+      const w = min(1.75, me.bend ? 1.5 / me.bend : 9); sN.set(0, 0, -1).applyQuaternion(root.quaternion); sX.set(0, -1, 0).applyQuaternion(root.quaternion); blob.position.set(0, .95, WALL_Z - .06).applyQuaternion(root.quaternion).add(root.position); long = 1.15; wide = w / SHADE[1]; tailOf.value = 1; dark = .8 * sat(me.wall * 2 - 1);
+    } else {
+      let h = 0, tail = 1; sN.set(0, 1, 0); sX.set(AWAY[0], 0, AWAY[1]);
+      if (S) { let best = 9; const x = g.x, y = g.y + .55, z = g.z; S.near(x, y - 9, z, x, y, z); for (let i = 0; i < S.count; i++) { const s = S.list[i], q = s.cup ? Math.hypot(x - s.cx, z - s.cz) : 9, d = s.cup && q < s.r1 ? y - s.cy + s.hy - s.cup[1] - max(0, q - s.cup[0]) * slope(s) : S.rayOne(s, x, y, z, 0, -1, 0, best, 0); if (d >= 0 && d <= best) { best = d; f.on = s; } } /* a dish is hollow */ if (f.on) { f.y = y - best; h = max(0, best - .55); } else h = 9; }
+      const s = f.on; sO.set(g.x, f.y, g.z);
+      if (s) {
+        if (s.kind === 1 && s.round) { // a branch: along it, no wider than it is
+          const q = s.len || 1; sX.set((s.bx - s.ax) / q, (s.by - s.ay) / q, (s.bz - s.az) / q); if (sX.x * AWAY[0] + sX.z * AWAY[1] < 0) sX.negate(); sN.set(0, 1, 0).addScaledVector(sX, -sX.y).normalize(); wide = min(1, s.r * 1.7 / SHADE[1]); long = .85; const t = max(0, min(q, (g.x - s.ax) * (s.bx - s.ax) / q + (f.y - s.r - s.ay) * (s.by - s.ay) / q + (g.z - s.az) * (s.bz - s.az) / q)) / q; sO.set(s.ax + (s.bx - s.ax) * t, s.ay + (s.by - s.ay) * t, s.az + (s.bz - s.az) * t).addScaledVector(sN, s.r);
+        } else if (s.kind === 0 && !s.upright) { let j = 0; for (let i = 3; i < 9; i += 3) if (abs(s.m[i + 1]) > abs(s.m[j + 1])) j = i; sN.set(s.m[j], s.m[j + 1], s.m[j + 2]); if (sN.y < 0) sN.negate(); }
+        else if (s.kind === 2) { sN.set(g.x - s.cx, f.y - s.cy, g.z - s.cz).normalize(); wide = min(1, s.r * 1.5 / SHADE[1]); long = min(1, s.r / 1.2); }
+        else if (s.cup && Math.hypot(g.x - s.cx, g.z - s.cz) < s.r1) { const q = Math.hypot(g.x - s.cx, g.z - s.cz); if (q > s.cup[0]) sN.set((s.cx - g.x) / q * slope(s), 1, (s.cz - g.z) / q * slope(s)).normalize(); }
+        else if (s.kind === 3 && f.y < s.cy + s.hy - .02) sN.set(g.x - s.cx, 0, g.z - s.cz).normalize().setY(-s.lean).normalize();
+        if (wide === 1 && S.floorAt(g.x + AWAY[0] * 1.15, g.z + AWAY[1] * 1.15, f.y + .3, f.y - .3) === -Infinity) tail = 0; // the long part would hang over the edge of the table
+        if (sN.y < .9999) sX.addScaledVector(sN, -sX.dot(sN)).normalize();
+      }
+      f.tail += (tail - f.tail) * (dt ? 1 - exp(-dt * 12) : 1); const k = sat(h / 4), big = 1 + .6 * k; long *= big; wide *= f.on?.round ? 1 : big; tailOf.value = f.tail * (1 - sat(h / 1.5)); dark = (1 - .65 * k) * (1 - smooth(5, 8.5, h)) * (1 - sat(me.wall * 2));
+      sO.addScaledVector(sN, .035 + touch3.lie); _q.copy(group.quaternion).invert(); blob.position.copy(sO).sub(g).applyQuaternion(_q); sN.applyQuaternion(_q); sX.applyQuaternion(_q);
+    }
+    blob.position.addScaledVector(sX, (SHADE[0] / 2 - SHADE[2]) * long); blob.scale.set(SHADE[0] * long, SHADE[1] * wide, 1); blob.quaternion.setFromRotationMatrix(_m.makeBasis(sX, _y.crossVectors(sN, sX), sN)); m.opacity = dark; m.visible = dark > .01;
+  }
+
+  /** around = { solids: the hard shapes, see: world.raycast or null, body: the player when the figure is shown where he is, or something like him }; without it he stands on nothing and holds the air. */
+  function update(dt, around = null) {
     dt = min(.05, max(0, dt || 0)); const t = me.time += dt; me.since += dt; landT += dt; wobble += dt; airT += dt;
     // what the body feels: speed, braking, turning, falling
     const g = group.position; if (first) { py = g.y; lastX = g.x; lastZ = g.z; first = false; yaw = heading(); }
     if (dt > 0) {
       const moved = Math.hypot(g.x - lastX, g.z - lastZ) / dt, want = asked >= 0 ? asked : moved < 60 ? moved : 0, was = speed; speed += (want - speed) * (1 - exp(-dt * 16)); accel += ((speed - was) / dt - accel) * (1 - exp(-dt * 9));
-      slide += ((moved < 60 ? moved : 0) - slide) * (1 - exp(-dt * 14)); let dy = (g.y - py) / dt; if (abs(dy) > 60) dy = 0; vy += (dy - vy) * (1 - exp(-dt * 14)); const h = heading(); let dh = h - yaw; dh -= Math.round(dh / TAU) * TAU; yaw = h; turn += ((abs(dh) > 1.5 ? 0 : dh / dt) - turn) * (1 - exp(-dt * 8)); py = g.y; lastX = g.x; lastZ = g.z;
+      slide += ((moved < 60 ? moved : 0) - slide) * (1 - exp(-dt * 14)); { const f = touch3, q = moved < 60 ? 1 / dt : 0, x = (g.x - lastX) * q, z = (g.z - lastZ) * q, c = cos(yaw), n = sin(yaw), k = 1 - exp(-dt * 14); f.vx += (x * c - z * n - f.vx) * k; f.vz += (x * n + z * c - f.vz) * k; } let dy = (g.y - py) / dt; if (abs(dy) > 60) dy = 0; vy += (dy - vy) * (1 - exp(-dt * 14)); const h = heading(); let dh = h - yaw; dh -= Math.round(dh / TAU) * TAU; yaw = h; turn += ((abs(dh) > 1.5 ? 0 : dh / dt) - turn) * (1 - exp(-dt * 8)); py = g.y; lastX = g.x; lastZ = g.z;
     }
     const running = state === 'run' && speed > .15; me.pace = speed; if (running || weight.run > .02) me.phase += dt * pace(max(.4, speed)); if (me.phase > 1000) me.phase -= 1000;
-    if (walled || me.wall) { me.wall += ((walled ? 1 : 0) - me.wall) * (1 - exp(-dt * 20)); if (!walled && (me.wall < .004 || !weight.climb)) me.wall = 0; const v = min(6, Math.hypot(vy, slide)); me.grip += dt * (vy < -.3 ? -1 : 1) * v / (1.05 + .15 * v); if (abs(me.grip) > 1000) me.grip %= 1; blob.material.opacity = 1 - me.wall; /* no floor under him there */ }
+    if (walled || me.wall) { me.wall += ((walled ? 1 : 0) - me.wall) * (1 - exp(-dt * 20)); if (!walled && (me.wall < .004 || !weight.climb)) me.wall = 0; const v = min(6, Math.hypot(vy, slide)); me.grip += dt * (vy < -.3 ? -1 : 1) * v / (1.05 + .15 * v); if (abs(me.grip) > 1000) me.grip %= 1; }
+    feel(dt, around);
     // looking around: the eyes go first, the head follows
     lookT -= dt; if (lookT < 0) { lookT = 1.1 + Math.random() * 2.6; const far = Math.random() < .65; wantY = far ? (Math.random() - .5) * 1.7 : 0; wantX = far ? (Math.random() - .62) * .5 : 0; if (Math.random() < .4) blink = 0; }
     if (state === 'frozen') { wantX = wantY = 0; } const ek = 1 - exp(-dt * 5), hk = 1 - exp(-dt * 3.2); me.lookX += (wantX - me.lookX) * hk; me.lookY += (wantY - me.lookY) * hk; eyeX += (wantX - me.lookX - eyeX) * ek * 3; eyeY += (wantY - me.lookY - eyeY) * ek * 3;
@@ -773,17 +854,19 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     if (grip.obj || grip.w) carry(p, dt);
 
     // the whole toy: squash and the wobble of something that was just put down
-    const wob = weight.frozen > .01 ? weight.frozen * (.085 * exp(-wobble * 2.3) * sin(wobble * 15) + .004 * sin(t * 1.7)) : 0; root.rotation.set(wob * .5, 0, wob); const sq = l * .08 - (weight.jump > .1 ? max(0, min(.05, vy * .004)) * weight.jump : 0); root.scale.set(1 + sq * .6, 1 - sq, 1 + sq * .6); root.position.y = p[HOP];
+    const wob = weight.frozen > .01 ? weight.frozen * (.085 * exp(-wobble * 2.3) * sin(wobble * 15) + .004 * sin(t * 1.7)) : 0; root.rotation.set(wob * .5 + touch3.lean, 0, wob); const sq = l * .08 - (weight.jump > .1 ? max(0, min(.05, vy * .004)) * weight.jump : 0); root.scale.set(1 + sq * .6, 1 - sq, 1 + sq * .6); { const f = touch3, h = me.hold; root.position.set(0, p[HOP] + f.sole - sin(f.lean) * f.push + h.up * f.up, cos(f.lean) * f.push + h.on * f.up); }
 
     // body
     pH.set(p[HIPS], rest('hips')[1] + p[HIPS + 1], p[HIPS + 2]); euler(qH, p[HR], p[HR + 1], p[HR + 2]); b.hips.position.copy(pH); b.hips.quaternion.copy(qH);
     euler(b.spine.quaternion, p[SR], p[SR + 1], p[SR + 2]); qS.copy(qH).multiply(b.spine.quaternion); pS.copy(H2S).applyQuaternion(qH).add(pH); euler(b.chest.quaternion, p[CR], p[CR + 1], p[CR + 2]); qC.copy(qS).multiply(b.chest.quaternion); pC.copy(S2C).applyQuaternion(qS).add(pS);
     euler(b.head.quaternion, p[NR], p[NR + 1], p[NR + 2]);
     // hands
+    const long = 1 + (ARM_LONG - 1) * (weight.hang + weight.climb) / (all || 1);
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, H = i ? RH : LH, E = i ? RE : LE, W = i ? RW : LW; to.set(p[H], p[H + 1], p[H + 2]); free.copy(to); to.sub(CHEST).applyQuaternion(qC).add(pC); to.lerp(free, max(sat(p[FREE]), grip.free[i]));
       const lift = smooth(1.25, 1.75, p[H + 1]) * .055; from.set(SHOULDER[0] * s, SHOULDER[1] + lift, SHOULDER[2]).sub(CHEST).applyQuaternion(qC).add(pC); armBones[i].position.set((SHOULDER[0] - lift * .5) * s, SHOULDER[1] + lift - CHEST.y, SHOULDER[2]);
-      pole.set(p[E], p[E + 1], p[E + 2]).applyQuaternion(qC); arms[i].reach(qC, from, to, pole); euler(hands[i].quaternion, p[W], p[W + 1], p[W + 2]);
+      pole.set(p[E], p[E + 1], p[E + 2]).applyQuaternion(qC); arms[i].reach(qC, from, to, pole, long); armBones[i].scale.setScalar(long); hands[i].scale.setScalar(1 / long); euler(hands[i].quaternion, p[W], p[W + 1], p[W + 2]);
+      const G = i ? RG : LG, M = i ? RN : LN; gX.set(p[M], p[M + 1], p[M + 2]); const holds = min(1, gX.length()); if (holds > .02) { gX.normalize(); gU.set(p[G], p[G + 1], p[G + 2]); gU.addScaledVector(gX, -gU.dot(gX)).normalize(); hands[i].quaternion.slerp(_q.copy(arms[i].q2).invert().multiply(frame(_q2, gU, gX)).multiply(PALMS[i]), holds); } // the palm on what he holds
     }
     if (grip.obj) carried(dt);
     // feet
@@ -806,11 +889,12 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     const goalZ = max(-.35, min(.35, bank * .8 - p[NR + 2] * .6 + p[NR + 1] * 0)); beardZV += ((goalZ - beardZ) * 120 - beardZV * 11) * dt; beardZ += beardZV * dt; const head = p[NR + 1];
     euler(b.beardA.quaternion, beardX * .55, -head * .45, beardZ * .5); euler(b.beardB.quaternion, beardX * .5, -head * .2, beardZ * .6);
     const br = max(-1.1, min(.02, -(pitch) * .8 + (beardX - goalB) + max(-.7, min(0, vy * .04)))); euler(b.braidL.quaternion, br * .6, 0, beardZ + .04); euler(b.braidL2.quaternion, br * .45, 0, beardZ); euler(b.braidR.quaternion, br * .6, 0, beardZ - .04); euler(b.braidR2.quaternion, br * .45, 0, beardZ);
-    bumpV += ((-vy * .012 - bump) * 210 - bumpV * 12) * dt; bump += bumpV * dt; bump = max(-.25, min(.25, bump)); euler(b.sack.quaternion, bump * .5 + (running ? .05 * sin(me.phase * TAU * 2) * sat(speed / 9) : 0) - pitch * .1, 0, beardZ * .4); euler(b.hat.quaternion, -bump * .5 + beardX * .06, 0, beardZ * .5);
+    bumpV += ((-vy * .012 - bump) * 210 - bumpV * 12) * dt; bump += bumpV * dt; bump = max(-.25, min(.25, bump)); const busy = sat((weight.hang + weight.climb) * 1.5); euler(b.sack.quaternion, max(-.12, bump * mix(.35, .12, busy)) + (running ? .05 * sin(me.phase * TAU * 2) * sat(speed / 9) : 0) - pitch * .1 * (1 - busy), 0, beardZ * .4 - (.12 * weight.hang + .75 * weight.climb) / (all || 1) /* pulling himself up: it swings to his side, not before his head */); euler(b.hat.quaternion, -bump * .5 + beardX * .06, 0, beardZ * .5);
     // face
     const bl = blinkT < .17 ? sin(sat(blinkT / .17) * PI) : 0, lid = max(-.12, max(bl * 1.12, p[LID] + me.lookX * .3 + (1 - bl) * .02)); euler(b.lidL.quaternion, lid, 0, 0); euler(b.lidR.quaternion, lid, 0, 0); const ex = max(-.2, min(.22, eyeX)), ey = max(-.32, min(.32, eyeY)); euler(b.eyeL.quaternion, ex, ey, 0); euler(b.eyeR.quaternion, ex, ey, 0);
     const hB = rest('head'); b.browL.position.y = rest('browL')[1] - hB[1] + p[BROW] * .009 - bl * .003; b.browR.position.y = b.browL.position.y; b.browL.rotation.z = p[BROW] * .1; b.browR.rotation.z = -p[BROW] * .1; const pr = max(.0001, p[PROP]); b.prop.scale.set(pr, pr, pr);
     if (pr > .001) { const both = sat(p[FREE]); qi.copy(arms[1].q2).multiply(hands[1].quaternion).invert(); to.copy(PALM).applyQuaternion(_q.copy(qi).invert()).add(arms[1].end); from.copy(arms[0].end).add(arms[1].end).multiplyScalar(.5); from.z += .085; from.y += .03; to.lerp(from, both).sub(arms[1].end).applyQuaternion(qi); b.prop.position.copy(to); euler(_q, mix(-.12, -.95, both), 0, mix(p[RW + 2] * .3, 0, both)); b.prop.quaternion.copy(qi).multiply(_q); }
+    shade(dt, around);
   }
 
   // ---- the letter in his hand ----
@@ -828,11 +912,11 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     if (!on && g.w < .03) { g.w = g.give = 0; g.reach = null; g.obj?.removeFromParent(); g.obj = null; return; }
     let all = 0, busy = 0; for (const s of STATES) { all += weight[s]; if (!FREE_HANDS[s]) busy += weight[s]; } busy /= all || 1; // hang, climb: both hands
     _q.copy(group.quaternion).invert(); if (g.eye) gEye.copy(g.eye).sub(group.position).applyQuaternion(_q); else gEye.set(0, 2, -5); const cx = gEye.x / (Math.hypot(gEye.x, gEye.z) || 1), r = g.reach;
-    // which hand: the right one, unless the camera stands on his left; near the middle he does not change his mind
-    if (r ? (g.left ? cx < -.12 : cx > .12) : (g.left ? cx < .2 : cx > .5)) g.wait += dt; else g.wait = 0; if (g.wait > .12 || g.fresh && g.wait) { g.left = !g.left; g.wait = 0; }
+    if (r) gAt.copy(r).sub(group.position).applyQuaternion(_q); // (on the way back the last place still counts)
+    // which hand: the right one, unless the camera stands on his left; near the middle he does not change his mind. While he holds on: the one nearer to the place
+    if (r && busy > .5 ? (g.left ? gAt.x < -.1 : gAt.x > .1) : r ? (g.left ? cx < -.12 : cx > .12) : Math.hypot(gEye.x, gEye.z) < 1.9 ? (g.left ? cx > .2 : cx < -.2) /* the lens is right at his shoulder: in the far hand, or the letter would fill the picture */ : (g.left ? cx < .2 : cx > .5)) g.wait += dt; else g.wait = 0; if (g.wait > .12 || g.fresh && g.wait) { g.left = !g.left; g.wait = 0; }
     g.side = g.fresh ? +g.left : g.side + (g.left - g.side) * (1 - exp(-dt * 9)); g.give += ((r ? 1 : 0) - g.give) * (1 - exp(-dt * 7)); g.stow += ((r ? 0 : sat(busy * 1.6)) - g.stow) * (g.fresh ? 1 : 1 - exp(-dt * 12));
     const give = g.give * g.w, air = weight.jump + weight.fall; let low = 0;
-    if (r) gAt.copy(r).sub(group.position).applyQuaternion(_q); // (on the way back the last place still counts)
     if (give > .01) {
       const y = gAt.y, d = Math.hypot(gAt.x, gAt.z), still = give * (1 - busy); low = smooth(.95, .2, y) * still; const high = smooth(1.5, 2.3, y) * still, q = .5 * high;
       p[HIPS + 1] += .05 * high - .3 * low; p[HIPS + 2] -= .04 * low; p[HR] += .1 * low - .05 * high; p[SR] += .2 * low - .06 * high; p[CR] += .14 * low - .07 * high; p[LFY] = mix(p[LFY], .1, low); p[RFY] = mix(p[RFY], -.1, low);
@@ -843,7 +927,7 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
       const s = i ? -1 : 1, H = i ? RH : LH, E = i ? RE : LE, W = i ? RW : LW, k = g.w * (i ? 1 - g.side : g.side) * (1 - g.stow); if (k < .003) continue;
       gP.set(s * .6, 1.23 + .018 * sin(t * 1.9) + .1 * air + .04 * fast * cos(a * 2 + .5), .13 + .1 * fast + .03 * air);
       if (give > .003) { gN.set(s * SHOULDER[0], SHOULDER[1] + p[HIPS + 1], .22 * low); gU.copy(gAt).sub(gN); const d = gU.length() || 1, pat = g.pats < PATS ? .1 * abs(sin(g.pats / PATS * TAU)) : 0; gP.lerp(gN.addScaledVector(gU, min(.43, max(.17, d - (g.obj ? .78 : .3)) + pat) / d), g.give); g.free[i] = g.give * k; }
-      p[H] = mix(p[H], gP.x, k); p[H + 1] = mix(p[H + 1], gP.y, k); p[H + 2] = mix(p[H + 2], gP.z, k); p[E] = mix(p[E], s * .45, k); p[E + 1] = mix(p[E + 1], -1, k); p[E + 2] = mix(p[E + 2], -.4, k); p[W] *= 1 - k; p[W + 1] *= 1 - k; p[W + 2] = mix(p[W + 2], s * .25 * (1 - g.give), k);
+      p[H] = mix(p[H], gP.x, k); p[H + 1] = mix(p[H + 1], gP.y, k); p[H + 2] = mix(p[H + 2], gP.z, k); p[E] = mix(p[E], s * .45, k); p[E + 1] = mix(p[E + 1], -1, k); p[E + 2] = mix(p[E + 2], -.4, k); p[W] *= 1 - k; p[W + 1] *= 1 - k; p[W + 2] = mix(p[W + 2], s * .25 * (1 - g.give), k); for (let j = i ? RG : LG, e = j + 6; j < e; j++) p[j] *= 1 - k;
     }
   }
   function carried(dt) { // after the arms: the thing itself, by its lower corner in the mitten
@@ -854,7 +938,7 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     const ax = gO.dot(gX), up = gO.dot(gU) * g.give, k = max(-1, min(1, ax / .35)), lean = max(-.75, min(.75, Math.atan2(up, abs(ax) + .15))) * k + .05 * sin(t * 1.7) + .1 * fast * sin(me.phase * TAU * 2);
     g.k += (k - g.k) * k0; g.lean += (lean - g.lean) * k0; const c = cos(g.lean), n = sin(g.lean); gO.copy(gX).multiplyScalar(c).addScaledVector(gU, n); gU.multiplyScalar(c).addScaledVector(gX, -n); gX.copy(gO);
     gP.addScaledVector(gX, g.k * (w / 2 - .09)).addScaledVector(gU, (h / 2 - .1) * (1 - .5 * g.give)); gQ.setFromRotationMatrix(_m.makeBasis(gX, gU, gN));
-    if (g.stow > .001) { gO.set(.02, 1.09, cfg.extra === 'sack' ? -.66 : -.37).sub(CHEST).applyQuaternion(qC).add(pC); gP.lerp(gO, g.stow); gQ.slerp(_q.copy(qC).multiply(ON_BACK), g.stow); }
+    if (g.stow > .001) { gO.set(.02, 1.09, cfg.extra === 'sack' ? -.555 : -.37).sub(CHEST).applyQuaternion(qC).add(pC); gP.lerp(gO, g.stow); gQ.slerp(_q.copy(qC).multiply(ON_BACK), g.stow); }
     o.position.copy(gP); if (g.fresh) o.quaternion.copy(gQ); else o.quaternion.slerp(gQ, 1 - exp(-dt * 20)); o.scale.setScalar(max(.01, smooth(0, .85, g.w)) * (o.userData.scale || 1)); g.fresh = false;
   }
   function heading() { const q = group.quaternion; return Math.atan2(2 * (q.w * q.y + q.x * q.z), 1 - 2 * (q.x * q.x + q.y * q.y)); }
@@ -866,8 +950,8 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     hold, /** what is in his hand now, or null */ get holding() { return grip.on ? grip.obj : null; },
     get config() { return { ...cfg }; }, get state() { return state; },
     dispose() { group.removeFromParent(); for (const m of meshes) m.geometry.dispose(); loans.forEach(l => l.back()); loans = []; meshes = []; soft.dispose(); shiny.dispose(); soft.map = soft.normalMap = soft.userData.normal = shiny.map = null; /* the room keeps a list of its materials: leave no pictures in it */ blob.geometry.dispose(); blob.material.dispose(); skeleton.dispose(); },
-    /** for tests: where the soles are, in his own space */
-    _feet: () => legs.map(l => l.end), _pose: pose,
+    /** for tests: where the soles are, in his own space; what he feels */
+    _feet: () => legs.map(l => l.end), _pose: pose, _touch: touch3, _me: me,
   };
   update(0); return api;
 }

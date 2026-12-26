@@ -8,7 +8,7 @@ Quadric edge collapse (Garland & Heckbert) onto existing points: edges of the te
 because a point may only slide along them. extra=(n,k) adds more dimensions that must be kept too, e.g. baked shade * 10: flat walls then keep
 their points only where the shade changes.
   subdivide(arrays, tri, longest): splits edges longer than `longest` (no cracks), so that shade can be baked into flat surfaces.
-  lathe(pos, ..., sides, rings): a turned shape (glass, plate, bowl) with fewer sides and rings."""
+  lathe(pos, ..., sides, error): a turned shape (glass, plate, bowl) made anew with fewer sides and rings: answers new pos, nrm, uv, tri."""
 import heapq
 import numpy as np
 
@@ -112,7 +112,7 @@ def subdivide(arrays, tri, longest, scale=(1, 1, 1)):
         tri = np.array(out, np.int64)
 
 def lathe(pos, nrm, uv, tri, sides=14, error=.03):
-    """A shape turned on a wheel, stored ring by ring: every k-th column stays, and of the outline only the points that matter. None when it is not such a shape."""
+    """A shape turned on a wheel, stored ring by ring: of the outline only the points that matter, set round the axis at equal angles (picking every k-th column gave uneven corners). None when it is not such a shape."""
     pos = np.asarray(pos, float); n = len(pos)
     for around in range(8, 80):
         if n % (around + 1): continue
@@ -131,13 +131,11 @@ def lathe(pos, nrm, uv, tri, sides=14, error=.03):
         d = line[b] - line[a]; l = np.hypot(*d); q = line[a+1:b] - line[a]; far = np.abs(q[:, 0] * d[1] - q[:, 1] * d[0]) / l if l > 1e-9 else np.hypot(q[:, 0], q[:, 1]); k = int(far.argmax())
         turn = np.linalg.norm(np.diff(line[a:b+1], axis=0), axis=1).min() < 1e-6
         if far[k] > error or turn: k = k + a + 1; keep.add(k); todo += [(a, k), (k, b)]
-    keep = sorted(keep); cols = np.round(np.linspace(0, around, sides + 1)).astype(int); G = g[np.ix_(keep, cols)]
-    q = pos[tri[:, 1]] - pos[tri[:, 0]]; w = pos[tri[:, 2]] - pos[tri[:, 0]]; agree = (np.cross(q, w) * np.asarray(nrm)[tri].mean(1)).sum()
-    out = []
-    for i in range(len(keep) - 1):
-        for j in range(sides):
-            a, b, c, d = G[i, j], G[i, j+1], G[i+1, j+1], G[i+1, j]
-            for t in ((a, b, c), (a, c, d)):
-                x = pos[list(t)]; nn = np.cross(x[1] - x[0], x[2] - x[0])
-                if np.linalg.norm(nn) > 1e-9: out.append(t if (nn @ np.asarray(nrm)[list(t)].mean(0)) * np.sign(agree) > 0 else t[::-1])
-    out = np.array(out); used, back = np.unique(out, return_inverse=True); return used, back.reshape(-1, 3)
+    keep = sorted(keep); G = g[keep]; N = np.asarray(nrm, float)[G]; U = np.asarray(uv, float)[G]; P = pos[G]; th = np.arctan2(p[r[:, 0].argmax(), :, 2], p[r[:, 0].argmax(), :, 0]); th = np.unwrap(th); way = np.sign(th[-1] - th[0]) or 1; a = th[0] + way * np.linspace(0, 2 * np.pi, sides + 1); c, z = np.cos(a), np.sin(a)
+    rad = r[keep, 0]; out = (N[..., 0] * np.cos(th) + N[..., 2] * np.sin(th)).mean(1); up = N[..., 1].mean(1); s = np.linspace(0, 1, sides + 1); m = len(keep)
+    pos2 = np.stack([rad[:, None] * c, np.repeat(P[:, :1, 1], sides + 1, 1), rad[:, None] * z], -1); pos2[:, -1] = pos2[:, 0]; nrm2 = np.stack([out[:, None] * c, np.repeat(up[:, None], sides + 1, 1), out[:, None] * z], -1); uv2 = U[:, :1] * (1 - s)[None, :, None] + U[:, -1:] * s[None, :, None]
+    I = np.arange(m * (sides + 1)).reshape(m, -1); T = []; f = pos2.reshape(-1, 3); fn = nrm2.reshape(-1, 3)
+    for i in range(m - 1):   # one strip of the outline looks one way all round
+        q = np.stack([I[i, :-1], I[i, 1:], I[i+1, 1:], I[i+1, :-1]], -1); t = np.vstack([q[:, [0, 1, 2]], q[:, [0, 2, 3]]]); k = np.cross(f[t[:, 1]] - f[t[:, 0]], f[t[:, 2]] - f[t[:, 0]]); t, k = t[np.linalg.norm(k, axis=1) > 1e-9], k[np.linalg.norm(k, axis=1) > 1e-9]
+        if len(t): T.append(t if (k * fn[t].mean(1)).sum() > 0 else t[:, ::-1])
+    T = np.vstack(T); used, back = np.unique(T, return_inverse=True); return f[used], fn[used] / np.maximum(np.linalg.norm(fn[used], axis=1, keepdims=True), 1e-9), uv2.reshape(-1, 2)[used], back.reshape(-1, 3)

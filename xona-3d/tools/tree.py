@@ -2,8 +2,10 @@
 """The New Year fir. Reads the game's scene (tools/unity.py) and writes everything web/js/tree.js needs:
   web/tex/tree_atlas.webp   needle twigs drawn from NeedleLab's numbers (RGBA) + small patterns of the toys
   web/tex/tree_bark.webp, tree_bark_n.webp
-  web/data/tree.glb         trunk, cable, cotton, ornaments, toys, star; plus raw number lists (twigs, branches, instances) as buffer views
+  web/tex/tree_wool.webp    one small tile of cotton fibres: grey for the light, alpha for the torn edges
+  web/data/tree.glb         trunk, cable, ornaments, toys; plus raw number lists (twigs, branches, instances, middles of the toys) as buffer views
   web/data/materials.tree.json, web/data/bulbs.json
+  Cotton, the sawn top, the star on its pole, young shoots, wires and sockets of the bulbs are grown by web/js/trim.js and garland.js.
   The fir's own boughs are grown here (first order: whorls round the trunk, make_boughs) and stored as short rows; tree.js forks them into side branches and sprays.
 Needles, side twigs and the branches' wood are GROWN BY tree.js from the lists, as the game itself does (they would be big files).
 
@@ -137,6 +139,23 @@ def make_bark():
     for src, dst, q in (('Bark.png', 'tree_bark.webp', 80), ('Bark_Bumps.png', 'tree_bark_n.webp', 72)):
         im = Image.open(os.path.join(T, src)).convert('RGB'); p = os.path.join(WEB, 'tex', dst); im.save(p, quality=q, method=6); print(p, im.size, os.path.getsize(p) // 1024, 'KB')
 
+def make_wool():
+    """Cotton wool, one tile of 4 x 4 units, for web/js/trim.js: thousands of fine curled fibres in tufts. red, green = slope, alpha = how thick they lie here (light and shade between them, torn edges, and only the topmost fibres on the outer shells)"""
+    N, ss = 256, 2; R = np.random.default_rng(24); S = N * ss; im = Image.new('F', (S, S), 0); hi = np.zeros((S, S), np.float32); wave = np.fft.fftfreq(S) * S; k2 = wave[:, None] ** 2 + wave[None] ** 2
+    soft = lambda a, w: np.fft.ifft2(np.fft.fft2(a) * np.exp(-k2 * (w / S) ** 2 * 19.7)).real   # blurred round the corner, so the tile has no seam
+    cloud = lambda w: (lambda a: (a - a.mean()) / a.std())(soft(R.normal(size=(S, S)), w)); flow = np.arctan2(cloud(46), cloud(46)); lump = cloud(30)
+    for layer in range(5):   # fibres that follow the tufts, the later ones on top
+        d_ = Image.new('L', (S * 3, S * 3), 0); d = ImageDraw.Draw(d_)
+        for _ in range(520):
+            x, y = R.uniform(0, S, 2); a = flow[int(y) % S, int(x) % S] + R.normal() * .7; curl = R.normal() * .05; pts = []; n = int(R.uniform(16, 44)); v = int(R.uniform(90, 255))
+            for i in range(n): pts.append((x, y)); x += math.cos(a) * 3.4; y += math.sin(a) * 3.4; a += curl + R.normal() * .07; curl += R.normal() * .012
+            for ox in (0, 1, 2):
+                for oy in (0, 1, 2): d.line([(p + ox * S, q + oy * S) for p, q in pts], fill=v, width=1 if R.uniform() < .6 else 2)
+        q = np.asarray(d_.crop((S, S, 2 * S, 2 * S)), np.float32) / 255; hi = np.maximum(hi * .8, q * (.62 + .1 * layer))
+    small = lambda a: a.reshape(N, ss, N, ss).mean((1, 3)); body = np.clip(.5 + lump * .2, 0, 1); h = small(soft(hi, .9) * .55 + soft(hi, 5) * .7 + body * .9); gx, gy = (np.roll(h, -1, 1) - np.roll(h, 1, 1)) * 2.6, (np.roll(h, 1, 0) - np.roll(h, -1, 0)) * 2.6
+    thick = np.clip(small(body) * .62 + small(hi) * .6 - .06, 0, 1); thick = np.round(thick * 24) / 24
+    out = np.dstack([np.clip(.5 - gx * .5, 0, 1), np.clip(.5 - gy * .5, 0, 1), thick * 0 + .5, thick]); p = os.path.join(WEB, 'tex', 'tree_wool.webp'); im = Image.fromarray((out * 255 + .5).astype('u1')); im.save(p, quality=36, alpha_quality=24, method=6, exact=True); print(p, os.path.getsize(p) // 1024, 'KB'); return im
+
 # ---------------------------------------------------------------- shapes from numbers (the game's MeshLab, in Unity's coordinates)
 _perm = np.random.default_rng(3).permutation(256); _perm = np.concatenate([_perm, _perm])
 def perlin(x, y):
@@ -216,18 +235,11 @@ def ornament(kind, fine):
                 for i in range(9):
                     s = (row + .8) / 8.6; a = (i + row % 2 * .5) * 40; r = wide(s); lab.at(np.array([0, -(drop + .15 + 2.1 * (1 - s)), 0]) + rot((0, 1, 0), a) @ (0, 0, r * .95), euler(-20, a, 0)).ball((0, 0, 0), (.24, .2, .12), 5, 3)
     else:
-        lab.at((0, -drop - 1.12, 0)).ball((0, 0, 0), 1, 24 if fine else 9, 14 if fine else 5)
+        lab.at((0, -drop - 1.12, 0)).ball((0, 0, 0), 1, *((24, 14) if fine else (14, 8) if kind == 'Searchlight' else (9, 5)))   # the plain ball is made round in the shader (trim.js), this is only its hull
         if kind == 'Searchlight':
             lab.tint = SILVER; o = [(0, .02), (.18, .06), (.2, .12), (.38, .17), (.4, .23), (.58, .27), (.62, .33), (.78, .12)] if fine else [(0, .04), (.62, .33), (.78, .12)]
             lab.at((0, -drop - 1.12, .62), rot((1, 0, 0), 90)).lathe([(x, y + .04) for x, y in o][::-1], 16 if fine else 7, .02 if fine else 0, 12)
     return lab
-
-def prickles(fine):
-    lab = Lab(); rng = np.random.default_rng(7); n = 300 if fine else 80; root, tip = np.array((.2, .03, .025, 1)), np.array((1, .2, .12, 1)); P, N, C, T = [], [], [], []
-    for i in range(n):
-        y = -.75 + 1.5 * (i + .5) / n; a = i * 2.39996; o = np.array((math.cos(a), 0, math.sin(a))); d = o + np.array((0, 1, 0)) * (lerp(.15, 1.3, (y + .75) / 1.5) + rng.uniform() * .25); d /= np.linalg.norm(d); f = np.array((0, y * .8, 0)) + o * .05
-        s = np.cross(d, o + (0, .01, 0)); s = s / np.linalg.norm(s) * (.042 if fine else .085); k = len(P); P += [f - s, f + s, f + d * (.5 + .2 * rng.uniform())]; N += [o] * 3; C += [root, root, tip]; T.append((k, k + 1, k + 2))
-    lab.patch = 'white'; lab.add(P, N, np.zeros((len(P), 2)), T, np.array(C)); lab.tint = (.32, .09, .05, 1); lab.ball((0, 0, 0), (.09, .95, .09), 8 if fine else 4, 5 if fine else 3); return lab
 
 def pinecone():
     lab = Lab(); amber = (*srgb2lin((.62, .42, .18)), .25); lab.tint = tuple(np.array(amber) * (.5, .5, .5, 1)); wide = lambda t: .44 * np.sin(math.pi * lerp(.05, .97, t ** 1.25)) ** .75; t = np.linspace(0, 1, 8); lab.lathe(np.stack([wide(t) * .72, lerp(-.95, .95, t)], 1), 9); lab.tint = amber
@@ -322,28 +334,15 @@ def make_glb():
     slope = (out(AA, Y + e) - out(AA, np.maximum(Y - e, 0))) / (e + np.minimum(Y, e)); turn = (out(AA + e, Y) - out(AA - e, Y)) / (2 * e) / r; er = np.stack([np.cos(AA), 0 * AA, np.sin(AA)], -1); et = np.stack([-np.sin(AA), 0 * AA, np.cos(AA)], -1)
     N = er - turn[..., None] * et - slope[..., None] * np.array([0, 1, 0]); tile = R * 2 * math.pi / 3; U = np.stack([np.repeat((np.arange(A + 1) * 3 / A)[None], len(ys), 0), Y / tile], -1)
     lab = Lab(); lab.patch = None; lab.tint = (1, 1, 1, 1); lab.grid(P, N, U); lab.uv[-1] = U.reshape(-1, 2); t = lab.part('Tree_Bark', painted=True); g.node('Trunk', g.mesh('Trunk', [t])); print('trunk', lab.tris)
-    toys, cotton = Lab(), Lab(); web = lambda lab, m: None
-    steps = int(131 / 7.5 * 12); y = .4 + 130.6 * np.arange(steps + 1) / steps; a = y / 7.5 * 2 * math.pi + 3.9; r = out(a, y) + .05; cable = Lab(); cable.tint = (*srgb2lin((.03, .1, .05)), 0); cable.tube(np.stack([np.cos(a) * r, y, np.sin(a) * r], 1), .07, 4)
-    # ---- cotton wool: the heap on the floor and the cap on the sawn top
-    cotton.tint = (1, 1, 1, 0)
-    def heap(u, v):
-        a = -u * math.pi * 2; c, d = np.cos(a), np.sin(a); r = lerp(1.7, 5.2 + 1.6 * perlin(c * 1.3 + 5, d * 1.3 + 5), v); return np.stack([c * r, (1 - v) ** 2 * 1.2 + perlin(c * r * .9 + 30, d * r * .9 + 30) * .75 * np.sqrt(np.clip((1 - v) * 3, 0, 1)) - .02, d * r], -1)
-    def cap(u, v):
-        a = -u * math.pi * 2; c, d = np.cos(a), np.sin(a); L = lambda x, z, o, f: perlin(x * o + f, z * o + f); edge = R + .2 + .26 * L(c, d, 1.7, 9); hang = .35 + .75 * L(c, d, 2.3, 40); fl = .62; r = edge * np.minimum(v, fl) / fl; soft = np.clip((v / fl - .5) * 2, 0, 1)
-        top = H + .05 + .07 * L(c * r, d * r, 1.9, 20) + .2 * soft * (.4 + L(c, d, 3.1, 60)) * (1 - soft ** 6 * .5); down = np.clip((v - fl) / (1 - fl), 0, 1); wide = edge + .13 * np.sin(down * math.pi) - .2 * down * down
-        return np.where((v < fl)[..., None], np.stack([c * r, top, d * r], -1), np.stack([c * wide, H + .14 - down * hang, d * wide], -1))
-    cotton.sheet(40, 9, heap); cotton.sheet(32, 13, cap); g.node('Cotton', g.mesh('Cotton', [cotton.part('Tree_Cotton')])); print('cotton', cotton.tris)
+    steps = int(131 / 7.5 * 17); y = .4 + 130.6 * np.arange(steps + 1) / steps; a = y / 7.5 * 2 * math.pi + 3.9; r = out(a, y) + .05; cable = Lab(); cable.tint = (*srgb2lin((.03, .1, .05)), 0); cable.tube(np.stack([np.cos(a) * r, y, np.sin(a) * r], 1), .07, 5)
     # ---- the branches he climbs: root, direction, length, prickly, seed
-    br = sorted([n for n in s.nodes if n.comp('BranchBend') is not None and n.active], key=lambda n: (n.pos()[1], n.name)); rows, tufts = [], []; names = []
+    br = sorted([n for n in s.nodes if n.comp('BranchBend') is not None and n.active], key=lambda n: (n.pos()[1], n.name)); rows = []; names = []
     for n in br:
         ax = n.matrix[:3, 1]; L = np.linalg.norm(ax) * 2; ax = ax * 2 / L; look = next(c for c in n.children if c.name == 'Bark').comp('BranchLook'); rows.append([*(n.pos() - ax * L / 2), *ax, L, unity.num('prickly', look), unity.num('seed', look)]); names.append(n.name)
-        for c in n.children:
-            if c.name == 'Needles': t, q, sc = decompose(c.matrix); tufts.append([*t, *q, *sc])
-    like = next(i for i, n in enumerate(names) if n == 'Branch_16'); x = np.array(rows[like]); t = np.array(min(tufts, key=lambda t: np.linalg.norm(np.array(t[:3]) - x[:3] - x[3:6] * x[6])))   # ours: the same needles and tuft, turned to their side
+    like = next(i for i, n in enumerate(names) if n == 'Branch_16'); x = np.array(rows[like])   # ours: prickly like the game's
     for name, y, az, L, seed in NEW_BRANCHES:
-        root, d = new_branch(y, az); turn = math.atan2(d[0], d[2]) - math.atan2(x[3], x[5]); w, q = math.cos(turn / 2), math.sin(turn / 2); a, b, c, e = t[3:7]
-        rows.append([*root, *d, L, x[7], seed]); tufts.append([*(root + d * (L - (x[6] - (t[:3] - x[:3]) @ x[3:6]))), w * a + q * c, w * b + q * e, w * c - q * a, w * e - q * b, *t[7:]])
-    raw('branches', rows); raw('tufts', tufts)
+        root, d = new_branch(y, az); rows.append([*root, *d, L, x[7], seed])
+    raw('branches', rows)
     # ---- the crown: our own boughs all round the trunk, and the game's young shoots round the cut top: from, direction, length, droop, foil, kind (2 = top)
     boughs = make_way(make_boughs(Air(False))); air = Air(); raw('boughs', boughs); raw('air', np.vstack([np.hstack([air.a, air.b, air.r[:, None]]), np.hstack([air.balls, air.balls, np.full((len(air.balls), 1), 3.)])])); twigs = []
     for n in s.all('TreeFoliage'):
@@ -375,7 +374,6 @@ def make_glb():
     near = len(rows)
     for k, (i, t, p) in enumerate(spread(R, boughs, 215, .6, 1., lambda y: float(np.interp(y, [10, 60, 140], [6., 5.2, 4.4])), lambda p, i, t: free(p) and there(p, 3.5 if p[1] > 80 else 2) and not (p[1] < 13 and p[0] > 4 and abs(p[2]) < 16))): light(p + (0, .55, 0), (0, 1, 0), tints[(0, 1, 0, 2, 0, 3, 1, 0, 2, 3)[k % 10]], len(rows) % 2, 1, 1.)
     raw('bulbs', rows); print('bulbs above 80:', sum(r[1] > 80 for r in rows)); json.dump(bulbs, open(os.path.join(WEB, 'data', 'bulbs.json'), 'w'), separators=(',', ':')); print('bulbs: garland', garland, 'inside', near - garland, 'outline', len(rows) - near)
-    for fine in (1, 0): lab = prickles(fine); g.node('Prickles_near' if fine else 'Prickles_far', g.mesh(f'Prickles_{fine}', [lab.part('Tree_Prickles')])); print('prickles', lab.tris)
     # ---- toys with a part in the game, all in one shape
     T, F, counts = Lab(), Lab(), {}   # F: faces and other fine things, only drawn from near
     def tint(name): m = M[name]; c = m['c'].get('_BaseColor', (1, 1, 1, 1)); return (*srgb2lin(c[:3]), m['f'].get('_Metallic', 0))
@@ -393,28 +391,26 @@ def make_glb():
         q = lab.part('x'); return unity.Mesh(q['pos'], q['nrm'], np.stack([q['uv'][:, 0] * 0, q['uv'][:, 1] * 0], 1), [q['idx']])
     simple = {}
     lab = Lab(); lab.patch = None; flare = np.array([(.14, -.5), (.12, -.3), (.34, .12), (.62, .45)]); lab.lathe(flare, 18, .2, 9); lab.lathe(flare[::-1], 18, .2, 9); simple['CandyTwist'] = small(lab, 0)
-    done = 0
+    done = 0; whole = {}   # every toy: what belongs to it
     for n in s.nodes:
         top = n.path.split('/')[0]
         if not n.active or unity.node_mesh(n) is None or not (unity.node_materials(n) or (0,))[0]: continue
-        if not (top in ('Kosmonavt', 'Yaltiroq', 'Bauble_00') or n.path.startswith(('Tree/Soat/', 'Tree/Candies/', 'Tree/Star/Socket', 'Tree/Star/Stem')) or (n.name == 'Wire' and '/Bulb_' in n.path) or (top.startswith('Memory_') and n.name == 'Clip')): continue
+        if not (top in ('Kosmonavt', 'Yaltiroq', 'Bauble_00') or n.path.startswith(('Tree/Soat/', 'Tree/Candies/'))): continue   # wires, sockets, the star and its pole, clips: web/js/trim.js, garland.js
         name = unity.node_mesh(n).name; b = T.tris + F.tris
-        if name == 'Cylinder': bake(n, T=F if n.name == 'Wire' else T, mesh=unity.builtin(10206, 18 if n.name in ('Rim', 'FrontFace', 'BackFace') else 5))
+        if name == 'Cylinder': bake(n, mesh=unity.builtin(10206, 18 if n.name in ('Rim', 'FrontFace', 'BackFace') else 5))
         elif name == 'Sphere': bake(n, mesh=unity.builtin(10207, 32 if n.name == 'Ball' and top == 'Bauble_00' else 18))
         elif name in simple: bake(n, mesh=simple[name])
-        else: bake(n, dict(CandyTwist=.11, Kosmonavt=.075, FaceEye=.27, FaceCheek=.45, FaceSmile=.2, FaceBrow=.24, SoatTrim=.085, SoatBells=.1, BaubleCrown=.17, OrnamentCap=.11, CandyBody=.2, StarSocket=.13, BulbSocket=.16).get(name), T=F if name.startswith('Face') or name in ('Cube', 'SoatTrim', 'SoatBells') else T)
-        done += 1; counts[name] = counts.get(name, 0) + T.tris + F.tris - b
+        else: bake(n, dict(CandyTwist=.11, Kosmonavt=.075, FaceEye=.27, FaceCheek=.45, FaceSmile=.2, FaceBrow=.24, SoatTrim=.085, SoatBells=.1, BaubleCrown=.17, OrnamentCap=.11, CandyBody=.2).get(name), T=F if name.startswith('Face') or name in ('Cube', 'SoatTrim', 'SoatBells') else T)
+        whole.setdefault('/'.join(n.path.split('/')[:3 if '/Candies/' in n.path else 2 if top == 'Tree' else 1]), []).append(np.vstack([(m.pos @ n.matrix[:3, :3].T + n.matrix[:3, 3]) for m in [unity.node_mesh(n)]])); done += 1; counts[name] = counts.get(name, 0) + T.tris + F.tris - b
     # the cable goes with them
     q = cable.part('x'); T.at(); T.patch = 'white'; b = T.tris; T.add(q['pos'], q['nrm'], q['uv'], q['idx'], q['col'])
     g.node('Toys', g.mesh('Toys', [T.part('Tree_Toys', web=True, painted=True)])); g.node('Faces', g.mesh('Faces', [F.part('Tree_Toys', web=True, painted=True)]), extras=dict(group='near', range=45)); print('toys', done, T.tris, F.tris, counts)
-    cones = []
+    rows = []
+    for k, q in whole.items(): q = np.vstack(q); c = (q.min(0) + q.max(0)) / 2; rows.append([*c, np.linalg.norm(q - c, axis=1).max()]); print('toy', k, np.round(rows[-1], 2))
+    raw('toys', rows); cones = []
     for n in s.nodes:
         if n.name == 'Glass' and n.path.startswith('Memory_') and n.active: t, q, sc = decompose(n.matrix); cones.append([*t, *q, *sc])
     raw('cones', cones); lab = pinecone(); g.node('Pinecone', g.mesh('Pinecone', [lab.part('Tree_Toys', painted=True)])); print('cones', len(cones), lab.tris)
-    # ---- the star, by itself: it turns toward whoever looks and glows
-    n = s.find('Tree/Star/Body'); m = unity.node_mesh(n); S = Lab(); col = m.col if m.col is not None else np.ones((len(m.pos), 4)); u, inv = np.unique(m.parts[0], return_inverse=True); c = col[u].astype(float).copy(); c[:, 3] = 0
-    S.add(m.pos[u], m.nrm[u], m.uv[u], inv.reshape(-1, 3), c); u, inv = np.unique(m.parts[1], return_inverse=True); p, nn, uv, t = cluster(m.pos[u], m.nrm[u], m.uv[u], inv.reshape(-1, 3), .055); S.tint = (*srgb2lin((.83, .62, .3)), 1); S.add(p, nn, uv, t)
-    g.node('Star', g.mesh('Star', [S.part('Tree_Star', web=True)])); print('star', S.tris)
     g.node('Lists', extras=dict(lists=lists, colours=colours, cells={k: dict(at=v['at'], wide=v['wide'], x0=v['x0'], x1=v['x1'], tall=v['wide'] * CH / CW, **{q: v[q] for q in ('twigs', 'hull') if q in v}) for k, v in CELLS.items()}, atlas=[SIZE, CW, CH], patch=PATCH, names=names, stations=STATIONS, outline=[round(float(outline(y)), 2) for y in range(0, 160, 5)]))
     g.save(os.path.join(WEB, 'data', 'tree.glb'))
     mats = {
@@ -425,16 +421,19 @@ def make_glb():
         'Tree_NeedlesMid': dict(kind='leaf', color='#ffffff', map='tex/tree_atlas.webp', alphaTest=.45, roughness=.7, metalness=0, doubleSide=True, receiveShadow=True),
         'Tree_NeedlesBranch': dict(kind='leaf', color='#ffffff', roughness=.55, metalness=0, doubleSide=True, vertexColors=True, receiveShadow=True),
         'Tree_BarkFar': dict(kind='std', color='#ffffff', map='tex/tree_bark.webp', roughness=.9, metalness=0, vertexColors=True),
-        'Tree_Prickles': dict(kind='std', color='#ffffff', roughness=.5, metalness=0, doubleSide=True, vertexColors=True, receiveShadow=True),
-        'Tree_Cotton': dict(kind='std', color='#ffffff', roughness=.95, metalness=0, emissive='#242220', emissiveIntensity=1, doubleSide=True, castShadow=False, receiveShadow=True),
+        'Tree_Prickles': dict(kind='std', color='#ffffff', roughness=.65, metalness=0, doubleSide=True, vertexColors=True, receiveShadow=True),
+        'Tree_Cotton': dict(kind='std', color='#ffffff', roughness=.95, metalness=0, doubleSide=False, vertexColors=True, castShadow=False, receiveShadow=True),
+        'Tree_Tinsel': dict(kind='std', color='#ffffff', roughness=.22, metalness=1, doubleSide=True),
         'Tree_Foil': dict(kind='std', color='#ebedf5', roughness=.2, metalness=1, doubleSide=True),
         'Tree_Glass': dict(kind='std', color='#ffffff', roughness=.09, metalness=.88, vertexColors=True, castShadow=True),
         'Tree_Toys': dict(kind='std', color='#ffffff', map='tex/tree_atlas.webp', roughness=.2, metalness=1, vertexColors=True, castShadow=True, receiveShadow=True),
-        'Tree_Star': dict(kind='std', color='#ffffff', roughness=.2, metalness=1, vertexColors=True)}
+        'Tree_Star': dict(kind='std', color='#ffffff', roughness=.2, metalness=1, vertexColors=True),
+        'Tree_BarkGhost': dict(kind='std', color='#ffffff', map='tex/tree_bark.webp', normalMap='tex/tree_bark_n.webp', normalScale=1, roughness=.86, metalness=0, vertexColors=True, castShadow=False, receiveShadow=True, opacity=.99),   # a branch before the lens: thin glass (tree.js, weigh)
+        'Tree_StarGhost': dict(kind='std', color='#ffffff', roughness=.2, metalness=1, vertexColors=True, castShadow=False, opacity=.99)}
     json.dump(mats, open(os.path.join(WEB, 'data', 'materials.tree.json'), 'w'), indent=1)
 
 if __name__ == '__main__':
     what = sys.argv[1:] or ['tex', 'glb']
     im = make_atlas()   # always: the page needs the list of the sprays it has painted
-    if 'tex' in what: make_bark()
+    if 'tex' in what: make_bark(); make_wool()
     if 'glb' in what: make_glb()

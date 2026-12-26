@@ -6,6 +6,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { createGarland, readBulbs, standInBulbs } from './garland.js';
 import { createDust, updateSnow, windowMaterial } from './snow.js';
 import { screen } from './screen.js';
+import { dress, fringes, fewer } from './surfaces.js';
 
 const ROOT = new URL('../', import.meta.url), PI = Math.PI;
 const srgb = (r, g, b) => new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace), linear = (r, g, b) => new THREE.Color(r, g, b);
@@ -39,6 +40,12 @@ THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars
       vec2 px = 1. / shadowMapSize, st = shadowCoord.xy * shadowMapSize - .5, f = fract( st ), uv = ( floor( st ) + .5 ) * px;
       shadow = mix( mix( texture2DCompare( shadowMap, uv, shadowCoord.z ), texture2DCompare( shadowMap, uv + vec2( px.x, 0. ), shadowCoord.z ), f.x ),
         mix( texture2DCompare( shadowMap, uv + vec2( 0., px.y ), shadowCoord.z ), texture2DCompare( shadowMap, uv + px, shadowCoord.z ), f.x ), f.y );
+    #elif defined( SHADOWMAP_TYPE_PCF_SOFT ) && defined( XONA_WIDE )   // 16 looks: on the white table cloth the steps of the map would show
+      vec2 px = 1. / shadowMapSize, st = shadowCoord.xy * shadowMapSize - .5, f = fract( st ), g = 1. - f, uv = ( floor( st ) + .5 ) * px;
+      vec4 wx = vec4( g.x * g.x * g.x, 4. - 6. * f.x * f.x + 3. * f.x * f.x * f.x, 4. - 6. * g.x * g.x + 3. * g.x * g.x * g.x, f.x * f.x * f.x ) / 6., wy = vec4( g.y * g.y * g.y, 4. - 6. * f.y * f.y + 3. * f.y * f.y * f.y, 4. - 6. * g.y * g.y + 3. * g.y * g.y * g.y, f.y * f.y * f.y ) / 6.;
+      #define LOOK( X, Y ) texture2DCompare( shadowMap, uv + vec2( X, Y ) * px, shadowCoord.z )
+      #define ROW( Y ) dot( wx, vec4( LOOK( -1., Y ), LOOK( 0., Y ), LOOK( 1., Y ), LOOK( 2., Y ) ) )
+      shadow = dot( wy, vec4( ROW( -1. ), ROW( 0. ), ROW( 1. ), ROW( 2. ) ) );
     #elif defined( SHADOWMAP_TYPE_PCF_SOFT )
       vec2 px = 1. / shadowMapSize, st = shadowCoord.xy * shadowMapSize, f = fract( st ), uv = ( floor( st ) + .5 ) * px;
       vec3 wx = vec3( .5 * ( 1. - f.x ) * ( 1. - f.x ), .5 + f.x - f.x * f.x, .5 * f.x * f.x ), wy = vec3( .5 * ( 1. - f.y ) * ( 1. - f.y ), .5 + f.y - f.y * f.y, .5 * f.y * f.y );
@@ -101,7 +108,7 @@ const LIGHTS = `
       l = uFillAt - P; float dF = dot( l, l ); sum += uFill * saturate( dot( N, l ) * inversesqrt( dF ) ) * xonaFar( dF, 420. );
     #endif
     #ifdef XONA_HIGH
-      l = uHighAt - P; float dH = dot( l, l ); sum += uFill * ( .15 + .85 * saturate( dot( N, l ) * inversesqrt( dH ) ) ) * xonaFar( max( dH, 6400. ), 520. );   // never nearer than 80: he climbs up to it, and his red coat must stay red
+      l = uHighAt - P; float dH = dot( l, l ), top = smoothstep( 138., 150., dot( P - viewMatrix[ 3 ].xyz, viewMatrix[ 1 ].xyz ) ); sum += uFill * ( 1. - .38 * top ) * ( .15 + .85 * saturate( dot( N, l ) * inversesqrt( dH ) ) ) * xonaFar( max( dH, 6400. ), 520. );   // never nearer than 80: he climbs up to it, and his red coat must stay red
     #endif
     #ifndef XONA_CHEAP
       l = uWinAt - P; float dW = dot( l, l ); sum += uWin * saturate( dot( N, l ) * inversesqrt( dW ) ) * xonaFar( dW, 190. );
@@ -110,7 +117,11 @@ const LIGHTS = `
     #ifdef XONA_TREE
       sum += uTree * ( .55 + .45 * abs( nT ) ) * ( .016 + .022 * smoothstep( 2., 26., dT ) );   // among the bulbs themselves
     #else
-      float o = max( dT, 16. ); sum += uTree * ( .12 + .88 * saturate( nT ) ) * 120. / ( o * ( o + 60. ) );
+      float o = max( dT, 16. );
+      #ifdef XONA_HIGH
+        o += 26. * top;   // above the last bulbs: their light comes from below and from far
+      #endif
+      sum += uTree * ( .12 + .88 * saturate( nT ) ) * 120. / ( o * ( o + 60. ) );
     #endif
     reflectedLight.directDiffuse += sum * BRDF_Lambert( material.diffuseColor );
     #ifndef XONA_GLASS   // the lamp is a direction here, not a small bulb: on a half shiny floor its reflection would be a white field
@@ -148,6 +159,18 @@ export function patchMaterial(m, flags = {}) {
   m.customProgramCacheKey = () => 'xona'; m.userData.flags = flags; made.add(m); return m;
 }
 
+/** One more change to a material that patchMaterial() has had (SHAPES: lamp cloth, velvet) */
+function also(m, key, change) { const before = m.onBeforeCompile, k = m.customProgramCacheKey(); m.onBeforeCompile = (s, r) => { before.call(m, s, r); change(s); }; m.customProgramCacheKey = () => k + key; }
+/** The cloth of the floor lamp: the colours of its points are light (1 = the bulb), and between its threads the light comes through. uv: once round, once up. */
+const lampCloth = m => { m.roughness = .95; m.defines.USE_UV = ''; also(m, '-lamp', s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `
+  { vec2 t = vUv * vec2( 640., 230. ), f = fwidth( t ), w = cos( 6.28318 * t ), k = fract( sin( floor( t ) * 12.9898 ) * 43758.5453 ) - .5;
+    totalEmissiveRadiance *= 3.1 * vColor.rgb * ( 1. + ( .11 * ( w.x + w.y ) + .20 * ( k.x + k.y ) ) * ( 1. - smoothstep( .25, .8, max( f.x, f.y ) ) ) ); }`); }); };
+/** Velvet: the pile catches light where one looks along the cloth. Only what is really coloured: the white ceiling has the same material. */
+const velvet = m => also(m, '-velvet', s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `
+  { float g = max( diffuseColor.r, max( diffuseColor.g, diffuseColor.b ) ), c = g > 0. ? 1. - min( diffuseColor.r, min( diffuseColor.g, diffuseColor.b ) ) / g : 0., e = 1. - saturate( abs( dot( normal, normalize( vViewPosition ) ) ) );
+    outgoingLight *= mix( 1., .95 + 1.7 * e * e * e, smoothstep( .5, .85, c ) ); }
+  #include <opaque_fragment>`); });
+
 function build(name, d, source) {
   if (name === 'RM_NightWindow') { const w = windowMaterial(); w.userData.def = d; w.userData.setQuality(state.quality); made.add(w); return w; }
   const glass = d.kind === 'glass', leaf = d.kind === 'leaf', glow = d.kind === 'glow', tree = source === 'tree', people = source === 'people';
@@ -159,6 +182,8 @@ function build(name, d, source) {
   else if ((d.opacity ?? 1) < 1) { m.transparent = true; m.opacity = d.opacity; m.depthWrite = false; }
   m.dithering = !leaf; m.userData.def = d; m.userData.glow = m.emissiveIntensity;
   patchMaterial(m, { glass: glass && (d.rim ?? .5), tree, high: people, walls: WALLS.test(name), fill: !tree && !people && !glass });
+  if (d.near) { m.userData.near = dress(m, d.near, QUALITY[state.quality].normals); if (d.near.kind === 'cloth') m.defines.XONA_WIDE = ''; }   // knots, stitches, grain: surfaces.js
+  if (name === 'RM_FloorLampShade') lampCloth(m); else if (name === 'RM_Curtain') velvet(m);
   if (glass || (!leaf && (m.roughness <= .6 || m.metalness > .3))) { m.userData.mirror = true; m.envMapIntensity = /Tinsel|Foil/.test(name) ? 2.4 : glass || m.metalness > .3 || m.roughness < .25 ? 1.15 : .5; if (env) m.envMap = env; }
   return m;
 }
@@ -283,9 +308,10 @@ export async function createWorld(canvas, { quality = 'mid', onProgress, mood = 
     import('./tree.js').then(m => m.createTree({ loadGltf, makeMaterials, quality: state.quality })).catch(e => { failed('tree.js')(e); return plainTree().catch(failed('tree.glb')); }), readJson('data/bulbs.json', 6000).catch(failed('bulbs.json')),
     import('./gifts.js').then(m => m.createGifts({ makeMaterials, patchMaterial, quality: state.quality })).catch(failed('gifts.js'))]);
   took.load = performance.now() - clock;
-  if (room) { mats?.applyTo(room.scene); root.add(room.scene); }
+  if (room) { mats?.applyTo(room.scene); fringes(room.scene); fewer(room.scene, state.quality); root.add(room.scene); }
   if (tree?.group) root.add(tree.group);
-  if (gifts) { root.add(gifts.group); colliders?.boxes.push(...gifts.boxes); }           // the heap of presents: what is drawn is also what he stands on
+  { const far = room?.scene.getObjectByName('Tinsel'); if (far?.isInstancedMesh) tree?.group?.userData.setTinsel?.(far); }   // strips of real foil where he stands on them
+  if (gifts) { room?.scene.traverse(o => { if (o.isMesh && o.material.name === 'VC_Ribbon') gifts.oldBows(o, (colliders?.boxes ?? []).filter(b => b.tag === 'Gift')); }); root.add(gifts.group); colliders?.boxes.push(...gifts.boxes); }           // the heap of presents: what is drawn is also what he stands on
 
   // Lights. Only three real ones; the light on the walls, the window and the tree's own glow are worked out inside the materials.
   const hemi = new THREE.HemisphereLight(), key = new THREE.DirectionalLight(), lamp = new THREE.PointLight(linear(1, .356, .085), 0, 150, 2);
@@ -300,7 +326,7 @@ export async function createWorld(canvas, { quality = 'mid', onProgress, mood = 
   key.castShadow = true; key.shadow.intensity = .92; key.shadow.bias = -.0006; key.shadow.normalBias = .12; key.shadow.mapSize.setScalar(QUALITY[state.quality].shadow);
 
   const list = bulbs ? readBulbs(bulbs) : [], shades = Array.from({ length: 5 }, (_, i) => { const a = (i * 72 + 14) * PI / 180; return { p: [52 + Math.sin(a) * 19, 139.6, -60 - Math.cos(a) * 19], r: 19, color: [1, .74, .45], level: 2, gain: .5 }; });
-  const garland = createGarland(list.length ? list : standInBulbs(), [...shades, { p: [44, 87, 164], r: 40, color: [1, .66, .34], level: 2, gain: .42 }, { p: [0, 153, 0], r: 13, color: [1, .72, .25], level: 3, gain: 1 }]);
+  const garland = createGarland(list.length ? list : standInBulbs(), [...shades, { p: [44, 87, 164], r: 40, color: [1, .66, .34], level: 2, gain: .42 }, { p: [0, 153, 0], r: 13, color: [1, .72, .25], level: 3, gain: 1 }], tree?.group?.userData.hang);
   scene.add(garland.group);
   const dust = createDust(); scene.add(dust.points);
   const edge = new THREE.Mesh(new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 3, -1, 0, -1, 3, 0]), 3)), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
@@ -331,7 +357,7 @@ export async function createWorld(canvas, { quality = 'mid', onProgress, mood = 
   function takeReflections() {
     const swapped = [], hidden = []; const t = performance.now();
     scene.traverse(o => {
-      if (o.isPoints || o === edge || o.name === 'Glow' || o.name === 'Bulbs' || (o.isMesh && ['glass', 'leaf'].includes(o.material.userData?.def?.kind)) || o.isSkinnedMesh) { if (o.visible) { hidden.push(o); o.visible = false; } return; }
+      if (o.isPoints || o === edge || o.name === 'Glow' || o.name === 'Bulbs' || (o.isMesh && ['glass', 'leaf'].includes(o.material.userData?.def?.kind)) || o.isSkinnedMesh || o.geometry?.isInstancedBufferGeometry) { if (o.visible) { hidden.push(o); o.visible = false; } return; }
       if (!o.isMesh || !o.material.isMeshStandardMaterial) return; const m = o.material; swapped.push([o, m]);
       if (!plainOf.has(m)) plainOf.set(m, new THREE.MeshLambertMaterial({ color: m.color, map: m.map, vertexColors: m.vertexColors, alphaTest: m.alphaTest, side: m.side })); const p = plainOf.get(m); p.emissive.copy(m.emissive); p.emissiveIntensity = m.emissiveIntensity; o.material = p;
     });
@@ -349,10 +375,10 @@ export async function createWorld(canvas, { quality = 'mid', onProgress, mood = 
     renderer.shadowMap.type = is.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap; renderer.shadowMap.needsUpdate = true;
     for (const m of made) {
       if (m.userData.setQuality) { m.userData.setQuality(q); continue; } if (!m.userData.flags) continue;
-      m.normalMap = is.normals ? m.userData.normal ?? null : null; if (is.cheap && !m.userData.flags.glass) m.defines.XONA_CHEAP = ''; else delete m.defines.XONA_CHEAP; m.needsUpdate = true;
+      m.normalMap = is.normals ? m.userData.normal ?? null : null; if (is.cheap && !m.userData.flags.glass) m.defines.XONA_CHEAP = ''; else delete m.defines.XONA_CHEAP; m.userData.near?.(is.normals); m.needsUpdate = true;
       for (const t of [m.map, m.normalMap]) if (t && t.anisotropy !== is.aniso) { t.anisotropy = is.aniso; t.needsUpdate = true; }
     }
-    edge.visible = is.vignette; dust.points.visible = is.dust; garland.setQuality(q); tree?.setQuality?.(q); gifts?.setQuality(q); dirty = true; if (!byItself) slow.locked = false; slow.sum = slow.n = 0; world.onQuality?.(q);
+    edge.visible = is.vignette; dust.points.visible = is.dust; fewer(root, q); garland.setQuality(q); tree?.setQuality?.(q); gifts?.setQuality(q); dirty = true; if (!byItself) slow.locked = false; slow.sum = slow.n = 0; world.onQuality?.(q);
   }
   function resize() { if (screen.lie !== 'upright') dirty = true; } // while somebody writes on an upright phone the room is not seen
   function fit() { // only when something changed: never a layout read inside the frame loop
@@ -377,7 +403,7 @@ export async function createWorld(canvas, { quality = 'mid', onProgress, mood = 
     redrawShadow() { renderer.shadowMap.needsUpdate = true; },
     update(dt, t, focus) {
       if (fading > 0) { const to = MOODS[moodName], k = Math.min(1, dt * 2.6 / Math.max(fading, .2)); for (const n in to) if (to[n].isColor) now[n].lerp(to[n], k); else now[n] += (to[n] - now[n]) * k; fading -= dt; if (fading <= 0) { copy(now, to); show(); if (!lost) takeReflections(); } else show(); }
-      camera.updateMatrixWorld(); garland.update(dt, t, focus, camera); updateSnow(t, now.dust); if (told) { told.setLit?.(garland.swing.a, garland.swing.b); told.setFocus?.(focus ?? null); told.starLevel = now.star; } tree?.update?.(dt, t, camera.position); if ((tick++ & 7) === 0) pickNear();
+      camera.updateMatrixWorld(); garland.update(dt, t, focus, camera); updateSnow(t, now.dust); if (told) { told.setLit?.(garland.swing.a, garland.swing.b); told.setFocus?.(focus ?? null); told.starLevel = now.star; } if (focus) gifts?.meet(focus); tree?.update?.(dt, t, camera.position); if ((tick++ & 7) === 0) pickNear();
       const a = garland.average, s = shared.uTree.value; s.setRGB(1, .397, .095).lerp(fillColor.copy(a[0]).multiplyScalar(garland.swing.a).add(a[1]), .22).multiplyScalar(now.tree * (.5 + .25 * (garland.swing.a + garland.swing.b)));
       world2view(shared.uFillAt, 26, 84, -6); world2view(shared.uHighAt, 10, 172, 0); world2view(shared.uWinAt, 12, 84, -154); world2view(shared.uTreeA, 0, 18, 0); world2view(shared.uTreeB, 0, 142, 0);
       if ((age += dt) > 1.2 && !rays.done) rays.step(3);

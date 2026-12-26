@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { T, ning } from './texts.js';
 import { createUI, COLORS } from './ui.js';
 import { screen, touch } from './screen.js';
-import { picture, facing, inTheWay, behindBow } from './hiding.js';
+import { picture, facing, cling, inTheWay, behindBow } from './hiding.js';
+import { lies } from './hiding.js';
 
 const query = new URLSearchParams(location.search), stubs = query.get('stub');
 const load = name => stubs === '1' || stubs?.split(',').includes(name) ? import(`../test/stubs/${name}.js`) : import(`./${name}.js`);
@@ -19,7 +20,7 @@ const V = () => new THREE.Vector3();
 
 const S = { mode: 'loading', me: null, room: null, owner: false, t: 0, draft: null, aimed: false, locked: null, near: null, act: null, welcome: null, stand: null, held: null, reach: null, face: null }; // stand: where the figure is shown in the question "here?" (the player himself stays); held: colour of the letter in his hand; reach: the point he stretches to; face: he turns to this yaw
 let ui, api, tg, world, letters, player, camera, controls, people = null, avatarMod = null, avatar = null, host = null, tellAim = null;
-let last = 0, drawn = 0, tick = 0, tooNear = false;
+let last = 0, drawn = 0, tick = 0, tooNear = false; const around = { solids: null, see: null, body: null }, still = { solids: null, see: null, body: null }; // what the figures touch (avatar.js, feel()): he himself; anybody who only stands there
 const cine = { on: false, pos: V(), at: V(), from: V(), fromAt: V(), t: 1, long: .9, shift: 0, shiftX: 0, nowUp: 0, nowLeft: 0, fov: 0, fromFov: 0 }, stage = { pos: V(), yaw: 0, turn: 0, spin: true };
 const v = V(), v2 = V(), chest = V(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v2d = { x: 0, y: 0 };
 
@@ -68,7 +69,7 @@ async function boot() {
     ]);
     world = got[1]; const [, , { Player }, control, { FollowCamera }] = got; avatarMod = got[5]; world.resize(); if (!tg.inside) screen.fullOnTap();
     letters = got[6].createLetters(world); world.scene.add(letters.group);
-    player = new Player(world.colliders); camera = new FollowCamera(world.camera, world.colliders); screen.onChange(resized); resized(); const start = startPlace(); player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player);
+    player = new Player(world.colliders); around.solids = still.solids = player.solids; camera = new FollowCamera(world.camera, world.colliders); screen.onChange(resized); resized(); const start = startPlace(); player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player);
     if (control) { controls = new control.Controls(document.getElementById('controls')); controls.onTap = tapped; controls.setEnabled(false); controls.setVisible(false); }
     if (avatarMod) { avatar = avatarMod.createAvatar(avatarMod.cleanAvatar(S.me.avatar || avatarMod.defaultAvatar())); world.scene.add(avatar.group); }
     step(.9);
@@ -281,7 +282,7 @@ function startHide() {
   if (S.room.canLeave === false) return telegramOnly();
   S.draft ||= { text: '', sign: S.me.name, color: COLORS[0], open: false, pos: [0, 0, 0], normal: [0, 1, 0] }; aim();
 }
-function aim() { S.locked = null; S.aimed = false; S.reach = null; if (S.held) S.held = 'again'; ui.hush(); mode('aim'); follow(); if (avatar) avatar.group.visible = true; tellAim = ui.aim({ onHere: () => { if (S.aimed) write(); }, onCancel: () => { letters.ghost(null); if (!S.draft.text.trim()) S.draft = null; /* what he wrote waits for him */ toRoom(); } }); tellAim(false); tg.back(ui.back); }
+function aim() { S.aiming = 0; S.locked = null; S.aimed = false; S.reach = null; if (S.held) S.held = 'again'; ui.hush(); mode('aim'); follow(); if (avatar) avatar.group.visible = true; tellAim = ui.aim({ onHere: () => { if (S.aimed) write(); }, onCancel: () => { letters.ghost(null); if (!S.draft.text.trim()) S.draft = null; /* what he wrote waits for him */ toRoom(); } }); tellAim(false); tg.back(ui.back); }
 /** The letter is in his hand exactly while he is hiding one, on paper of the chosen colour. Asked in every picture, does something only when that changes. */
 function inHand() {
   if (!avatar?.hold) return; const color = S.draft && (S.mode === 'aim' || S.mode === 'write' || S.mode === 'confirm') ? S.draft.color : null;
@@ -291,7 +292,7 @@ function inHand() {
 const MARK = 1 - 2 * MARK_Y, SEEK = [0, -.1, .1, -.2, -.3, .2, -.42, -.55, -.7, .35].flatMap(y => [0, .07, -.07, .14, -.14, .22, -.22, .32, -.32, .44, -.44].map(x => [x, MARK + y, Math.hypot(x * 2, y * (y > 0 ? 1.6 : 1))])).sort((a, b) => a[2] - b[2]); let seek = SEEK[0];
 function aimAt(x, y) { // -> true when there is a surface within reach that neither he nor the letter in his hand nor the bow of a present hides
   ray.setFromCamera(ndc.set(x, y), world.camera); const h = world.raycast(ray.ray.origin, ray.ray.direction, AIM + 14);
-  if (!h || chest.copy(player.pos).setY(player.pos.y + .9).distanceTo(h.point) > AIM || inTheWay(ray.ray.origin, h.point, player.pos, avatar?.holding) || behindBow(world, ray.ray.origin, ray.ray.direction, h.distance)) return false; h.point.toArray(S.draft.pos); h.normal.toArray(S.draft.normal); return true;
+  if (!h || chest.copy(player.pos).setY(player.pos.y + .9).distanceTo(h.point) > AIM || inTheWay(ray.ray.origin, h.point, player.pos, avatar?.holding) || behindBow(world, ray.ray.origin, ray.ray.direction, h.distance)) return false; h.point.toArray(S.draft.pos); h.normal.toArray(S.draft.normal); return !!h.rest || lies(world, player, S.draft.pos, S.draft.normal);
 }
 function aiming() {
   if (S.locked) { if (chest.copy(player.pos).distanceTo(v.fromArray(S.draft.pos)) > AIM + 2 || S.locked.angleTo(world.camera.getWorldDirection(v2)) > .3) S.locked = null; else return; }
@@ -306,14 +307,14 @@ function confirm() {
 function question() {
   const d = S.draft, H = screen.height, title = document.querySelector('.s-confirm h2'); if (!title) return; camera.fit?.(); const place = V().fromArray(d.pos); S.reach = place.clone().addScaledVector(v2.fromArray(d.normal).normalize(), .28); // the letter stays before the place, not in it
   const p = picture({ world, solids: player.solids, place, normal: V().fromArray(d.normal).normalize(), player, eye: world.camera.position, fov: world.camera.fov, aspect: screen.width / H, free: { top: screen.insets.top / H + .02, bottom: (screen.rect(title).top - 8) / H }, others: host ? [host.group.position] : [] });
-  S.stand = p.stand ? { pos: p.stand, yaw: p.yaw } : player.grounded ? { pos: player.pos, yaw: p.yaw } : null; S.held = 'again'; if (avatar) avatar.group.visible = p.seen; look(p.from, p.at, { up: p.up });
+  S.stand = p.hold || (p.stand ? { pos: p.stand, yaw: p.yaw } : player.grounded ? { pos: player.pos, yaw: p.yaw } : null); S.held = 'again'; if (avatar) avatar.group.visible = p.seen; look(p.from, p.at, { up: p.up });
 }
 async function send() {
   const d = S.draft, l = await api.leaveLetter(S.room.id, { pos: d.pos, normal: d.normal, color: d.color, sign: d.sign.trim() || S.me.name, text: d.text, open: d.open }).catch(e => { if (e?.code !== 'only_telegram') throw e; }); // the owner has just closed the room for browsers
   if (!l) { S.room.canLeave = false; letters.ghost(null); follow(); return telegramOnly(); }
   const thing = avatar?.holding, stand = S.stand, place = V().fromArray(d.pos);
   S.draft = null; S.room.letters.push({ from: { id: S.me.id, name: S.me.name, avatar: S.me.avatar }, ...l, mine: true }); S.room.hidden = (S.room.hidden || 0) + 1; ui.set('count', hiddenCount()); letters.ghost(null); ui.hide(); S.mode = 'plant'; tg.back(null); lens(0, 0, true); tg.haptic('success'); // the camera stays: one sees how the letter leaves his hand, how he pats the place, and then his face with a mitten at his lips
-  if (stand) { player.teleport(stand.pos, stand.yaw); S.stand = null; } const home = player.yaw, flight = letters.plant({ id: l.id, pos: d.pos, normal: d.normal, color: d.color, opened: false }, thing || chest.copy(player.pos).setY(player.pos.y + 1.1)); avatar?.hold?.(null, { reach: place }); await flight;
+  if (stand) { if (stand.state) cling(player, stand); else player.teleport(stand.pos, stand.yaw); S.stand = null; } const home = player.yaw, flight = letters.plant({ id: l.id, pos: d.pos, normal: d.normal, color: d.color, opened: false }, thing || chest.copy(player.pos).setY(player.pos.y + 1.1)); avatar?.hold?.(null, { reach: place }); await flight;
   avatar?.hold?.(null, { reach: place, pat: true }); S.held = null; await new Promise(r => setTimeout(r, 820)); mode('sent'); const own = !!S.me.roomId, stay = () => { player.yaw = home; camera.behind(player); toRoom(); };
   ui.sent({ text: S.owner || api.mode === 'local' ? T.sentLocal : T.sentText(S.room.owner.name), note: localNote(), ownText: own ? T.menuItems.home : T.makeOwn, onOwn: goHome, onAgain: () => { stay(); startHide(); }, onStay: stay }); tg.back(stay); faceMe();
 }
@@ -326,7 +327,7 @@ function faceMe() {
 
 function tapped(x, y) {
   if (S.mode !== 'room' && S.mode !== 'aim') return; const nx = x / screen.width * 2 - 1, ny = 1 - y / screen.height * 2; // x, y: game pixels
-  if (S.mode === 'aim') { if (aimAt(nx, ny)) { S.aimed = true; S.locked = world.camera.getWorldDirection(V()); tellAim(true); letters.ghost(S.draft.pos, S.draft.normal, S.draft.color); tg.haptic('select'); } return; }
+  if (S.mode === 'aim') { if (aimAt(nx, ny) || SEEK.slice(1, 14).some(s => aimAt(nx + s[0], ny + s[1] - MARK))) { S.aimed = true; S.locked = world.camera.getWorldDirection(V()); tellAim(true); letters.ghost(S.draft.pos, S.draft.normal, S.draft.color); tg.haptic('select'); } return; }
   if (!free()) return; ray.setFromCamera(ndc.set(nx, ny), world.camera); const id = letters.pick(ray.ray, AIM + 2, player.pos), l = id && S.room.letters.find(q => q.id === id); if (l && (S.owner || l.text) && clear(l)) openLetter(l);
 }
 /** Nothing stands between the eyes and the letter. */
@@ -363,19 +364,19 @@ function frame(now) {
   requestAnimationFrame(frame); if (document.hidden) return; if (screen.writing) { last = now; return; } // the writing sheet covers everything
   const calm = S.mode === 'menu' || S.mode === 'write' || (S.mode === 'letter' && ui.open); if (calm && !gliding() && now - drawn < 48) return; drawn = now; // a covered room is drawn 20 times a second
   const dt = Math.min(.05, Math.max(.001, (now - last) / 1000)); last = now; S.t += dt; tick++;
-  if (gliding()) glide(dt); const walk = S.mode === 'room' || S.mode === 'aim', c = world.camera; let input = REST, zoom = 0; turn.x = turn.y = 0;
+  if (gliding()) glide(dt); around.see = still.see = world.rays?.done ? world.raycast : null; const walk = S.mode === 'room' || S.mode === 'aim', c = world.camera; let input = REST, zoom = 0; turn.x = turn.y = 0;
   if (controls) { controls.read(); if (walk) { input = controls.input; const k = [.6, 1, 1.6][settings.camSpeed] || 1; turn.x = controls.look.x * k; turn.y = controls.look.y * k; zoom = controls.zoom; } }
   if (S.mode === 'maker' || S.mode === 'ready') {
     if (stage.spin) stage.turn = Math.sin(stage.age = (stage.age || 0) + dt * .6) * -.28; else if (stage.back) stage.turn -= Math.atan2(Math.sin(stage.turn), Math.cos(stage.turn)) * Math.min(1, dt * 5);
-    if (avatar) { avatar.group.position.copy(stage.pos); avatar.group.rotation.y = stage.yaw + stage.turn; avatar.setState('idle', 0); avatar.update(dt); }
+    if (avatar) { avatar.group.position.copy(stage.pos); avatar.group.rotation.y = stage.yaw + stage.turn; avatar.setState('idle', 0); avatar.update(dt, still); }
   } else {
     camera.free?.(walk && !!controls?.free?.on); if (walk || (S.mode === 'write' && !player.grounded)) player.update(dt, input, camera.forward ?? camera.yaw); // free look turns the camera, not his way
     people?.update(dt, S.t, player.pos);
     if (S.face !== null) { const a = S.face - player.yaw; player.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 8); } inHand();
-    if (avatar) { const who = S.stand || player; avatar.group.position.copy(who.pos); avatar.group.rotation.y = who.yaw; avatar.setState(walk || S.mode === 'write' && !S.stand || !S.stand && !player.grounded && !LOOSE.has(player.state) ? player.state : 'idle', player.speed); avatar.update(dt); } // who holds on to a branch goes on holding on
+    if (avatar) { const who = S.stand || player; avatar.group.position.copy(who.pos); avatar.group.rotation.y = who.yaw; avatar.setState(walk || S.mode === 'write' && !S.stand || !S.stand && !player.grounded && !LOOSE.has(player.state) ? player.state : S.stand?.state || 'idle', S.stand ? 0 : player.speed); around.body = S.stand ? S.stand.state ? S.stand : null : player; avatar.update(dt, around); } // who holds on to a branch goes on holding on
   }
-  if (host) { v.copy(player.pos).sub(host.group.position); if (S.t > host.next && v.lengthSq() < 400) { host.emote('wave'); host.next = S.t + 6 + Math.random() * 5; } if (walk && v.lengthSq() > 1 && v.lengthSq() < 900) { const a = Math.atan2(v.x, v.z) - host.group.rotation.y; host.group.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); } host.update(dt); }
-  if (cine.on) { cine.t = cine.long ? Math.min(1, cine.t + dt / cine.long) : 1; const k = cine.t * cine.t * (3 - 2 * cine.t); c.position.lerpVectors(cine.from, cine.pos, k); c.lookAt(v.lerpVectors(cine.fromAt, cine.at, k)); const fov = cine.fromFov + (cine.fov - cine.fromFov) * k; if (Math.abs(fov - c.fov) > .01) { c.fov = fov; c.updateProjectionMatrix(); } } else camera.update(dt, player, turn, zoom);
+  if (host) { v.copy(player.pos).sub(host.group.position); if (S.t > host.next && v.lengthSq() < 400) { host.emote('wave'); host.next = S.t + 6 + Math.random() * 5; } if (walk && v.lengthSq() > 1 && v.lengthSq() < 900) { const a = Math.atan2(v.x, v.z) - host.group.rotation.y; host.group.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); } host.update(dt, still); }
+  if (cine.on) { cine.t = cine.long ? Math.min(1, cine.t + dt / cine.long) : 1; const k = cine.t * cine.t * (3 - 2 * cine.t); c.position.lerpVectors(cine.from, cine.pos, k); c.lookAt(v.lerpVectors(cine.fromAt, cine.at, k)); const fov = cine.fromFov + (cine.fov - cine.fromFov) * k; if (Math.abs(fov - c.fov) > .01) { c.fov = fov; c.updateProjectionMatrix(); } } else { S.aiming += dt; camera.keep = S.mode === 'aim' && S.aimed && camera.idle < S.aiming; /* he has aimed himself: the view stays; before that it may still turn to where he is seen */ camera.update(dt, player, turn, zoom); }
   const may = S.mode === 'room' || S.mode === 'menu', near = may && !cine.on && !!camera.close; if (near !== tooNear) { tooNear = near; if (avatar && may) avatar.group.visible = !near; } // the lens is right at his head: he is not drawn
   if (S.mode === 'aim') aiming(); if (tick % 8 === 0) signs();
   const feet = S.stand ? S.stand.pos : player.pos; letters.update(dt, S.t, feet); world.update(dt, S.t, feet); world.render();

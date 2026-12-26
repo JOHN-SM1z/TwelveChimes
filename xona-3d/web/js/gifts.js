@@ -49,7 +49,8 @@ function paint(pictures, s) {
 // ---------------- shapes ----------------
 
 class Build {
-  constructor() { this.p = []; this.n = []; this.t = []; this.c = []; this.i = []; }
+  constructor() { this.p = []; this.n = []; this.t = []; this.c = []; this.i = []; this.b = new Map(); }
+  soft(i, up) { this.b.set(i, up); return i; }                                                                    // point i of a bow, so far from the paper
   at(p, n, u, v, r, g, b) { this.p.push(p.x, p.y, p.z); this.n.push(n.x, n.y, n.z); this.t.push(u, v); this.c.push(r, g, b); return this.p.length / 3 - 1; }
   twin(i, j) { for (const [a, n, from] of [[this.p, 3, i], [this.n, 3, i], [this.c, 3, i], [this.t, 2, j]]) for (let k = 0; k < n; k++) a.push(a[from * n + k]); return this.p.length / 3 - 1; }   // point i once more, with the place in the picture of point j
   tri(a, b, c) { // the corners in the order that faces the way their normals point
@@ -60,6 +61,7 @@ class Build {
   done(uv) {
     const g = new THREE.BufferGeometry(), n = this.p.length / 3, small = (a, scale) => { const o = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) o[i * 4 + k] = Math.round(a[i * 3 + k] * scale); return o; }, col = new Uint8Array(n * 4).fill(255); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.round(sat(this.c[i * 3 + k]) * 255);
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(small(this.n, 127), 4, true)); g.setAttribute('color', new THREE.BufferAttribute(col, 4, true)); if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(this.t, 2));
+    if (this.b.size) { const b = new Float32Array(n * 3); this.b.forEach((up, i) => up.toArray(b, i * 3)); g.setAttribute('aBow', new THREE.BufferAttribute(b, 3)); }
     g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeBoundingSphere(); return g;
   }
 }
@@ -121,15 +123,32 @@ function wrap(g, P, B, fine, rnd) {
   if (top) { a[1] = h[1] + LIFT; const t = rnd() * 6.3; up = [0, 1, 0]; deep = [Math.sin(t), 0, Math.cos(t)]; l = light(2, 0, 0); }
   else { up = [[0, 0, 1], [1, 0, 0], [0, 0, -1], [-1, 0, 0]][g.bow - 2]; const ax = up[0] ? 0 : 2; a[ax] = up[ax] * (h[ax] + .05); a[1] = h[1] - wide * 1.1; deep = [0, 1, 0]; l = Math.max(.6, light(ax * 2 + (up[ax] < 0), ax ? 0 : .7, ax ? .7 : 0)); }
   const U = new THREE.Vector3(...up), D = new THREE.Vector3(...deep), X = new THREE.Vector3().crossVectors(U, D), A = new THREE.Vector3(...a), steps = fine ? 6 : 3, spot = (x, y, z) => put([A.x + X.x * x + U.x * y + D.x * z, A.y + X.y * x + U.y * y + D.y * z, A.z + X.z * x + U.z * y + D.z * z]), to = (x, y, z) => way([X.x * x + U.x * y + D.x * z, X.y * x + U.y * y + D.y * z, X.z * x + U.z * y + D.z * z]).normalize();
+  const rise = y => way([U.x * y, U.y * y, U.z * y]);
   for (let i = 0; i < 6; i++) {
     const t = i * Math.PI / 3 + .3, r = wide * (i % 2 ? .8 : 1.05), dx = Math.cos(t), dz = Math.sin(t); let was = null;
     for (let j = 0; j <= steps; j++) {
       const s = j / steps * Math.PI * 2, out = r - Math.cos(s) * r, high = Math.sin(s) * r * .62 + r * .55 + .04, side = wide * (.55 + .45 * Math.sin(s / 2)) / 2, no = Math.sin(s), nu = Math.cos(s) * .62, ln = l * (.55 + .45 * sat(out / r));   // along the loop: (sin, cos); its normal: across that
-      const e = [-1, 1].map(m => B.at(spot(dx * out - dz * side * m, high, dz * out + dx * side * m), to(-dx * nu, no, -dz * nu), 0, 0, ...shine(ln))); if (was) B.quad(was[0], was[1], e[1], e[0]); was = e;
+      const e = [-1, 1].map(m => B.soft(B.at(spot(dx * out - dz * side * m, high, dz * out + dx * side * m), to(-dx * nu, no, -dz * nu), 0, 0, ...shine(ln)), rise(high))); if (was) B.quad(was[0], was[1], e[1], e[0]); was = e;
     }
   }
-  if (!fine) return; const knot = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, z]) => B.at(spot(x * wide * .42, wide * .5, z * wide * .42), to(x, .3, z), 0, 0, ...shine(l * .9))), tip = B.at(spot(0, wide * .86, 0), to(0, 1, 0), 0, 0, ...shine(l * 1.1)); for (let i = 0; i < 4; i++) B.tri(tip, knot[(i + 1) % 4], knot[i]);
+  if (!fine) return; const knot = [[1, 0], [0, 1], [-1, 0], [0, -1]].map(([x, z]) => B.soft(B.at(spot(x * wide * .42, wide * .5, z * wide * .42), to(x, .3, z), 0, 0, ...shine(l * .9)), rise(wide * .5))), tip = B.soft(B.at(spot(0, wide * .86, 0), to(0, 1, 0), 0, 0, ...shine(l * 1.1)), rise(wide * .86)); for (let i = 0; i < 4; i++) B.tri(tip, knot[(i + 1) % 4], knot[i]);
   for (const m of [-1, 1]) { let was = null; for (let j = 0; j <= 3; j++) { const t = j / 3, e = [-.4, .4].map(o => B.at(spot(m * t * wide * 1.3 + o * wide, .06 + .1 * Math.abs(Math.sin(t * 7)), -t * wide * 2.6), to(0, 1, .3), 0, 0, ...shine(l * (.7 + .3 * t)))); if (was) B.quad(was[0], was[1], e[1], e[0]); was = e; } }
+}
+
+// Bows are ribbon, not board: where he stands, hangs or climbs, their loops lie down flat under him and rise again behind him (hard shapes would throw him off the paper and lie in the way on top of every present). aBow: from the paper to the point.
+const him = { value: new THREE.Vector4(0, -999, 0, 0) };
+function yielding(m) {
+  if (m.userData.bows) return m; const before = m.onBeforeCompile, key = m.customProgramCacheKey(); m.userData.bows = true; m.customProgramCacheKey = () => key + '-bow';
+  m.onBeforeCompile = (s, r) => { before.call(m, s, r); s.uniforms.uBowHim = him; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aBow; uniform vec4 uBowHim;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+      if (dot(aBow, aBow) > 0.) { vec3 bow = (modelMatrix * vec4(transformed, 1.)).xyz - uBowHim.xyz; bow.y -= clamp(bow.y, .3, 1.9); transformed -= aBow * (.95 - .95 * smoothstep(.95, 1.9, length(bow))) / length(modelMatrix[0].xyz); }`); };
+  return m;
+}
+/** The three old presents of the room have their bows in room.glb: on the sides toward +z of these boxes. */
+function oldBows(mesh, boxes) {
+  const p = mesh.geometry.attributes.position, b = new Float32Array(p.count * 3); mesh.updateWorldMatrix(true, false);
+  for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(mesh.matrixWorld); for (const { c, h } of boxes) { const out = v.z - c[2] - h[2]; if (out > .03 && out < 1.35 && Math.abs(v.x - c[0]) < h[0] && Math.abs(v.y - c[1]) < h[1] + .8) b[i * 3 + 2] = out; } }
+  mesh.geometry.setAttribute('aBow', new THREE.BufferAttribute(b, 3)); yielding(mesh.material);
 }
 
 /** Flat soft shadows: one picture under each of the two heaps, and a soft square under every present that stands on another one. */
@@ -146,11 +165,11 @@ export async function createGifts({ makeMaterials, patchMaterial, quality = 'mid
   const list = data.gifts.map(read), group = new THREE.Group(); group.name = 'Gifts';
   const paper = patchMaterial(new THREE.MeshStandardMaterial({ name: 'GiftPaper', map: paint(['RM_PaperRed', 'RM_PaperBlue', 'RM_PaperGold'].map(n => room.get(n).map?.image), quality === 'low' ? 256 : 512), vertexColors: true, roughness: .45, metalness: 0, dithering: true }), { fill: true });
   paper.map.anisotropy = quality === 'low' ? 1 : 4; Object.assign(paper.userData, { def: { kind: 'std' }, mirror: true }); paper.envMapIntensity = .5;
-  const mesh = (name, material) => { const m = new THREE.Mesh(undefined, material); m.name = name; m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; group.add(m); return m; }, papers = mesh('GiftPapers', paper), ribbons = mesh('GiftRibbons', room.get('VC_Ribbon')); ribbons.userData.noRay = true;   // a letter lies on the paper, not on a loop of a bow
+  const mesh = (name, material) => { const m = new THREE.Mesh(undefined, material); m.name = name; m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; group.add(m); return m; }, papers = mesh('GiftPapers', paper), ribbons = mesh('GiftRibbons', yielding(room.get('VC_Ribbon'))); ribbons.userData.noRay = true;   // a letter lies on the paper, not on a loop of a bow
   if (soft) { const m = mesh('GiftShade', new THREE.MeshBasicMaterial({ name: 'GiftShade', color: 0, alphaMap: soft, transparent: true, opacity: .82, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, toneMapped: false })); m.castShadow = m.receiveShadow = false; m.userData.noRay = true; m.geometry = shadows(data); m.renderOrder = -1; }
   const shapes = {};
   function setQuality(q) {
     const fine = q !== 'low', s = shapes[fine] ??= (() => { const P = new Build(), B = new Build(), rnd = random(12); for (const g of list) wrap(g, P, B, fine, rnd); return [P.done(true), B.done(false)]; })(); papers.geometry = s[0]; ribbons.geometry = s[1];
   }
-  setQuality(quality); return { group, boxes: giftBoxes(data), bows: giftBows(data), data, setQuality };
+  setQuality(quality); return { group, boxes: giftBoxes(data), bows: giftBows(data), data, setQuality, oldBows, /** where he is, every frame */ meet(feet) { him.value.set(feet.x, feet.y, feet.z, 1); } };
 }

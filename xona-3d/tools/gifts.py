@@ -73,7 +73,8 @@ def level(p, q):
 
 def furniture():
     c = json.load(open(os.path.join(WEB, 'data', 'colliders.json'))); out = []
-    for b in c['boxes']:
+    legs = [dict(c=k['c'], h=[k['r'][0], k['h'], k['r'][0]], q=[0, 0, 0, 1], tag='Table') for k in c.get('cones', ()) if k['tag'] == 'Table']      # the table's turned legs
+    for b in c['boxes'] + legs:
         if b['tag'] in ('Gift', 'Chair', 'Table', 'Switch', '') and (abs(b['c'][0]) < 45 and abs(b['c'][2]) < 45 and b['c'][1] < 20 or b['tag'] in ('Chair', 'Table')):
             x, y, z, w = b['q']; g = Gift(b['c'][0], b['c'][2], *(np.array(b['h']) * 2)[[0, 1, 2]], yaw=float(np.degrees(2 * np.arctan2(y, w))), y=b['c'][1] - b['h'][1], name=b['tag'] or 'Button'); out.append(g)
     return out

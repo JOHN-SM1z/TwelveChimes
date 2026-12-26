@@ -29,6 +29,42 @@ def with_detail(name, detail, tile, size):
     u = (np.arange(w * 2) + .5) / (w * 2) * tile[0] % 1; v = (np.arange(h * 2) + .5) / (h * 2) * tile[1] % 1
     a = a * 2 * d[(v * d.shape[0]).astype(int)][:, (u * d.shape[1]).astype(int), None]; a = a.reshape(h, 2, w, 2, 3).mean((1, 3)); return Image.fromarray(np.round(srgb(np.clip(a, 0, 1)) * 255).astype('u1'), 'RGB')
 
+# ---------------- Yarn and stitches: the game's own patterns, worked out anew with one pixel for every knot or stitch. Few colours and sharp edges: stored without loss they are small.
+# surfaces.js draws the knots themselves, so the wool's change of colour and the pile are not in the picture. Never resample these files.
+CARPET = dict(red=(.40, .045, .05), dark=(.20, .025, .03), navy=(.035, .045, .11), cream=(.80, .69, .52), orange=(.62, .25, .09), pale=(.80 * .92, .69 * .92, .52 * .92))
+def exact(im, name): p = os.path.join(OUT, name + '.webp'); im.save(p, 'WEBP', lossless=True, quality=100, method=6); return 'tex/' + name + '.webp'
+def dyed(index, colours, light=1.): return Image.fromarray(np.round(srgb(np.clip(lin(np.array(colours, float)) * light, 0, 1)) * 255).astype('u1')[index][::-1], 'RGB')   # row 0 of index is the bottom, as v
+def knots(w, h, half=True): x, y = np.meshgrid(np.arange(w) + .5, np.arange(h) + .5); return (x + (.5 * (np.floor(y) % 2) if half else 0)) / w, y / h                # the middle of each knot; every second row lies half a knot aside
+
+def gilam(w, h, size, cell, border):
+    """Stage1GreyboxBuilder.Room.cs, Gilam(): a Bukhara carpet"""
+    u, v = knots(w, h); x, y = np.minimum(u, 1) * size[0], v * size[1]; K = {k: i for i, k in enumerate(CARPET)}; c = np.full(x.shape, K['red']); mx, my = np.minimum(x, size[0] - x), np.minimum(y, size[1] - y); t = np.minimum(mx, my) / border; put = lambda where, k: c.__setitem__(where, K[k]); frac = lambda a: a - np.floor(a)
+    f = [s - 2 * border for s in size]; n = [np.round(f[i] / cell[i]) for i in (0, 1)]; px, py = (x - border) / f[0] * n[0], (y - border) / f[1] * n[1]; gx, gy = frac(px) - .5, frac(py) - .5
+    ax, ay = np.abs(gx), np.abs(gy); gul = np.maximum(np.maximum(ax * 1.08, ay * 1.2), (ax + ay) * .8); small = np.abs(frac(px + .5) - .5) + np.abs(frac(py + .5) - .5); q = gx * gy > 0
+    put(gul < .44, 'navy'); put((gul < .41) & q, 'pale'); put((gul < .41) & ~q, 'orange'); put((gul < .31) & q, 'orange'); put((gul < .31) & ~q, 'pale'); put((gul < .31) & (np.abs(ax - ay) < .035), 'navy'); put(gul < .17, 'navy'); put(gul < .14, 'red'); put(gul < .06, 'cream'); put(small < .17, 'navy'); put(small < .13, 'cream'); put(small < .08, 'red')
+    put(t < .97, 'navy'); put(t < .87, 'cream'); side = mx < my; L = np.where(side, size[1], size[0]); a = frac(np.where(side, y, x) / (L / np.round(L / (border * .6)))) - .5; d = np.abs(a) + np.abs((t - .585) / .47); m = t < .82
+    put(m, 'dark'); put(m & (d < .42), 'cream'); put(m & (d < .36), 'navy'); put(m & (d < .25), 'orange'); put(m & (d < .13), 'cream')
+    put(t < .35, 'cream'); m = t < .3; stripe = frac((x + y) / (border * .12)) < .5; put(m & stripe, 'navy'); put(m & ~stripe, 'red'); put(t < .16, 'cream'); put(t < .1, 'dark'); return c
+def carpet(w, h, size, cell, border):
+    pile = lin(np.asarray(Image.open(os.path.join(SRC, 'Pile.png')).convert('L'), float) / 255).mean() * 2; return dyed(gilam(w, h, size, cell, border), [np.array(c) * .96 for c in CARPET.values()], pile)
+
+def cover(n=208):
+    """the armchair's flowers, 26 u"""
+    u, v = knots(n, n); c = np.zeros(u.shape, int); leafs = (.22, .2, .08); gold, rust = np.array((.75, .5, .22)), np.array((.6, .22, .12)); colours = [(.36, .09, .08), leafs] + [gold + (rust - gold) * k for k in (.38, .58, .78, .94)] + [(.85, .72, .4)]
+    for k in (0, 1):
+        x, y = (u * 2 + k * .5) % 1 - .5, (v * 2 + k * .5) % 1 - .5; r, a = np.hypot(x, y), np.arctan2(y, x); petal = .17 + .05 * np.cos(a * 5 + k); c[r < .27 + .09 * np.cos(a * 4)] = 1; m = r < petal; c[m] = 2 + np.clip((r / petal)[m] * 5 - 1.4, 0, 3).astype(int); c[r < .05] = 6
+    return dyed(c, colours)
+
+def table_cloth():
+    """48 x 192 stitches of 1/8 u: the hanging side (136 rows, a flower and a leaf), 8 white rows, the narrow border for the top (28 rows, see surfaces.js), 20 white rows"""
+    C = [(1., 1., 1.), (.62, .05, .06), (.1, .13, .32), (.85, .6, .2), (.16, .34, .16)]; u, v = knots(48, 136, False); c = np.zeros((192, 48), int); h = c[:136]
+    y, x = (v - .3) / .22, u - .5; r, a = np.sqrt(x * x * 1.6 + y * y * .16), np.arctan2(y * .4, x); h[(np.abs(v - .05) < .018) | (np.abs(v - .56) < .012)] = 1; h[r < .3 + .035 * np.cos(a * 12)] = 1; h[r < .2] = 0; h[r < .16 + .03 * np.cos(a * 8)] = 2; h[r < .07] = 3; h[np.abs(np.abs(x) - .5) * 2.2 + np.abs(y) * .5 < .18] = 4
+    b = c[144:172]; X, Y = np.meshgrid(np.arange(48) - 23.5, np.arange(28) - 13.5); r, a = np.hypot(X, Y), np.arctan2(Y, X); b[(np.abs(Y) > 11.6)] = 1; b[(np.abs(Y) > 10.6) & (np.abs(Y) < 11.6)] = 0; e = 24 - np.abs(X)
+    b[np.abs(Y - 2.6 * np.sin((np.abs(X) - 9) / 15 * np.pi * 2) * (np.abs(X) > 8)) < .8] = 4; b[r < 8.6 + 1.3 * np.cos(a * 8)] = 1; b[r < 5.9] = 0; b[r < 4.6 + .9 * np.cos(a * 8)] = 2; b[r < 1.8] = 3; b[e / 5.2 + np.abs(Y) / 3.6 < 1] = 3; b[e / 2.6 + np.abs(Y) / 1.8 < 1] = 1
+    for s in (-1, 1):   # a pointed leaf on either side of the stem
+        for up in (-1, 1): p, q = np.abs(X) - 15 - s * 1.5, Y * up - 5.6; along, across = (p * s + q) * .707, (q - p * s) * .707; b[(np.abs(across) < 2.1 * (1 - (along / 4.6) ** 2)) & ((s > 0) == (up > 0))] = 4
+    return dyed(c, C, .945)
+
 def window(eye=(4., 34., 60.), size=(768, 592), flakes=True):
     """Shaders/NightWindow.shader worked out once, for an eye in the middle of the room"""
     W, H = size; x = -44 + (np.arange(W) + .5) / W * 112; y = 131 - (np.arange(H) + .5) / H * 86; px, py = np.meshgrid(x, y); dz = eye[2] + 186
@@ -60,21 +96,21 @@ def build():
         s = src or name; J[name] = dict(kind='std', color=color or base(s), roughness=round(1 - f(s, '_Smoothness', .5), 2) if rough is None else rough, metalness=metal, vertexColors=True, **kw)
     # plain colours, painted into the points
     mat('VC_Matte', 'RM_Curtain', '#ffffff', .86, castShadow=False, receiveShadow=True)
-    mat('RM_Curtain', None, '#ffffff', .86, castShadow=False, receiveShadow=True, doubleSide=True)   # and the ceiling
-    mat('RM_WhitePaint', None, '#ffffff', .55, castShadow=False, receiveShadow=True)
+    mat('RM_Curtain', None, '#ffffff', .86, near=dict(kind='drape', tile='paint', grid=[.4, .4, .3, .05], stuff=[.35, .3, 0, .5]), castShadow=False, receiveShadow=True, doubleSide=True)   # and the ceiling
+    mat('RM_WhitePaint', None, '#ffffff', .46, near=dict(kind='paint', tile='paint', grid=[.3, .42, .045, .03], stuff=[.6, .13, 0, .2]), castShadow=False, receiveShadow=True)
     mat('VC_Satin', 'RM_WhitePaint', '#ffffff', .52, castShadow=True, receiveShadow=True)
     mat('VC_Gloss', 'RM_Enamel', '#ffffff', .2, castShadow=True, receiveShadow=True)
     mat('RM_Brass', None, '#ffffff', .3, 1, castShadow=False, receiveShadow=True)
     mat('VC_Ribbon', 'RM_RibbonGold', '#ffffff', .33, .45, castShadow=True, receiveShadow=True, doubleSide=True)
     # pictures
     n = lambda src, size, name, k=1.: save(bumps(src, size, k), name, 82)
-    mat('RM_Parquet', map=save(picture('Parquet'), 'parquet', 80), normalMap=n('Parquet_Bumps', (512, 512), 'parquet_n'), normalScale=.7, castShadow=False, receiveShadow=True)
-    mat('RM_Wood', 'RM_Walnut', '#ffffff', .48, map=save(with_detail('Wood', 'WoodPores', (7, 9), (1024, 1024)), 'wood', 66), normalMap=n('WoodPores_Bumps', (256, 256), 'wood_n'), normalScale=.5, normalRepeat=[7, 9], castShadow=True, receiveShadow=True)
-    mat('RM_Wallpaper', map=save(picture('Wallpaper', (512, 512)), 'wallpaper', 80), normalMap=n('Wallpaper_Bumps', (256, 256), 'wallpaper_n'), normalScale=1, castShadow=False, receiveShadow=True)
-    mat('RM_Rug', map=save(with_detail('Rug', 'Pile', None, (800, 1028)), 'rug', 72), normalMap=n('Pile_Bumps', (128, 128), 'pile_n'), normalScale=.8, normalRepeat=[46.6667, 60], castShadow=False, receiveShadow=True)
-    mat('RM_WallCarpet', map=save(with_detail('WallCarpet', 'Pile', None, (512, 610)), 'wallcarpet', 74), normalMap='tex/pile_n.webp', normalScale=.8, normalRepeat=[20.25, 24.1667], castShadow=False, receiveShadow=True)
-    mat('RM_Upholstery', map=save(picture('Upholstery', (384, 384)), 'upholstery', 78), normalMap=n('Upholstery_Bumps', (256, 256), 'upholstery_n'), normalScale=.8, castShadow=True, receiveShadow=True)
-    mat('RM_Tablecloth', map=save(picture('Tablecloth', (512, 256)), 'tablecloth', 80), castShadow=True, receiveShadow=True, doubleSide=True)
+    mat('RM_Parquet', map=save(picture('Parquet'), 'parquet', 80), near=dict(kind='boards', tile='grain', stuff=[.2, .5, 0, .34]), castShadow=False, receiveShadow=True)
+    mat('RM_Wood', 'RM_Walnut', '#ffffff', .48, map=save(with_detail('Wood', 'WoodPores', (7, 9), (1024, 1024)), 'wood', 66), near=dict(kind='wood', tile='grain', grid=[7, 15, .9, 3.7], stuff=[.28, .5, 0, .28]), castShadow=True, receiveShadow=True)
+    mat('RM_Wallpaper', map=save(picture('Wallpaper', (512, 512)), 'wallpaper', 80), near=dict(kind='paper', tile='paper', stuff=[.1, 0, 0, .1]), castShadow=False, receiveShadow=True)
+    mat('RM_Rug', map=exact(carpet(1120, 1440, (140, 180), (20, 15), 14), 'rug'), near=dict(kind='yarn', tile='knots', grid=[1120, 1440, 1, 9], stuff=[.8, 1.1, .3, .7]), castShadow=False, receiveShadow=True)
+    mat('RM_WallCarpet', map=exact(carpet(440, 524, (48.6, 58), (12, 9), 7), 'wallcarpet'), near=dict(kind='yarn', tile='knots', grid=[440, 524, 1, 7], stuff=[.8, 1.1, .3, .6]), castShadow=False, receiveShadow=True)
+    mat('RM_Upholstery', map=exact(cover(), 'upholstery'), near=dict(kind='yarn', tile='rep', grid=[208, 208, .5, .7], stuff=[.7, .8, .25, .3]), castShadow=True, receiveShadow=True)
+    mat('RM_Tablecloth', map=exact(table_cloth(), 'tablecloth'), near=dict(kind='cloth', tile='linen', stuff=[.6, .5, 0, 0]), castShadow=True, receiveShadow=True, doubleSide=True)
     mat('RM_Lace', map=save(picture('Lace'), 'lace', 75), alphaTest=.5, castShadow=False, receiveShadow=True, doubleSide=True)
     mat('RM_Pakhta', map=save(picture('Pakhta', (768, 192)), 'pakhta', 82), castShadow=True, receiveShadow=True)
     mat('RM_Linen', 'GB_BookRed', '#ffffff', .68, normalMap=n('Linen_Bumps', (256, 256), 'linen_n'), normalScale=1, castShadow=True, receiveShadow=True)
@@ -93,6 +129,8 @@ def build():
     J['GB_Crystal'] = dict(kind='glass', color=base('GB_Crystal'), opacity=.05, rim=.5, roughness=.04, metalness=0, doubleSide=True, castShadow=False, receiveShadow=False)
     J['RM_ShelfGlass'] = dict(kind='glass', color=base('RM_ShelfGlass'), opacity=.2, rim=.35, roughness=.1, metalness=0, doubleSide=True, castShadow=False, receiveShadow=False)
     p = os.path.join(unity.WEB, 'data', 'materials.json'); json.dump(J, open(p, 'w'), indent=0)
+    for x in ('parquet_n', 'wood_n', 'wallpaper_n', 'pile_n', 'upholstery_n'):   # surfaces.js works these out itself
+        if os.path.exists(os.path.join(OUT, x + '.webp')): os.remove(os.path.join(OUT, x + '.webp'))
     mine = {m[k].split('/')[1] for m in J.values() for k in ('map', 'normalMap') if k in m}; sizes = {x: os.path.getsize(os.path.join(OUT, x)) for x in sorted(mine)}
     print(len(J), 'materials;', {k: round(v / 1000) for k, v in sizes.items()}, 'total KB', sum(sizes.values()) // 1000)
 
