@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { T, ning } from './texts.js';
 import { createUI, COLORS } from './ui.js';
 import { screen, touch } from './screen.js';
+import { Toys, withoutToys } from './toys.js';
 import { picture, facing, cling, inTheWay, behindBow } from './hiding.js';
 import { lies } from './hiding.js';
 
@@ -69,7 +70,10 @@ async function boot() {
     ]);
     world = got[1]; const [, , { Player }, control, { FollowCamera }] = got; avatarMod = got[5]; world.resize(); if (!tg.inside) screen.fullOnTap();
     letters = got[6].createLetters(world); world.scene.add(letters.group);
-    player = new Player(world.colliders); around.solids = still.solids = player.solids; camera = new FollowCamera(world.camera, world.colliders); screen.onChange(resized); resized(); const start = startPlace(); player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player);
+    const hangs = world.tree?.group?.userData.toys, hard = hangs ? withoutToys(world.colliders, hangs.rows) : world.colliders; // the toys swing (toys.js): nothing hard stands in their place any more
+    player = new Player(hard); around.solids = still.solids = player.solids; player.limbs = world.tree?.group?.userData.hang?.give?.(player.solids) ?? null; /* the branches give way under him (limbs.js) */ if (hangs) { world.toys = player.toys = new Toys(hangs.rows, player.solids, { limbs: player.limbs || undefined, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, there: hangs.there }); player.toys.onClink = (strong, t) => { if (t === player.toy) tg.haptic(strong > .5 ? 'medium' : 'light'); }; }
+    player.onEvent = k => { if (k === 'catch' && player.toy && S.mode === 'room' && !mem.get('toy')) { mem.set('toy', 1); ui.say(touch ? T.hintToy : T.hintToyKeys, 5, { next: true }); } };
+    camera = new FollowCamera(world.camera, hard); screen.onChange(resized); resized(); const start = startPlace(); player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player);
     if (control) { controls = new control.Controls(document.getElementById('controls')); controls.onTap = tapped; controls.setEnabled(false); controls.setVisible(false); }
     if (avatarMod) { avatar = avatarMod.createAvatar(avatarMod.cleanAvatar(S.me.avatar || avatarMod.defaultAvatar())); world.scene.add(avatar.group); }
     step(.9);
@@ -290,29 +294,31 @@ function inHand() {
 }
 // Where the ring looks for a place, seen from the mark (x, y in half pictures): at the mark itself, then the nearest spot round it, rather below than above.
 const MARK = 1 - 2 * MARK_Y, SEEK = [0, -.1, .1, -.2, -.3, .2, -.42, -.55, -.7, .35].flatMap(y => [0, .07, -.07, .14, -.14, .22, -.22, .32, -.32, .44, -.44].map(x => [x, MARK + y, Math.hypot(x * 2, y * (y > 0 ? 1.6 : 1))])).sort((a, b) => a[2] - b[2]); let seek = SEEK[0];
+const here = [0, 0, 0], there = [0, 0, 0];
 function aimAt(x, y) { // -> true when there is a surface within reach that neither he nor the letter in his hand nor the bow of a present hides
-  ray.setFromCamera(ndc.set(x, y), world.camera); const h = world.raycast(ray.ray.origin, ray.ray.direction, AIM + 14);
-  if (!h || chest.copy(player.pos).setY(player.pos.y + .9).distanceTo(h.point) > AIM || inTheWay(ray.ray.origin, h.point, player.pos, avatar?.holding) || behindBow(world, ray.ray.origin, ray.ray.direction, h.distance)) return false; h.point.toArray(S.draft.pos); h.normal.toArray(S.draft.normal); return !!h.rest || lies(world, player, S.draft.pos, S.draft.normal);
+  ray.setFromCamera(ndc.set(x, y), world.camera); let h = world.raycast(ray.ray.origin, ray.ray.direction, AIM + 14); const soft = world.tree?.group?.userData.hang?.castWood?.(ray.ray.origin, ray.ray.direction, h ? h.distance : AIM + 14); h = soft ?? h; // the soft boughs too, the wood of them
+  if (!h || chest.copy(player.pos).setY(player.pos.y + .9).distanceTo(h.point) > AIM || inTheWay(ray.ray.origin, h.point, player.pos, avatar?.holding) || behindBow(world, ray.ray.origin, ray.ray.direction, h.distance)) return false; (h.rest ?? h.point).toArray(S.draft.pos); if (h.gone) { S.draft.pos[0] -= h.gone.x; S.draft.pos[1] -= h.gone.y; S.draft.pos[2] -= h.gone.z; } /* the place it has when its branch is at rest: that is what everybody gets */ (h.side ?? h.normal).toArray(S.draft.normal); return !!h.rest || !!soft || lies(world, player, h.point.toArray(here), h.normal.toArray(there)); // on a toy and among needles it hangs on the thing; everywhere else it must lie, and that is asked where the thing is NOW
 }
 function aiming() {
-  if (S.locked) { if (chest.copy(player.pos).distanceTo(v.fromArray(S.draft.pos)) > AIM + 2 || S.locked.angleTo(world.camera.getWorldDirection(v2)) > .3) S.locked = null; else return; }
+  if (S.locked) { if (chest.copy(player.pos).distanceTo(letters.now(S.draft.pos, v)) > AIM + 2 || S.locked.angleTo(world.camera.getWorldDirection(v2)) > .3) S.locked = null; else return letters.ghost(S.draft.pos, S.draft.normal, S.draft.color); /* it goes with what swings */ }
   world.camera.updateMatrixWorld(); const all = tick % 5 === 0, was = S.aimed; S.aimed = !all && was && aimAt(seek[0], seek[1]); if (!S.aimed && (all || was)) for (const s of SEEK) if (aimAt(s[0], s[1])) { S.aimed = true; seek = s; break; }
   tellAim(S.aimed); letters.ghost(S.aimed ? S.draft.pos : null, S.draft.normal, S.draft.color);
 }
 function write() { mode('write'); ui.write(S.draft, { onNext: confirm, onPlace: aim, back: aim }); tg.back(ui.back); }
 function confirm() {
+  player.toys?.quiet(player); /* (behind the sheet of paper) the picture shows the toy as it hangs at rest */
   const d = S.draft; d.text = d.text.trim(); mode('confirm'); letters.ghost(d.pos, d.normal, d.color); ui.confirm({ onYes: send, onEdit: write, onPlace: aim, back: write }); tg.back(ui.back); question();
 }
 /** The picture for the question: he beside the place, the letter in his stretched hand, both seen from the side (hiding.js). Only the figure moves; the player goes there when he says yes. */
 function question() {
-  const d = S.draft, H = screen.height, title = document.querySelector('.s-confirm h2'); if (!title) return; camera.fit?.(); const place = V().fromArray(d.pos); S.reach = place.clone().addScaledVector(v2.fromArray(d.normal).normalize(), .28); // the letter stays before the place, not in it
+  const d = S.draft, H = screen.height, title = document.querySelector('.s-confirm h2'); if (!title) return; camera.fit?.(); const place = letters.now(d.pos, V()); S.reach = place.clone().addScaledVector(v2.fromArray(d.normal).normalize(), .28); // the letter stays before the place, not in it
   const p = picture({ world, solids: player.solids, place, normal: V().fromArray(d.normal).normalize(), player, eye: world.camera.position, fov: world.camera.fov, aspect: screen.width / H, free: { top: screen.insets.top / H + .02, bottom: (screen.rect(title).top - 8) / H }, others: host ? [host.group.position] : [] });
   S.stand = p.hold || (p.stand ? { pos: p.stand, yaw: p.yaw } : player.grounded ? { pos: player.pos, yaw: p.yaw } : null); S.held = 'again'; if (avatar) avatar.group.visible = p.seen; look(p.from, p.at, { up: p.up });
 }
 async function send() {
   const d = S.draft, l = await api.leaveLetter(S.room.id, { pos: d.pos, normal: d.normal, color: d.color, sign: d.sign.trim() || S.me.name, text: d.text, open: d.open }).catch(e => { if (e?.code !== 'only_telegram') throw e; }); // the owner has just closed the room for browsers
   if (!l) { S.room.canLeave = false; letters.ghost(null); follow(); return telegramOnly(); }
-  const thing = avatar?.holding, stand = S.stand, place = V().fromArray(d.pos);
+  const thing = avatar?.holding, stand = S.stand, place = letters.now(d.pos, V());
   S.draft = null; S.room.letters.push({ from: { id: S.me.id, name: S.me.name, avatar: S.me.avatar }, ...l, mine: true }); S.room.hidden = (S.room.hidden || 0) + 1; ui.set('count', hiddenCount()); letters.ghost(null); ui.hide(); S.mode = 'plant'; tg.back(null); lens(0, 0, true); tg.haptic('success'); // the camera stays: one sees how the letter leaves his hand, how he pats the place, and then his face with a mitten at his lips
   if (stand) { if (stand.state) cling(player, stand); else player.teleport(stand.pos, stand.yaw); S.stand = null; } const home = player.yaw, flight = letters.plant({ id: l.id, pos: d.pos, normal: d.normal, color: d.color, opened: false }, thing || chest.copy(player.pos).setY(player.pos.y + 1.1)); avatar?.hold?.(null, { reach: place }); await flight;
   avatar?.hold?.(null, { reach: place, pat: true }); S.held = null; await new Promise(r => setTimeout(r, 820)); mode('sent'); const own = !!S.me.roomId, stay = () => { player.yaw = home; camera.behind(player); toRoom(); };
@@ -331,7 +337,7 @@ function tapped(x, y) {
   if (!free()) return; ray.setFromCamera(ndc.set(nx, ny), world.camera); const id = letters.pick(ray.ray, AIM + 2, player.pos), l = id && S.room.letters.find(q => q.id === id); if (l && (S.owner || l.text) && clear(l)) openLetter(l);
 }
 /** Nothing stands between the eyes and the letter. */
-function clear(l) { const o = world.camera.position; v.fromArray(l.pos).addScaledVector(v2.fromArray(l.normal), .15); const d = v.distanceTo(o), h = world.raycast(o, v.sub(o).normalize(), d); return !h || h.distance > d - .6; }
+function clear(l) { const o = world.camera.position; letters.now(l.pos, v).addScaledVector(letters.nowSide(l.pos, l.normal, v2), .15); const d = v.distanceTo(o), h = world.raycast(o, v.sub(o).normalize(), d); return !h || h.distance > d - .6; }
 
 // ---------------------------------------------------------------- news
 /** "Qidirish": to my own room, where the new letter is. Somebody who is writing a letter here is asked first. */
@@ -370,7 +376,7 @@ function frame(now) {
     if (stage.spin) stage.turn = Math.sin(stage.age = (stage.age || 0) + dt * .6) * -.28; else if (stage.back) stage.turn -= Math.atan2(Math.sin(stage.turn), Math.cos(stage.turn)) * Math.min(1, dt * 5);
     if (avatar) { avatar.group.position.copy(stage.pos); avatar.group.rotation.y = stage.yaw + stage.turn; avatar.setState('idle', 0); avatar.update(dt, still); }
   } else {
-    camera.free?.(walk && !!controls?.free?.on); if (walk || (S.mode === 'write' && !player.grounded)) player.update(dt, input, camera.forward ?? camera.yaw); // free look turns the camera, not his way
+    camera.free?.(walk && !!controls?.free?.on); if (walk || (S.mode === 'write' && !player.grounded)) player.update(dt, input, camera.forward ?? camera.yaw); else player.toys?.run(dt, player); /* what swings goes on swinging */ // free look turns the camera, not his way
     people?.update(dt, S.t, player.pos);
     if (S.face !== null) { const a = S.face - player.yaw; player.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 8); } inHand();
     if (avatar) { const who = S.stand || player; avatar.group.position.copy(who.pos); avatar.group.rotation.y = who.yaw; avatar.setState(walk || S.mode === 'write' && !S.stand || !S.stand && !player.grounded && !LOOSE.has(player.state) ? player.state : S.stand?.state || 'idle', S.stand ? 0 : player.speed); around.body = S.stand ? S.stand.state ? S.stand : null : player; avatar.update(dt, around); } // who holds on to a branch goes on holding on
@@ -379,7 +385,7 @@ function frame(now) {
   if (cine.on) { cine.t = cine.long ? Math.min(1, cine.t + dt / cine.long) : 1; const k = cine.t * cine.t * (3 - 2 * cine.t); c.position.lerpVectors(cine.from, cine.pos, k); c.lookAt(v.lerpVectors(cine.fromAt, cine.at, k)); const fov = cine.fromFov + (cine.fov - cine.fromFov) * k; if (Math.abs(fov - c.fov) > .01) { c.fov = fov; c.updateProjectionMatrix(); } } else { S.aiming += dt; camera.keep = S.mode === 'aim' && S.aimed && camera.idle < S.aiming; /* he has aimed himself: the view stays; before that it may still turn to where he is seen */ camera.update(dt, player, turn, zoom); }
   const may = S.mode === 'room' || S.mode === 'menu', near = may && !cine.on && !!camera.close; if (near !== tooNear) { tooNear = near; if (avatar && may) avatar.group.visible = !near; } // the lens is right at his head: he is not drawn
   if (S.mode === 'aim') aiming(); if (tick % 8 === 0) signs();
-  const feet = S.stand ? S.stand.pos : player.pos; letters.update(dt, S.t, feet); world.update(dt, S.t, feet); world.render();
+  const feet = S.stand ? S.stand.pos : player.pos; if (world.toys) world.tree.group.userData.toys.draw(world.toys, player.pos); letters.update(dt, S.t, feet); world.update(dt, S.t, feet); world.render();
 }
 /** The signs that depend on where he stands: ten times a second are enough. */
 function signs() {
@@ -389,7 +395,7 @@ function signs() {
   S.act = a; ui.set('act', a?.text || '');
 }
 /** A letter too high to reach: standing below and looking straight at it is enough. */
-function inSight(id) { const l = S.room.letters.find(x => x.id === id); if (!l || l.pos[1] - player.pos.y < REACH || Math.hypot(l.pos[0] - player.pos.x, l.pos[2] - player.pos.z) > 7) return false; v.fromArray(l.pos).sub(world.camera.position).normalize(); return v.dot(world.camera.getWorldDirection(v2)) > .985 && clear(l); }
+function inSight(id) { const l = S.room.letters.find(x => x.id === id); if (!l || l.pos[1] - player.pos.y < REACH || Math.hypot(l.pos[0] - player.pos.x, l.pos[2] - player.pos.z) > 7) return false; letters.now(l.pos, v).sub(world.camera.position).normalize(); return v.dot(world.camera.getWorldDirection(v2)) > .985 && clear(l); }
 
 function resized() { if (screen.lie === 'upright') return; world.resize(); world.camera.aspect = screen.width / screen.height; camera.fit?.(); if (S.mode === 'confirm') question(); else if (cine.on && shown && ['maker', 'ready', 'guest', 'sent'].includes(S.mode)) portraitOf(...shown); else if (cine.shift || cine.shiftX) lens(cine.shift, cine.shiftX); }
 

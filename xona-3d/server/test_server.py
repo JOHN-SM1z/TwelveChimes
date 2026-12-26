@@ -4,7 +4,7 @@
   python3 server/test_server.py            all tests
   python3 server/test_server.py --load     1000 waiting browsers + writing guests for half a minute: memory and delays
 """
-import asyncio, base64, collections, concurrent.futures, contextlib, gzip, hashlib, hmac, http.client, http.server, io, json, os, re, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time, unittest
+import asyncio, base64, collections, concurrent.futures, contextlib, gzip, hashlib, hmac, http.client, http.server, io, json, os, re, shutil, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time, unittest
 from urllib.parse import urlencode
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
@@ -58,7 +58,7 @@ class Rules(unittest.TestCase):
         self.assertIsNone(s.app.store.db.execute('SELECT 1 FROM users WHERE id=?', (me['id'],)).fetchone())        # a visit leaves nothing behind
         room = s.person('egasi1', room=True); st, again = s.api('egasi1', 'GET', 'me'); self.assertEqual((again['id'], again['roomId'], again['avatar']['kind']), (me['id'], room, 'bobo'))
         self.assertGreaterEqual(len(room), 22); self.assertRegex('r_' + room, r'^[A-Za-z0-9_-]{1,64}$')
-        st, r = s.api('egasi1', 'POST', 'rooms', {'title': 'Yangi', 'note': 'x'}); self.assertEqual((r['id'], r['title'], r['mine'], r['theme']), (room, 'Yangi', True, 'yangi-yil'))       # one room each
+        st, r = s.api('egasi1', 'POST', 'rooms', {'title': 'Yangi', 'note': 'x'}); self.assertEqual((r['id'], r['title'], r['mine'], r['theme']), (room, 'Yangi', True, 'yangi-yil-2027'))       # one room each
         self.assertEqual(s.api(None, 'GET', 'me'), (401, {'error': 'who'})); self.assertEqual(s.api('egasi1', 'GET', 'rooms/AAAAAAAAAAAAAAAAAAAAAA')[0], 404)
 
     def test_who_reads_what(self):
@@ -184,13 +184,159 @@ class Modes(unittest.TestCase):
         """The real program: starts, answers, says nothing private, stops on SIGTERM; the database file is only for its owner and holds no secret."""
         with tempfile.TemporaryDirectory() as d:
             with contextlib.closing(socket.socket()) as x: x.bind(('127.0.0.1', 0)); port = x.getsockname()[1]
-            p = subprocess.Popen([sys.executable, os.path.join(HERE, 'server.py')], env={**os.environ, 'PORT': str(port), 'DB_PATH': d + '/data/r.db', 'BOT_TOKEN': TOKEN, 'LOG': '1'}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            p = subprocess.Popen([sys.executable, os.path.join(HERE, 'server.py')], env={**os.environ, 'PORT': str(port), 'DB_PATH': d + '/data/r.db', 'BOT_TOKEN': TOKEN, 'LOG': '1', 'THEME': 'navroz-2028'}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             try:
-                first = p.stdout.readline(); self.assertIn(str(port).encode(), first); s = Running(); s.port = port; room = s.person('Xolida', room=True); s.leave('Vali', room, 'juda maxfiy'); db = d + '/data/r.db'; self.assertEqual(os.stat(db).st_mode & 0o777, 0o600)
+                first = p.stdout.readline(); self.assertIn(str(port).encode(), first); self.assertIn(b'theme: navroz-2028\n', first); s = Running(); s.port = port; room = s.person('Xolida', room=True); s.leave('Vali', room, 'juda maxfiy'); db = d + '/data/r.db'; self.assertEqual(os.stat(db).st_mode & 0o777, 0o600)
             finally: p.send_signal(signal.SIGTERM); out = first + p.stdout.read(); code = p.wait(10); p.stdout.close()
             self.assertEqual(code, 0, out)
             for word in ('maxfiy', 'Xolida', 'Vali', room, TOKEN, secret('Vali')): self.assertNotIn(word.encode(), out)
             self.assertNotIn(secret('Vali').encode(), open(db, 'rb').read()); s.dir.cleanup()
+
+OLD_SCHEMA = server.SCHEMA.replace(server.ROOMS, """(id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id), title TEXT NOT NULL, note TEXT NOT NULL, theme TEXT NOT NULL, made INTEGER NOT NULL,
+  only_tg INTEGER NOT NULL DEFAULT 0, linked INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID""")          # word for word as it was while everybody had one room
+NEW_YEAR, NAVROZ = 'yangi-yil-2027', 'navroz-2027'
+
+class Themes(unittest.TestCase):
+    """One room a person for each holiday."""
+    def two(self, s, who='egasi'):
+        """His room of the holiday before and the one of now."""
+        s.config.theme = NEW_YEAR; a = s.person(who, 'Ega', room=True); time.sleep(.002); s.config.theme = NAVROZ; return a, s.api(who, 'POST', 'rooms', {'title': 'Bahor', 'note': 'Salom'})[1]['id']
+    def test_setting(self):
+        self.assertEqual((server.THEME, server.Config({}).theme, server.Config({'THEME': ''}).theme, server.Config({'THEME': '8-mart-2028'}).theme), (NEW_YEAR, NEW_YEAR, NEW_YEAR, '8-mart-2028'))
+        for bad in ('yangi-yil', '2027', '-2027', 'Navroz-2027', 'navro‘z-2027', 'yangi yil-2027', 'a--b-2027', 'navroz-1027', 'navroz-20２7', 'navroz-2027\nx', 'x' * 30 + '-2027'):
+            with self.assertRaisesRegex(SystemExit, 'THEME looks wrong'): server.Config({'THEME': bad})
+    def test_a_room_for_each(self):
+        with Running() as s:
+            room = s.person('egasi', room=True); me = s.api('egasi', 'GET', 'me')[1]; self.assertEqual((me['roomId'], [(r['id'], r['theme'], r['title'], r['hidden']) for r in me['rooms']]), (room, [(room, NEW_YEAR, 'Xona', 0)])); self.assertLess(abs(me['rooms'][0]['made'] / 1000 - time.time()), 5)
+            s.leave('dost', room); s.config.theme = NAVROZ; me = s.api('egasi', 'GET', 'me')[1]; self.assertEqual((me['roomId'], [r['id'] for r in me['rooms']]), (None, [room])); time.sleep(.002)
+            st, new = s.api('egasi', 'POST', 'rooms', {'title': 'Bahor'}); self.assertEqual((st, new['theme'], new['id'] != room, new['letters']), (200, NAVROZ, True, [])); self.assertEqual(s.api('egasi', 'POST', 'rooms', {'title': 'Bahor!'})[1]['id'], new['id'])
+            for me in (s.api('egasi', 'GET', 'me')[1], s.api('egasi', 'POST', 'me', {'name': 'Ega'})[1]): self.assertEqual((me['roomId'], [(r['id'], r['theme'], r['title'], r['hidden']) for r in me['rooms']]), (new['id'], [(new['id'], NAVROZ, 'Bahor!', 0), (room, NEW_YEAR, 'Xona', 1)]))       # newest first
+            for who, mine in (('egasi', True), ('dost', False)):                                              # a link leads to its room whatever the holiday is now
+                for i, theme in ((room, NEW_YEAR), (new['id'], NAVROZ)): r = s.api(who, 'GET', f'rooms/{i}')[1]; self.assertEqual((r['id'], r['theme'], r['mine']), (i, theme, mine))
+            l = s.api('egasi', 'GET', f'rooms/{room}')[1]['letters'][0]['id']; self.assertEqual(s.api('egasi', 'POST', f'rooms/{room}/letters/{l}/open')[0], 200); self.assertEqual([r['hidden'] for r in s.api('egasi', 'GET', 'me')[1]['rooms']], [0, 0]); self.assertEqual(s.leave('dost', room)[0], 200)
+            self.assertEqual((s.api('dost', 'GET', 'me')[1]['rooms'], s.api('begona', 'GET', 'me')[1]['rooms']), ([], []))
+            with self.assertRaises(sqlite3.IntegrityError): s.sql("INSERT INTO rooms SELECT 'ikkinchi', owner, title, note, theme, made, 0, 0, 0 FROM rooms WHERE id=?", room)
+    def test_change_an_earlier_room(self):
+        with Running() as s:
+            old, new = self.two(s); st, r = s.api('egasi', 'POST', 'rooms', {'title': 'Qish', 'note': 'n', 'onlyTelegram': True, 'theme': NEW_YEAR}); self.assertEqual((st, r['id'], r['title'], r['onlyTelegram']), (200, old, 'Qish', True))
+            r = s.api('egasi', 'GET', f'rooms/{new}')[1]; self.assertEqual((r['title'], r['onlyTelegram']), ('Bahor', False)); self.assertEqual((s.leave('dost', old)[1].get('error'), s.leave('dost', new)[0]), ('only_telegram', 200))
+            moved = s.api('egasi', 'POST', f'rooms/{old}/newlink')[1]; self.assertEqual((moved['theme'], moved['title']), (NEW_YEAR, 'Qish')); me = s.api('egasi', 'GET', 'me')[1]; self.assertEqual((me['roomId'], [r['id'] for r in me['rooms']]), (new, [new, moved['id']]))
+            for theme, want in (('navroz-2031', (404, {'error': 'no_room'})), (None, (400, {'error': 'bad_request'})), (7, (400, {'error': 'bad_request'})), ('\ud800', (400, {'error': 'bad_request'})), ('x' * 99, (400, {'error': 'bad_request'}))): self.assertEqual(s.api('egasi', 'POST', 'rooms', {'title': 'x', 'theme': theme}), want, ascii(theme))       # nobody opens rooms for holidays he has invented
+            self.assertEqual(s.api('begona', 'POST', 'rooms', {'theme': NEW_YEAR})[0], 404); self.assertEqual(s.sql('SELECT COUNT(*) FROM rooms')[0][0], 2)
+    def test_rules_for_each_room(self):
+        """What fills, blocks or cleans one room leaves the other one alone; what counts for a person counts in both."""
+        with Running() as s:
+            old, new = self.two(s); self.assertEqual([s.leave('dost', old)[0] for _ in range(11)], [200] * 10 + [409]); self.assertEqual([s.leave('dost', new)[0] for _ in range(10)], [200] * 10); self.assertEqual([s.leave('dost', r)[1]['error'] for r in (old, new)], ['guest_full', 'guest_full'])
+            other = s.person('boshqa', room=True); self.assertEqual(s.leave('dost', other), (429, {'error': 'too_many_letters', 'retry': 600}))
+            bad = s.person('yomon')['id']; s.leave('yomon', old); s.leave('yomon', new); s.api('egasi', 'POST', f'rooms/{old}/block', {'guestId': bad, 'removeLetters': True}); self.assertEqual((s.leave('yomon', old)[0], s.leave('yomon', new)[0]), (403, 200))
+            self.assertEqual(s.api('egasi', 'POST', f'rooms/{old}/clean')[1]['removed'], 10); self.assertEqual([r['hidden'] for r in s.api('egasi', 'GET', 'me')[1]['rooms']], [12, 0])
+            since = s.api('egasi', 'GET', 'me')[1]['news']; T = tg(61, 'Dono'); [s.leave(T, r) for r in (old, new)]; self.assertEqual([x['roomId'] for x in s.api('egasi', 'GET', f'news?since={since}&wait=0')[1]['events']], [old, new])
+    def test_forget_all_rooms(self):
+        with Running() as s:
+            who = tg(62, 'Ega', allows_write_to_pm=True); rooms = self.two(s, who); other = s.person('dost', room=True); s.leave(who, other, 'meniki'); bad = s.person('yomon')['id']
+            for r in rooms: s.leave('dost', r); s.api(who, 'POST', f'rooms/{r}/block', {'guestId': bad})
+            self.assertEqual(s.api(who, 'DELETE', 'me'), (200, {'ok': True})); self.assertEqual([s.api('dost', 'GET', f'rooms/{r}')[0] for r in rooms], [404, 404]); self.assertEqual([s.sql(f'SELECT COUNT(*) FROM {t}')[0][0] for t in ('rooms', 'letters', 'blocks', 'outbox', 'news')], [1, 0, 0, 0, 0]); me = s.api(who, 'GET', 'me')[1]; self.assertEqual((me['roomId'], me['rooms']), (None, []))
+    def test_old_rooms_are_cleaned_one_by_one(self):
+        with Running() as s:
+            a, b = (self.two(s, w) for w in ('birinchi', 'ikkinchi')); s.leave('dost', a[0]); s.sql('UPDATE users SET avatar=NULL'); s.sql('UPDATE rooms SET made=made-?', 31 * 86400000); s.sql('UPDATE users SET made=made-?', 31 * 86400000); s.app.store.tidy()
+            self.assertEqual({x[0] for x in s.sql('SELECT id FROM rooms')}, {a[0]}); me = s.api('birinchi', 'GET', 'me')[1]; self.assertEqual((me['name'], me['roomId'], [r['id'] for r in me['rooms']]), ('Ega', None, [a[0]])); self.assertEqual(s.sql("SELECT COUNT(*) FROM users WHERE name='Ega'")[0][0], 1)
+
+class Moving(unittest.TestCase):
+    """A database of the version in which everybody had one room."""
+    TABLES = 'users', 'rooms', 'letters', 'blocks', 'news', 'outbox', 'sqlite_sequence'
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory(); self.addCleanup(folder.cleanup); self.d = folder.name
+        with contextlib.closing(sqlite3.connect(self.d + '/old.db')) as db:                                     # in one plain file, as the nightly copies are
+            db.executescript(OLD_SCHEMA); u, r, t = 'uega%04d', 'ROOM%018d', 1790000000000
+            db.executemany('INSERT INTO users VALUES(?,?,?,?,?,?,?)', [(u % i, None if i % 3 else b'%032d' % i, 900 + i if i % 3 else None, f'Ega {i}', '{"kind":"bobo"}' if i % 2 else None, i % 2, t + i) for i in range(40)])
+            db.executemany('INSERT INTO rooms VALUES(?,?,?,?,?,?,?,?,?)', [(r % i, u % i, f'Xona {i}', 'Salom', 'yangi-yil', t + i, i % 2, t * (i % 5 == 0), t + 9 * i) for i in range(30)])
+            db.executemany('INSERT INTO letters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [(f'xat{i:05}', r % (i % 30), u % (i % 37), f'cid{i:05}', '[1,2,3]', '[0,1,0]', '"qizil"', 'D.', f'matn {i}', i % 2, t + i, t + i if i % 3 else None, i % 2) for i in range(400)])
+            db.executemany('INSERT INTO blocks VALUES(?,?,?)', [(r % i, u % (i + 1), t) for i in range(9)]); db.executemany('INSERT INTO news(user,type,room,letter,who,at) VALUES(?,?,?,?,?,?)', [(u % i, 'letter', r % i, f'xat{i:05}', u % (i + 1), t) for i in range(9)]); db.execute('DELETE FROM news WHERE n=9')
+            db.executemany('INSERT INTO outbox(room,owner,due,state,at) VALUES(?,?,?,?,?)', [(r % i, u % i, 4e9, ('new', 'sent', 'sending')[i % 3], t) for i in range(9)]); db.commit()
+        self.old = self.all('old.db'); self.new = {**self.old, 'rooms': [tuple(NEW_YEAR if x == 'yangi-yil' else x for x in r) for r in self.old['rooms']]}; self.assertNotEqual(self.old, self.new)
+    def all(self, name):
+        with contextlib.closing(sqlite3.connect(f'{self.d}/{name}')) as db: return {t: sorted(db.execute(f'SELECT * FROM {t}'), key=repr) for t in self.TABLES}
+    def copy(self, name): shutil.copy(self.d + '/old.db', f'{self.d}/{name}'); return f'{self.d}/{name}'
+    def test_nothing_is_lost(self):
+        path = self.copy('r.db'); schema = lambda db: [(x['name'], (x['sql'] or '').replace('"rooms"', 'rooms')) for x in db.execute('SELECT name, sql FROM sqlite_master ORDER BY name')]
+        with contextlib.closing(server.open_db(self.d + '/fresh.db')) as db: want = schema(db)
+        for _ in range(3):
+            with contextlib.closing(server.open_db(path)) as db:
+                self.assertEqual(schema(db), want); self.assertEqual((db.execute('PRAGMA foreign_key_check').fetchall(), db.execute('PRAGMA integrity_check').fetchone()[0], db.execute('PRAGMA foreign_keys').fetchone()[0]), ([], 'ok', 1))
+                with self.assertRaises(sqlite3.IntegrityError): db.execute('DELETE FROM rooms WHERE id=?', ('ROOM%018d' % 1,))       # the letters hold on to the new table
+            self.assertEqual(self.all('r.db'), self.new)
+        with contextlib.closing(server.Store(server.Config({'DB_PATH': path, 'THEME': NAVROZ})).db) as db: self.assertEqual({r[0] for r in db.execute('SELECT DISTINCT theme FROM rooms')}, {NEW_YEAR})       # also when the next holiday has come before the move
+    def test_stopped_at_any_moment(self):
+        """Killed before the 1st, 2nd, ... statement: either nothing has happened or everything, and the next start brings it to its end."""
+        with open(self.d + '/killed.py', 'w') as f: f.write('import os, sqlite3, sys\nsys.dont_write_bytecode = True; sys.path.insert(0, sys.argv[1]); import server; real = sqlite3.connect; left = int(sys.argv[3])\nclass Dies(sqlite3.Connection):\n    def execute(self, *a):\n        global left; left -= 1\n        if left < 0: os.kill(os.getpid(), 9)\n        return super().execute(*a)\nserver.sqlite3.connect = lambda *a, **k: real(*a, factory=Dies, **k); server.open_db(sys.argv[2])\n')
+        done, n = False, 0
+        while not done:
+            path = self.copy('k.db'); done = subprocess.run([sys.executable, self.d + '/killed.py', HERE, path, str(n)], timeout=20).returncode == 0; n += 1; got = self.all('k.db'); self.assertIn(got, (self.old, self.new), n); server.open_db(path).close(); self.assertEqual(self.all('k.db'), self.new)
+            for x in ('-wal', '-shm'):
+                if os.path.exists(path + x): os.remove(path + x)
+        self.assertGreater(n, 12)
+    def test_both_programs_at_once(self):
+        """As after "systemctl start xona xona-bot" on a copy put back: server and bot meet at the old database, and neither gives up."""
+        env = {**os.environ, 'BOT_TOKEN': TOKEN, 'TELEGRAM_API': 'http://127.0.0.1:9', 'PORT': '0'}
+        for i in range(3):
+            path = self.copy(f'b{i}.db'); both = [subprocess.Popen([sys.executable, os.path.join(HERE, n)], env={**env, 'DB_PATH': path}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT) for n in ('server.py', 'bot.py')]
+            try: first = [p.stdout.readline() for p in both]; self.assertIn(b'http://', first[0]); self.assertIn(b'bot runs', first[1])
+            finally:
+                for p in both: p.send_signal(signal.SIGTERM)
+                for p in both: p.communicate(timeout=30)
+            got = self.all(f'b{i}.db'); self.assertEqual({t: got[t] for t in ('users', 'rooms', 'blocks', 'news')}, {t: self.new[t] for t in ('users', 'rooms', 'blocks', 'news')}); self.assertEqual(len(got['letters']), 400)
+    def test_waits_for_the_other_one(self):
+        """The change to WAL is the one step for which SQLite does not always wait by itself."""
+        path = self.copy('w.db')
+        with contextlib.closing(sqlite3.connect(path, isolation_level=None, check_same_thread=False)) as other:
+            other.execute('BEGIN IMMEDIATE'); threading.Timer(.5, lambda: other.execute('COMMIT')).start(); t = time.time(); server.open_db(path).close(); self.assertGreater(time.time() - t, .3)
+        self.assertEqual(self.all('w.db'), self.new)
+    def test_held_by_another_program(self):
+        """A sqlite3 window left open on a copy put back: however it holds the file, the start says so after some seconds instead of hanging, and has changed nothing."""
+        held = []; starts = []
+        try:
+            for i, how in enumerate(('BEGIN; SELECT * FROM rooms', 'BEGIN EXCLUSIVE', 'BEGIN IMMEDIATE')):
+                path = self.copy(f'h{i}.db'); held.append(sqlite3.connect(path, isolation_level=None)); held[i].executescript(how); starts.append(subprocess.Popen([sys.executable, os.path.join(HERE, 'server.py')], env={**os.environ, 'PORT': '0', 'BOT_TOKEN': '', 'DB_PATH': path}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT))
+            for p in starts: out = p.communicate(timeout=15)[0]; self.assertEqual(p.returncode, 1, out); self.assertRegex(out, rb'^cannot open the database .*h\d\.db: database is locked\n$')
+        finally:
+            for p in starts: p.kill(); p.wait(); p.stdout.close()
+            for db in held: db.close()
+        for i in range(3): self.assertEqual(self.all(f'h{i}.db'), self.old)
+    def test_copy_from_before(self):
+        config = server.Config({'DB_PATH': self.copy('r.db')}); path = server.backup(config, self.d + '/copy'); self.assertEqual(self.all(os.path.relpath(path, self.d)), self.old); server.open_db(path).close(); self.assertEqual(self.all(os.path.relpath(path, self.d)), self.new)       # copied by the new program before its first start, then put back
+
+JS = shutil.which('node') or next(filter(os.path.exists, ['/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc']), None)
+class LocalMode(unittest.TestCase):
+    """web/js/api.js without a server, in whatever runs JavaScript on this computer (node, or what every Mac has)."""
+    BROWSER = """const put = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true }), box = new Map();
+put('window', globalThis); put('location', { search: '', hash: '', protocol: 'file:', hostname: '', origin: 'null', pathname: '/' }); put('localStorage', { getItem: k => box.get(k) ?? null, setItem: (k, v) => { box.set(k, v); }, removeItem: k => { box.delete(k); } });
+put('URLSearchParams', class { get() { return null; } }); if (!globalThis.crypto) put('crypto', { getRandomValues: a => a.map(() => Math.random() * 256) }); if (!globalThis.btoa) put('btoa', s => [...s].map(c => 'abcdefghijklmnopqrstuvwxyzABCDEF'[c.charCodeAt(0) % 32]).join('') + 'x'.repeat(s.length === 32 ? 11 : 6));
+const code = p => p.then(() => 'fine', e => e.code), copy = x => JSON.parse(JSON.stringify(x)), out = {}, letter = { pos: [1, 2, 3], normal: [0, 1, 0], color: 'qizil', sign: 'E', text: 'Salom' };
+"""
+    def run_js(self, code):
+        with tempfile.TemporaryDirectory() as d:
+            for n in ('api.js', 'again.js'): shutil.copy(os.path.join(HERE, '..', 'web', 'js', 'api.js'), f'{d}/{n}')       # the second one = the page loaded anew
+            for n, text in (('tg.js', "export const tg = { startParam: '' };"), ('package.json', '{"type":"module"}'), ('main.js', self.BROWSER + code + '\n(globalThis.print || console.log)(JSON.stringify(out));\n')):
+                with open(f'{d}/{n}', 'w', encoding='utf-8') as f: f.write(text)
+            p = subprocess.run([JS] + ['-m'] * JS.endswith('jsc') + ['main.js'], cwd=d, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30); self.assertEqual(p.returncode, 0, p.stdout); return json.loads(p.stdout)
+    def shape(self, x):
+        if isinstance(x, dict): return {k: self.shape(v) for k, v in x.items()}
+        return [self.shape(x[0])] if isinstance(x, list) and x else type(x).__name__.replace('float', 'int')
+    @unittest.skipUnless(JS, 'nothing here runs JavaScript')
+    def test_same_answers(self):
+        got = self.run_js("""const { api } = await import('./api.js'); out.nobody = copy(await api.init()); await api.saveAvatar('Ega', { kind: 'bobo', coat: '#c22222', n: 2 }); const first = await api.createRoom({ title: 'Xona', note: 'Salom' }); await api.leaveLetter(first.id, letter); out.first = [first.theme, first.id === api.me.roomId, copy(api.me.rooms)];
+const d = JSON.parse(box.get('xona.local')), r = d.rooms[first.id]; out.kept = Object.keys(r).sort(); delete r.theme; delete r.made; d.rooms['navroz-xonasi'] = { ...r, title: 'Bahor', theme: 'navroz-2026', made: 5 }; box.set('xona.local', JSON.stringify(d));       // as an earlier page kept it, and a room of another holiday
+const { api: again } = await import('./again.js'); out.me = copy(await again.init()); out.room = await again.getRoom(first.id); out.other = await again.getRoom('navroz-xonasi'); out.same = out.me.roomId === first.id;
+out.renamed = [(await again.createRoom({ title: 'Yangi', note: '' })).id === first.id, (await again.createRoom({ title: 'Bahor!', note: '', theme: 'navroz-2026' })).id, await code(again.createRoom({ theme: 'navroz-2031' }))];
+const moved = await again.newLink('navroz-xonasi'), stays = again.me.roomId === first.id, mine = await again.newLink(first.id); out.moved = [moved.theme, stays && again.me.roomId === mine.id, again.me.rooms.map(r => [r.id === moved.id || r.id === mine.id, r.theme, r.title, r.hidden])]; out.asked = JSON.stringify(again.me) === JSON.stringify(await again.saveAvatar('Ega', null));
+await again.forgetMe(); out.left = Object.keys(JSON.parse(box.get('xona.local')).rooms);""")
+        with Running(BOT_TOKEN='') as s:
+            nobody = s.api('egasi', 'GET', 'me')[1]; s.config.theme = 'navroz-2026'; s.person('egasi', 'Ega', room=True); s.config.theme = NEW_YEAR; time.sleep(.002); room = s.api('egasi', 'POST', 'rooms', {'title': 'Xona', 'note': 'Salom'})[1]['id']; s.leave('egasi', room); me = s.api('egasi', 'GET', 'me')[1]
+            for x in (nobody, me): del x['news']                                                              # api.js keeps that for itself
+            self.assertEqual(self.shape(got['nobody']), self.shape(nobody)); self.assertEqual(self.shape(got['me']), self.shape(me)); self.assertEqual(self.shape(got['room']), self.shape(s.api('egasi', 'GET', f'rooms/{room}')[1]))
+        self.assertEqual((got['first'][0], got['first'][1], [(r['theme'], r['title'], r['hidden']) for r in got['first'][2]], got['kept']), (NEW_YEAR, True, [(NEW_YEAR, 'Xona', 0)], ['made', 'note', 'owner', 'theme', 'title']))
+        self.assertTrue(got['same']); self.assertEqual((sorted((r['theme'], r['title'], r['hidden']) for r in got['me']['rooms']), got['room']['theme'], got['other']['theme'], got['other']['mine']), ([('navroz-2026', 'Bahor', 0), (NEW_YEAR, 'Xona', 1)], NEW_YEAR, 'navroz-2026', True))
+        self.assertEqual(got['renamed'], [True, 'navroz-xonasi', 'no_room']); self.assertEqual(got['moved'], ['navroz-2026', True, [[True, 'navroz-2026', 'Bahor!', 0], [True, NEW_YEAR, 'Yangi', 1]]]); self.assertTrue(got['asked']); self.assertEqual(got['left'], [])
 
 class Strangers(unittest.TestCase):
     """What somebody with only the link, or a bad day, can do. Every test here failed before its rule existed."""
@@ -305,9 +451,9 @@ class Strangers(unittest.TestCase):
     def test_old_database(self):
         """A database of the first version gets the new columns, and keeps everything."""
         with tempfile.TemporaryDirectory() as d:
-            with contextlib.closing(sqlite3.connect(d + '/r.db')) as db: db.executescript(re.sub(r',\s*only_tg.*?seen INTEGER NOT NULL DEFAULT 0', '', server.SCHEMA) + "INSERT INTO users(id,name,made) VALUES('uaaaaaa','Ega',1); INSERT INTO rooms VALUES('ROOMAA','uaaaaaa','T','N','yangi-yil',1);"); self.assertEqual(len(db.execute('PRAGMA table_info(rooms)').fetchall()), 6)
+            with contextlib.closing(sqlite3.connect(d + '/r.db')) as db: db.executescript(re.sub(r',\s*only_tg.*?seen INTEGER NOT NULL DEFAULT 0', '', OLD_SCHEMA) + "INSERT INTO users(id,name,made) VALUES('uaaaaaa','Ega',1); INSERT INTO rooms VALUES('ROOMAA','uaaaaaa','T','N','yangi-yil',1);"); self.assertEqual(len(db.execute('PRAGMA table_info(rooms)').fetchall()), 6)
             for _ in range(2):
-                with contextlib.closing(server.open_db(d + '/r.db')) as db: r = db.execute('SELECT * FROM rooms').fetchone(); self.assertEqual((r['title'], r['only_tg'], r['linked'], r['seen']), ('T', 0, 0, 0))
+                with contextlib.closing(server.open_db(d + '/r.db')) as db: r = db.execute('SELECT * FROM rooms').fetchone(); self.assertEqual((r['title'], r['only_tg'], r['linked'], r['seen'], r['theme']), ('T', 0, 0, 0, 'yangi-yil-2027'))
 
 class Makers(unittest.TestCase):
     """Bad days of the people who run it."""
@@ -427,6 +573,27 @@ class Notifications(unittest.TestCase):
         self.assertEqual([wait() for _ in range(4)], [1, 10, 60, 60]); came(); self.assertEqual([wait() for _ in range(2)], [1, 10])
         while n < 10: came(); wait()
         came(); self.assertEqual(wait(), 240)
+    def test_several_rooms(self):
+        """Every message is about one room, says which, and its button leads there. Who has one room reads what he always read."""
+        who, old = self.owner(); self.s.leave('Lola', old); self.round(); self.assertNotIn('Xona:', self.tg.sent[0]['text']); self.s.config.theme = NAVROZ; new = self.s.api(who, 'POST', 'rooms', {'title': 'Bahor', 'note': ''})[1]['id']; self.assertNotEqual(old, new)
+        self.s.leave('Lola', new); [self.s.leave('Vali', old) for _ in range(2)]; self.assertEqual(self.round(), 2); got = {m['reply_markup']['inline_keyboard'][0][0]['url'].split('r_')[1]: m['text'] for m in self.tg.sent[1:]}; self.assertEqual(set(got), {old, new})
+        self.assertIn('Sizga yangi xat', got[new]); self.assertTrue(got[new].endswith('\n\nXona: Bahor (Navroz 2027)')); self.assertIn('2 ta yangi xat', got[old]); self.assertTrue(got[old].endswith('\n\nXona: Yangi yil 2027'), got[old])
+    def test_pace_for_several_rooms(self):
+        """Ten a day is for the owner, not for each of his rooms; ten minutes and an hour are for the room he does not come to."""
+        self.s.config.join_seconds = 60; who, old = self.owner(); self.s.config.theme = NAVROZ; new = self.s.api(who, 'POST', 'rooms', {'title': '', 'note': ''})[1]['id']; n = 0
+        def wait(room, come=False):
+            nonlocal n; n += 1; self.s.leave(tg(7000 + n), room); left = self.bot.db.execute("SELECT due FROM outbox WHERE state='new'").fetchone()[0] - time.time(); self.soon(); self.assertEqual(self.round(), 1)
+            if come: self.s.sql('UPDATE rooms SET seen=0'); self.s.sql("UPDATE outbox SET due=due-1 WHERE state='sent'"); self.s.api(who, 'GET', f'rooms/{room}')
+            return round(left / 60)
+        self.assertEqual([wait(old), wait(new), wait(old), wait(new, True), wait(new)], [1, 1, 10, 10, 1]); self.assertEqual(wait(old), 60)
+        self.s.sql('UPDATE rooms SET seen=?', server.ms() + 9999999); self.assertEqual([wait(r) for r in (old, new, old, new)], [1] * 4); self.assertEqual([wait(old), wait(new)], [240, 240])
+        def both(*rooms):
+            nonlocal n
+            for r in rooms: n += 1; self.s.leave(tg(7000 + n), r)
+            return [round((self.s.sql("SELECT due FROM outbox WHERE state='new' AND room=?", r)[0][0] - time.time()) / 60) for r in (old, new)]
+        self.assertEqual(both(old, new), [240, 480]); self.assertEqual(both(new, old), [240, 480])                 # letters come to both at once: the messages stand in one line, and more letters do not push them back
+        self.s.sql("UPDATE outbox SET due=0 WHERE state='new' AND room=?", old); self.assertEqual(self.round(), 1); self.assertEqual(both(old), [720, 480])       # the rooms take turns
+        self.soon(); self.assertEqual(self.round(), 2); self.s.sql("UPDATE outbox SET due=due-86400 WHERE n NOT IN (SELECT n FROM outbox ORDER BY n DESC LIMIT 9)"); self.assertEqual(both(old, new), [1, 241])      # one place left in the ten: only one of them gets it
     def test_night_is_silent(self):
         _, room = self.owner(); hour = time.gmtime(time.time() + self.bot.c.utc_offset * 3600).tm_hour; seen = []
         for quiet in ((hour, (hour + 1) % 24), ((hour + 1) % 24, (hour + 2) % 24), (0, 0)): self.bot.c.quiet = quiet; self.s.leave('Lola', room); self.round(); seen.append(self.tg.sent[-1].get('disable_notification', False))

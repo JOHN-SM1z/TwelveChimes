@@ -9,7 +9,8 @@
 //  - small things (twigs, balls, cones, needles round his feet) draw back into what they grow from. Nothing is cut and nothing breaks into dots. Call group.userData.setFocus(feet) once with a live vector, or every frame;
 //  - all bending, swaying and shrinking happens in the vertex shader.
 import * as THREE from 'three';
-import * as Trim from './trim.js';
+import * as Trim from './trim.js'; import { bigToys } from './toys.js';
+import { Limbs, BEND } from './limbs.js';
 
 const file = p => new URL('../' + p, import.meta.url).href;
 const lerp = (a, b, t) => a + (b - a) * t, clamp01 = x => Math.min(1, Math.max(0, x));
@@ -21,7 +22,8 @@ const DEEP = 9, FADE = .24, SHADE = .45;   // so far behind him the green is cle
 
 /** everything the shaders share */
 function uniforms() {
-  return { uTime: { value: 0 }, uShake: { value: 0 }, uEye: { value: new THREE.Vector3(0, 1e4, 0) }, uFocus: { value: new THREE.Vector4(0, 0, 0, 0) }, uFeet: { value: 0 }, uFar: { value: 1 }, uNear: { value: 0 }, uLit: { value: new THREE.Vector2(1, 1) }, uGrow: { value: 1 }, uSprays: { value: null }, uStems: { value: null }, uGrown: { value: null }, uLimbs: { value: null } };
+  return { uTime: { value: 0 }, uShake: { value: 0 }, uEye: { value: new THREE.Vector3(0, 1e4, 0) }, uFocus: { value: new THREE.Vector4(0, 0, 0, 0) }, uFeet: { value: 0 }, uFar: { value: 1 }, uNear: { value: 0 }, uLit: { value: new THREE.Vector2(1, 1) }, uGrow: { value: 1 }, uSprays: { value: null }, uStems: { value: null }, uGrown: { value: null }, uLimbs: { value: null }, uMoves: { value: 0 }, uStir: { value: new THREE.Vector4(0, 0, 0, 0) }, uGust: { value: new THREE.Vector4(0, 0, 0, 0) }, uGrip: { value: new THREE.Vector4(0, 0, 0, 0) }, uSide: { value: new THREE.Vector2(1, 0) },
+    uToyAt: { value: [0, 1].map(() => new THREE.Vector4()) }, uToyKnot: { value: [0, 1].map(() => new THREE.Vector3()) }, uToyNow: { value: [0, 1].map(() => new THREE.Vector3()) }, uToyTurn: { value: [0, 1].map(() => new THREE.Vector4(0, 0, 0, 1)) } };   // two big toys at once: middle and radius, the knot at rest and now, its turn
 }
 const SEEN = `
 uniform float uTime, uShake, uFeet, uFar, uNear; uniform vec3 uEye; uniform vec4 uFocus;
@@ -30,11 +32,21 @@ float view(vec3 p, vec4 what, float least) {   // 0 where p would hide the avata
   float side = length(p - uEye - to * along), hole = what.w * clamp(least + along / far, 0., 1.); return smoothstep(hole * .95, hole * 1.1, side);
 }
 `, HEADS = `
-uniform highp sampler2D uLimbs, uGrown;
+uniform highp sampler2D uLimbs, uGrown; uniform float uMoves; uniform vec4 uStir, uGust, uGrip; uniform vec2 uSide;   // uMoves: 0 while every branch is at rest, 1: some are bent, 2: and they move. uStir: where he is, how much the green trembles; uGust: how far it goes with him
+vec3 bent_(vec3 p, float k1) {   // limbs.js: by how much a limb has moved at p. Straight, like the hard shape: twice as far out, twice as much
+  if (uMoves < .5 || k1 < .5) return vec3(0.); int i = int(k1 - .5); vec3 m = texelFetch(uLimbs, ivec2(i, 2), 0).xyz; if (m.y == 0. && m.x == 0.) return m; return m * distance(p.xz, texelFetch(uLimbs, ivec2(i, 1), 0).xz); }
+vec3 swing_(vec2 hang) {   // the same for what grows on or hangs from a bough (its number + 1, how far out): bent, the tip most; a side branch goes with its bough (+ 2)
+  if (uMoves < .5 || hang.x < .5) return vec3(0.); int i = int(hang.x - .5); vec4 g = texelFetch(uGrown, ivec2(i & 63, i >> 6), 0); return g.yzw * (g.x > 1.5 ? 1. : hang.y * hang.y); }
+vec3 gust_(vec3 p) {   // the green close round him goes with him a little and swings back: Limbs.green() is the same sum
+  if (uGust.w < .5) return vec3(0.); return uGust.xyz * (1. - smoothstep(${BEND.wakeNear.toFixed(1)}, ${BEND.wakeFar.toFixed(1)}, distance(p, uStir.xyz))) * smoothstep(1.5, 8., length(p.xz)); }
+vec3 aside_(vec3 p) {   // uGrip: where his hands hold a bough (w: how firmly), uSide: from there to him. He presses the needles back, so that hands and head are seen before the green, not in it
+  if (uGrip.w < .01) return p; vec3 d = p - uGrip.xyz; float s = dot(d.xz, uSide); if (s < -.1 || s > 3.5) return p; float a = abs(dot(d.xz, vec2(-uSide.y, uSide.x)));
+  float k = uGrip.w * (1. - smoothstep(.45, 1.3, a)) * (1. - smoothstep(.7, 1.3, d.y)) * smoothstep(-3.4, -2.4, d.y); p.xz -= uSide * (s + .1 + .12 * s) * k; return p; }
+float far_of(float x) { return x > 1.5 ? x - 2. : x; }
 float limb_(float k1) { return k1 < .5 ? 1. : texelFetch(uLimbs, ivec2(int(k1 - .5), 0), 0).x; }   // a limb (its number + 1; 0 = never goes): 1 solid .. 0 gone; smoothed in time, see weigh()
 float needles_(float k1) { return k1 < .5 ? 1. : texelFetch(uLimbs, ivec2(int(k1 - .5), 0), 0).y; }   // the needles on it; 2: a young shoot, its needles go only with itself
-vec3 shoot_(vec3 p, float k1) { if (k1 < .5) return p; vec4 r = texelFetch(uLimbs, ivec2(int(k1 - .5), 1), 0); return r.w > .5 ? r.xyz + (p - r.xyz) * limb_(k1) : p; }   // a young shoot draws back to its root
-float grown_(vec2 hang) { if (hang.x < .5) return 1.; int i = int(hang.x - .5); return smoothstep(hang.y - .02, hang.y + .03, texelFetch(uGrown, ivec2(i & 63, i >> 6), 0).x); }   // what hangs from a bough (its number + 1, how far out) goes when the bough does not reach so far
+vec3 shoot_(vec3 p, float k1) { if (k1 < .5) return p; vec4 r = texelFetch(uLimbs, ivec2(int(k1 - .5), 1), 0); return r.w > .5 ? r.xyz + (p - r.xyz) * limb_(k1) : p + bent_(p, k1); }   // a young shoot draws back to its root, a branch he climbs bends
+float grown_(vec2 hang) { if (hang.x < -.5) return hang.y; if (hang.x < .5) return 1.; int i = int(hang.x - .5); return smoothstep(hang.y - .02, hang.y + .03, far_of(texelFetch(uGrown, ivec2(i & 63, i >> 6), 0).x)); }   // what hangs from a bough (its number + 1, how far out) goes when the bough does not reach so far
 /** one value for a whole object: 0 when it is right before the lens or before him */
 float keepThing(vec3 p, float r) {
   float k = smoothstep(r * .7 + .5, r * .7 + 1., distance(p, uEye)); if (uFocus.w <= 0.) return k; vec3 to = uFocus.xyz - uEye; float far = length(to); to /= max(far, .001); float along = dot(p - uEye, to); if (along <= 0. || along >= far - .5) return k;
@@ -50,7 +62,11 @@ float keepTwig(vec3 a, vec3 m, vec3 b) { vec3 ab = b - a; float k = smoothstep(1
 vec3 sway(vec3 p, float loose) {
   float t = uTime; vec3 slow = vec3(sin(t * .9 + p.y * .21 + p.x * .13), sin(t * 1.3 + p.x * .19 - p.z * .17), cos(t * .8 + p.y * .18 - p.z * .12)) * .035;
   if (uShake > 0.) slow += vec3(sin(t * 23. + p.y * .5), sin(t * 29. + p.x * .4 + p.y * .3), cos(t * 21. + p.y * .4 + p.x * .3)) * vec3(.12, .22, .12) * uShake;
+  if (uStir.w > .01) { float n = uStir.w * (1. - smoothstep(2.5, 9., distance(p, uStir.xyz))); if (n > 0.) slow += vec3(sin(t * 21. + p.y * 2.1 + p.x), sin(t * 26. + p.x * 1.7 + p.z * 1.3), cos(t * 18. + p.z * 2.3)) * .085 * n; }
   return p + slow * loose;
+}
+vec3 quiver_(vec3 p, float k1) {   // the needles of a branch tremble when he lands on it or leaves it
+  if (uMoves < 1.5 || k1 < .5) return vec3(0.); float w = texelFetch(uLimbs, ivec2(int(k1 - .5), 2), 0).w; return w == 0. ? vec3(0.) : w * vec3(sin(uTime * 37. + p.y * 5. + p.x * 3.), sin(uTime * 43. + p.x * 4. + p.z * 3.), cos(uTime * 34. + p.z * 5.));
 }
 `;
 const GRAIN = `{ float grain = fract(52.9829189 * fract(dot(floor(gl_FragCoord.xy), vec2(.06711056, .00583715)))); float keep_ = KEEP_; if (keep_ < .99 && keep_ - GRAIN_ * .98 - .01 < 0.) discard; }\n`;
@@ -124,7 +140,7 @@ function growBranch(b, wood, cotton, cards, segments, cells) {
   const rnd = mulberry(b.seed * 7919), R = (x, y) => x + rnd() * (y - x), pricks = b.prickly > 1, len = b.len, tip = pricks ? b.prickly * .95 : .9, whole = len - tip, RAD = .5, around = 10, thick = Math.ceil(whole / 1.15), rings = thick + 4, first = wood.count;
   const f = new THREE.Vector3(b.dx, b.dy, b.dz), up = new THREE.Vector3(0, 1, 0).addScaledVector(f, -f.y).normalize(), side = new THREE.Vector3().crossVectors(up, f), put = (x, y, z) => [b.x + side.x * x + up.x * y + f.x * z, b.y + side.y * x + up.y * y + f.y * z, b.z + side.z * x + up.z * y + f.z * z];
   for (let i = 0; i <= rings; i++) {
-    const end = clamp01((i - thick) / 4), z = i <= thick ? whole * i / thick : whole + tip * end, t = z / len, flare = Math.exp(-z * 1.1) * .35, full = lerp(RAD + .02, .3, t * t) + flare, r = lerp(full, .03, Math.pow(end, .75)), mid = pricks ? (RAD - full) * (1 - end) : RAD - r;
+    const end = clamp01((i - thick) / 3), last = i === rings, z = i <= thick ? whole * i / thick : whole + tip * end + (last ? .1 : 0), t = z / len, flare = Math.exp(-z * 1.1) * .35, full = lerp(RAD + .02, .3, t * t) + flare, r = last ? .05 : lerp(full, Trim.STUB, Math.pow(end, .75)), mid = last ? RAD - Trim.STUB : RAD - r;   // he can walk to its end, so there is wood under his boots: a blunt end, its top as high as everywhere
     for (let s = 0; s <= around; s++) {
       const a = s * 2 * Math.PI / around, c = Math.cos(a), h = Math.sin(a), rough = bump(c * 1.4 + b.seed, z * .9 + h * 1.4, b.seed) * .06 * (1 - .75 * Math.max(0, h)) * (1 - end) * (s % around ? 1 : 1), q = r + rough;
       const at = put(c * q, h * q + mid * clamp01(1 - flare), z), root = Math.max(0, 1 - Math.max(0, Math.hypot(at[0], at[2]) - 1.7) / .9) * .75, away = root / Math.hypot(b.x, b.z);   // the light of the trunk goes over into the branch
@@ -218,7 +234,7 @@ function sprayShader(cells) {
     head: sheet(cells) + `\nconst vec3 SPOT[${n}] = vec3[](${info.map(c => `vec3(${c.u.toFixed(5)}, ${c.v.toFixed(5)}, ${c.hull[0].toFixed(3)})`).join(', ')}); const vec2 HULL[${n * 4}] = vec2[](${info.flatMap(c => c.hull[1].map((a, k) => `vec2(${a.toFixed(3)}, ${c.hull[2][k].toFixed(3)})`)).join(', ')});`,
     vertex: [['beginnormal_vertex', `spray_(); vec3 spot_ = SPOT[cell_]; vec2 wide_ = HULL[cell_ * 4 + int(position.z + .5)]; float x_ = position.x * spot_.z, y_ = position.y > 0. ? wide_.x : position.y < 0. ? -wide_.y : 0., t_ = (x_ - ${cells.x0}) / ${cells.span.toFixed(4)};
       vec3 p_ = sheet_(t_, y_ * hand_ * misc_.w); vCard = vec2(spot_.x + x_ / ${cells.wide.toFixed(3)} * .5, spot_.y + .125 + y_ / ${(cells.wide / 2).toFixed(3)} * .25); vec3 objectNormal = finish_(p_, t_, side_ * position.y * hand_ * .5 + up_ * .3);`],
-    ['begin_vertex', `vec2 there_ = pick_(); vec3 transformed = sway(root_.xyz + (p_ - root_.xyz) * there_.x, .25 + .75 * clamp(t_, 0., 1.)); vKeep = there_.y;`],
+    ['begin_vertex', `vec2 there_ = pick_(); vec3 transformed = sway(root_.xyz + (p_ - root_.xyz) * there_.x, .25 + .75 * clamp(t_, 0., 1.)) + (glowB_.w > 0. ? swing_(vec2(floor(glowB_.w), fract(glowB_.w))) + gust_(root_.xyz) : vec3(0.)); transformed = aside_(transformed); vKeep = there_.y;`],
     ['project_vertex', '@\nif (there_.x < .03 || there_.y < .02) gl_Position = vec4(2., 2., 2., 1.);']],
   };
 }
@@ -230,7 +246,7 @@ function twigShader(cells, layout, K) {
     vertex: [['beginnormal_vertex', `spray_(); int k_ = int(aTwig + .5); vec4 w_ = TWIG[cell_ * ${K} + k_]; vec2 l_ = LOOK[(k_ + cell_ + int(glowA_.w * 7.)) % ${T.length}]; float s_ = (position.x * ${T[0].wide.toFixed(3)} - ${T[0].x0}) / ${(T[0].x1 - T[0].x0).toFixed(3)}; vec2 g_ = mix(w_.xy, w_.zw, s_), e_ = normalize(w_.zw - w_.xy + vec2(1e-4, 0.)); e_.y *= hand_;
       float t_ = (g_.x - ${cells.x0}) / ${cells.span.toFixed(4)}; vec3 p_ = sheet_(t_, g_.y * hand_ * misc_.w); vec3 across_ = side_ * e_.x - along_ * e_.y; float r_ = position.z * .8 + .2, big_ = length(w_.zw - w_.xy) < .01 ? 0. : ${(T[0].wide * .25 * .74).toFixed(3)} * misc_.w;
       vec3 flat_ = across_ * cos(r_) + up_ * sin(r_); p_ += flat_ * position.y * big_; vCard = vec2(l_.x + position.x * .5, l_.y + (position.y * .5 + .5) * .25); vec3 objectNormal = finish_(p_, t_, flat_ * position.y * .5 + up_ * .3); vShade *= k_ > 0 ? mix(.5, 1.3, s_) : mix(.62, 1.25, s_);`],
-    ['begin_vertex', 'vec2 there_ = pick_(); vec3 transformed = sway(root_.xyz + (p_ - root_.xyz) * there_.x, .25 + .75 * clamp(t_, 0., 1.)); vKeep = there_.y;'],
+    ['begin_vertex', 'vec2 there_ = pick_(); vec3 transformed = sway(root_.xyz + (p_ - root_.xyz) * there_.x, .25 + .75 * clamp(t_, 0., 1.)) + (glowB_.w > 0. ? swing_(vec2(floor(glowB_.w), fract(glowB_.w))) + gust_(root_.xyz) : vec3(0.)); transformed = aside_(transformed); vKeep = there_.y;'],
     ['project_vertex', '@\nif (there_.x < .03 || there_.y < .02 || big_ == 0.) gl_Position = vec4(2., 2., 2., 1.);']],
   };
 }
@@ -246,10 +262,10 @@ function stemGeometry(sides, rings) {
 // uStems: 4 x 4 numbers for every stem: the curve's four parts, and thickness at the trunk, at the end, where that end is, its length. uGrown: how far out it reaches just now (trim)
 const STEM = { head: `
 uniform highp sampler2D uStems; attribute float aStem;`, vertex: [['beginnormal_vertex', `int s_ = int(aStem + .5); ivec2 q_ = ivec2((s_ & 63) * 4, s_ >> 6); vec4 a_ = texelFetch(uStems, q_, 0), b_ = texelFetch(uStems, q_ + ivec2(1, 0), 0), c_ = texelFetch(uStems, q_ + ivec2(2, 0), 0), d_ = texelFetch(uStems, q_ + ivec2(3, 0), 0);
-  float far_ = texelFetch(uGrown, ivec2(s_ & 63, s_ >> 6), 0).x, t_ = far_ * position.x; vec3 p_ = a_.xyz + t_ * (b_.xyz + t_ * (c_.xyz + t_ * d_.xyz)), along_ = normalize(b_.xyz + t_ * (2. * c_.xyz + t_ * 3. * d_.xyz)), side_ = normalize(cross(vec3(0., 1., .001), along_)), up_ = cross(along_, side_);
+  vec4 g_ = texelFetch(uGrown, ivec2(s_ & 63, s_ >> 6), 0); float far_ = far_of(g_.x), t_ = far_ * position.x; vec3 p_ = a_.xyz + t_ * (b_.xyz + t_ * (c_.xyz + t_ * d_.xyz)), along_ = normalize(b_.xyz + t_ * (2. * c_.xyz + t_ * 3. * d_.xyz)), side_ = normalize(cross(vec3(0., 1., .001), along_)), up_ = cross(along_, side_);
   float full_ = mix(a_.w, b_.w, pow(clamp(t_ / c_.w, 0., 1.), .8)), thick_ = full_ * (1. - pow(position.x, mix(2.5, 9., clamp(far_ / c_.w, 0., 1.)))) * min(1., far_ * d_.w / 4.);   // cut short, it gets thinner all the way: a short branch, not a sawn off one
   vec3 out_ = side_ * position.y + up_ * position.z; float root_ = length(a_.xz) < 1.6 ? 1. - smoothstep(.3, 2.2, t_ * d_.w) : 0.; thick_ *= 1. + .75 * root_ * root_; vec3 objectNormal = normalize(mix(out_, vec3(a_.x, 0., a_.z) / length(a_.xz), root_ * .8));   // where it leaves the trunk it is wider and takes the trunk's light and colour: grown, not stuck on`],
-  ['begin_vertex', `vec3 transformed = p_ + out_ * thick_; vAt = transformed; vKeep = 1.; vColor.rgb = mix(vColor.rgb * mix(1.7, 1., smoothstep(5., 24., distance(p_, uEye))), vec3(.92), root_);
+  ['begin_vertex', `vec3 transformed = p_ + out_ * thick_; vAt = transformed; if (uMoves > .5) transformed += g_.yzw * (g_.x > 1.5 ? 1. : t_ * t_); transformed += gust_(p_); vKeep = 1.; vColor.rgb = mix(vColor.rgb * mix(1.7, 1., smoothstep(5., 24., distance(p_, uEye))), vec3(.92), root_);
 #ifdef USE_MAP
   vMapUv = vec2(uv.x * mix(1., 2., step(.2, full_)), t_ * d_.w / 3.2);
 #endif`]] };
@@ -309,7 +325,7 @@ function cardShader(cells, far) {
       vec3 objectNormal = normalize(flat_ * position.y * .75 + vec3(out_.x * .35, .55, out_.y * .35));`],
     ['begin_vertex', `float limbN = limb_of(), left_ = needles_(limbN), off_ = uNear > 0. ? smoothstep(uNear * .78, uNear * .9, mid_()) : 1.; p_ = q_ + (p_ - q_) * off_;   // near by the real needles are there already: the card folds up on its twig
       if (left_ > 1.5) left_ = 1.; else if (aMisc.y > 5.) { vec3 m_ = line_(.5); left_ *= min(clear_(m_), smoothstep(1.3, 2.1, distance(m_, uEye))); p_ = q_ + (p_ - q_) * left_; } else { left_ *= keepTwig(aRoot.xyz, line_(.5), line_(1.)); p_ = aRoot.xyz + (p_ - aRoot.xyz) * left_; }
-      vec3 transformed = sway(shoot_(p_, limbN), .15 + .75 * clamp(t_, 0., 1.)); vCard = vec2(c_.x + position.x * .5, c_.y + (position.y * .5 + .5) * .25);
+      vec3 transformed = sway(shoot_(p_, limbN) + quiver_(p_, limbN) * clamp(t_, 0., 1.), .15 + .75 * clamp(t_, 0., 1.)); vCard = vec2(c_.x + position.x * .5, c_.y + (position.y * .5 + .5) * .25);
       vGlow = aGlowA.rgb * uLit.x * 2.5 + aGlowB.rgb * uLit.y * 2.5; float reach_ = clamp(length(p_.xz) / max(aMisc.z, 1.), 0., 1.);
       vShade = (aMisc.z > 0. ? mix(${far ? '.34' : '.62'}, 1.05, pow(reach_, 1.3)) : .95) * (.8 + .4 * hash_());
       vKeep = 1.;`],
@@ -330,7 +346,7 @@ function needleShader(segment) {
       : `a_, b_, o_; float size_ = wood_ ? 1. : aMisc.w * mix(1.12, .9, aAt.x), r_ = aMisc.y * 9.; vec2 s_ = vec2(cos(r_), sin(r_)); a_ = side_ * s_.x + up_ * s_.y; b_ = up_ * s_.x - side_ * s_.y; o_ = a_ * sin(aAt.z) + b_ * cos(aAt.z); if (!wood_) root_ += o_ * mix(.06, .01, aAt.x);
          vec3 al_ = along_, q_ = (position + aEdge * wide_) * size_ * (wood_ ? 1. : grow_), p_ = root_ + al_ * q_.x + a_ * q_.y + b_ * q_.z; left_ = needles_(limbN); if (left_ > 1.5) left_ = 1.; else left_ *= keepTwig(aRoot.xyz, line_(.5), line_(1.)); if (aAt.y > aRoot.w * .42) left_ = 0.; p_ = aRoot.xyz + (p_ - aRoot.xyz) * left_;`) + `
       vec3 objectNormal = normalize(along_ * normal.x + a_ * normal.y + b_ * normal.z + vec3(0., ${segment ? '0.' : '.25'}, 0.)); vEdge = wood_ ? 2. : dot(aEdge, aEdge) > 0. ? 1. : 0.; vSide = m_;`],
-    ['begin_vertex', `vec3 transformed = sway(shoot_(p_, limbN), .1 + .8 * aAt.x); vGlow = aGlowA.rgb * uLit.x * 2.5 + aGlowB.rgb * uLit.y * 2.5; vShade = .85 + .4 * hash_(); vKeep = 1.;`],
+    ['begin_vertex', `vec3 transformed = sway(shoot_(p_, limbN) + quiver_(p_, limbN) * aAt.x, .1 + .8 * aAt.x); vGlow = aGlowA.rgb * uLit.x * 2.5 + aGlowB.rgb * uLit.y * 2.5; vShade = .85 + .4 * hash_(); vKeep = 1.;`],
     ['project_vertex', '@\nif (grow_ < .04 || left_ < .04 || limb_(limbN) < .04) gl_Position = vec4(2., 2., 2., 1.);']],
     fragmentHead: 'varying vec3 vGlow; varying float vShade, vEdge, vSide;', fragment: [['color_fragment', `@
       if (vEdge < 1.5) { if (gl_FrontFacing == vSide > 0.) diffuseColor.rgb *= 1.25 - .45 * vEdge; else diffuseColor.rgb = mix(diffuseColor.rgb * .8, vec3(.2, .3, .2), .6 * smoothstep(.12, .3, vEdge) * smoothstep(.95, .7, vEdge)); diffuseColor.rgb = mix(vec3(.16, .085, .035), diffuseColor.rgb, smoothstep(.03, .17, vColor.a)); }
@@ -368,18 +384,25 @@ class Pieces {
 }
 /** The same shape many times, fine near the camera and simple further away. */
 class Many {
-  constructor(name, near, far, mat, list, colors, flags, hang) {   // hang: for each one the bough it hangs from (number + 1) and how far out, see grown_()
-    this.list = list; this.at = list.map(m => new THREE.Vector3().setFromMatrixPosition(m)); this.colors = colors; this.flags = flags; this.hang = hang; this.meshes = [near, far].map((g, k) => {
-      const geo = g.clone(); if (flags) geo.setAttribute('aFar', new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1)); if (hang) geo.setAttribute('aHang', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2));
+  constructor(name, near, far, mat, list, colors, flags, hang, ties) {   // hang: for each one the bough it hangs from (number + 1) and how far out, see grown_(); ties: from its knot to the wood, see Trim.tie()
+    this.list = list; this.ties = ties; this.at = list.map(m => new THREE.Vector3().setFromMatrixPosition(m)); this.colors = colors; this.flags = flags; this.hang = hang; this.where = new Int32Array(list.length).fill(-1); this.meshes = [near, far].map((g, k) => {
+      const geo = g.clone(); if (flags) geo.setAttribute('aFar', new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1)); if (hang) geo.setAttribute('aHang', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 2), 2)); if (ties && !k) geo.setAttribute('aTie', new THREE.InstancedBufferAttribute(new Float32Array(list.length * 3), 3));
       const m = new THREE.InstancedMesh(geo, mat, list.length); m.name = name + (k ? '_far' : '_near'); m.userData.noRay = true; m.count = 0; m.frustumCulled = false; if (colors) m.setColorAt(0, colors[0]); return m;
     });
     // for the ray that aims letters: always the same simple shapes, never drawn; what comes and goes with the boughs is left out
     const still = list.filter((_, i) => !flags?.[i]); this.rays = new THREE.InstancedMesh(far, mat, still.length); still.forEach((m, i) => this.rays.setMatrixAt(i, m)); this.rays.name = name + '_rays'; this.rays.visible = false;
   }
   sort(eye, range, far, reach = 1e9) {
-    const n = [0, 0]; for (let i = 0; i < this.list.length; i++) { const f = this.flags?.[i] ?? 0, p = this.at[i]; if ((f && !far) || cone.hides(p.x, p.y, p.z, 3, .3 * Math.hypot(p.x, p.z) + 1)) continue; const d2 = p.distanceToSquared(eye); if (d2 > reach * reach) continue; const k = d2 < range * range ? 0 : 1, m = this.meshes[k]; m.setMatrixAt(n[k], this.list[i]); if (this.colors) m.setColorAt(n[k], this.colors[i]); if (this.flags) m.geometry.attributes.aFar.setX(n[k], f); if (this.hang) m.geometry.attributes.aHang.setXY(n[k], ...this.hang[i]); n[k]++; }
-    this.meshes.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (this.flags) m.geometry.attributes.aFar.needsUpdate = true; if (this.hang) m.geometry.attributes.aHang.needsUpdate = true; m.boundingSphere = null; });
+    const n = [0, 0]; this.where.fill(-1); for (let i = 0; i < this.list.length; i++) { const f = this.flags?.[i] ?? 0, p = this.at[i]; if ((f && !far) || cone.hides(p.x, p.y, p.z, 3, .3 * Math.hypot(p.x, p.z) + 1)) continue; const d2 = p.distanceToSquared(eye); if (d2 > reach * reach) continue; const k = d2 < range * range ? 0 : 1, m = this.meshes[k]; m.setMatrixAt(n[k], this.list[i]); if (this.colors) m.setColorAt(n[k], this.colors[i]); if (this.flags) m.geometry.attributes.aFar.setX(n[k], f); if (this.hang) m.geometry.attributes.aHang.setXY(n[k], ...this.hang[i]); if (this.ties && !k) m.geometry.attributes.aTie.setXYZ(n[k], ...this.ties[i]); this.where[i] = k * 1e5 + n[k]; n[k]++; }
+    this.meshes.forEach((m, k) => { m.count = n[k]; m.visible = n[k] > 0; m.instanceMatrix.clearUpdateRanges(); if (this.hang) m.geometry.attributes.aHang.clearUpdateRanges(); m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (this.flags) m.geometry.attributes.aFar.needsUpdate = true; if (this.hang) m.geometry.attributes.aHang.needsUpdate = true; if (this.ties && !k) { m.geometry.attributes.aTie.clearUpdateRanges(); m.geometry.attributes.aTie.needsUpdate = true; } m.boundingSphere = null; });
   }
+  /** toys.js: number i hangs like this now; (x, y): see grown_(). Sends only its own numbers. Before sort(), never after it in the same picture. */
+  move(i, matrix, x, y) {
+    this.list[i].copy(matrix); const h = this.hang[i], w = this.where[i], other = h[0] !== x || h[1] !== y; h[0] = x; h[1] = y; if (w < 0) return; const m = this.meshes[w >= 1e5 ? 1 : 0], n = w % 1e5; m.setMatrixAt(n, matrix); m.instanceMatrix.addUpdateRange(n * 16, 16); m.instanceMatrix.needsUpdate = true;
+    if (other) { const a = m.geometry.attributes.aHang; a.setXY(n, x, y); a.addUpdateRange(n * 2, 2); a.needsUpdate = true; }
+  }
+  /** its thread is slack: the knot came nearer to the wood by so much, the twig between them gets shorter */
+  slack(i, by) { const t = this.ties[i], n = this.where[i]; t[1] -= by; if (n < 0 || n >= 1e5) return; const a = this.meshes[0].geometry.attributes.aTie; a.setY(n, t[1]); a.addUpdateRange(n * 3, 3); a.needsUpdate = true; }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -449,11 +472,11 @@ export async function createTree({ loadGltf, makeMaterials, quality = 'mid' }) {
     }
     const t = new THREE.DataTexture(all, ROW * 5, Math.ceil(n / ROW), THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true; U.uSprays.value = t; c.data = null;
     // the wood: its curves in a texture, a ball round every bough with all that grows on it, and the sprays of every stem in a row
-    const S = c.stems, m = S.length, high = Math.ceil(m / 64), curves = new Float32Array(64 * 16 * high), F = k => new Float32Array(k), w = c.trees = { n: m, curve: F(m * 12), end: F(m), len: F(m), odd: F(m), far: new Uint8Array(m), from: F(m), next: new Int32Array(m), box: F(m * 4), first: new Int32Array(m + 1), kids: new Int32Array(n), natural: [F(m), F(m)], goal: F(m), grown: F(64 * high), seen: new Uint32Array(m), stem: new Int32Array(n), root: F(n) };
+    const S = c.stems, m = S.length, high = Math.ceil(m / 64), curves = new Float32Array(64 * 16 * high), F = k => new Float32Array(k), w = c.trees = { n: m, curve: F(m * 12), end: F(m), len: F(m), odd: F(m), far: new Uint8Array(m), from: F(m), next: new Int32Array(m), box: F(m * 4), first: new Int32Array(m + 1), kids: new Int32Array(n), natural: [F(m), F(m)], goal: F(m), keep: F(m) /* it reaches so far: he is at a toy there */, grown: F(64 * high), sent: F(256 * high) /* the same for the shader: how far (+ 2: a side branch), and where its tip has moved to (limbs.js) */, seen: new Uint32Array(m), stem: new Int32Array(n), root: F(n) };
     S.forEach((s, i) => { s.curve.forEach((q, k) => { w.curve.set(q, i * 12 + k * 3); curves.set(q, i * 16 + k * 4); }); curves[i * 16 + 3] = s.thick; curves[i * 16 + 7] = s.thin; curves[i * 16 + 11] = s.end; curves[i * 16 + 15] = s.len; w.end[i] = s.end; w.len[i] = s.len; w.odd[i] = s.odd; w.far[i] = s.far; w.from[i] = s.from; });
     for (let i = m - 1, next = m; i >= 0; i--) if (S[i].parent < 0) { w.next[i] = next; next = i; const q = S[i].curve, at = (t, k) => q[0][k] + t * (q[1][k] + t * (q[2][k] + t * q[3][k])); let r = 0; for (let k = 0; k < 3; k++) { w.box[i * 4 + k] = at(.55, k); r += (at(1, k) - at(0, k)) ** 2; } w.box[i * 4 + 3] = Math.sqrt(r) * .55 + 6; }   // its own side branches follow every bough
-    order.forEach((k, i) => { w.stem[i] = c.on[k * 2]; w.root[i] = c.on[k * 2 + 1]; if (w.stem[i] >= 0) w.first[w.stem[i] + 1]++; }); for (let i = 0; i < m; i++) w.first[i + 1] += w.first[i]; { const at = w.first.slice(); for (let i = 0; i < n; i++) if (w.stem[i] >= 0) w.kids[at[w.stem[i]]++] = i; }
-    const map = (data, wide, format) => { const t = new THREE.DataTexture(data, wide, data.length / wide / (format === THREE.RedFormat ? 1 : 4), format, THREE.FloatType); t.needsUpdate = true; return t; }; U.uStems.value = map(curves, 256, THREE.RGBAFormat); U.uGrown.value = map(w.grown, 64, THREE.RedFormat); c.stems = c.on = null;
+    order.forEach((k, i) => { w.stem[i] = c.on[k * 2]; w.root[i] = c.on[k * 2 + 1]; all[i * 20 + 19] = w.stem[i] < 0 ? 0 : w.stem[i] + 1 + Math.min(.999, w.root[i]); if (w.stem[i] >= 0) w.first[w.stem[i] + 1]++; }); for (let i = 0; i < m; i++) w.first[i + 1] += w.first[i]; { const at = w.first.slice(); for (let i = 0; i < n; i++) if (w.stem[i] >= 0) w.kids[at[w.stem[i]]++] = i; }
+    const map = (data, wide, format) => { const t = new THREE.DataTexture(data, wide, data.length / wide / (format === THREE.RedFormat ? 1 : 4), format, THREE.FloatType); t.needsUpdate = true; return t; }; U.uStems.value = map(curves, 256, THREE.RGBAFormat); U.uGrown.value = map(w.sent, 64, THREE.RGBAFormat); c.stems = c.on = null;
   }
   /** cards in random order, so that drawing fewer of them thins the tree evenly */
   function shuffled(list, seed) { const r = mulberry(seed), d = list.data, n = list.n, idx = Array.from({ length: n }, (_, i) => i); for (let i = n - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } const out = new Float32Array(n * STRIDE); idx.forEach((k, i) => { for (let c = 0; c < STRIDE; c++) out[i * STRIDE + c] = d[k * STRIDE + c]; }); return { data: out, n }; }
@@ -473,19 +496,19 @@ export async function createTree({ loadGltf, makeMaterials, quality = 'mid' }) {
 if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(vAt.x * 2.3 + vAt.y) * sin(vAt.z * 2.7 - vAt.y * .7) * .14; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.62, .68, .8), .85 * smoothstep(.62, .95, vTop + clump_ + (light_ - .2) * .9)); }`;   // the branches he climbs: a thin dusting of snow on top, on the ridges of the bark
   patch(bark, U, 'bark', { exact: '1.', head: 'attribute float aLimb; varying float vTop;', fragmentHead: 'varying float vTop;', vertex: [['begin_vertex', '@\nvAt = transformed; vKeep = color.a; vTop = normal.y; float limb1 = color.a > .9 ? 0. : aLimb; transformed = shoot_(transformed, limb1);'], ['project_vertex', '@\nif (limb_(limb1) < (color.a < .3 ? .995 : .04)) gl_Position = vec4(2., 2., 2., 1.);']], fragment: [['color_fragment', DUST], DULL] });
   // a branch before him or before the lens: the same wood as thin glass, its outline clearer than its middle; mixed in for good, no dots
-  const ghostMat = mats.get('Tree_BarkGhost'); ghostMat.depthWrite = true; patch(ghostMat, U, 'ghost', { exact: '1.', head: 'attribute float aLimb; varying float vTop; varying vec2 vGhost;', fragmentHead: 'varying float vTop; varying vec2 vGhost;', vertex: [['begin_vertex', '@\nvAt = transformed; vKeep = 0.; vTop = normal.y; vGhost = texelFetch(uLimbs, ivec2(int(aLimb - .5), 0), 0).xz;']],
+  const ghostMat = mats.get('Tree_BarkGhost'); ghostMat.depthWrite = true; patch(ghostMat, U, 'ghost', { exact: '1.', head: 'attribute float aLimb; varying float vTop; varying vec2 vGhost;', fragmentHead: 'varying float vTop; varying vec2 vGhost;', vertex: [['begin_vertex', '@\nvAt = transformed; vKeep = 0.; vTop = normal.y; vGhost = texelFetch(uLimbs, ivec2(int(aLimb - .5), 0), 0).xz; transformed += bent_(transformed, aLimb);']],
     fragment: [['color_fragment', DUST], ['lights_physical_fragment', DULL[1] + '\n{ float rim_ = 1. - abs(dot(normal, normalize(vViewPosition))); diffuseColor.a = mix((.13 + .42 * rim_ * rim_) * vGhost.y, 1., vGhost.x); }']] });
-  const farBark = mats.get('Tree_BarkFar'); patch(farBark, U, 'bark-far', { exact: '1.', ...STEM, vertex: [...STEM.vertex, ['defaultnormal_vertex', '@\nthick_ *= mix(.3, 1., smoothstep(3., 14., distance(p_, uEye)));']], /* close to the lens a bough is a thin branch: where its needles make room no bare logs cross the picture */ fragment: [['color_fragment', 'diffuseColor.rgb *= vColor.rgb;'], DULL, ['lights_fragment_end', '@\nreflectedLight.directDiffuse = min(reflectedLight.directDiffuse, material.diffuseColor * .7); reflectedLight.directSpecular *= .1;']] });   // (the small light that goes with him hangs between the boughs: right beside it they shone like white plastic)
-  const ONLY = ['project_vertex', '@\nif (vKeep < .03) gl_Position = vec4(2., 2., 2., 1.);'], { COTTON, STAR, BALL, TINSEL, TOYS } = Trim;   // whole things go, never dots
+  const farBark = mats.get('Tree_BarkFar'); patch(farBark, U, 'bark-far', { exact: '1.', ...STEM, vertex: [...STEM.vertex, ['defaultnormal_vertex', '@\n{ vec3 e_ = uEye - p_ - (uMoves < .5 ? vec3(0.) : g_.yzw * (g_.x > 1.5 ? 1. : t_ * t_)); float l_ = dot(e_, along_), n_ = length(vec2(length(e_ - along_ * l_), max(0., abs(l_) - .2 * far_ * d_.w))); /* how near the lens comes to this piece, not only to its ring */ thick_ = mix(max(thick_ * mix(.3, 1., smoothstep(3., 14., n_)) * (uFocus.w > 0. ? mix(.4, 1., view(p_, vec4(uFocus.xyz, 1.1), .3)) : 1.), .03 * step(position.x, .99)) * min(1., n_ / 3.), thick_, uGrip.w * (1. - smoothstep(1., 4., distance(p_, uGrip.xyz)))); }']], /* close to the lens a bough is a thin branch: where its needles make room no bare logs cross the picture; the one he holds keeps its thickness between his hands */ fragment: [['color_fragment', 'diffuseColor.rgb *= vColor.rgb;'], DULL, ['lights_fragment_end', '@\nreflectedLight.directDiffuse = min(reflectedLight.directDiffuse, material.diffuseColor * .7); reflectedLight.directSpecular *= .1;']] });   // (the small light that goes with him hangs between the boughs: right beside it they shone like white plastic)
+  const ONLY = ['project_vertex', '@\nif (vKeep < .03) gl_Position = vec4(2., 2., 2., 1.);'], { COTTON, STAR, BALL, TINSEL, TOYS, TWIG } = Trim;   // whole things go, never dots
   U.uWool = { value: wool_ }; white.alphaToCoverage = true; patch(white, U, 'cotton', { exact: '1.', head: COTTON.head, vertex: [['begin_vertex', '@\n' + COTTON.vertex], ONLY], fragmentHead: COTTON.fragmentHead, fragment: [['color_fragment', COTTON.color], ['normal_fragment_maps', '@\n' + COTTON.normal], ['emissivemap_fragment', '@\n' + COTTON.glow]] });
   // instances: the colour of the instance only where the shape says so (alpha 1), silver and brass stay themselves
-  glass.alphaToCoverage = true; patch(glass, U, 'glass', { exact: '1.', head: 'attribute float aFar; attribute vec2 aHang;' + BALL.head, fragmentHead: BALL.fragmentHead, vertex: [['color_vertex', 'vColor = vec4(1.); vColor.rgb = color.rgb;\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.), instanceColor.xyz, color.a);\n#endif'],
-    ['begin_vertex', '@\n{ vec3 w_ = (instanceMatrix * vec4(position, 1.)).xyz, s_ = sway(instanceMatrix[3].xyz, 1.) - instanceMatrix[3].xyz; float left_ = max(grown_(aHang), smoothstep(5., 8., distance(instanceMatrix[3].xyz, uEye))) * keepThing(instanceMatrix[3].xyz - instanceMatrix[1].xyz * 1.4, length(instanceMatrix[1].xyz)); if (aFar > .5) left_ = min(left_, uFar); vKeep = left_; transformed *= left_; transformed += (transpose(mat3(instanceMatrix)) * s_) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); }'], ['project_vertex', BALL.vertex + '\n@\nif (vKeep < .03) gl_Position = vec4(2., 2., 2., 1.);']], fragment: [['normal_fragment_maps', '@\n' + BALL.normal]] });
+  glass.alphaToCoverage = true; patch(glass, U, 'glass', { exact: '1.', head: 'attribute float aFar; attribute vec2 aHang; attribute vec3 aTie;' + BALL.head, fragmentHead: BALL.fragmentHead, vertex: [['color_vertex', 'vColor = vec4(1.); vColor.rgb = color.rgb;\n#ifdef USE_INSTANCING_COLOR\nvColor.rgb *= mix(vec3(1.), instanceColor.xyz, color.a);\n#endif'], ['beginnormal_vertex', '@\n' + TWIG.normal],
+    ['begin_vertex', '@\n{ vec3 w_ = (instanceMatrix * vec4(position, 1.)).xyz, s_ = sway(instanceMatrix[3].xyz, 1.) - instanceMatrix[3].xyz + swing_(aHang) + (aHang.x > .5 ? gust_(instanceMatrix[3].xyz) : vec3(0.)); float r_ = length(instanceMatrix[1].xyz), left_ = max(grown_(aHang), smoothstep(5., 8., distance(instanceMatrix[3].xyz, uEye))) * keepThing(instanceMatrix[3].xyz - instanceMatrix[1].xyz * 1.4, r_); if (aHang.x < -1.) left_ = mix(left_, smoothstep(r_ * .7 + .2, r_ * .7 + .6, distance(instanceMatrix[3].xyz - instanceMatrix[1].xyz * 1.4, uEye)), min(-1. - aHang.x, 1.)); if (aFar > .5) left_ = min(left_, uFar); vKeep = left_; transformed *= left_; transformed += (transpose(mat3(instanceMatrix)) * s_) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); }\n' + TWIG.vertex], ['project_vertex', BALL.vertex + '\n@\nif (vKeep < .03) gl_Position = vec4(2., 2., 2., 1.);']], fragment: [['normal_fragment_maps', '@\n' + BALL.normal]] });
   patch(prick, U, 'prickles', { exact: '1.', head: 'attribute vec2 aHang; uniform vec2 uLit; varying vec3 vGlow;', vertex: [['color_vertex', 'vColor = color; vGlow = vec3(0.);\n#ifdef USE_INSTANCING_COLOR\nvGlow = instanceColor.rgb * (uLit.x + uLit.y) * 1.25;\n#endif'],
-    ['begin_vertex', '@\n{ vec3 o_ = instanceMatrix[3].xyz; float s_ = min(needles_(aHang.x), keepThing(o_ - instanceMatrix[1].xyz * .5, .7)); transformed = vec3(transformed.x * s_, mix(-1.45, transformed.y, s_), transformed.z * s_); vKeep = s_; transformed += transpose(mat3(instanceMatrix)) * (sway(o_, .6 + .3 * clamp(position.y + 1.5, 0., 1.5)) - o_) * smoothstep(-1.5, .3, position.y); }'], ONLY], fragmentHead: TINT + ' varying vec3 vGlow;', fragment: [['color_fragment', 'diffuseColor.rgb *= vColor.rgb * TINT * 1.75;'], ...LIT] });
-  patch(foilMat, U, 'foil', { exact: '1.', head: 'attribute vec2 aHang;', vertex: [['begin_vertex', '@\n{ vKeep = grown_(aHang) * keepThing(instanceMatrix[3].xyz - instanceMatrix[1].xyz * .5, .5); transformed.y *= vKeep; vec3 w_ = (instanceMatrix * vec4(transformed, 1.)).xyz; vec3 s_ = (sway(w_, 1. - position.y) - w_) * 2.5; transformed += (transpose(mat3(instanceMatrix)) * s_) / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)); }'], ['project_vertex', '@\nif (vKeep < .03) gl_Position = vec4(2., 2., 2., 1.);']] });
+    ['begin_vertex', '@\n{ vec3 o_ = instanceMatrix[3].xyz; float s_ = min(needles_(aHang.x), keepThing(o_ - instanceMatrix[1].xyz * .5, .7)); transformed = vec3(transformed.x * s_, mix(-1.45, transformed.y, s_), transformed.z * s_); vKeep = s_; transformed += transpose(mat3(instanceMatrix)) * ((sway(o_, .6 + .3 * clamp(position.y + 1.5, 0., 1.5)) - o_ + quiver_(o_, aHang.x)) * smoothstep(-1.5, .3, position.y) + bent_(o_, aHang.x)); if (uFocus.w > 0.) { vec3 w_ = (instanceMatrix * vec4(transformed, 1.)).xyz; transformed += transpose(mat3(instanceMatrix)) * vec3(0., min(0., uFeet + .03 - w_.y) * (1. - smoothstep(.5, 1.3, distance(w_.xz, uFocus.xz))) * (1. - smoothstep(.4, .7, abs(o_.y + bent_(o_, aHang.x).y + .17 - uFeet))), 0.); } }'], ONLY], fragmentHead: TINT + ' varying vec3 vGlow;', fragment: [['color_fragment', 'diffuseColor.rgb *= vColor.rgb * TINT * 1.75;'], ...LIT] });
+  patch(foilMat, U, 'foil', { exact: '1.', head: 'attribute vec2 aHang;', vertex: [['begin_vertex', '@\n{ vec3 o_ = instanceMatrix[3].xyz, q_ = uFocus.xyz - uEye; o_.y = clamp(uEye.y + q_.y * dot(o_.xz - uEye.xz, q_.xz) / max(dot(q_.xz, q_.xz), .01), o_.y - instanceMatrix[1].y, o_.y); /* where the view line passes the strip */ vKeep = grown_(aHang) * keepThing(o_, .5); transformed.y *= vKeep; vec3 w_ = (instanceMatrix * vec4(transformed, 1.)).xyz; vec3 s_ = (sway(w_, 1. - position.y) - w_) * 2.5 + swing_(aHang) + gust_(instanceMatrix[3].xyz); transformed += (transpose(mat3(instanceMatrix)) * s_) / vec3(dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz), dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz), dot(instanceMatrix[2].xyz, instanceMatrix[2].xyz)); }'], ['project_vertex', '@\nif (vKeep < .03) gl_Position = vec4(2., 2., 2., 1.);']] });
   // toys: vertex colour alpha = how metallic
-  const toyLit = { exact: '1.', head: TOYS.head, vertex: [['begin_vertex', '@\n' + TOYS.vertex], ONLY], fragment: [['color_fragment', 'diffuseColor.rgb *= vColor.rgb;'], ['metalnessmap_fragment', 'float metalnessFactor = metalness * vColor.a;']] }; patch(toy, U, 'toys', toyLit);
+  const toyLit = { exact: '1.', head: TOYS.head, vertex: [['beginnormal_vertex', '@\n' + TOYS.normal], ['begin_vertex', '@\n' + TOYS.vertex], ONLY], fragment: [['color_fragment', 'diffuseColor.rgb *= vColor.rgb;'], ['metalnessmap_fragment', 'float metalnessFactor = metalness * vColor.a;']] }; patch(toy, U, 'toys', toyLit);
   const starLit = { value: .55 }, starThere = U.uStarThere = { value: 1 }; U.uStar = starLit; starGhost.depthWrite = true;   // before the lens or before him the whole star with its rod turns into a ghost, as the branches do
   for (const m of [starMat, starGhost]) patch(m, U, m === starMat ? 'star' : 'star-ghost', { exact: '1.', head: 'uniform float uStarThere; ' + STAR.head, vertex: [['begin_vertex', '@\n' + STAR.vertex], ...(m === starMat ? [['project_vertex', '@\nif (uStarThere < .995) gl_Position = vec4(2., 2., 2., 1.);']] : [])], fragmentHead: 'uniform float uStarThere; ' + STAR.fragmentHead, fragment: [...(m === starMat ? [] : [['lights_physical_fragment', '@\n{ float rim_ = 1. - abs(dot(normal, normalize(vViewPosition))); diffuseColor.a = mix(.12 + .3 * rim_ * rim_, 1., uStarThere); }']]), ['color_fragment', STAR.color], ['metalnessmap_fragment', STAR.metal], ['normal_fragment_maps', '@\n' + STAR.normal], ['emissivemap_fragment', '@\n' + STAR.glow]] });
 
@@ -493,12 +516,12 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
   const sphere = (y, r) => new THREE.Sphere(new THREE.Vector3(0, y, 0), r);
   mesh('Trunk', plain('Trunk'), bark, true); const limbWood = wood.geometry(); limbWood.setAttribute('aLimb', new THREE.Float32BufferAttribute(limbOf.wood, 1)); mesh('Wood', limbWood, bark, true);
   const ghostGeo = new THREE.BufferGeometry(), most_ = Math.max(...limbs.map(l => l.shoot ? 0 : l.i1 - l.i0)) * 6; for (const k of Object.keys(limbWood.attributes)) ghostGeo.setAttribute(k, limbWood.attributes[k]); ghostGeo.setIndex(new THREE.BufferAttribute(new Uint16Array(most_), 1).setUsage(THREE.DynamicDrawUsage)); ghostGeo.boundingSphere = limbWood.boundingSphere;
-  const ghost = noRay(mesh('Ghost', ghostGeo, ghostMat)), limbTex = U.uLimbs.value = new THREE.DataTexture(new Float32Array(128 * 2 * 4).fill(1), 128, 2, THREE.RGBAFormat, THREE.FloatType); ghost.frustumCulled = false; ghost.renderOrder = 26; ghost.visible = false; limbs.forEach((l, k) => limbTex.image.data.set([...l.from, l.shoot ? 1 : 0], (128 + k) * 4)); limbTex.needsUpdate = true;
+  const ghost = noRay(mesh('Ghost', ghostGeo, ghostMat)), limbTex = U.uLimbs.value = new THREE.DataTexture(new Float32Array(128 * 3 * 4).fill(1, 0, 128 * 2 * 4), 128, 3, THREE.RGBAFormat, THREE.FloatType); ghost.frustumCulled = false; ghost.renderOrder = 26; ghost.visible = false; limbs.forEach((l, k) => limbTex.image.data.set([...l.from, l.shoot ? 1 : 0], (128 + k) * 4)); limbTex.needsUpdate = true;
   const heap = new Build(), ring = []; { const p = plain('Trunk').attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 149.9) ring.push([Math.atan2(p.getZ(i), p.getX(i)), Math.hypot(p.getX(i), p.getZ(i))]); ring.sort((a, b) => a[0] - b[0]); }
   const bark150 = a => { a = Math.atan2(Math.sin(a), Math.cos(a)); let i = ring.findIndex(q => q[0] >= a); if (i < 1) i = ring.length - 1; const [a0, r0] = ring[i - 1], [a1, r1] = ring[i]; return lerp(r0, r1, clamp01((a - a0) / (a1 - a0 || 1))); };
   Trim.growFoot(heap); Trim.growCap(heap, bark150); const snow = heap.i.length, own = heap.count, woolGeo = heap.append(cotton).geometry(); woolGeo.setAttribute('aLimb', new THREE.Float32BufferAttribute([...new Array(own).fill(0), ...limbOf.cotton], 1));
   const fibres = noRay(mesh('CottonFibres', Trim.fluff(woolGeo, 3), white)), wool = mesh('Cotton', woolGeo, white);
-  mesh('Toys', Trim.whole(plain('Toys'), lists.toys), toy, true); const faces = noRay(mesh('Faces', Trim.whole(plain('Faces'), lists.toys), toy));
+  mesh('Toys', Trim.whole(plain('Toys'), lists.toys, lists.branches), toy, true); const faces = noRay(mesh('Faces', Trim.whole(plain('Faces'), lists.toys), toy));
   /** triangles sorted by height, so that only a slice of a tall mesh can be drawn */
   const slices = m => { const g = m.geometry, y = g.attributes.position, idx = g.index.array, n = idx.length / 3, mid = Float32Array.from({ length: n }, (_, i) => (y.getY(idx[i * 3]) + y.getY(idx[i * 3 + 1]) + y.getY(idx[i * 3 + 2])) / 3), order = Array.from({ length: n }, (_, i) => i).sort((a, b) => mid[a] - mid[b]), out = new idx.constructor(idx.length); order.forEach((k, i) => { for (let c = 0; c < 3; c++) out[i * 3 + c] = idx[k * 3 + c]; }); g.setIndex(new THREE.BufferAttribute(out, 1)); const at = order.map(k => mid[k]), find = v => { let lo = 0, hi = n; while (lo < hi) { const h = lo + hi >> 1; if (at[h] < v) lo = h + 1; else hi = h; } return lo; }; return (from, to) => { const a = find(from), b = find(to); g.setDrawRange(a * 3, (b - a) * 3); m.visible = b > a; }; };
   const showFaces = slices(faces), pieces = [new Pieces(wool, snow), new Pieces(group.getObjectByName('Wood')), new Pieces(fibres), new Pieces(group.getObjectByName('Toys'))];
@@ -514,15 +537,38 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
   for (const [name, geo, mat, max] of [['Needles_near', needleGeometry(70, { length: 1, width: .05, stem: true, seed: 3 }), nearMat, most], ['Needles_branch', needleGeometry(54, { length: .95, width: .048, free: 1, seed: 9 }), nearMat2, 160]]) { const buffers = twigAttributes(geo, new Float32Array(max * STRIDE), new Uint8Array(max * 8), 0, true); geo.boundingSphere = sphere(75, 200); const m = noRay(mesh(name, geo, mat)); m.frustumCulled = false; m.visible = false; close.push({ m, geo, buffers, max }); }
 
   /** the bough a thing hangs from: its number + 1 and how far out */
-  const hangsOn = (x, y, z) => { let best = 4, on = [0, 0]; const C = trees.curve; for (let i = 0; i < trees.n; i++) { if (trees.next[i]) { const o = i * 4, B = trees.box; if ((B[o] - x) ** 2 + (B[o + 1] - y) ** 2 + (B[o + 2] - z) ** 2 > B[o + 3] ** 2) { i = trees.next[i] - 1; continue; } } for (let k = 0, c = i * 12; k < 12; k++) { const t = k / 11 * trees.end[i], d = Math.hypot(C[c] + t * (C[c + 3] + t * (C[c + 6] + t * C[c + 9])) - x, C[c + 1] + t * (C[c + 4] + t * (C[c + 7] + t * C[c + 10])) - y, C[c + 2] + t * (C[c + 5] + t * (C[c + 8] + t * C[c + 11])) - z); if (d < best) { best = d; on = k ? [i + 1, Math.min(t, trees.end[i] - .06)] : [0, 0]; } } } return on; };   // at the root of a bough: it hangs at the trunk and stays
+  const hangsOn = (x, y, z) => { let best = 4, on = [0, 0], own = 0; const C = trees.curve; for (let i = 0; i < trees.n; i++) { if (trees.next[i]) { const o = i * 4, B = trees.box; if ((B[o] - x) ** 2 + (B[o + 1] - y) ** 2 + (B[o + 2] - z) ** 2 > B[o + 3] ** 2) { i = trees.next[i] - 1; continue; } own = i; } for (let k = 0, c = i * 12; k < 12; k++) { const t = k / 11 * trees.end[i], d = Math.hypot(C[c] + t * (C[c + 3] + t * (C[c + 6] + t * C[c + 9])) - x, C[c + 1] + t * (C[c + 4] + t * (C[c + 7] + t * C[c + 10])) - y, C[c + 2] + t * (C[c + 5] + t * (C[c + 8] + t * C[c + 11])) - z); if (d < best) { best = d; on = k ? [i + 1, Math.min(t, trees.end[i] - .06)] : trees.next[i] ? [0, 0] : [own + 1, trees.from[i]]; } } } return on; },   // at the root of a bough: it hangs at the trunk and stays; at the root of a side branch: from its bough
+    woodFrom = ([k, t], p) => { const C = trees.curve, c = (k - 1) * 12; return [0, 1, 2].map(a => k ? C[c + a] + t * (C[c + 3 + a] + t * (C[c + 6 + a] + t * C[c + 9 + a])) - p[a] : 0); };   // from there to the middle of its wood
   const colors = info.colours.map(c => new THREE.Color(c)), many = [], M = () => new THREE.Matrix4(), q = new THREE.Quaternion(), V = (...a) => new THREE.Vector3(...a), Y = V(0, 1, 0);
-  ['Ball', 'Searchlight', 'Icicle', 'Cone'].forEach((name, k) => { const l = lists.ornaments.filter(o => o[5] === k); const round = g => name === 'Ball' ? Trim.markBall(g) : g; many.push(new Many(name, round(plain(name + '_near')), round(plain(name + '_far')), glass, l.map(o => M().compose(V(o[0], o[1], o[2]), q.setFromAxisAngle(Y, o[3]), V(o[4], o[4], o[4]))), l.map(o => colors[o[6]]), l.map(o => o[7]), l.map(o => hangsOn(o[0], o[1], o[2])))); });
+  ['Ball', 'Searchlight', 'Icicle', 'Cone'].forEach((name, k) => { const l = lists.ornaments.filter(o => o[5] === k); const round = (g, k) => name === 'Ball' ? Trim.markBall(g, k) : g; const hang = l.map(o => hangsOn(o[0], o[1], o[2])); many.push(new Many(name, Trim.tie(round(plain(name + '_near'), 1.02 /* close to the glass, or it hides his hands and boots */)), round(plain(name + '_far')), glass, l.map(o => M().compose(V(o[0], o[1], o[2]), q.setFromAxisAngle(Y, o[3]), V(o[4], o[4], o[4]))), l.map(o => colors[o[6]]), l.map(o => o[7]), hang, l.map((o, i) => woodFrom(hang[i], o)))); });
   const matrix = r => M().compose(V(r[0], r[1], r[2]), new THREE.Quaternion(r[3], r[4], r[5], r[6]), V(r[7], r[8], r[9]));
   // the young shoot at the end of every branch he climbs: it covers the end of the wood
-  const shoots = lists.branches.map((b, k) => [b, k + 1]).filter(([b]) => b[7] > 1), shootLight = { n: shoots.length, data: new Float32Array(shoots.length * STRIDE) }, tip = b => [b[0] + b[3] * b[6], b[1] + b[4] * b[6], b[2] + b[5] * b[6]]; shoots.forEach(([b], i) => shootLight.data.set(tip(b), i * STRIDE)); const shootGlow = glowOf(shootLight, false);
-  const tufts = new Many('Prickles', Trim.growShoot(true), Trim.growShoot(false), prick, shoots.map(([b]) => { const f = V(b[3], b[4], b[5]), up = V(0, 1, 0).addScaledVector(f, -f.y).normalize(); return M().makeBasis(f.clone().cross(up), f, up).setPosition(...tip(b)); }), shoots.map((_, i) => new THREE.Color(...[0, 1, 2].map(c => (shootGlow[i * 8 + c] + shootGlow[i * 8 + 4 + c]) / 255))), null, shoots.map(([, k]) => [k, 0])); for (const m of [...many, tufts]) group.add(m.rays); for (const m of [...many, tufts]) for (const i of m.meshes) { i.castShadow = m !== tufts; i.receiveShadow = false; group.add(i); }
+  const shoots = lists.branches.map((b, k) => [b, k + 1]).filter(([b]) => b[7] > 1), shootLight = { n: shoots.length, data: new Float32Array(shoots.length * STRIDE) }, tip = b => [b[0] + b[3] * b[6], b[1] + b[4] * b[6] + .5 - Trim.STUB, b[2] + b[5] * b[6]]; shoots.forEach(([b], i) => shootLight.data.set(tip(b), i * STRIDE)); const shootGlow = glowOf(shootLight, false);
+  const tufts = new Many('Prickles', Trim.growShoot(true), Trim.growShoot(false), prick, shoots.map(([b]) => { const f = V(b[3], b[4], b[5]), up = V(0, 1, 0).addScaledVector(f, -f.y).normalize(); return M().makeBasis(f.clone().cross(up), f, up).setPosition(...tip(b)); }), shoots.map((_, i) => new THREE.Color(...[0, 1, 2].map(c => (shootGlow[i * 8 + c] + shootGlow[i * 8 + 4 + c]) / 255))), null, shoots.map(([, k]) => [k, 0])); for (const m of many) group.add(m.rays); /* the prickles are nothing to stand on: they bend under his boots */ for (const m of [...many, tufts]) for (const i of m.meshes) { i.castShadow = m !== tufts; i.receiveShadow = false; group.add(i); }
   const pine = plain('Pinecone'), box = (pine.computeBoundingBox(), pine.boundingBox), rough = new THREE.LatheGeometry([[0, 0], [.72, .1], [1, .36], [.8, .7], [0, 1]].map(([r, h]) => new THREE.Vector2(r * box.max.x * .92, lerp(box.min.y, box.max.y, h))), 7), tone = new Float32Array(rough.attributes.position.count * 4); { const c = pine.attributes.color, sum = [0, 0, 0, 0]; for (let i = 0; i < c.count; i++) for (let k = 0; k < 4; k++) sum[k] += c.getComponent(i, k) / c.count; for (let i = 0; i < tone.length; i++) tone[i] = sum[i & 3]; } rough.setAttribute('color', new THREE.BufferAttribute(tone, 4)); { const u = pine.attributes.uv, a = rough.attributes.uv; for (let i = 0; i < a.count; i++) a.setXY(i, u.getX(0), u.getY(0)); }
   const hung = Trim.hangCones(lists.cones.map(matrix), lists.branches), cones = new Many('MemoryCones', Trim.hangCone(pine), rough, toy, hung.map(h => h[0]), null, null, hung.map(h => [h[1], 0])); group.add(cones.rays, ...cones.meshes);
+  // ---- for toys.js: what hangs where (glass, the eight big ones, cones), is it there just now; the few that swing are drawn anew
+  const toys = (() => {
+    const rows = [], glassOf = [0, 0, 0, 0], held = new THREE.Matrix4(), rest = new THREE.Matrix4(), qn = new THREE.Quaternion(), one = V(1, 1, 1), at = V(), still = new Map(), kept = [], big = [-1, -1];
+    for (const o of lists.ornaments) { const i = glassOf[o[5]]++, h = many[o[5]].hang[i]; rows.push({ x: o[0], y: o[1], z: o[2], s: o[4], kind: o[5], far: o[7], stem: h[0] - 1, out: h[1], k: -h[0], m: many[o[5]], i }); }
+    bigToys(plain('Toys').attributes.position.array, lists.toys).forEach((b, i) => { const [k, out] = lists.toys[i].on; rows.push({ ...b, stem: -1, out, k, big: i }); });
+    hung.forEach(([m, k], i) => { const e = m.elements, b = lists.branches[k - 1]; rows.push({ x: e[12], y: e[13] + 1.14, z: e[14], a: .8, b: 1.5, r: .32, on: k > 0 ? k - 1 : null, stem: -1, k, out: k > 0 ? (e[12] - b[0]) * b[3] + (e[13] + 1.14 - b[1]) * b[4] + (e[14] - b[2]) * b[5] : 0, m: cones, i }); });
+    const justLeft = (toys, t) => t === toys.left && toys.time < toys.leftAt + .7;   // it is as whole as the one he holds: it must not blink under his hands
+    const part = o => o.stem < 0 || o.big >= 0 ? 1 : THREE.MathUtils.smoothstep(trees.grown[o.stem], o.out - .02, o.out + .03);
+    return {
+      rows, there: no => { const o = rows[no]; return !(o.far && U.uFar.value < .5) && (part(o) > .4 || (o.x - U.uEye.value.x) ** 2 + (o.y - U.uEye.value.y) ** 2 + (o.z - U.uEye.value.z) ** 2 > 40); /* further from the lens it stays when its bough goes, see the glass */ },
+      /** once a picture, before update(): toys = toys.js's Toys, him: his place */
+      draw(toys, him) {
+        this.busy = !!toys.held; for (const s of kept) trees.keep[s] = 0; kept.length = 0; const e = U.uEye.value, ex = him.x - e.x, ez = him.z - e.z, el = Math.hypot(ex, ez) || 1; for (const t of toys.all) { if (t.stem < 0 || rows[t.no].big >= 0 || rows[t.no].far) continue; const x = t.rx - him.x, y = t.ry - t.long - him.y - .9, z = t.rz - him.z, d = (x * ex + z * ez > -1.5 * el ? 11 : 4.5) + t.r; if (t !== toys.held && !justLeft(toys, t)) { if (x * x + y * y + z * z > d * d) continue; const ey = him.y + .9 - e.y, l2 = ex * ex + ey * ey + ez * ez || 1, k = 1 + (x * ex + y * ey + z * ez) / l2, q = (1 - k) * Math.sqrt(l2); if (q > t.r + .6 && k > 0 && (x + ex * (1 - k)) ** 2 + (y + ey * (1 - k)) ** 2 + (z + ez * (1 - k)) ** 2 < t.r * t.r) continue; } /* those before him, seen from the lens, stay from further away: he may jump at one. One between the lens and him may go */ let s = t.stem; trees.keep[s] = Math.max(trees.keep[s], t.out + .04); kept.push(s); if (!trees.next[s]) { const f = trees.from[s] + .03; while (s > 0 && !trees.next[s]) s--; trees.keep[s] = Math.max(trees.keep[s], f); kept.push(s); } }
+        for (let j = 0; j < toys.live.length; j++) this.one(toys, toys.live[j], toys.live[j] === toys.held || justLeft(toys, toys.live[j]) ? 2 : 1); for (let j = 0; j < toys.slept.length; j++) this.one(toys, toys.slept[j], 0); toys.drawn();
+      },
+      one(toys, t, awake) {
+        const o = rows[t.no]; if (o.big >= 0) { let n = big.indexOf(o.big); if (!awake) { if (n >= 0) { big[n] = -1; U.uToyAt.value[n].w = 0; } return; } if (n < 0) { n = awake > 1 && big[0] >= 0 && big[1] >= 0 ? 0 : big.indexOf(-1); if (n < 0) return; big[n] = o.big; o.at = toys.time; U.uToyAt.value[n].w = 1; } const b = lists.toys[o.big], w = U.uToyAt.value[n].w, dt = toys.time - o.at; o.at = toys.time; U.uToyAt.value[n].set(b[0], b[1], b[2], awake > 1 ? Math.min(2, w + dt * 6) : Math.max(1, w - dt * 2.2)); U.uToyKnot.value[n].set(t.rx, t.ry, t.rz); U.uToyNow.value[n].set(t.x, t.y, t.z); U.uToyTurn.value[n].fromArray(t.q); return; }
+        let r = still.get(t.no); if (!awake) { if (r) { o.m.move(o.i, r.matrix, r.x, r.y); if (r.lift) o.m.slack(o.i, -r.lift); still.delete(t.no); } return; } if (!r) still.set(t.no, r = { matrix: o.m.list[o.i].clone(), x: o.m.hang[o.i][0], y: o.m.hang[o.i][1], held: 0, lift: 0, part: part(o), at: toys.time }); if (r.lift !== t.lift) { o.m.slack(o.i, t.lift - r.lift); r.lift = t.lift; } const dt = toys.time - r.at; r.at = toys.time; r.part += THREE.MathUtils.clamp(part(o) - r.part, -dt * 5, dt * 5); /* its bough may come back at once, it does not blink */ r.held = awake > 1 ? Math.min(1, r.held + dt * 6) : Math.max(0, r.held - dt * 2.2); // it is whole while he holds it; when he has left it, it makes room for the view slowly
+        held.compose(at.set(t.x, t.y, t.z), qn.fromArray(t.q), one).multiply(rest.makeTranslation(-t.rx, -t.ry, -t.rz)).multiply(r.matrix); o.m.move(o.i, held, -1 - THREE.MathUtils.smoothstep(r.held, 0, 1), r.part);
+      },
+    };
+  })();
   // strips of foil that turn as they hang
   const strip = new Build(); for (let p = 0; p <= 6; p++) { const v = p / 6, a = v * 3.2, x = Math.cos(a) * .032, z = Math.sin(a) * .032; strip.add(-x, -v, -z, -Math.sin(a), 0, Math.cos(a), 0, 0, [1, 1, 1, 1]); strip.add(x, -v, z, -Math.sin(a), 0, Math.cos(a), 0, 0, [1, 1, 1, 1]); if (p) strip.strip(p * 2 - 2, 1); }
   const foilMesh = noRay(new THREE.InstancedMesh(strip.geometry(false), foilMat, foil.length)); foil.forEach(([p, drop, turn], i) => foilMesh.setMatrixAt(i, M().compose(V(...p), q.setFromAxisAngle(Y, turn), V(1, drop, 1)))); foilMesh.geometry.setAttribute('aHang', new THREE.InstancedBufferAttribute(new Float32Array(foil.flatMap(f => [f[4], f[5]])), 2)); foilMesh.name = 'Foil'; foilMesh.frustumCulled = false; group.add(foilMesh);
@@ -587,12 +633,14 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
     return found ? least : 0;
   }
   const lay = much => { for (let k = 0; k < found; k++) layers[under[k]] += much * thin_; };
+  const laid = new Float32Array(trees.n), laidBy = new Map();   // the boughs with a letter on them reach at least so far: rests()
+  let held = -1, seen_ = false;   // the stem of the soft bough he holds on to (limbs.js); whether he hangs on this side of it: otherwise its needles make room as everywhere, only the wood stays
   const nearer = (a, b) => a.d - b.d, logs = Array.from({ length: 13 }, (_, i) => ({ y: i * 12, d: 0 }));   // the trunk hides a lot as well
   /** is this spray before the lens, too close to him, or in the way to him (and a little behind him)? */
   function inTheWay(l, eye, chance) {
     const S = crown.line, ax = S[l], ay = S[l + 1], az = S[l + 2], ux = S[l + 3] - ax, uy = S[l + 4] - ay, uz = S[l + 5] - az, l2 = ux * ux + uy * uy + uz * uz, wide = S[l + 6] * .45, odd = chance * 2 - 1;
     let x = eye.x - ax, y = eye.y - ay, z = eye.z - az, t = clamp01((x * ux + y * uy + z * uz) / l2); x -= ux * t; y -= uy * t; z -= uz * t; let r = 2.5 + odd * .5 + wide; if (x * x + y * y + z * z < r * r) return true;
-    const F = U.uFocus.value; if (F.w <= 0) return false;
+    const F = U.uFocus.value; if (F.w <= 0) return false; if (held >= 0 && trees.stem[l / 12] === held && seen_) return false;   // what grows on it stays: aside_() presses it back where he hangs
     x = F.x - ax; y = F.y - ay; z = F.z - az; t = clamp01((x * ux + y * uy + z * uz) / l2); x -= ux * t; y -= uy * t; z -= uz * t; r = 4.1 + odd * .5 + wide; if (x * x + y * y + z * z < r * r) return true;
     const vx = ray.x, vy = ray.y, vz = ray.z, far = ray.far;
     for (let k = 0; k < 4; k++) { const q = k / 3, px = ax + ux * q - eye.x, py = ay + uy * q - eye.y, pz = az + uz * q - eye.z, along = px * vx + py * vy + pz * vz; if (along <= 0 || along > far + DEEP + odd * 2) continue; const hole = (along < far ? lerp(1.4, 3.7, along / far) : lerp(3.7, 5, (along - far) / DEEP)) + wide + odd * .5; if (px * px + py * py + pz * pz - along * along < hole * hole) return true; }
@@ -601,11 +649,11 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
   const way = new Uint8Array(crown.n), asked = new Uint32Array(crown.n), blocked = (i, eye) => { if (asked[i] !== used.run) { asked[i] = used.run; way[i] = inTheWay(i * 12, eye, crown.box[i * 8 + 6]) ? 1 : 0; } return way[i] === 1; };   // asked once for every choice
   /** how far a stem can grow before it comes before the lens (2.4 u), into him (1.7 u) or before him. It is followed from the trunk out; the first obstacle ends it */
   const ray = { x: 0, y: 0, z: 0, far: 0, on: false };
-  function cut(s, eye, most, close) {
+  function cut(s, eye, most, close, toy = false) {
     const C = trees.curve, o = s * 12, E = trees.end[s], dt = (close ? 1.2 : 4) / trees.len[s], F = U.uFocus.value; let was = 1, before = 1e9;
     for (let t = 0; ; t = Math.min(E, t + dt)) {
       const x = C[o] + t * (C[o + 3] + t * (C[o + 6] + t * C[o + 9])) - eye.x, y = C[o + 1] + t * (C[o + 4] + t * (C[o + 7] + t * C[o + 10])) - eye.y, z = C[o + 2] + t * (C[o + 5] + t * (C[o + 8] + t * C[o + 11])) - eye.z, d = Math.sqrt(x * x + y * y + z * z); let m = d > before ? most - d : 1; before = d;
-      if (close) { m = Math.min(m, d - 2.4); if (ray.on) { const a = x + eye.x - F.x, b = y + eye.y - F.y, c = z + eye.z - F.z, along = x * ray.x + y * ray.y + z * ray.z; m = Math.min(m, Math.sqrt(a * a + b * b + c * c) - 1.7); if (along > 0 && along < ray.far) m = Math.min(m, Math.sqrt(Math.max(0, d * d - along * along)) - lerp(.9, 1.3, along / ray.far)); } }
+      if (close) { m = Math.min(m, d - (toy ? .15 : 2.4)); /* (so close it is a thread: see farBark) */ if (ray.on && s !== held && !toy) { const a = x + eye.x - F.x, b = y + eye.y - F.y, c = z + eye.z - F.z, along = x * ray.x + y * ray.y + z * ray.z; m = Math.min(m, Math.sqrt(a * a + b * b + c * c) - 1.7); if (along > 0 && along < ray.far) m = Math.min(m, Math.sqrt(Math.max(0, d * d - along * along)) - lerp(.9, 1.3, along / ray.far)); } }
       if (m < 0) return Math.max(0, t - dt * m / (m - was)); was = m; if (t >= E) return E;
     }
   }
@@ -636,11 +684,11 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
       for (let s = e - 1; s >= b; s--) {   // the side branches first: the bough reaches as far as something grows on it
         let g = natural[s]; if (g > 0 && W.far[s] && far <= W.odd[s] * .9 + .05) g = 0; if (g > 0 && (close || (s === b && most < 1e9))) g = Math.min(g, cut(s, eye, s === b ? most : 1e9, close));
         if (g > 0 && close) { let last = 0; for (let k = W.first[s]; k < W.first[s + 1]; k++) { const i = W.kids[k]; if (i < count && W.root[i] < g && W.root[i] > last && crown.box[i * 8 + 7] < (inside ? .5 : 1.5) && !blocked(i, eye)) last = W.root[i]; } if (s === b) for (let k = b + 1; k < e; k++) if (W.goal[k] > 0 && W.from[k] < g && W.from[k] > last) last = W.from[k]; g = last > 0 ? Math.min(g, last + 1.4 / W.len[s]) : 0; }
-        W.goal[s] = g * W.len[s] < 1.5 ? 0 : g;
+        const k = W.keep[s]; if (k > g) g = Math.max(g, Math.min(k, close ? cut(s, eye, 1e9, true, true) : k)); W.goal[s] = g * W.len[s] < 1.5 ? 0 : g;
       }
       if (d < R + 24) bear(b, eye, inside, close); if (d - R > level.wood) continue; const thin = d - R < Math.min(48, level.reach * .75);
       for (let s = b; s < e; s++) {
-        let g = W.goal[s]; if (s > b && W.from[s] > W.grown[b] - .01) g = 0; const was = W.grown[s], to = fresh ? g : g > was ? Math.min(g, was + step * .8) : Math.max(g, was - step); if (to !== was) { W.grown[s] = to; changed = true; } if (to !== g) busy = true;
+        let g = W.goal[s]; if (laid[s] > g) { const on = ray.on; ray.on = false; g = Math.max(g, Math.min(laid[s], close ? cut(s, eye, 1e9, true) : laid[s])); ray.on = on; } if (s > b && W.from[s] > W.grown[b] - .01) g = 0; const was = W.grown[s], to = fresh ? g : g > was ? Math.min(g, was + step * .8) : Math.max(g, was - step); if (to !== was) { W.grown[s] = to; W.sent[s * 4] = s > b ? to + 2 : to; changed = true; } if (to !== g) busy = true;
         if (to <= 0 || (s > b && !thin)) continue;
         let near = false; if (close || d < R + 8) { const o = s * 12, vx = C[o + 3] + C[o + 6] + C[o + 9], vy = C[o + 4] + C[o + 7] + C[o + 10], vz = C[o + 5] + C[o + 8] + C[o + 11], x = eye.x - C[o], y = eye.y - C[o + 1], z = eye.z - C[o + 2], t = Math.min(to, Math.max(0, (x * vx + y * vy + z * vz) / (vx * vx + vy * vy + vz * vz))); near = (x - vx * t) ** 2 + (y - vy * t) ** 2 + (z - vz * t) ** 2 < (s > b ? 30 : 110); }
         if (near) stemNear.a.array[n1++] = s; else stemFar.a.array[n0++] = s;
@@ -651,7 +699,7 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
   function choose(eye, dt, some, away, jump) {
     const inView = known && view.eye.distanceToSquared(eye) < 9, F = U.uFocus.value, far = U.uFar.value; used.dt += dt; used.wait--;
     const still = !stale && used.on === inView && used.far === far && used.eye.distanceToSquared(eye) < (away > 60 ? .09 : .01) && used.z.dot(view.z) > .99995 && used.tx === view.tx && used.him.distanceToSquared(F) < .01;
-    if (!jump && !stale && (still ? !used.busy : used.wait > 0)) return;
+    if (!jump && !stale && (used.wait > 0 || still && !used.busy)) return;
     const at_once = jump || used.on !== inView, step = at_once ? 1 : used.dt / FADE; used.on = inView; used.dt = 0; used.wait = level.every; used.eye.copy(eye); used.z.copy(view.z); used.him.copy(F); used.far = far; used.tx = view.tx; stale = !inView; const now = ++used.run;
     const B = crown.box, S = crown.line, count = Math.min(crown.n, Math.ceil(crown.n * level.crown)), { x: X, y: Y, z: Z } = view, tx = view.tx * 1.06 + .1, ty = view.ty * 1.06 + .1, wx = Math.sqrt(1 + tx * tx), wy = Math.sqrt(1 + ty * ty), grow = level.grow, back = clamp01((away - 50) / 12), bx = eye.x / Math.max(away, .01), bz = eye.z / Math.max(away, .01); let n = 0; bins.fill(0);
     for (let i = 0, o = 0; i < count; i++, o += 8) {
@@ -694,7 +742,7 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
       if ((ex - ux * .5) ** 2 + (ey - uy * .5) ** 2 + (ez - uz * .5) ** 2 < (Math.sqrt(l2) * .5 + 16) ** 2) {
         const t = clamp01((ex * ux + ey * uy + ez * uz) / l2), d = norm(ex - ux * t, ey - uy * t, ez - uz * t), slack = l.hides ? .25 : 0; if (d < (l.shoot ? 2.2 : LENS) + slack) solid = 0; veil = clamp01((d - .5) / 1.2);
         if (there) {
-          const hx = F.x - ax, hy = feet - ay, hz = F.z - az, q = clamp01((hx * ux + hy * uy + hz * uz) / l2), side = norm(hx - ux * q, 0, hz - uz * q), under = !l.shoot && side < .8 && hy - uy * q > .1 && hy - uy * q < 1.1, held = !l.shoot && side < 1.2 && hy - uy * q > -2.1 && hy - uy * q < -.9; let hits = 0;   // held: he hangs from it
+          const hx = F.x - ax, hy = feet - ay, hz = F.z - az, q = clamp01((hx * ux + hy * uy + hz * uz) / l2), side = norm(hx - ux * q, 0, hz - uz * q), under = !l.shoot && side < .8 && hy - uy * q > .1 && hy - uy * q < 1.1, held = !l.shoot && !toys.busy && side < 1.2 && hy - uy * q > -2.1 && hy - uy * q < -.9; let hits = 0;   // held: he hangs from it (not from a toy beside it)
           if (l.shoot && norm(hx - ux * q, hy + .9 - uy * q, hz - uz * q) < 1 + slack) solid = 0;   // it would go through him
           for (let i = 0; i < 3; i++) {   // from the lens to his hat, chest and feet: how closely does each line pass it?
             const vx = F.x - eye.x, vy = feet + him[i] - eye.y, vz = F.z - eye.z, a = vx * vx + vy * vy + vz * vz, b = vx * ux + vy * uy + vz * uz, c = vx * ex + vy * ey + vz * ez, f = ux * ex + uy * ey + uz * ez, den = a * l2 - b * b; let p = den > 1e-6 ? clamp01((b * f - c * l2) / den) : 0, r = clamp01((b * p + f) / l2); p = clamp01((b * r - c) / a);
@@ -720,7 +768,7 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
   }
   // the next branch up: a small warm light on it, for whoever climbs (from the presents on). Two spots at most in a row: it fades out here and comes up there
   const lamp = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), r = g.createRadialGradient(32, 32, 0, 32, 32, 32); for (const [at, a, green, blue] of [[0, 1, 205, 105], [.1, .95, 175, 65], [.2, .5, 125, 25], [.5, .17, 95, 10], [1, 0, 90, 5]]) r.addColorStop(at, `rgba(255,${green},${blue},${a})`); g.fillStyle = r; g.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    const m = noRay(new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }))); m.name = 'NextBranch'; m.scale.setScalar(3.2); m.visible = false; m.renderOrder = 3; group.add(m); return m; })(), steps = lists.branches; let lampOn = -1, lampWait = 0;
+    const m = noRay(new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 }))); m.name = 'NextBranch'; m.scale.setScalar(3.2); m.visible = false; m.renderOrder = 3; group.add(m); return m; })(), steps = lists.branches; const lampAt = { x: 0, y: 0, z: 0 }; let lampOn = -1, lampWait = 0;
   function showNext(dt, t) {
     const m = lamp.material; if ((lampWait -= dt) < 0) {
       lampWait = .15; let best = 1e9; lampWanted = -1; if (focus && focus.y <= 6 && Math.hypot(focus.x, focus.z) < 30) lampWanted = steps.length; /* on the floor: the trunk itself, here he begins */ else if (focus && focus.y > 6 && Math.hypot(focus.x, focus.z) < 22) for (let i = 0; i < steps.length; i++) {
@@ -729,6 +777,7 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
     }
     if (lampOn !== lampWanted) { m.opacity -= dt * 5; if (m.opacity <= 0) { m.opacity = 0; lampOn = lampWanted; if (lampOn >= 0 && lampOn < steps.length) { const b = steps[lampOn]; lamp.position.set(b[0] + b[3] * lampQ, b[1] + b[4] * lampQ + 1.2, b[2] + b[5] * lampQ); } } }
     else if (lampOn >= 0) m.opacity += (.8 + .2 * Math.sin(t * 2.6) - m.opacity) * Math.min(1, dt * 4);
+    if (bender && lampOn >= 0 && lampOn < steps.length) { const b = steps[lampOn], a = bender.at(lampOn + 1, lampQ, lampAt); lamp.position.set(b[0] + b[3] * lampQ + a.x, b[1] + b[4] * lampQ + 1.2 + a.y, b[2] + b[5] * lampQ + a.z); } // it sinks with its branch
     if (lampOn === steps.length && focus) { const r = Math.hypot(focus.x, focus.z) || 1; lamp.position.set(focus.x / r * 2.7, 3.6, focus.z / r * 2.7); } // on the side he comes from
     lamp.visible = lampOn >= 0 && m.opacity > .01;
   }
@@ -740,7 +789,7 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
     farWanted = farWanted && !first ? away > 35 : away > (first ? 39 : 44); U.uFar.value = jump ? +farWanted : THREE.MathUtils.clamp(U.uFar.value + (farWanted ? dt : -dt) / .7, 0, 1);
     const some = U.uFar.value > 0, bare = away < level.trim; if (some !== wasFar || bare !== wasBare) moved = true; wasFar = some; wasBare = bare;
     if (focus) { U.uFocus.value.set(focus.x, focus.y + .9, focus.z, 2.1); U.uFeet.value = focus.y; } else U.uFocus.value.w = 0;
-    choose(eye, dt, some, away, jump); showNext(dt, t); first = false; farBulbs.visible = some; climbed.visible = bare && pieces[1].any !== false; weigh(eye, dt, jump); pieces[0].reach2 = bare ? Math.min(60, level.reach) : 0;
+    if (bender) bend(dt); choose(eye, dt, some, away, jump); showNext(dt, t); first = false; farBulbs.visible = some; climbed.visible = bare && pieces[1].any !== false; weigh(eye, dt, jump); pieces[0].reach2 = bare ? Math.min(60, level.reach) : 0;
     if (!lit) { const w = .5 + .5 * Math.cos(t * Math.PI * 2 / 7); U.uLit.value.set(.42 + .58 * w, 1 - .58 * w); } else U.uLit.value.set(lit.x, lit.y);   // the garland's own rhythm, unless somebody sets it
     const inView = known && view.eye.distanceToSquared(eye) < 9, turned = inView !== cone.on || (inView && (view.z.x * cone.dx + view.z.y * cone.dy + view.z.z * cone.dz < .994 || view.x.dot(cone.right) < .994 || Math.abs(view.tx - cone.tx) + Math.abs(view.ty - cone.ty) > .01)), near_ = moved || eye.distanceToSquared(seen) > 1;
     if (near_ || turned) {
@@ -770,7 +819,91 @@ if (vKeep < .3) { float light_ = dot(diffuseColor.rgb, vec3(1.5)), clump_ = sin(
     for (let k = 0; k < lists.branches.length; k++) { const b = lists.branches[k], t = Math.min(b[6], Math.max(0, (x - b[0]) * b[3] + (y - b[1]) * b[4] + (z - b[2]) * b[5])), d = Math.hypot(x - b[0] - b[3] * t, y - b[1] - b[4] * t, z - b[2] - b[5] * t); if (d < 1.75) return [0, 0, k + 1, d - thickAt(b, t)]; }
     return [...hangsOn(x, y - .5, z), 0, .5];
   };
-  Object.assign(group.userData, { setTinsel, hang: { uniforms: U, glsl: HEADS.slice(0, HEADS.indexOf('/** one value')), on: hold }, starLevel: .3, setFocus, setShake: x => { U.uShake.value = x; },
+  // ---- branches that give way (limbs.js): what they do is written into two small textures, only what has changed
+  let bender = null, ran = 0, puffs = 0, bentHard = 0, bentAll = 0; const bentNow = new Uint8Array(lists.branches.length + trees.n);
+  function bend(dt) {
+    const L = bender, runs = L.steps !== ran, D = limbTex.image.data, G = trees.sent; ran = L.steps; let hard = false, soft = false;
+    for (let j = 0; j < L.fresh; j++) {
+      const i = L.news[j], x = L.x[i], y = L.y[i], z = L.z[i], now = x !== 0 || y !== 0 || z !== 0 ? 1 : 0; L.told[i] = 0; bentAll += now - bentNow[i]; if (i < L.hard) bentHard += now - bentNow[i]; bentNow[i] = now;
+      if (i < L.hard) { const o = (256 + i) * 4, q = 1 / L.len[i], l = limbs[i], r = l.rest ??= l.to.slice(); D[o] = x * q; D[o + 1] = y * q; D[o + 2] = z * q; D[o + 3] = L.shake[i] * BEND.tremble * (L.calm ? .4 : 1); l.to[0] = r[0] + x; l.to[1] = r[1] + y; l.to[2] = r[2] + z; hard = true; }
+      else for (let b = i - L.hard, s = b; s < trees.next[b]; s++) { const f = s > b ? trees.from[s] ** 2 : 1, o = s * 4; G[o + 1] = x * f; G[o + 2] = y * f; G[o + 3] = z * f; soft = true; }
+    }
+    L.fresh = 0; if (hard) limbTex.needsUpdate = true; if (soft) U.uGrown.value.needsUpdate = true; U.uMoves.value = bentAll + L.n === 0 ? 0 : runs ? 2 : 1;
+    if (focus && runs) U.uStir.value.set(focus.x, focus.y + .9, focus.z, L.rustle); else U.uStir.value.w = 0;
+    if (L.grip - 1 !== held) { held = L.grip - 1; stale = true; } if (held >= 0) { const h = L.hand, d = (U.uEye.value.x - h.x) * L.gripX + (U.uEye.value.z - h.z) * L.gripZ, was = seen_; seen_ = d > (was ? .4 : 1.2); if (was !== seen_) stale = true; } { const u = U.uGrip.value, h = L.hand; if (h && L.grip) { u.x = h.x; u.y = h.y; u.z = h.z; U.uSide.value.set(L.gripX, L.gripZ); } u.w = L.grip ? Math.min(1, u.w + dt / .16) : Math.max(0, u.w - dt / .3); }
+    { const h = L.him, o = L.blows && h.on; if (o || U.uGust.value.w) { U.uGust.value.set(L.ux, L.uy, L.uz, o ? 1 : 0); U.uStir.value.x = h.x; U.uStir.value.y = h.y; U.uStir.value.z = h.z; } }
+    const f = flakes.material.uniforms, p = L.puff; if (p.n !== puffs) { puffs = p.n; const i = p.k - 1; L.at(p.k, p.out, gone); f.uFrom.value.set(L.rx[i] + L.ax[i] * p.out + gone.x, L.ry[i] + L.ay[i] * p.out + gone.y + .5, L.rz[i] + L.az[i] * p.out + gone.z); f.uAlong.value.set(L.ax[i], L.ay[i], L.az[i]); f.uAge.value = 0; f.uPower.value = .3 + .7 * p.strength; } f.uAge.value += dt; flakes.visible = f.uAge.value < 2;
+  }
+  // a little snow falls from the cotton when he lands: grains that only the shader moves; there for two seconds
+  const flakes = (() => {
+    const n = 64, a = new Float32Array(n * 3), r = mulberry(31), g = new THREE.BufferGeometry(); for (let i = 0; i < n * 3; i++) a[i] = r(); g.setAttribute('position', new THREE.BufferAttribute(a, 3)); const tall = new THREE.Vector2();
+    const m = noRay(new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uFrom: { value: V() }, uAlong: { value: V() }, uAge: { value: 9 }, uPower: { value: 0 }, uTall: { value: 400 }, uLit: U.uLit },
+      vertexShader: `uniform vec3 uFrom, uAlong; uniform float uAge, uPower, uTall; varying float vA; void main() { vec3 s = position; float t = max(0., uAge - s.z * .22), wide = 1. - exp(-t * 2.2), a = fract(s.x * 7.3) * 6.283, along = s.y * 2. - 1.; vec3 side = vec3(-uAlong.z, 0., uAlong.x);
+        vec3 p = uFrom + uAlong * along * (1.0 + .6 * wide) + side * cos(a) * (.4 + .75 * wide * s.x) + vec3(0., .12 + .35 * sin(a) * wide, 0.); p.y -= t * (.35 + 1.1 * s.x) + .5 * t * t * s.z; p += side * sin(t * 4. + a) * .07 * t;
+        vec4 v = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * v; gl_PointSize = clamp(uTall * projectionMatrix[1][1] * (.035 + .055 * s.x * s.x) / max(-v.z, .2), 1., 12.); vA = smoothstep(0., .08, t) * (1. - smoothstep(.7, 1.7, t)) * smoothstep(.7, 1.8, -v.z) * step(fract(s.z * 13.7), uPower); }`,
+      fragmentShader: `uniform vec2 uLit; varying float vA; void main() { float d = length(gl_PointCoord - .5) * 2.; gl_FragColor = vec4(vec3(.80, .78, .80) * (.55 + .25 * (uLit.x + uLit.y)), vA * .8 * (1. - smoothstep(.35, 1., d))); if (gl_FragColor.a < .01) discard;
+        #include <colorspace_fragment>
+      }` }))); m.name = 'SnowDust'; m.frustumCulled = false; m.renderOrder = 20; m.visible = false; m.onBeforeRender = q => { m.material.uniforms.uTall.value = q.getDrawingBufferSize(tall).y / 2; }; group.add(m); return m;
+  })();
+  const gone = { x: 0, y: 0, z: 0 }, on_ = { k: 0, out: 0 }, NONE = { x: 0, y: 0, z: 0 }, none = into => { into.x = into.y = into.z = 0; return into; };
+  /** On which branch does something lie or hang there (its place at rest)? -> { k, out } as in limbs.js; k 0: on none. The answer is used again by the next question. */
+  function where(x, y, z) {
+    on_.k = on_.out = 0; let best = 1.2; for (let i = 0; i < lists.branches.length; i++) { const b = lists.branches[i], up = y - b[1]; if (up > 6 || up < -6) continue; const t = (x - b[0]) * b[3] + up * b[4] + (z - b[2]) * b[5], q = Math.min(b[6] + 1.2, Math.max(0, t)), d = Math.hypot(x - b[0] - b[3] * q, up - b[4] * q, z - b[2] - b[5] * q); if (d < best) { best = d; on_.k = i + 1; on_.out = q; } } if (on_.k) return on_;
+    for (let i = 0; i < hung.length; i++) { const e = hung[i][0].elements; if (Math.hypot(x - e[12], y - e[13], z - e[14]) < 1.7) { const b = lists.branches[hung[i][1] - 1]; if (!b) continue; on_.k = hung[i][1]; on_.out = (e[12] - b[0]) * b[3] + (e[14] - b[2]) * b[5]; return on_; } }
+    for (const m of many) for (let i = 0; i < m.list.length; i++) { const e = m.list[i].elements, r = Math.hypot(e[4], e[5], e[6]), dx = x - e[12] + e[4] * 1.2, dy = y - e[13] + e[5] * 1.2, dz = z - e[14] + e[6] * 1.2; if (dx * dx + dy * dy + dz * dz < (r * 1.6 + .1) ** 2 && m.hang[i][0]) { on_.k = -m.hang[i][0]; on_.out = m.hang[i][1]; return on_; } }
+    return onWood(x, y, z);
+  }
+  /** how thick the wood of a soft bough is there: as in its shader */
+  const woodAt = (s, t) => { const d = U.uStems.value.image.data, o = s * 16; return lerp(d[o + 3], d[o + 7], Math.min(1, t / d[o + 11]) ** .8); }, spot = { x: 0, y: 0, z: 0, dx: 0, dz: 0, rest: 0, steep: 0 };
+  /** Does it lie on the wood of a soft bough (its place at rest)? */
+  function onWood(x, y, z) {
+    const W = trees, C = W.curve, B = W.box, off = (s, t) => { const o = s * 12; return Math.hypot(C[o] + t * (C[o + 3] + t * (C[o + 6] + t * C[o + 9])) - x, C[o + 1] + t * (C[o + 4] + t * (C[o + 7] + t * C[o + 10])) - y, C[o + 2] + t * (C[o + 5] + t * (C[o + 8] + t * C[o + 11])) - z); };
+    for (let s = 0; s < W.n; s = W.next[s]) {
+      const c = s * 4; if (W.far[s] === 1 || (x - B[c]) ** 2 + (y - B[c + 1]) ** 2 + (z - B[c + 2]) ** 2 > (B[c + 3] + 1) ** 2) continue; let t = 0, best = 1.5; for (let i = 0; i <= 24; i++) { const d = off(s, i / 24); if (d < best) { best = d; t = i / 24; } } if (best >= 1.5) continue;
+      for (let h = 1 / 48; h > 1e-4; h /= 2) { const a = off(s, t - h), b = off(s, t + h); if (a < best) { best = a; t -= h; } else if (b < best) { best = b; t += h; } } if (t * W.len[s] > 1.8 && t <= W.end[s] && Math.abs(best - woodAt(s, t)) < .1) { on_.k = -s - 1; on_.out = t; return on_; }
+    }
+    return on_;
+  }
+  /** The wood of the soft boughs he can reach (rays() goes through it), for the letters: the first that this ray meets before `max` -> an answer like that of cast(), or null */
+  const past_ = (s, t, o, d) => { bender.place(-s - 1, t, spot); const x = spot.x - o.x, y = spot.y - o.y, z = spot.z - o.z, a = x * d.x + y * d.y + z * d.z; spot.along = a; return a < .3 ? 9 : Math.sqrt(Math.max(0, x * x + y * y + z * z - a * a)); };   // how far from the ray
+  const about = new Int32Array(64), was_ = V(1e9, 0, 0), saw_ = V(); let abouts = 0;
+  function castWood(o, d, max) {
+    const L = bender, W = trees, H = L?.him; if (!L) return null; let best = max, bs = -1, bt = 0;
+    if ((H.x - was_.x) ** 2 + (H.y - was_.y) ** 2 + (H.z - was_.z) ** 2 + (o.x - saw_.x) ** 2 + (o.y - saw_.y) ** 2 + (o.z - saw_.z) ** 2 > .06) {   // the boughs near him and those between him and the lens
+      abouts = 0; was_.set(H.x, H.y, H.z); saw_.copy(o); const ex = o.x - H.x, ey = o.y - H.y, ez = o.z - H.z, e = ex * ex + ey * ey + ez * ez || 1, off = (x, y, z) => { x -= H.x; y -= H.y; z -= H.z; const t = Math.min(1, Math.max(0, (x * ex + y * ey + z * ez) / e)); return Math.hypot(x - ex * t, y - ey * t, z - ez * t); };
+      for (let s = 0; s < W.n && abouts < 64; s = W.next[s]) { const b = s * 4; if (W.far[s] !== 1 && W.grown[s] > 0 && off(W.box[b], W.box[b + 1], W.box[b + 2]) < W.box[b + 3] + 4) for (let i = 1, n = Math.ceil(W.len[s] / 1.5); i <= n; i++) { L.place(-s - 1, i / n, spot); if (off(spot.x, spot.y, spot.z) < 4.7) { about[abouts++] = s; break; } } }   // far 1: not drawn from here
+    }
+    for (let j = 0; j < abouts; j++) {
+      const s = about[j], to = W.grown[s] * .93, from = 2 / W.len[s]; if (to <= from) continue; const n = Math.ceil((to - from) * W.len[s] / .7); let t = 0, near = 9; for (let i = 0; i <= n; i++) { const q = from + (to - from) * i / n, m = past_(s, q, o, d); if (m < near) { near = m; t = q; } } if (near > .8) continue;
+      for (let h = (to - from) / n / 2; h > 1e-4; h /= 2) { const a = past_(s, Math.max(from, t - h), o, d), b = past_(s, Math.min(to, t + h), o, d); if (a < near) { near = a; t = Math.max(from, t - h); } else if (b < near) { near = b; t = Math.min(to, t + h); } }
+      const r = woodAt(s, t); if (near > r + .12) continue; /* a thumb is not that exact, and beside an edge he would put it behind this wood */ past_(s, t, o, d); const a = spot.along - Math.sqrt(Math.max(0, r * r - near * near)); if (a < best) { best = a; bs = s; bt = t; }
+    }
+    if (bs < 0) return null; past_(bs, bt, o, d); if ((spot.x - H.x) ** 2 + (spot.y - H.y) ** 2 + (spot.z - H.z) ** 2 > 14.5) return null; /* he could not open it there from where he stands: as before, the ray goes through */ const r = woodAt(bs, bt), l = Math.hypot(1, spot.steep), a = answers[turn_ = (turn_ + 1) & 7], k = (d.x * spot.dx + d.z * spot.dz) / l; a.normal.set(-d.x + spot.dx * k, -d.y, -d.z + spot.dz * k).normalize(); a.point.set(spot.x, spot.y, spot.z).addScaledVector(a.normal, r); a.distance = best; L.at(-bs - 1, bt, a.gone); return a;   // the side of it that looks at the lens
+  }
+  /** A letter lies there (k 0: not any more): its bough does not draw back from it, unless it comes before the lens */
+  function rests(id, k, out) {
+    const w = laidBy.get(id), s = k < 0 ? -k - 1 : -1; if (w ? w.s === s && Math.abs(w.out - out) < .02 : s < 0) return; if (s < 0) laidBy.delete(id); else if (w) { w.s = s; w.out = out; } else laidBy.set(id, { s, out }); laid.fill(0); stale = true;
+    for (const a of laidBy.values()) { const b = bender ? bender.own[bender.hard + a.s] - bender.hard : a.s, far = (s, t) => { laid[s] = Math.max(laid[s], Math.min(trees.end[s], t + 1.2 / trees.len[s])); }; far(a.s, a.out); if (b !== a.s) far(b, trees.from[a.s]); }
+  }
+  /** By how much that place has moved just now -> into.x .y .z */
+  const shift = (k, out, into, lee) => bender && k ? bender.at(k, out, into, lee) : none(into);
+  /** A ray against what is drawn. rays() knows the branches only at rest; one that has sunk under him is looked for where it is now. The answer's `gone` leads back: its place at rest is point - gone. */
+  const answers = Array.from({ length: 8 }, () => ({ point: V(), normal: V(), distance: 0, gone: { x: 0, y: 0, z: 0 } })), from_ = V(); let turn_ = 0;
+  const keep_ = (h, g) => { const a = answers[turn_ = (turn_ + 1) & 7]; a.point.copy(h.point); a.point.x += g.x; a.point.y += g.y; a.point.z += g.z; a.normal.copy(h.normal); a.distance = h.distance; a.gone.x = g.x; a.gone.y = g.y; a.gone.z = g.z; return a; };
+  function cast(rays, o, d, max) {
+    let h = rays(o, d, max); const L = bender; if (!L || !bentHard) return h; let past = 0;
+    while (h) { const w = where(h.point.x, h.point.y, h.point.z); if (w.k <= 0 || !bentNow[w.k - 1]) break; past += h.distance + .08; h = past < max ? rays(from_.copy(o).addScaledVector(d, past), d, max - past) : null; }   // the branch is not there any more: go on behind it
+    let best = null; if (h) { best = keep_(h, NONE); best.distance += past; }
+    for (let i = 0; i < L.hard; i++) {
+      if (!bentNow[i]) continue; const l = limbs[i], ux = l.to[0] - l.from[0], uy = l.to[1] - l.from[1], uz = l.to[2] - l.from[2], wx = o.x - l.from[0], wy = o.y - l.from[1], wz = o.z - l.from[2], a = ux * ux + uy * uy + uz * uz, b = ux * d.x + uy * d.y + uz * d.z, c = ux * wx + uy * wy + uz * wz, e = d.x * wx + d.y * wy + d.z * wz, den = a - b * b;
+      let t = Math.min(1.08, Math.max(0, den > 1e-5 ? (c - b * e) / den : c / a)); const s = Math.min(max, Math.max(0, b * t - e)); t = Math.min(1.08, Math.max(0, (c + b * s) / a)); if (Math.hypot(wx + d.x * s - ux * t, wy + d.y * s - uy * t, wz + d.z * s - uz * t) > 2.6) continue;
+      for (let k = 0, q = t * L.len[i]; k < 2; k++) { L.at(i + 1, q, gone); const g = rays(from_.set(o.x - gone.x, o.y - gone.y, o.z - gone.z), d, max); if (!g) break; const w = where(g.point.x, g.point.y, g.point.z); if (w.k !== i + 1) break; if (k || Math.abs(w.out - q) < .15) { if (!best || g.distance < best.distance) best = keep_(g, gone); break; } q = w.out; }
+    }
+    return best;
+  }
+  /** Once, with player.js's hard shapes: from now on the branches give way. -> what the player and the toys talk to (limbs.js) */
+  const give = solids => { bender = new Limbs(solids, lists.branches, trees); bender.calm = !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; return bender; };
+  Object.assign(group.userData, { toys, setTinsel, hang: { uniforms: U, glsl: HEADS.slice(0, HEADS.indexOf('/** one value')), on: hold, give, where, shift, cast, castWood, rests, get limbs() { return bender; } }, starLevel: .3, setFocus, setShake: x => { U.uShake.value = x; },
     /** brightness of the two strings (0..1), for the light on the needles and the boughs' bulbs; null = the tree's own slow rhythm */
     setLit: (a, b) => { if (a == null) lit = null; else (lit ??= new THREE.Vector2()).set(a, b); }, uniforms: U, twigs: { near: cards.reduce((n, s) => n + s.n, 0), sprays: crown.n } });
   update(0, 0, new THREE.Vector3(100, 60, 100)); group.userData.grow = Math.round(performance.now() - began);   // ms

@@ -59,7 +59,11 @@ def letter_text(letters):
     if n == 1: return f'Sizga yangi xat yashirildi!\n\n{who} xonangizga mitti Qorbobo bo‘lib kirdi va xatini yashirib ketdi. Qani, topa olasizmi?'
     return f'Sizga {n} ta yangi xat yashirildi!\n\n{who} xonangizga kirib, xatlarini yashirib ketdi. Qani, hammasini topa olasizmi?'
 
-START = 'Assalomu alaykum! Bu yerda sizning yangi yil xonangiz bor.\n\nO‘z Qorbobongizni yasang, xonangiz havolasini do‘stlaringizga yuboring. Ular kirib, xat yashirib ketishadi, siz esa ularni qidirib topasiz.'
+def which_room(title, theme):
+    """For an owner of several rooms. Their titles are often the same, the holiday never is."""
+    holiday = theme.replace('-', ' ').capitalize(); return f'\n\nXona: {title} ({holiday})' if title else f'\n\nXona: {holiday}'
+
+START = 'Assalomu alaykum! Bu Momiq. Bu yerda sizning yangi yil xonangiz bor.\n\nO‘z Qorbobongizni yasang, xonangiz havolasini do‘stlaringizga yuboring. Ular kirib, xat yashirib ketishadi, siz esa ularni qidirib topasiz.'
 
 class Bot:
     def __init__(self, config, log=print):
@@ -102,7 +106,8 @@ class Bot:
                     letters = self.db.execute('SELECT l.id, l.writer, u.name, u.tg FROM letters l JOIN users u ON u.id=l.writer WHERE l.room=? AND l.told=0 AND l.opened IS NULL ORDER BY l.at', (o['room'],)).fetchall()
                     if not letters or not o['can_write'] or not o['tg']: self.db.execute("UPDATE outbox SET state='dropped' WHERE n=?", (o['n'],)); continue
                     self.db.execute("UPDATE outbox SET state='sending' WHERE n=?", (o['n'],)); self.db.executemany('UPDATE letters SET told=1 WHERE id=?', [(l['id'],) for l in letters])
-                    jobs.append((dict(o), [l['id'] for l in letters], [(l['writer'], l['name'] if l['tg'] else None) for l in letters]))
+                    r = self.db.execute('SELECT title, theme, (SELECT COUNT(*) FROM rooms x WHERE x.owner=rooms.owner) n FROM rooms WHERE id=?', (o['room'],)).fetchone()
+                    jobs.append((dict(o, which=which_room(r['title'], r['theme']) if r['n'] > 1 else ''), [l['id'] for l in letters], [(l['writer'], l['name'] if l['tg'] else None) for l in letters]))
         return jobs
     def wait_turn(self):
         with self.gate_lock: at = self.gate = max(self.gate + 1 / PER_SECOND, time.monotonic(), self.pause)
@@ -114,7 +119,7 @@ class Bot:
     def send(self, job):
         o, ids, letters = job
         if not self.wait_turn(): return self.again(o, ids, 0, count=False)
-        try: self.tg.call('sendMessage', self.message(o['tg'], letter_text(letters), self.button('Xonamga kirish', o['room']), self.quiet()))
+        try: self.tg.call('sendMessage', self.message(o['tg'], letter_text(letters) + o['which'], self.button('Xonamga kirish', o['room']), self.quiet()))
         except Failed as e:
             if e.status == 429: self.pause = time.monotonic() + max(1, e.wait); return self.again(o, ids, max(1, e.wait) + random.random(), count=False)
             if e.status == 0 or e.status >= 500: return self.again(o, ids, min(MAX_WAIT, 5 * 2 ** o['tries']) * (.8 + .4 * random.random()))

@@ -3,7 +3,8 @@
 //
 // Beyond the first contract: newLink(room), forgetMe(), cleanRoom(room), and the writer may take his own letter back until it is found (deleteLetter).
 //
-// me      { id, name, avatar|null, roomId|null, telegram, canWrite /* the bot may write to him */ }
+// me      { id, name, avatar|null, roomId|null /* my room of the present theme */, rooms, telegram, canWrite /* the bot may write to him */ }
+//         rooms: all of mine, one for each theme, newest first: [{ id, theme:'yangi-yil-2027', title, made /* ms */, hidden /* letters not found yet, as of the last answer */ }]
 // room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, onlyTelegram, guests:[{id,name,avatar,at}], letters:[...] }
 //         guests: for the owner everybody who left a letter; for others only the writers of found open letters, with at:null and an id good in this room only
 // letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */ } + { sign, text } when it may be read
@@ -78,13 +79,18 @@ async function find() {
   return fail(busy ? 'busy' : 'offline', busy);
 }
 const keep = m => { if (since === null) since = m.news; const { news, ...rest } = m; return me = rest; };
+/** What is remembered of my rooms goes along when one is made, renamed or gets a new number; its theme stays. */
+function noted(r) {
+  if (!me) return r; const { id, theme, title, hidden } = r, all = me.rooms ||= [], x = all.find(x => x.theme === theme); if (!x || x.id === me.roomId) me.roomId = id;       // a new one is always of the present theme
+  if (x) Object.assign(x, { id, title, hidden }); else all.unshift({ id, theme, title, made: Date.now(), hidden }); return r;
+}
 
 const remote = {
   async init() { return keep(await sure('me')); },
   async saveAvatar(name, avatar) { return keep(await sure('me', { method: 'POST', body: { name, avatar } })); },
-  /** onlyTelegram: true / false changes the switch, left out it stays as it is. */
-  async createRoom({ title = '', note = '', onlyTelegram } = {}) { const r = await sure('rooms', { method: 'POST', body: { title, note, onlyTelegram } }); if (me) me.roomId = r.id; return r; },
-  async newLink(room) { const r = await ask(`rooms/${room}/newlink`, { method: 'POST' }); if (me) me.roomId = r.id; return r; },
+  /** onlyTelegram: true / false changes the switch, left out it stays as it is. theme: which of my rooms is changed, left out the present one (made when there is none). */
+  async createRoom({ title = '', note = '', onlyTelegram, theme } = {}) { return noted(await sure('rooms', { method: 'POST', body: { title, note, onlyTelegram, theme } })); },
+  async newLink(room) { return noted(await ask(`rooms/${room}/newlink`, { method: 'POST' })); },
   cleanRoom: room => sure(`rooms/${room}/clean`, { method: 'POST' }),
   async forgetMe() { await sure('me', { method: 'DELETE' }); return forgotten(); },
   getRoom: id => ID.test(id) ? sure('rooms/' + id) : fail('no_room'),
@@ -122,9 +128,12 @@ const remote = {
 };
 
 // ------------------------------------------------------------ the same without a server
-const ID = /^[\w-]{6,60}$/, DB = 'xona.local';
+const ID = /^[\w-]{6,60}$/, DB = 'xona.local', THEME = 'yangi-yil-2027';       // as in server.py
 const plain = v => Array.isArray(v) ? v.slice(0, 3) : v && typeof v === 'object' ? [v.x, v.y, v.z] : v;       // a THREE.Vector3 is welcome too
-const load = () => { try { const d = JSON.parse(store.get(DB)); if (d?.users) return d; } catch { /* start anew */ } return { users: {}, rooms: {}, letters: [], blocks: [] }; };
+const load = () => {
+  try { const d = JSON.parse(store.get(DB)); if (d?.users) { for (const r of Object.values(d.rooms)) { r.theme ??= 'yangi-yil-2027'; r.made ??= 0; /* kept here before there were themes */ } return d; } } catch { /* start anew */ }
+  return { users: {}, rooms: {}, letters: [], blocks: [] };
+};
 const save = d => store.set(DB, JSON.stringify(d));
 const tidy = (s, max, code, lines) => {
   s = String(s ?? '').normalize('NFC').replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '');
@@ -134,23 +143,24 @@ const myId = () => 'u' + [...secret()].reduce((h, c) => (h * 33n ^ BigInt(c.char
 const person = (d, id) => ({ id, name: d.users[id]?.name || '', avatar: d.users[id]?.avatar || null });
 const view = (d, l, text, mine) => { const { id, pos, normal, color, at, open } = l; return { id, pos, normal, color, from: person(d, l.by), at, opened: !!l.opened, open, mine, ...(text ? { sign: l.sign, text: l.text } : {}) }; };
 const room = (d, id) => d.rooms[id] || fail('no_room');
+const roomsOf = (d, who) => Object.entries(d.rooms).filter(([, r]) => r.owner === who).map(([id, { theme, title, made }]) => ({ id, theme, title, made, hidden: d.letters.filter(l => l.room === id && !l.opened).length })).sort((a, b) => b.made - a.made);
 /** Nothing of him stays in this browser either; what the game keeps about its rooms begins with "xona." too. */
 function forgotten() { const mine = 'xona.secret' + as(), gone = k => k.startsWith('xona.') && k !== DB && k !== 'xona.server' && (k === mine || !k.startsWith('xona.secret')); for (const k of [...memory.keys()]) if (gone(k)) memory.delete(k); try { for (const k of Object.keys(localStorage)) if (gone(k)) localStorage.removeItem(k); } catch { /* no storage */ } me = null; since = null; return { ok: true }; }
 const mineOnly = (d, id) => room(d, id).owner === myId() || fail('not_owner');
 
 const local = {
-  async init() { const d = load(), id = myId(), u = d.users[id]; return me = { id, name: u?.name || '', avatar: u?.avatar || null, roomId: Object.keys(d.rooms).find(r => d.rooms[r].owner === id) || null, telegram: false, canWrite: false }; },
+  async init() { const d = load(), id = myId(), u = d.users[id], rooms = roomsOf(d, id); return me = { id, name: u?.name || '', avatar: u?.avatar || null, roomId: rooms.find(r => r.theme === THEME)?.id || null, rooms, telegram: false, canWrite: false }; },
   async saveAvatar(name, avatar) { name = tidy(name, 24, 'name_long') || fail('name_empty'); const d = load(); d.users[myId()] = { name, avatar: avatar || d.users[myId()]?.avatar || null }; save(d); return local.init(); },
-  async createRoom({ title = '', note = '' } = {}) {
+  async createRoom({ title = '', note = '', theme = THEME } = {}) {
     title = tidy(title, 40, 'title_long'); note = tidy(note, 60, 'note_long');
-    const d = load(), by = myId(), id = Object.keys(d.rooms).find(r => d.rooms[r].owner === by) || token(16); d.rooms[id] = { owner: by, title, note }; save(d); if (me) me.roomId = id; return local.getRoom(id);
+    const d = load(), by = myId(), id = roomsOf(d, by).find(r => r.theme === theme)?.id || (theme === THEME ? token(16) : fail('no_room')); d.rooms[id] = { owner: by, theme, made: Date.now(), ...d.rooms[id], title, note }; save(d); return noted(await local.getRoom(id));
   },
   async getRoom(id) {
     const d = load(), r = room(d, id), who = myId(), mine = r.owner === who, all = d.letters.filter(l => l.room === id), blocked = g => d.blocks.includes(id + ' ' + g), guests = {};
     if (blocked(who)) fail('blocked');
     for (const l of all) if (l.by !== r.owner && !blocked(l.by) && (mine || (l.opened && l.open))) guests[l.by] = mine ? l.at : null;
     const { name, avatar } = person(d, r.owner);
-    return { id, title: r.title, note: r.note, theme: 'yangi-yil', owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, canLeave: true, onlyTelegram: false,
+    return { id, title: r.title, note: r.note, theme: r.theme, owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, canLeave: true, onlyTelegram: false,
       guests: Object.entries(guests).sort((a, b) => b[1] - a[1]).map(([g, at]) => ({ ...person(d, g), at })),
       letters: all.filter(l => mine || l.by === who || (l.opened && l.open)).map(l => view(d, l, !mine || l.opened || l.by === who, l.by === who)) };
   },
@@ -168,7 +178,7 @@ const local = {
     if (r.owner === who && !l.opened) { l.opened = Date.now(); save(d); }
     return view(d, l, true, l.by === who);
   },
-  async newLink(id) { const d = load(); mineOnly(d, id); const to = token(16); d.rooms[to] = d.rooms[id]; delete d.rooms[id]; for (const l of d.letters) if (l.room === id) l.room = to; d.blocks = d.blocks.map(b => b.startsWith(id + ' ') ? to + b.slice(id.length) : b); save(d); if (me) me.roomId = to; return local.getRoom(to); },
+  async newLink(id) { const d = load(); mineOnly(d, id); const to = token(16); d.rooms[to] = d.rooms[id]; delete d.rooms[id]; for (const l of d.letters) if (l.room === id) l.room = to; d.blocks = d.blocks.map(b => b.startsWith(id + ' ') ? to + b.slice(id.length) : b); save(d); return noted(await local.getRoom(to)); },
   async cleanRoom(id) { const d = load(); mineOnly(d, id); const n = d.letters.length; d.letters = d.letters.filter(l => l.room !== id || l.opened || l.by === d.rooms[id].owner); save(d); return { ok: true, removed: n - d.letters.length }; },
   async forgetMe() {
     const d = load(), who = myId(), mine = Object.keys(d.rooms).filter(r => d.rooms[r].owner === who); for (const r of mine) delete d.rooms[r]; delete d.users[who];

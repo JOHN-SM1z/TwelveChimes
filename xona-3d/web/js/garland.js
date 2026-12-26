@@ -38,14 +38,15 @@ function bulbShape(fine) {
   const out = new THREE.BufferGeometry(); out.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); out.setAttribute('aGlass', new THREE.Float32BufferAttribute(g, 1)); out.setIndex(idx); return out;
 }
 
+const PLAIN = 'float limb_(float k) { return 1.; } float grown_(vec2 k) { return 1.; } vec3 bent_(vec3 p, float k) { return vec3(0.); } vec3 swing_(vec2 k) { return vec3(0.); } vec3 gust_(vec3 p) { return vec3(0.); }';
 /** tree: what the bulbs hang on, from tree.js: { uniforms, glsl (limb_ and grown_), on(x, y, z, up) -> [bough + 1, how far out, limb + 1, distance to the wood] }; without it they stay where they are */
 export function createGarland(bulbs, lamps = [], tree = null) {
   const n = bulbs.length, group = new THREE.Group(); group.name = 'Garland';
   const levels = { value: new THREE.Vector4(1, 1, 1, 1) }, gain = { value: 1 }, him = { value: new THREE.Vector4(0, 0, 0, 0) };        // string A, string B, lamps, star; him: his chest, w = 1 when he is there
 
-  const material = new THREE.ShaderMaterial({ uniforms: { uLevels: levels, uGain: gain, uHim: him, ...(tree ? { uLimbs: tree.uniforms.uLimbs, uGrown: tree.uniforms.uGrown } : {}) }, side: THREE.FrontSide,
+  const material = new THREE.ShaderMaterial({ uniforms: { uLevels: levels, uGain: gain, uHim: him, ...(tree ? { uLimbs: tree.uniforms.uLimbs, uGrown: tree.uniforms.uGrown, uMoves: tree.uniforms.uMoves, uStir: tree.uniforms.uStir, uGust: tree.uniforms.uGust } : {}) }, side: THREE.FrontSide,
     vertexShader: `attribute float aGlass; attribute vec3 aColor; attribute vec2 aString; attribute vec3 aHang; uniform vec4 uLevels, uHim; varying vec3 vN, vV, vC, vIn, vEyeIn; varying float vL, vG;
-      ${tree?.glsl ?? 'float limb_(float k) { return 1.; } float grown_(vec2 k) { return 1.; }'}
+      ${tree?.glsl ?? PLAIN}
       void main() { vL = aString.x < .5 ? uLevels.x : uLevels.y; vG = aGlass; vC = aColor;
         vec3 at = instanceMatrix[3].xyz, to = at - cameraPosition; float d = length(to), big = length(instanceMatrix[0].xyz);
         // one lamp is one thing: right before the lens or before him it draws back into its socket, all of it at once; with its bough or branch it goes too. Near by it is as small as a real one beside him
@@ -53,7 +54,7 @@ export function createGarland(bulbs, lamps = [], tree = null) {
         vec3 p = position; float s = mix(.74, 1., smoothstep(9., 24., d));
         if (aGlass < -1.5) { float t = -2. - aGlass; p.y = mix(-1.1, -max(aString.y / big - .1, 1.3) / s, t); p.x += sin(t * 3.14) * .16; p.xz *= .7 / s; }   // the wire reaches the wood, wherever that is
         vIn = p; p *= s * k; if (aGlass > .5) p *= 1. + .07 * vL;
-        vec4 v = viewMatrix * modelMatrix * instanceMatrix * vec4(p, 1.); vV = -v.xyz; vN = mat3(viewMatrix) * mat3(instanceMatrix) * normal; vEyeIn = transpose(mat3(instanceMatrix)) * (cameraPosition - at) / (big * big * s); gl_Position = projectionMatrix * v; if (k < .03) gl_Position = vec4(2., 2., 2., 1.); }`,
+        vec4 v = viewMatrix * (modelMatrix * instanceMatrix * vec4(p, 1.) + vec4(bent_(at, aHang.z) + swing_(aHang.xy) + (aHang.x > .5 ? gust_(at) : vec3(0.)), 0.)); vV = -v.xyz; vN = mat3(viewMatrix) * mat3(instanceMatrix) * normal; vEyeIn = transpose(mat3(instanceMatrix)) * (cameraPosition - at) / (big * big * s); gl_Position = projectionMatrix * v; if (k < .03) gl_Position = vec4(2., 2., 2., 1.); }`,
     // Coloured glass with a glowing wire in it: bright where the line of sight comes near the wire, the colour deepest at the rim, where one looks through the most glass; switched off it is dark coloured glass with the room in it.
     fragmentShader: `uniform float uGain; varying vec3 vN, vV, vC, vIn, vEyeIn; varying float vL, vG;
       void main() { vec3 n = normalize(vN), v = normalize(vV); float f = clamp(dot(n, v), 0., 1.), rim = pow(1. - f, 3.); vec3 h = normalize(v + vec3(.35, .75, .2)), c; float shine = pow(max(dot(n, h), 0.), 90.);
@@ -93,13 +94,13 @@ export function createGarland(bulbs, lamps = [], tree = null) {
   // The glow around each light: a soft disc that always faces the camera and never gets smaller than a few pixels, so the tree sparkles from afar too.
   const wide = { value: 1 }, quad = new THREE.InstancedBufferGeometry(); quad.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); quad.setIndex([0, 1, 2, 0, 2, 3]);
   quad.setAttribute('aAt', new THREE.InstancedBufferAttribute(pos, 4)); quad.setAttribute('aColor', new THREE.InstancedBufferAttribute(col, 3)); quad.setAttribute('aString', new THREE.InstancedBufferAttribute(str, 1));
-  { const a = new Float32Array(total * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) a[i * 3 + k] = hang[i * 4 + k]; quad.setAttribute('aHang', new THREE.InstancedBufferAttribute(a, 3)); }   // no glow where the lamp has drawn back with its bough
+  { const a = new Float32Array(total * 3); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) a[i * 3 + k] = hang[i * 4 + k]; quad.setAttribute('aHang', new THREE.InstancedBufferAttribute(a, 3)); }
   quad.instanceCount = total;
-  const glow = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: { uLevels: levels, uGain: gain, uWide: wide, ...(tree ? { uLimbs: tree.uniforms.uLimbs, uGrown: tree.uniforms.uGrown } : {}) }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+  const glow = new THREE.Mesh(quad, new THREE.ShaderMaterial({ uniforms: { uLevels: levels, uGain: gain, uWide: wide, ...(tree ? { uLimbs: tree.uniforms.uLimbs, uGrown: tree.uniforms.uGrown, uMoves: tree.uniforms.uMoves, uStir: tree.uniforms.uStir, uGust: tree.uniforms.uGust } : {}) }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
     vertexShader: `attribute vec4 aAt; attribute vec3 aColor; attribute float aString; attribute vec3 aHang; uniform vec4 uLevels; uniform float uWide; varying vec2 vP; varying vec3 vC;
-      ${tree?.glsl ?? 'float limb_(float k) { return 1.; } float grown_(vec2 k) { return 1.; }'}
+      ${tree?.glsl ?? PLAIN}
       void main() { float l = aString < .5 ? uLevels.x : aString < 1.5 ? uLevels.y : aString < 2.5 ? uLevels.z : uLevels.w; vP = position.xy;
-        vec4 v = viewMatrix * vec4(aAt.xyz, 1.); float d = -v.z, r = aAt.w * uWide * (1. + max(d - 20., 0.) * (aString < 1.5 ? .0035 : .002));
+        vec4 v = viewMatrix * vec4(aAt.xyz + bent_(aAt.xyz, aHang.z) + swing_(aHang.xy) + (aHang.x > .5 ? gust_(aAt.xyz) : vec3(0.)), 1.); float d = -v.z, r = aAt.w * uWide * (1. + max(d - 20., 0.) * (aString < 1.5 ? .0035 : .002));
         float star = aString > 2.5 ? 1. - smoothstep(9., 46., d) : 0.;   // the star: whoever stands beside it sees a small warm halo behind it, not a fog before everything; from afar it shines through the needles as it always did
         r *= 1. - .62 * star; v.xyz += normalize(-v.xyz) * mix(min(aAt.w * .5, d * .3), -1.7, min(star * 2., 1.)); v.xy += position.xy * r; gl_Position = projectionMatrix * v; if (l < .01) gl_Position = vec4(2., 2., 2., 1.);
         vC = aColor * l * l * smoothstep(.4, 2.5, d) * (aString > 1.5 && aString < 2.5 ? smoothstep(18., 60., d) : 1.) * mix(vec3(1.), vec3(.60, .33, .16), star); if (aString < 1.5) vC *= mix(min(limb_(aHang.z), grown_(aHang.xy)), 1., smoothstep(10., 16., d)); }`,

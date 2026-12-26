@@ -397,9 +397,10 @@ export async function createWorld(canvas, { quality = 'mid', onProgress, mood = 
   }
 
   let age = 0, tick = 0; const told = tree?.group?.userData;                             // the needles and the long boughs follow the same two strings
+  const plainRay = (o, d, max) => rays.cast(o, d, max), limbRay = tree?.group?.userData.hang?.cast ? (o, d, max) => tree.group.userData.hang.cast(plainRay, o, d, max) : plainRay;
   const world = {
     scene, camera, renderer, root, colliders: colliders ?? { boxes: [], capsules: [], spheres: [] }, places: places ?? [], bows: { boxes: gifts?.bows ?? [] }, quality: state.quality, mood: moodName, garland, rays, took, tree, onQuality: null, autoQuality: true,
-    setQuality, resize, setMood, raycast: (o, d, max) => rays.cast(o, d, max), stats: () => ({ calls, triangles, fps: Math.round(fps) }),
+    setQuality, resize, setMood, toys: null /* toys.js, given by app.js */, raycast: (o, d, max) => world.toys ? world.toys.cast(limbRay, o, d, max, plainRay) : limbRay(o, d, max), stats: () => ({ calls, triangles, fps: Math.round(fps) }),
     redrawShadow() { renderer.shadowMap.needsUpdate = true; },
     update(dt, t, focus) {
       if (fading > 0) { const to = MOODS[moodName], k = Math.min(1, dt * 2.6 / Math.max(fading, .2)); for (const n in to) if (to[n].isColor) now[n].lerp(to[n], k); else now[n] += (to[n] - now[n]) * k; fading -= dt; if (fading <= 0) { copy(now, to); show(); if (!lost) takeReflections(); } else show(); }

@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="uz"><meta charset="utf-8"><title>swing test</title><style>body{margin:0;background:#1b1512;color:#f3e6c8;font:12px/1.4 ui-monospace,monospace}#log{white-space:pre-wrap;padding:8px}</style>
+<canvas id="c" width="16" height="16" hidden></canvas><div id="log">...</div>
+<!-- Toys and branches that give way, tested without a picture in the real room -> window.__report. ?only=first,chain,leave,pass,wander,menu,dip,climbs (wander: 60 minutes, climbs: once each; &many=1000 minutes, &tries=10). What each test does stands in swing.js -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import { createWorld } from '../js/world.js'; import { Player, Solids, solidsOf } from '../js/player.js'; import { Toys, TUNE, withoutToys } from '../js/toys.js'; import { Limbs } from '../js/limbs.js'; import { FollowCamera as Camera } from '../js/camera.js'; import { bench } from './swing.js';
+const q = new URLSearchParams(location.search), log = document.getElementById('log'), w = await createWorld(document.getElementById('c'), { quality: 'low', onProgress() {} }), u = w.tree.group.userData, solid = w.colliders, data = withoutToys(solid, u.toys.rows), L = u.hang.give(solidsOf(data)), branches = Array.from({ length: L.hard }, (_, i) => [L.rx[i], L.ry[i], L.rz[i], L.ax[i], L.ay[i], L.az[i], L.len[i]]);
+const b = bench({ Player, Solids, solidsOf, Toys, TUNE, Limbs, Camera }, { data, solid, list: u.toys.rows, branches, stems: L.stems }), out = {}; log.textContent = '';
+for (const k of (q.get('only') || 'first,chain,leave,pass,wander,menu,dip,climbs').split(',')) { const t = performance.now(); try { out[k] = k === 'wander' ? b.wander(+(q.get('many') || 60)) : k === 'climbs' ? b.climbs(+(q.get('tries') || 1)) : b[k](); } catch (e) { out[k] = 'ERROR ' + e.stack; } log.textContent += `${k} ${(performance.now() - t).toFixed(0)} ms ${JSON.stringify(out[k])}\n`; await new Promise(r => setTimeout(r)); }
+window.__report = out;
+</script></html>

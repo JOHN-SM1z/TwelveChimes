@@ -75,7 +75,7 @@ export function createLetters(world) {
   // A little of its own colour as light, so that nobody searches a black letter in a black corner; more while it is in front of the eyes.
   const glow = (m, k) => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\ntotalEmissiveRadiance += vColor.rgb * ${k.toFixed(3)};`); }; m.customProgramCacheKey = () => 'letter' + k; };
   glow(paper, .035); glow(bright, .16);
-  const kinds = new Map(), list = new Map(), flights = [], q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = V(0, 0, 0), v2 = V(0, 0, 0), view = V(0, 0, 0), v3 = V(0, 0, 0), leap = V(0, 0, 0), best = { id: null, distance: 0 };
+  const kinds = new Map(), list = new Map(), flights = [], q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), v = V(0, 0, 0), v2 = V(0, 0, 0), view = V(0, 0, 0), v3 = V(0, 0, 0), leap = V(0, 0, 0), v4 = V(0, 0, 0), best = { id: null, distance: 0 };
 
   function kind(color) { // shared shapes of one colour, made when first needed
     let key = /^#[0-9a-f]{6}$/i.test(color) ? color.toLowerCase() : '#a3262a';
@@ -100,6 +100,19 @@ export function createLetters(world) {
     o.position.fromArray(pos).addScaledVector(n, flat ? .06 : .04);
   }
 
+  // ---- on something that moves (limbs.js, by way of tree.js): the letter goes with it. Its own numbers are always the place it has when all is at rest
+  const D = { x: 0, y: 0, z: 0 }; let tree; const hang = () => tree ??= world.scene?.getObjectByName('Tree')?.userData.hang ?? null;
+  /** Where a place (at rest: x y z) is just now -> into */
+  function now(pos, into) { const on = toyAt(pos[0], pos[1], pos[2]); if (on?.awake) return world.toys.now(on, pos[0], pos[1], pos[2], into); into.fromArray(pos); const h = hang(); if (h?.shift) { const w = on ?? h.where(pos[0], pos[1], pos[2]); if (w.k) { h.shift(w.k, w.out, D, w.lee); into.x += D.x; into.y += D.y; into.z += D.z; } } return into; }
+  function ride(o) { if (swing(o) || !o.k) return; tree.shift(o.k, o.out, D, o.toy?.lee); if (D.x === 0 && D.y === 0 && D.z === 0 && !o.off) return; o.off = D.x !== 0 || D.y !== 0 || D.z !== 0; o.mesh.position.set(o.rest.x + D.x, o.rest.y + D.y, o.rest.z + D.z); }
+
+  // ---- on a toy (toys.js): the letter swings with it; its numbers stay those of the toy at rest
+  const P_ = [0, 0, 0], N_ = [0, 0, 0], swung = new THREE.Quaternion(), toyAt = (x, y, z) => world.toys?.of(x, y, z) ?? null;
+  /** The letter's mesh goes where its toy is now. false: it is on none that swings by itself; one that hangs still goes with its bough: ride(). */
+  function swing(o) { const t = o.toy; if (!t || !t.awake && !o.swung) return false; o.swung = t.awake; world.toys.now(t, o.rest.x, o.rest.y, o.rest.z, o.mesh.position); o.mesh.quaternion.copy(swung.fromArray(t.q)).multiply(o.turn); world.toys.now(t, o.side.x, o.side.y, o.side.z, o.normal, true); return t.awake; }
+  /** and a direction there */
+  function nowSide(pos, side, into) { const t = toyAt(pos[0], pos[1], pos[2]); return t ? world.toys.now(t, side[0], side[1], side[2], into, true) : into.fromArray(side); }
+
   // ---- glints: one cloud of points ----
   const pic = document.createElement('canvas'); pic.width = pic.height = 64; { // a small star of light
     const x = pic.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.16, 'rgba(255,240,205,.55)'); g.addColorStop(.5, 'rgba(255,214,130,.12)'); g.addColorStop(1, 'rgba(255,200,110,0)');
@@ -116,15 +129,15 @@ export function createLetters(world) {
   const ghostMesh = new THREE.Mesh(undefined, glass); ghostMesh.visible = false; ghostMesh.renderOrder = 4; group.add(ghostMesh);
   const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: ringPicture(), transparent: true, depthTest: false, depthWrite: false, fog: false })); halo.renderOrder = 6; halo.visible = false; group.add(halo); // finds the eye even when the envelope is small and far
   function ghost(pos, normal, color) {
-    const was = ghostMesh.visible; ghostMesh.visible = halo.visible = !!pos; if (!pos) return; v3.copy(ghostMesh.position);
-    ghostMesh.geometry = kind(color).closed; place(ghostMesh, pos.toArray ? pos.toArray() : pos, normal.toArray ? normal.toArray() : normal, .5); if (!was) leap.set(0, 0, 0); else if (v3.sub(ghostMesh.position).lengthSq() > 1.4) leap.add(v3); // after a leap to another thing the ring glides there: update()
+    const was = ghostMesh.visible; ghostMesh.visible = halo.visible = !!pos; if (hang()?.rests) { const at = pos && (pos.toArray ? pos.toArray() : pos), w = at ? toyAt(...at) ?? tree.where(...at) : null; /* a toy knows its own bough; where() would not find it while it swings */ tree.rests('ghost', w ? w.k : 0, w ? w.out : 0); } if (!pos) return; v3.copy(ghostMesh.position);
+    ghostMesh.geometry = kind(color).closed; { const P = pos.toArray ? pos.toArray() : pos, N = normal.toArray ? normal.toArray() : normal; place(ghostMesh, now(P, v4).toArray(P_), nowSide(P, N, v4).toArray(N_), .5); } if (!was) leap.set(0, 0, 0); else if (v3.sub(ghostMesh.position).lengthSq() > 1.4) leap.add(v3); // after a leap to another thing the ring glides there: update()
   }
 
   const add = l => {
     const m = new THREE.Mesh(l.opened ? kind(l.color).opened : kind(l.color).closed, paper), r = hash(l.id); place(m, l.pos, l.normal, r); m.receiveShadow = true; group.add(m);
-    const o = { id: l.id, color: l.color, opened: !!l.opened, mesh: m, phase: r * 9, normal: V(...l.normal).normalize(), busy: false }; list.set(l.id, o); return o;
+    const o = { id: l.id, color: l.color, opened: !!l.opened, mesh: m, phase: r * 9, normal: V(...l.normal).normalize(), busy: false, rest: m.position.clone(), turn: m.quaternion.clone(), side: V(...l.normal).normalize(), toy: toyAt(...l.pos), swung: true, k: 0, out: 0, off: false }; swing(o); if (hang()?.where) { const w = o.toy ?? tree.where(...l.pos); o.k = w.k; o.out = w.out; tree.rests?.(l.id, o.k, o.out); ride(o); } list.set(l.id, o); return o;
   };
-  function drop(id) { const o = list.get(id); if (o) { group.remove(o.mesh); list.delete(id); } }
+  function drop(id) { const o = list.get(id); if (o) { tree?.rests?.(id, 0, 0); group.remove(o.mesh); list.delete(id); } }
   function setLetters(all) {
     const keep = new Set(all.map(l => l.id)); for (const id of [...list.keys()]) if (!keep.has(id)) drop(id);
     for (const l of all) { const o = list.get(l.id); if (!o) add(l); else if (o.opened !== !!l.opened && !o.busy) { o.opened = !!l.opened; o.mesh.geometry = o.opened ? kind(o.color).opened : kind(o.color).closed; } }
@@ -157,7 +170,7 @@ export function createLetters(world) {
     drop(l.id); const o = add(l), m = o.mesh, to = m.position.clone(), turn = m.quaternion.clone(), a = V(0, 0, 0), qa = turn.clone(), size = V(.3, .3, .3); o.busy = o.shine = true;
     if (from.isObject3D) { from.updateWorldMatrix(true, false); from.matrixWorld.decompose(a, qa, size); } else a.copy(from);
     const before = to.clone().addScaledVector(o.normal, .42), far = a.distanceTo(before), fly = Math.min(1.25, .45 + far * .07), high = Math.min(1.3, .12 + far * .1), s0 = size.x; m.position.copy(a); m.quaternion.copy(qa); m.scale.setScalar(s0);
-    return new Promise(done => flights.push({ t: 0, long: fly + .34, step(x) { const t = ease(sat(x / fly)), k = ease(sat((x - fly + .06) / .34)); m.position.lerpVectors(a, before, t).addScaledVector(UP, Math.sin(t * Math.PI) * high).lerp(to, k); m.quaternion.slerpQuaternions(qa, turn, sat(t * 1.15)); m.scale.setScalar(s0 + (1 - s0) * t); }, end() { m.position.copy(to); m.quaternion.copy(turn); m.scale.setScalar(1); o.busy = o.shine = false; done(); } }));
+    return new Promise(done => flights.push({ t: 0, long: fly + .34, step(x) { if (o.toy) { o.swung = true; const p0 = v3.copy(m.position), q0 = q2.copy(m.quaternion); swing(o); to.copy(m.position); turn.copy(m.quaternion); before.copy(to).addScaledVector(o.normal, .42); m.position.copy(p0); m.quaternion.copy(q0); } const t = ease(sat(x / fly)), k = ease(sat((x - fly + .06) / .34)); m.position.lerpVectors(a, before, t).addScaledVector(UP, Math.sin(t * Math.PI) * high).lerp(to, k); m.quaternion.slerpQuaternions(qa, turn, sat(t * 1.15)); m.scale.setScalar(s0 + (1 - s0) * t); }, end() { m.position.copy(to); m.quaternion.copy(turn); m.scale.setScalar(1); o.busy = o.shine = false; done(); } }));
   }
 
   function update(dt, t, playerPos) {
@@ -165,11 +178,12 @@ export function createLetters(world) {
     if (ghostMesh.visible) { const w = .5 + .5 * Math.sin(t * 4); glass.opacity = .2 + .16 * w; halo.position.copy(ghostMesh.position).add(leap.multiplyScalar(Math.exp(-dt * 17))); const far = halo.position.distanceTo(world.camera.position); halo.scale.setScalar(Math.max(Math.min(1.4, Math.max(1.05, far * .27)), far * .105) * (1 + .08 * w)); halo.material.opacity = 1 - .22 * w; }
     let n = 0;
     for (const o of list.values()) {
+      if (!o.busy) ride(o);
       if (o.opened || (o.busy && !o.shine) || n >= MAX) continue; const d = o.mesh.position.distanceTo(playerPos); if (d > GLINT) continue;
       const tw = o.shine ? 1 : Math.max(0, Math.sin(t * 1.9 + o.phase)), b = sat((GLINT - d) / 9) * (.16 + .84 * tw * tw * tw * tw), i = n++ * 3, p = o.mesh.position;
       gp[i] = p.x + o.normal.x * .2; gp[i + 1] = p.y + o.normal.y * .2; gp[i + 2] = p.z + o.normal.z * .2; gc[i] = b; gc[i + 1] = b * .86; gc[i + 2] = b * .58;
     }
     gg.setDrawRange(0, n); glints.visible = n > 0; if (n) gg.attributes.position.needsUpdate = gg.attributes.color.needsUpdate = true;
   }
-  return { group, setLetters, ghost, inHand, nearest, pick, update, reveal, plant, remove: drop, has: id => list.has(id), get flying() { return flights.length > 0; } };
+  return { group, setLetters, ghost, inHand, now, nowSide, nearest, pick, update, reveal, plant, remove: drop, has: id => list.has(id), get flying() { return flights.length > 0; } };
 }

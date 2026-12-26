@@ -1,0 +1,8 @@
+**/.env
+**/data/*.db*
+server/data
+**/__pycache__
+tools
+rasmlar
+web/test
+kalit.py

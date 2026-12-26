@@ -163,6 +163,8 @@ sudo rsync -a --chown=root:xona --chmod=D755,F644 ~/xona-new/ /srv/xona/
 sudo systemctl restart xona xona-bot
 ```
 
+Oldingi versiyaning bazasini server yoki bot ishga tushganda o‘zi yangi ko‘rinishga o‘tkazadi: yo hammasi o‘tadi, yo hech narsa o‘zgarmaydi. Oldin olingan nusxalar ham shunday ochiladi.
+
 Fayllarni `/srv/xona` ga boshqa yo‘l bilan (`scp`, `cp`) to‘g‘ridan-to‘g‘ri ko‘chirmang: `rsync` har faylni tayyor bo‘lgach almashtiradi, boshqalari esa yarmi ko‘chgan modelni ham o‘yinchiga berib yuborishi mumkin.
 
 ### Nusxadan tiklash
@@ -180,6 +182,22 @@ systemctl status xona
 ```
 
 `cp` emas, aynan `install`: aks holda fayl `root` niki bo‘lib qoladi va server uni ocholmaydi. Hammasi joyida bo‘lsa, `/srv/xona-eski` ni o‘chirib tashlang: unda ham xatlar bor. **Buni do‘stlarni chaqirishdan oldin bir marta mashq qilib ko‘ring.**
+
+### Keyingi bayram
+
+Bot va server yil bo‘yi bitta, xonalar esa har bayramga alohida: bir odam har bir bayram uchun bittadan xona ocha oladi. Hozirgi bayram `.env` dagi `THEME` da turadi, u bo‘sh bo‘lsa, `yangi-yil-2027`. Yozilishi: kichik lotin harflari va raqamlar, so‘zlar orasida `-`, oxirida yil, hammasi ko‘pi bilan 32 belgi, masalan `navroz-2028`. Har yili yangi nom: eski nomni qayta yozsangiz, hamma o‘sha eski xonasiga qaytadi.
+
+```
+sudo nano /srv/xona/server/.env          # THEME=navroz-2028
+sudo systemctl restart xona xona-bot
+sudo journalctl -u xona -n 5             # oxirgi qatorda ko‘rinadi: theme: navroz-2028
+```
+
+Odamlarni chaqirishdan oldin shu qatorda bayram nomi va yili to‘g‘ri ekanini tekshiring: nomni keyin tuzatsangiz, hammaga yana yangi, bo‘sh xona ochiladi.
+
+Shundan keyin o‘yinni ochgan odamga yangi xona ochiladi, ismi va avatari o‘zida qoladi. Oldingi xonalar va xatlar ham joyida: ular o‘z havolasi bilan ochiladi, ularga xat yashirsa bo‘ladi, bot ular haqida ham xabar beradi.
+
+**Hozircha almashtirmang:** o‘yin sahifasi hali faqat yangi yil uchun tayyor. Avval `DESIGN.md` dagi «A ROOM FOR EVERY HOLIDAY» bo‘limidagi ishlar qilinishi kerak.
 
 ## 3. Telegram bot
 
@@ -201,7 +219,8 @@ Kalit begona qo‘lga tushib qolsa: @BotFather → `/revoke`, yangi kalitni `.en
 Xabarlar qanday boradi:
 
 - faqat ruxsat bergan xona egasiga. Kimdir botni to‘xtatsa, unga boshqa yozilmaydi;
-- bir daqiqa ichida kelgan xatlar bitta xabarga jamlanadi. Egasi kirib ko‘rmasa, keyingi xabar 10 daqiqadan, undan keyingilari bir soatdan so‘ng boradi. Bir kunda 10 tadan oshsa, har to‘rt soatda bitta;
+- bir daqiqa ichida kelgan xatlar bitta xabarga jamlanadi. Egasi kirib ko‘rmasa, keyingi xabar 10 daqiqadan, undan keyingilari bir soatdan so‘ng boradi. Bir kunda 10 tadan oshsa (odamning hamma xonalari birga), har to‘rt soatda bitta;
+- har bir xabar bitta xona haqida, tugmasi ham o‘sha xonani ochadi. Bir nechta xonasi bor odamga qaysi xona ekani ham yoziladi;
 - kechasi, 22:00 dan 08:00 gacha, ovozsiz keladi. Vaqtini `.env` da `QUIET_HOURS` va `UTC_OFFSET` o‘zgartiradi;
 - mehmonning ismi faqat u Telegram orqali kirgan bo‘lsa yoziladi. Brauzerdan kirgan odam xohlagan so‘zini ism qilib yozishi mumkin, shuning uchun u «Bir mehmon» deb ataladi;
 - Telegram yoki internet uzilib qolsa, bot taxminan bir kun davomida qayta-qayta urinadi.
@@ -235,8 +254,9 @@ Mobil operatorlar yuzlab telefonni bitta manzil orqali chiqaradi, shuning uchun 
 | Nima bo‘ldi | Nima qilish kerak |
 |---|---|
 | `cannot open the database ...: unable to open database file` yoki `readonly database` | Fayl `xona` foydalanuvchisiniki emas. `sudo chown -R xona:xona /srv/xona/server/data`, keyin `sudo systemctl restart xona xona-bot` |
+| `THEME looks wrong` | `.env` dagi `THEME` noto‘g‘ri yozilgan. 2-bo‘limdagi «Keyingi bayram» ga qarang yoki uni bo‘sh qoldiring |
 | `database: database or disk is full` | Diskda joy tugagan. `df -h` bilan ko‘ring, joy bo‘shating. Server o‘zi davom etadi |
-| `database: database is locked` | Bazani boshqa dastur band qilgan (masalan, `sqlite3` oynasi ochiq qolgan). Uni yoping |
+| `database: database is locked` yoki `cannot open the database ...: database is locked` | Bazani boshqa dastur band qilgan (masalan, `sqlite3` oynasi ochiq qolgan). Uni yoping |
 | `cannot listen on 127.0.0.1:8124` | Server allaqachon ishlab turibdi yoki port band. Boshqa port: `PORT=8125 python3 server/server.py` |
 | Telegramda «sizni tanitmadi» | `.env` dagi `BOT_TOKEN` aynan shu botnikimi? Tuzatgach `xona` ni qayta ishga tushiring |
 | Bot: `Telegram does not know this BOT_TOKEN` | Kalit noto‘g‘ri ko‘chirilgan yoki bekor qilingan |

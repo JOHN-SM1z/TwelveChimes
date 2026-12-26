@@ -8,9 +8,12 @@ import { solidsOf } from './player.js';
 export const VIEW = {
   near: 5, far: 14, start: 6.6, portrait: 1.22, fovLow: 50, fovWide: 55, fovTall: 72, // distance limits; on a narrow screen that much further back; field of view of a phone on its side, 16:10, a narrow window
   eye: 1.75, pitch: .3, top: 1.22, up: 1.42, lowest: -.6, above: .87, ahead: .075, // the point it looks at above his feet; usual pitch; steepest view down; steepest view up; lowest orbit, where nothing is below; over the ground (a little more than `soft`, or the floor would push it closer); this much upwards, so that he stands under the middle and the way ahead is in sight
+  swing: .3, swingCalm: .1, swingRate: 4,                                      // on a toy: it goes along with so much of the swing (less motion wanted: less), so quickly (1/s)
+  bob: .85, bobRate: 1.6,                                                     // so much of a branch's dip under him the lens leaves out at first; it comes after at this rate (1/s)
+  foot: .5, sinkRate: 20, sinkBack: 4,                                         // on a toy and after leaping off it: his chest is never lower in the picture than this (1: its lower edge), or the lens sinks after him; so quickly, and up again (1/s)
   fat: .32, thin: .12, soft: .85, tree: 11, rest: 1.3, follow: 1.15,                        // room round the lens; it starts to come closer this early; near the trunk; pause after a drag (s); how fast it swings behind him
   treeLower: .2, climbLower: .35, seeUp: -.45, seeDown: .85,                     // so much lower near the trunk and on a long climb; while he walks, a view further up or down than this comes slowly back
-  round: 2, turnBack: 5,                                                       // while he climbs something wide the view goes this far round him (radians), further it comes back so fast: behind the trunk it would lose him
+  round: 2, turnBack: 5, turnToy: 3.5, turnFree: 2.4,                                                       // while he climbs something wide the view goes this far round him (radians), further it comes back so fast: behind the trunk it would lose him; on a toy between presents, the lens squeezed: behind him, where it is free, so fast
   wider: 9, back: .35, hide: .62,                                                // free look: wider by so many degrees; seconds back behind him; closer to him than this (u) the avatar is not drawn
   tight: 3.2, tightest: 1.3, shoulder: .6, chest: .5, open: 7, slip: .95,       // his back to a wall, so much room or less behind him: over his shoulder (u to the side, u lower, degrees wider), then slowly round to where there is room (rad/s)
   enough: 2.6, poor: 1.6, duck: 1.35, flee: 5,                                  // under an edge, in a corner: so much room is enough, with less he is as good as lost: the lens goes lower (at most so far, radians) or round him (rad/s), whatever the thumb has set
@@ -21,7 +24,7 @@ const turn = a => { a %= 2 * PI; return a > PI ? a - 2 * PI : a < -PI ? a + 2 * 
 export class FollowCamera {
   constructor(camera, colliders) {
     this.camera = camera; this.solids = solidsOf(colliders); this.yaw = 0; this.pitch = VIEW.pitch; this.distance = VIEW.start; this.dist = VIEW.start; // dist: how far away it really is (furniture brings it closer)
-    this.px = this.py = this.pz = 0; this.idle = 9; this.known = false; this.low = VIEW.lowest; this.lift = 0; this.tilt = 0; this.wait = 0; this.aspect = 0; this.most = .4; this.near = 0; this.dodge = 0;
+    this.px = this.py = this.pz = 0; this.idle = 9; this.known = false; this.low = VIEW.lowest; this.lift = 0; this.sink = 0; this.tilt = 0; this.wait = 0; this.aspect = 0; this.most = .4; this.near = 0; this.dodge = 0; this.swing = 0; this.carried = this.bob = 0;
     this.roam = false; this.home = 0; this.keepYaw = this.keepPitch = this.offYaw = this.offPitch = 0; this.wide = 0; this.over = 0; this.mine = false; this.hang = 0; this.climb = 0; this.close = false; this.keep = false; /* app.js: he is aiming at a place, nothing turns by itself */ this.tight = 0; this.side = this.sideTo = 1; this.stuck = 0; this.duck = this.lost = this.away = this.high = this.highTo = this.slim = this.step = this.firm = 0; this.full = 1; this.blind = false; this.fit();
     camera.rotation.order = 'YXZ';
   }
@@ -97,22 +100,28 @@ export class FollowCamera {
       const k = smooth((this.idle - VIEW.rest) / .8), d = turn(player.yaw - this.yaw); if (moving > .3) this.mine = false;
       if (this.firm > 0) { this.firm -= dt; if (!(this.firm > 0) && s.ray(this.px, this.py, this.pz, -Math.sin(player.yaw) * .955, .296, -Math.cos(player.yaw) * .955, 3, VIEW.fat) < VIEW.enough) this.firm = 1; } // it has just got away from there: not behind him again as long as there is no room
       else if (!holds) this.yaw += Math.sin(d) * (Math.abs(d) > 2.2 ? .35 : 1) * VIEW.follow * moving * k * dt; else if (may && Math.abs(d) < .6) this.yaw += d * this.climb * k * dt;
-      if (moving > .2) this.pitch += (clamp(this.pitch, Math.max(this.low - this.most, VIEW.seeUp), VIEW.seeDown) - this.pitch) * ease(.55, dt) * k; // the way ahead must be seen
+      if (moving > .2 || player.state === 'cling' && player.amount > .3) this.pitch += (clamp(this.pitch, Math.max(this.low - this.most, VIEW.seeUp), VIEW.seeDown) - this.pitch) * ease(.55, dt) * k; // the way ahead must be seen
       if (!this.mine && !(this.firm > 0)) this.yaw += this.dodge * 1.3 * k * dt; // round the trunk when it is in the way
     }
     if (!this.roam && !(this.home > 0) && !this.keep && (moving > .2 || wall && player.speed > .3) && this.idle > .35) { const least = this.low - this.most + .08; if (this.pitch < least) this.pitch += (least - this.pitch) * ease(3.2, dt) * smooth((this.idle - .35) / .4); } // looking so far up that he is below the picture: only while he stands
     if (this.stuck > .5 && !(this.firm > 0) && !this.keep && this.idle > .45 && (this.mine || this.idle <= VIEW.rest)) this.yaw += Math.sign(this.dodge) * Math.min(1, Math.abs(this.dodge) * 2) * VIEW.slip * smooth((this.stuck - .5) * 1.5) * (this.dist < .9 ? 1.7 : 1) * dt; // nothing to see there: also a view he has set himself gives way
     if (wall && !this.roam && !(this.home > 0) && (player.groundTag === 'Trunk' || player.groundTag === 'Gift' || player.surface === 'Cloth')) { const d = turn(player.yaw - this.yaw), far = Math.abs(d) - VIEW.round; if (far > 0) this.yaw += Math.sign(d) * Math.min(far, VIEW.turnBack * dt); }
     if (this.away) { const v = Math.sign(this.away) * Math.min(Math.abs(this.away), Math.min(VIEW.flee, 1 + Math.abs(this.away) * 6) * dt); this.yaw += v; this.away = Math.abs(this.away - v) < .01 ? 0 : this.away - v; }
+    if (player.state === 'cling' && !this.roam && !(this.home > 0)) { const d = turn(player.yaw - this.yaw), r = player.toys.hold.type === 0 ? VIEW.round : player.toys.hold.r > .7 ? 1.5 : PI, b = Math.cos(.4), k = this.dist < 3.4 && this.idle > .45 && s.ray(p.x, p.y + VIEW.eye, p.z, -Math.sin(player.yaw) * b, Math.sin(.4), -Math.cos(player.yaw) * b, 6, VIEW.fat) > 4.5 ? smooth((3.4 - this.dist) / 1.2) : 0; // a ball would stand between him and the lens; or a present presses the lens against him
+      const far = Math.abs(d) - r + (r - 1.2) * k; if (far > 0) this.yaw += Math.sign(d) * Math.min(far, (k > 0 ? VIEW.turnFree : VIEW.turnToy) * dt); }
     this.yaw = turn(this.yaw);
 
     // the point it turns round: close to his head, a little behind his jumps, always in free air
-    const ex = p.x, ey = p.y + VIEW.eye, ez = p.z;
-    if (!this.known) { this.px = ex; this.py = ey; this.pz = ez; } else { const k = ease(16, dt), off = Math.abs(ey - this.py), up = ease(6.5 + off * 3 + Math.max(0, off - 1.2) * 25, dt); this.px += (ex - this.px) * k; this.pz += (ez - this.pz) * k; this.py += (ey - this.py) * up; }
-    let x = this.px, y = this.py + this.lift * 1.9 + this.over + this.high, z = this.pz; { const t = this.tight; if (t > .001) { this.full += (((this.slim -= dt) > 0 || this.firm > 0 ? 0 : 1) - this.full) * ease(8, dt); this.step += (Math.min(VIEW.shoulder, .62 * this.dist * c.aspect * Math.tan(c.fov * PI / 360)) - this.step) * (this.known ? ease(8, dt) : 1); const k = t * this.side * this.step * this.full; x -= Math.cos(this.yaw) * k; z += Math.sin(this.yaw) * k; y -= VIEW.chest * t * this.full; } // from his chest to that point nothing may be in between
+    let ex = p.x, ey = p.y + VIEW.eye, ez = p.z; const T = player.state === 'cling' ? player.toys : null; this.swing += ((T ? 1 : 0) - this.swing) * ease(T ? 9 : 2.5, dt);
+    if (T) { const H = T.hold, q0 = T.calm ? VIEW.swingCalm : VIEW.swing, q = q0 + (.9 - q0) * smooth((3.6 - this.dist) / 2) /* close to him he would swing out of the picture */; ex = H.mx + (ex - H.mx) * q; ey = H.my + VIEW.eye - (H.type === 2 ? 0 : Math.min(.8, .4 * H.r)) + (p.y - H.my) * q; ez = H.mz + (ez - H.mz) * q; } // the middle of the swing
+    { const q = player.carried || 0, d = q - this.carried; this.carried = q; this.bob = (this.bob - (Math.abs(d) < 1 ? d : 0)) * Math.exp(-VIEW.bobRate * dt); if (Math.abs(this.bob) < .002) this.bob = 0; ey += this.bob * VIEW.bob; } // a branch dips and trembles under him: the lens follows it late
+    if (this.known && this.swing > .02) { const off = Math.max(0, Math.hypot(ex - this.px, ey - this.py, ez - this.pz) - .7) * 9, k = ease(16 + (VIEW.swingRate - 16) * this.swing + off, dt); this.px += (ex - this.px) * k; this.pz += (ez - this.pz) * k; this.py += (ey - this.py) * ease(6.5 + (VIEW.swingRate - 6.5) * this.swing + off, dt); } // (far off, after a leap, it comes quickly)
+    else if (!this.known) { this.px = ex; this.py = ey; this.pz = ez; } else { const k = ease(16, dt), off = Math.abs(ey - this.py), up = ease(6.5 + off * 3 + Math.max(0, off - 1.2) * 25, dt); this.px += (ex - this.px) * k; this.pz += (ez - this.pz) * k; this.py += (ey - this.py) * up; }
+    const low = this.swing * smooth((3.6 - this.dist) / 1.8); // close to him on a toy, or he leaves the picture below
+    let x = this.px, y = this.py + this.lift * 1.9 * (1 - low) - .2 * low + this.over + this.high, z = this.pz; { const t = this.tight; if (t > .001) { this.full += (((this.slim -= dt) > 0 || this.firm > 0 ? 0 : 1) - this.full) * ease(8, dt); this.step += (Math.min(VIEW.shoulder, .62 * this.dist * c.aspect * Math.tan(c.fov * PI / 360)) - this.step) * (this.known ? ease(8, dt) : 1); const k = t * this.side * this.step * this.full; x -= Math.cos(this.yaw) * k; z += Math.sin(this.yaw) * k; y -= VIEW.chest * t * this.full; } // from his chest to that point nothing may be in between
       const pull = () => { const dx = x - p.x, dy = y - p.y - 1.1, dz = z - p.z, d = Math.hypot(dx, dy, dz); if (!(d > .01)) return 1; const f = s.ray(p.x, p.y + 1.1, p.z, dx / d, dy / d, dz / d, d, VIEW.fat); if (f < d) { const k = Math.max(0, f - .02) / d; x = p.x + dx * k; y = p.y + 1.1 + dy * k; z = p.z + dz * k; } return f / d; };
       if (pull() < .6 && this.tight > .001) this.slim = .5;
-      if (this.tight > .001 && !this.clear(x, y, z, .2)) { this.full = 0; this.slim = Math.max(this.slim, .3); x = this.px; y = this.py + this.lift * 1.9 + this.high; z = this.pz; pull(); } // he touches it himself: then no step to the side
+      if (this.tight > .001 && !this.clear(x, y, z, .2)) { this.full = 0; this.slim = Math.max(this.slim, .3); x = this.px; y = this.py + this.lift * 1.9 * (1 - low) - .2 * low + this.high; z = this.pz; pull(); } // he touches it himself: then no step to the side
     }
 
     // how low may it go here?
@@ -140,7 +149,7 @@ export class FollowCamera {
     this.dodge += (dodge - this.dodge) * ease(6, dt);
     let angle = Math.min(orbit + this.lift, Math.max(orbit, 1.25)), down = 0; // under an edge, close over his head: not up against it, but a little down, before the lens touches it
     if (!this.roam) { const need = Math.min(want, VIEW.enough), roof = s.ray(x, y, z, 0, 1, 0, 1.2, VIEW.fat) < 1.2, room = q => cast(q, VIEW.fat) >= need && (!roof || cast(q + .14, VIEW.fat) >= need);
-      if ((roof || this.duck > .01 || cast(angle, VIEW.fat) < VIEW.poor) && !room(angle)) { for (let a = .15; a <= VIEW.duck && angle - a > -1.2; a += .15) if (room(angle - a)) { down = a; break; } } }
+      if ((roof || this.duck > .01 || cast(angle, VIEW.fat) < VIEW.poor) && !room(angle)) { for (let a = .15; a <= VIEW.duck + angle - orbit /* the thumb's angle counts, not the lift */ && angle - a > -1.2; a += .15) if (room(angle - a)) { down = a; break; } } }
     this.duck += (down - this.duck) * (this.known ? ease(down > this.duck ? 14 : 2.5, dt) : 1); if (this.duck < .002) this.duck = 0; angle -= this.duck; let hard = this.lift > .002 || this.duck ? cast(angle, VIEW.fat) : plain;
     if (hard < 2.5) { // the corner of something right beside him: the view passes it closely, the lens itself keeps its room further back
       const h = Math.cos(angle), v = Math.sin(angle), t = cast(angle, VIEW.thin); for (let d = t < want ? t - .2 : t; d > hard + .3; d -= .3) if (this.clear(x - sy * h * d, y + v * d, z - cy * h * d, VIEW.fat)) { hard = d; break; }
@@ -149,13 +158,15 @@ export class FollowCamera {
     this.lost = this.roam || this.home > 0 || this.keep ? 0 : hard < VIEW.poor || this.blind ? this.lost + dt : Math.max(0, this.lost - 2 * dt); if (this.lost > (this.idle > .1 ? .12 : .3) && !this.away) { this.away = this.way(p, this.px, this.py, this.pz, angle, want); this.lost = 0; if (this.away) this.firm = 1.5; } // round him or over him, quickly, to where he can be seen
     if (this.highTo && !this.away && s.ray(this.px, this.py, this.pz, -sy * Math.cos(angle), Math.sin(angle), -cy * Math.cos(angle), want, VIEW.fat) > VIEW.enough + .4) this.highTo = 0; this.high += (this.highTo - this.high) * ease(this.highTo ? 9 : 2, dt); if (this.high < .002) this.high = 0;
     const soft = Math.min(hard, Math.max(cast(angle, VIEW.soft), hard * (.6 + .3 * clamp((3.4 - hard) / 1.2, 0, 1)))); // where there is little room, none of it is given away
-    if (!this.known) this.dist = soft;
+    const was_ = this.dist; if (!this.known) this.dist = soft;
     else if (soft < this.dist) { this.dist += (soft - this.dist) * ease(11, dt); this.wait = .22; }
     else if ((this.wait -= dt) <= 0 || this.dist < VIEW.poor) this.dist += (soft - this.dist) * ease(this.dist < VIEW.poor ? 8 : 3, dt);
     if (this.dist > hard) this.dist = hard; if (this.dist < .25) this.dist = Math.min(.25, hard);
     for (let i = 0, a = Math.cos(angle), b = Math.sin(angle); i < 5 && this.dist > .7 && !this.clear(x - sy * a * this.dist, y + b * this.dist, z - cy * a * this.dist, .16); i++) this.dist -= .2; // the rim of a plate, a fold of the curtain: rays that start beside it do not see it
 
     const h = Math.cos(angle) * this.dist; c.position.set(x - sy * h, y + Math.sin(angle) * this.dist, z - cy * h);
+    { const o = c.position, a = angle - VIEW.ahead, u = Math.cos(a), v = Math.sin(a), far = (p.x - o.x) * sy + (p.z - o.z) * cy, up = p.y + 1.2 - o.y, q = VIEW.foot * Math.tan(c.fov * PI / 360), d = far * u - up * v, w = this.swing > .02 && d > .2 ? clamp((-q * d - far * v - up * u) / Math.max(.3, u - q * v), 0, 3) : 0; // he falls faster than the point it looks at, or something presses the lens close to him: he stays in the picture (a view up that the player has set himself, tilt, stays too)
+      if (!this.known) this.sink = 0; this.sink += (w - this.sink) * (w > this.sink ? was_ - this.dist > .3 ? Math.max(smooth(this.dist - 1), ease(VIEW.sinkRate, dt)) /* at once, but not so near him */ : ease(VIEW.sinkRate, dt) : ease(VIEW.sinkBack, dt)); if (this.sink > .002) o.y -= this.sink = s.ray(o.x, o.y, o.z, 0, -1, 0, this.sink, .2); }
     this.tilt = tilt; c.rotation.set(-(angle - tilt) + VIEW.ahead, this.yaw + PI, 0, 'YXZ'); this.known = true;
     this.over += ((this.roam ? clamp((3 - this.dist) / 2, 0, 1) * .6 * (1 - this.tight) : 0) - this.over) * ease(5, dt); // free look close to a wall: over his hat
     { const dx = c.position.x - p.x, dy = c.position.y - p.y - 1.3, dz = c.position.z - p.z, d = Math.hypot(dx, dy, dz) - .2; this.blind = d > .3 && s.ray(p.x, p.y + 1.3, p.z, dx / (d + .2), dy / (d + .2), dz / (d + .2), d) < d && s.hit.tag !== 'Trunk'; if (this.blind) this.slim = .5; } // something is between the lens and him after all

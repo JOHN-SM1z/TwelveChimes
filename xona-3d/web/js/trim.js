@@ -74,7 +74,7 @@ export function fluff(geometry, shells) {
 }
 export const COTTON = {
   head: 'attribute float aLimb, aShell; varying vec2 vWool; varying float vShell;',
-  vertex: `{ float s_ = limb_(aLimb); vKeep = s_ < .05 ? 0. : 1.; transformed += normal * (aShell * .04 * color.a - .35 * (1. - s_)); transformed.y -= aShell * aShell * .0035; vAt = transformed; vWool = uv; vShell = aShell; }`,
+  vertex: `{ float s_ = limb_(aLimb); vKeep = s_ < .05 ? 0. : 1.; transformed += normal * (aShell * .04 * color.a - .35 * (1. - s_)); transformed.y -= aShell * aShell * .0035; vAt = transformed; vWool = uv; vShell = aShell; transformed += bent_(vAt, aLimb); }`,
   fragmentHead: 'uniform sampler2D uWool; varying vec2 vWool; varying float vShell; vec2 slope_ = vec2(0.);',
   // two sizes of fibres; the edge is torn where they lie thin; the shells keep only the topmost ones
   color: `{ vec4 a_ = texture2D(uWool, vWool * .27), b_ = texture2D(uWool, vWool.yx * .83 + .31); float thick_ = a_.a * .55 + b_.a * .45, inside_ = vColor.g; slope_ = (a_.rg - .5) * 1.3 + (b_.gr - .5) * 1.1;
@@ -135,10 +135,11 @@ export const STAR = {
 };
 
 // ---------------------------------------------------------------- the young shoot at the end of every branch he climbs
+export const STUB = .17;   // how thick a branch he climbs still is at its end: he can walk there
 /** Its own space: y along the branch, 0 = where the wood ends, z = up. Fresh needles laid forward in a narrow brush, and a brown bud with scales that covers the end of the wood. */
 export function growShoot(fine, rad = .5) {
   const p = [], n = [], c = [], idx = [], add = (P, N, C) => { p.push(...P); n.push(...N); c.push(...C, 1); return p.length / 3 - 1; }, r = random(fine ? 21 : 22), R = (a, b) => a + r() * (b - a), count = fine ? 104 : 34, dark = [.04, .15, .065], fresh = [.13, .36, .11], light = [.36, .56, .2], mix = (a, b, t) => a.map((v, k) => lerp(v, b[k], t));
-  const woodAt = y => { const end = clamp01(1 + y / 1.52), full = .32; return [lerp(full, .03, end ** .75), (rad - full) * (1 - end)]; };   // as in growBranch: radius, and how much its middle is higher
+  const woodAt = y => { const w = lerp(.32, STUB, clamp01(1 + y / 1.52) ** .75); return [w, STUB - w]; };   // as in growBranch: radius, and how much its middle is higher
   for (let k = 0; k < count; k++) {
     const t = Math.pow((k + .5) / count, .8), crown = k > count * .86, y = crown ? R(-.1, .02) : lerp(-1.42, -.03, t), a = k * 2.39996 + R(-.25, .25), [wood, high] = woodAt(y), lean = crown ? R(.3, .75) : lerp(.92, .42, t) * R(.85, 1.15), size = (crown ? R(.3, .42) : lerp(.66, .54, t) * R(.8, 1.1)), wide = (fine ? .021 : .05) * R(.9, 1.15), ca = Math.cos(a), sa = Math.sin(a), o = [ca, 0, sa], d = [ca * Math.sin(lean), Math.cos(lean), sa * Math.sin(lean)], s = [-sa, 0, ca];
     const at = (f, side, up) => [ca * wood * .9 + d[0] * size * f + s[0] * wide * side + o[0] * up * size, y + d[1] * size * f + Math.cos(lean + 1.57) * 0 + f * f * .05, high + sa * wood * .9 + d[2] * size * f + s[2] * wide * side + o[2] * up * size], N = side => { const v = [o[0] * .75 + s[0] * side, .25, o[2] * .75 + s[2] * side + .35], l = Math.hypot(...v); return v.map(q => q / l); };
@@ -155,13 +156,26 @@ export function growShoot(fine, rad = .5) {
 
 // ---------------------------------------------------------------- glass balls: the shape is only a rough hull, the ball itself is worked out for every pixel, so it is round from any distance
 /** which corners belong to the ball (they carry the glass colour), for the shapes from tree.glb: middle (0, -1.57, 0), radius 1 */
-export function markBall(g) { const c = g.attributes.color, a = new Float32Array(c.count); for (let i = 0; i < a.length; i++) a[i] = c.getW(i) > .5 ? 1 : 0; g.setAttribute('aRound', new THREE.BufferAttribute(a, 1)); return g; }
+export function markBall(g, k = 1.13) { const c = g.attributes.color, a = new Float32Array(c.count); for (let i = 0; i < a.length; i++) a[i] = c.getW(i) > .5 ? k : 0; g.setAttribute('aRound', new THREE.BufferAttribute(a, 1)); return g; }
+/** The twig a glass toy hangs from: it leads from the wood of its bough to the knot of its thread, so nothing hangs in the air where the needles make room. Every corner lies in the knot (so it throws no shadow); normal = angle and how far along it is, aRound -1 */
+export function tie(g) {
+  const p = g.attributes.position, had = p.count, more = [], idx = [...g.index.array], SIDES = 4, RINGS = [0, .3, .65, 1]; if (!g.attributes.aRound) g.setAttribute('aRound', new THREE.BufferAttribute(new Float32Array(had), 1));
+  RINGS.forEach((u, j) => { for (let k = 0; k < SIDES; k++) { const a = k / SIDES * Math.PI * 2, q = had + j * SIDES; more.push([Math.cos(a), u, Math.sin(a)]); if (j) { const n = (k + 1) % SIDES; idx.push(q - SIDES + k, q + k, q - SIDES + n, q - SIDES + n, q + k, q + n); } } });
+  for (const [name, a] of Object.entries(g.attributes)) { const z = a.itemSize, out = new Float32Array((had + more.length) * z); out.set(a.array); more.forEach((m, i) => { if (name === 'normal') out.set(m, (had + i) * z); else if (name === 'aRound') out[had + i] = -1; }); g.setAttribute(name, new THREE.BufferAttribute(out, z)); }
+  g.setIndex(idx); return g;
+}
+export const TWIG = {   // aTie: from the knot to the wood, at rest and in every swing the same, for the bough moves them both
+  normal: `
+    vec3 twig_ = vec3(0.); if (aRound < -.5) { float l_ = length(aTie), u_ = normal.y, v_ = 1. - u_; vec3 c_ = aTie * .4 + vec3(0., .16 * l_, 0.), a_ = normalize(-aTie * v_ + c_ * (1. - 2. * u_) + vec3(1e-4, 0., 0.)), s_ = normalize(cross(a_, vec3(.3, .1, .95))), n_ = s_ * normal.x + cross(s_, a_) * normal.z;
+      twig_ = aTie * v_ * v_ + 2. * u_ * v_ * c_ + n_ * mix(.05 + .012 * l_, .02, u_) * mix(.3, 1., smoothstep(3., 14., distance(instanceMatrix[3].xyz, uEye))) * grown_(aHang) * step(.02, l_); objectNormal = transpose(mat3(instanceMatrix)) * n_; }`,
+  vertex: 'if (aRound < -.5) { transformed += (transpose(mat3(instanceMatrix)) * twig_) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); vKeep = min(vKeep, grown_(aHang)); }',
+};
 export const BALL = {
   head: 'attribute float aRound; varying vec3 vBall; varying float vRad;',
   // k: how much the hull has to grow so that no edge of it cuts the ball
-  vertex: `{ vec3 c_ = vec3(0., -1.57, 0.); float k_ = 1.13; if (aRound > .5) { vec3 off_ = transformed - position * vKeep; transformed += (position - c_) * vKeep * (k_ - 1.); mat4 m_ = modelViewMatrix * instanceMatrix; vBall = (m_ * vec4(c_ * vKeep + off_, 1.)).xyz; vRad = length(m_[0].xyz) * vKeep; } else { vBall = vec3(0.); vRad = 0.; } }`,
+  vertex: `{ vec3 c_ = vec3(0., -1.57, 0.); float k_ = aRound; if (aRound > .5) { vec3 off_ = transformed - position * vKeep; transformed += (position - c_) * vKeep * (k_ - 1.); mat4 m_ = modelViewMatrix * instanceMatrix; vBall = (m_ * vec4(c_ * vKeep + off_, 1.)).xyz; vRad = length(m_[0].xyz) * vKeep; } else { vBall = vec3(0.); vRad = min(aRound, 0.); } }`,
   fragmentHead: 'varying vec3 vBall; varying float vRad;',
-  normal: `if (vRad > .001) { vec3 look_ = normalize(-vViewPosition); float b_ = dot(vBall, look_), off_ = sqrt(max(dot(vBall, vBall) - b_ * b_, 0.)), px_ = max(b_ * fwidth(look_.x + look_.y) * .7, 1e-4), in_ = clamp((vRad - off_) / px_ + .5, 0., 1.); if (in_ < .04) discard; diffuseColor.a *= in_; float h_ = sqrt(max(vRad * vRad - off_ * off_, 0.)); normal = normalize(look_ * (b_ - h_) - vBall); }`,
+  normal: `if (vRad > .001) { vec3 look_ = normalize(-vViewPosition); float b_ = dot(vBall, look_), off_ = sqrt(max(dot(vBall, vBall) - b_ * b_, 0.)), px_ = max(b_ * fwidth(look_.x + look_.y) * .7, 1e-4), in_ = clamp((vRad - off_) / px_ + .5, 0., 1.); if (in_ < .04) discard; diffuseColor.a *= in_; float h_ = sqrt(max(vRad * vRad - off_ * off_, 0.)); normal = normalize(look_ * (b_ - h_) - vBall); } else if (vRad < -.5) { diffuseColor = vec4(.085, .045, .022, 1.); roughnessFactor = .9; metalnessFactor = 0.; }`,
 };
 
 // ---------------------------------------------------------------- cones on a red thread
@@ -232,19 +246,28 @@ export const TINSEL_REACH = NEAR + 1.4, NEAR_TINSEL = NEARNESS;
 
 // ---------------------------------------------------------------- the big toys: every one is one thing for the camera
 /** every corner learns to which toy it belongs: middle and radius (rows of the list 'toys'); the cable round the trunk belongs to none */
-export function whole(g, toys = []) {
-  const p = g.attributes.position, a = new Float32Array(p.count * 4); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); for (const t of toys) if ((x - t[0]) ** 2 + (y - t[1]) ** 2 + (z - t[2]) ** 2 <= (t[3] + .05) ** 2 && Math.hypot(x, z) > 2.6) { a.set([t[0], t[1], t[2], t[3]], i * 4); break; } }
+export function whole(g, toys = [], branches = []) {   // how close to the trunk a toy may reach: as in bigToys() of toys.js, or a part of it stays behind when it swings
+  const p = g.attributes.position, a = new Float32Array(p.count * 4), from = toys.map(t => Math.min(2.6, Math.hypot(t[0], t[2]) - .3)); for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i); for (let k = 0; k < toys.length; k++) { const t = toys[k]; if ((x - t[0]) ** 2 + (y - t[1]) ** 2 + (z - t[2]) ** 2 <= (t[3] + .05) ** 2 && Math.hypot(x, z) > from[k]) { a.set([t[0], t[1], t[2], t[3]], i * 4); break; } } }
   // its body: how wide, and how far under the middle (the middle counts the thread): the first of the two meshes says it for both
   for (const t of toys) if (!t.body) { let wide = 0, sum = 0, n = 0; const each = f => { for (let i = 0; i < p.count; i++) if (a[i * 4] === Math.fround(t[0]) && a[i * 4 + 1] === Math.fround(t[1])) f(Math.hypot(p.getX(i) - t[0], p.getZ(i) - t[2]), p.getY(i)); }; each(r => { wide = Math.max(wide, r); }); each((r, y) => { if (r > wide * .8) { sum += y; n++; } }); t.body = [wide, n ? sum / n - t[1] : 0]; }
+  // the branch it hangs from (its number + 1, how far out; 0: the clock on its peg in the trunk), under the top of its thread
+  for (const t of toys) if (!t.on) { let top = -1e9, best = 1.4; for (let i = 0; i < p.count; i++) if (a[i * 4] === Math.fround(t[0]) && a[i * 4 + 1] === Math.fround(t[1])) top = Math.max(top, p.getY(i)); t.on = [0, 0]; branches.forEach((b, k) => { const x = t[0] - b[0], y = top - b[1], z = t[2] - b[2], q = Math.min(b[6], Math.max(0, x * b[3] + y * b[4] + z * b[5])), d = Math.hypot(x - b[3] * q, y - b[4] * q, z - b[5] * q); if (d < best) { best = d; t.on = [k + 1, q]; } }); }
+  const on = new Float32Array(p.count * 2); for (const t of toys) for (let i = 0; i < p.count; i++) if (a[i * 4] === Math.fround(t[0]) && a[i * 4 + 1] === Math.fround(t[1])) on.set(t.on, i * 2); g.setAttribute('aOn', new THREE.BufferAttribute(on, 2));
   const b = new Float32Array(p.count * 2); for (const t of toys) for (let i = 0; i < p.count; i++) if (a[i * 4] === Math.fround(t[0]) && a[i * 4 + 1] === Math.fround(t[1])) b.set(t.body, i * 2);
   g.setAttribute('aHang', new THREE.BufferAttribute(b, 2)); g.setAttribute('aToy', new THREE.BufferAttribute(a, 4)); return g;
 }
 export const TOYS = {   // a toy shrinks when the lens is inside it or when it really stands between the lens and him (not while he hangs on it); a cone goes back up its thread
-  head: `attribute vec4 aToy; attribute vec2 aHang; float toy_(vec3 p, float r) { p.y += aHang.y; r = aHang.x; float k = smoothstep(r + .2, r + .7, distance(p, uEye)); if (uFocus.w <= 0.) return k; for (float h = 0.; h < 1.2; h += .55) { vec3 to = uFocus.xyz + vec3(0., h, 0.) - uEye; float far = length(to); to /= max(far, .001); float along = dot(p - uEye, to); if (along > 0. && along < far - .5) k = min(k, smoothstep(r * .8, r + .25, length(p - uEye - to * along))); } return k; }`,   // aHang here: its body. Neither his chest nor his face nor his hat may stand behind it
+  normal: `
+    #ifndef USE_INSTANCING
+      { int a_ = awake_(); if (a_ >= 0) objectNormal = spin_(uToyTurn[a_], objectNormal); }
+    #endif`,
+  head: `attribute vec4 aToy; attribute vec2 aHang, aOn; uniform vec4 uToyAt[2], uToyTurn[2]; uniform vec3 uToyKnot[2], uToyNow[2]; vec3 spin_(vec4 q, vec3 v) { return v + 2. * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
+  int awake_() { for (int k = 0; k < 2; k++) if (uToyAt[k].w > .5 && aToy.w > 0. && distance(uToyAt[k].xyz, aToy.xyz) < .02) return k; return -1; }   // which of the swinging ones (toys.js) is it, if any
+  float toy_(vec3 p, float r) { p.y += aHang.y; r = aHang.x; float k = smoothstep(r + .2, r + .7, distance(p, uEye)); if (uFocus.w <= 0.) return k; for (float h = 0.; h < 1.2; h += .55) { vec3 to = uFocus.xyz + vec3(0., h, 0.) - uEye; float far = length(to); to /= max(far, .001); float along = dot(p - uEye, to); if (along > 0. && along < far - .5) k = min(k, smoothstep(r * .8, r + .25, length(p - uEye - to * along))); } return k; }`,   // aHang here: its body. Neither his chest nor his face nor his hat may stand behind it
   vertex: `
     #ifdef USE_INSTANCING
-      { float s_ = min(limb_(aHang.x), keepThing(instanceMatrix[3].xyz, .7)); transformed = vec3(0., 2.2, 0.) + (transformed - vec3(0., 2.2, 0.)) * s_; vKeep = s_; }
+      { float s_ = min(limb_(aHang.x), keepThing(instanceMatrix[3].xyz, .7)); if (aHang.x < -1.) s_ = mix(s_, smoothstep(.5, .9, distance(instanceMatrix[3].xyz, uEye)), min(-1. - aHang.x, 1.)); transformed = vec3(0., 2.2, 0.) + (transformed - vec3(0., 2.2, 0.)) * s_; vKeep = s_; transformed += transpose(mat3(instanceMatrix)) * bent_(instanceMatrix[3].xyz, aHang.x) / dot(instanceMatrix[0].xyz, instanceMatrix[0].xyz); }
     #else
-      if (aToy.w > 0.) { float s_ = toy_(aToy.xyz, aToy.w); transformed = aToy.xyz + (transformed - aToy.xyz) * s_; vKeep = s_; } else { vKeep = 1.; transformed -= normal * .068 * (1. - smoothstep(.7, 1.5, distance(transformed, uEye))); }
+      if (aToy.w > 0.) { int a_ = awake_(); vec3 on_ = uMoves < .5 || aOn.x < .5 ? vec3(0.) : texelFetch(uLimbs, ivec2(int(aOn.x - .5), 2), 0).xyz * aOn.y /* asleep it goes with its branch */, m_ = a_ < 0 ? aToy.xyz + on_ : uToyNow[a_] + spin_(uToyTurn[a_], aToy.xyz - uToyKnot[a_]); float s_ = toy_(m_, aToy.w); if (a_ >= 0) s_ = mix(s_, smoothstep(aHang.x * .7, aHang.x + .4, distance(m_ + vec3(0., aHang.y, 0.), uEye)), uToyAt[a_].w - 1.); /* the one he holds stays, he clings to it */ transformed = aToy.xyz + (transformed - aToy.xyz) * s_; vKeep = s_; if (a_ >= 0) transformed = uToyNow[a_] + spin_(uToyTurn[a_], transformed - uToyKnot[a_]); else transformed += on_; } else { vKeep = 1.; transformed -= normal * .068 * (1. - smoothstep(.7, 1.5, distance(transformed, uEye))); }
     #endif`,
 };

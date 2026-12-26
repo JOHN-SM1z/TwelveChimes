@@ -117,8 +117,9 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
 
   // ---- words over the picture, like the game's subtitles ----
   const queue = []; let sayTimer = 0, now = null;
-  function say(text, seconds = 0, { urgent = false } = {}) {
+  function say(text, seconds = 0, { urgent = false, next = false } = {}) {
     if (now === text || queue.some(q => q[0] === text)) return;
+    if (next) { queue.unshift([text, seconds || 1.6 + text.length * .055]); clearTimeout(sayTimer); return nextWord(); } // now, and the others after it
     if (urgent) { queue.length = 0; clearTimeout(sayTimer); now = null; }
     queue.push([text, seconds || 1.6 + text.length * .055]); if (!now) nextWord();
   }

@@ -15,6 +15,7 @@ from urllib.parse import parse_qsl, quote, unquote_to_bytes
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = 'yangi-yil-xonasi'          # /api/hello says this, so that api.js knows it talks to the right server
 VERSION = 1
+THEME = 'yangi-yil-2027'          # the holiday whose rooms are made now, always with its year; THEME in the settings wins. Everybody may have one room for each
 
 # ---------------------------------------------------------------- settings
 
@@ -43,6 +44,7 @@ class Config:
         self.bot_username = g('BOT_USERNAME').lstrip('@')
         self.bot_app = g('BOT_APP')                       # short name of the Mini App from /newapp; empty = the bot's main app
         self.app_url = g('APP_URL')
+        self.theme = g('THEME', THEME)                    # "my room" is my room of this theme; the rooms of the others stay and are found by their links
         self.telegram_api = g('TELEGRAM_API', 'https://api.telegram.org').rstrip('/')
         self.trust_proxy = g('TRUST_PROXY') == '1'        # behind nginx/caddy: take the caller's address from X-Forwarded-For
         self.initdata_max_age = int(g('INITDATA_MAX_AGE', '86400'))
@@ -60,10 +62,11 @@ class Config:
         self.body_seconds = 8.
         self.poll_seconds = float(g('POLL_SECONDS', '25'))
         self.join_seconds = float(g('JOIN_SECONDS', '60'))  # letters of this long are joined into one Telegram message
-        self.messages_day = 10                              # after so many Telegram messages about one room in 24 hours the bot becomes slow
+        self.messages_day = 10                              # after so many Telegram messages to one owner in 24 hours the bot becomes slow
         self.utc_offset = float(g('UTC_OFFSET', '5')); q = re.fullmatch(r'(\d{1,2})-(\d{1,2})', g('QUIET_HOURS', '22-8')); self.quiet = (int(q.group(1)) % 24, int(q.group(2)) % 24) if q else (0, 0)       # then the bot writes without a sound
         if self.bot_username and not re.fullmatch(r'[A-Za-z0-9_]{3,40}', self.bot_username): raise SystemExit('BOT_USERNAME looks wrong')
         if self.bot_app and not re.fullmatch(r'[A-Za-z0-9_]{1,40}', self.bot_app): raise SystemExit('BOT_APP looks wrong')
+        if not re.fullmatch(r'(?!.{33})([a-z0-9]+-)+20[0-9]{2}', self.theme): raise SystemExit(f'THEME looks wrong: small letters and the year, like {THEME}')
 
 # The room with its hall behind the east wall, web coordinates, a little margin (window niche, tops of things)
 ROOM_MIN, ROOM_MAX = (-160., -3., -196.), (276., 176., 194.)
@@ -162,11 +165,12 @@ def check_init_data(raw, token, max_age, now=None):
 
 # ---------------------------------------------------------------- database (used by bot.py too)
 
-SCHEMA = """
+ROOMS = """(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL, note TEXT NOT NULL, theme TEXT NOT NULL, made INTEGER NOT NULL,
+  only_tg INTEGER NOT NULL DEFAULT 0, linked INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0, UNIQUE(owner, theme)) WITHOUT ROWID"""
+SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, secret BLOB UNIQUE, tg INTEGER UNIQUE, name TEXT NOT NULL DEFAULT '', avatar TEXT,
   can_write INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL) WITHOUT ROWID;
-CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id), title TEXT NOT NULL, note TEXT NOT NULL, theme TEXT NOT NULL, made INTEGER NOT NULL,
-  only_tg INTEGER NOT NULL DEFAULT 0, linked INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS rooms{ROOMS};
 CREATE TABLE IF NOT EXISTS letters(id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id), writer TEXT NOT NULL REFERENCES users(id), cid TEXT NOT NULL,
   pos TEXT NOT NULL, normal TEXT NOT NULL, color TEXT NOT NULL, sign TEXT NOT NULL, text TEXT NOT NULL, open INTEGER NOT NULL, at INTEGER NOT NULL, opened INTEGER, told INTEGER NOT NULL DEFAULT 0,
   UNIQUE(room, writer, cid)) WITHOUT ROWID;
@@ -183,13 +187,23 @@ def open_db(path):
     folder = os.path.dirname(os.path.abspath(path)); os.makedirs(folder, mode=0o700, exist_ok=True)
     if not os.path.exists(path): os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))       # letters are private: only this user may read the file
     db = sqlite3.connect(path, timeout=5, isolation_level=None, check_same_thread=False); db.row_factory = sqlite3.Row
-    db.execute('PRAGMA journal_mode=WAL'); db.execute('PRAGMA synchronous=NORMAL'); db.execute('PRAGMA foreign_keys=ON'); db.execute('PRAGMA cache_size=-8000')
+    end = time.monotonic() + 5
+    while True:                                                               # server and bot start together on a restored copy or a new file: in this one step SQLite itself waits (timeout) or gives up at once, it depends on the lock. So 5 s in all, not so many tries
+        try: db.execute('PRAGMA journal_mode=WAL'); break
+        except sqlite3.OperationalError as e:
+            if 'locked' not in str(e) or time.monotonic() > end: raise
+            time.sleep(.1)
+    db.execute('PRAGMA synchronous=NORMAL'); db.execute('PRAGMA foreign_keys=OFF'); db.execute('PRAGMA cache_size=-8000')
     db.execute('PRAGMA secure_delete=ON'); db.executescript(SCHEMA)
-    with Write(db):                                                           # a database of the first version
+    with Write(db):                                                           # a database of an earlier version: everything or nothing, and whoever comes second finds it done
         have = {c['name'] for c in db.execute('PRAGMA table_info(rooms)')}
         for name in ('only_tg', 'linked', 'seen'):                            # guests from Telegram only; when the present link was made; when the owner was last there
             if name not in have: db.execute(f'ALTER TABLE rooms ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0')
-    return db
+        if db.execute("SELECT 1 FROM pragma_index_list('rooms') i WHERE i.\"unique\" AND (SELECT group_concat(name) FROM pragma_index_info(i.name))='owner'").fetchall():      # one room a person. SQLite cannot drop such a rule, only write the table anew (with foreign_keys off, or the letters would stand in the way)
+            columns = 'id, owner, title, note, theme, made, only_tg, linked, seen'; db.execute(f'CREATE TABLE rooms_new{ROOMS}'); db.execute(f'INSERT INTO rooms_new({columns}) SELECT {columns} FROM rooms')
+            db.execute('DROP TABLE rooms'); db.execute('ALTER TABLE rooms_new RENAME TO rooms')
+        db.execute("UPDATE OR IGNORE rooms SET theme='yangi-yil-2027' WHERE theme='yangi-yil'")       # before themes had a year. Not THEME: that one will change
+    db.execute('PRAGMA foreign_keys=ON'); return db
 def open_or_stop(make, path):
     """For the two programs: a database that cannot be opened is said in plain words (and is not taken for a busy port)."""
     try: return make()
@@ -246,9 +260,9 @@ class Store:
                 if auth[1].get('allows_write_to_pm') is True: self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],))
             u = self.find(auth)
         last = self.db.execute('SELECT seq FROM sqlite_sequence WHERE name=?', ('news',)).fetchone(); news = last[0] if last else 0
-        if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'telegram': False, 'canWrite': False, 'news': news}
-        r = self.db.execute('SELECT id FROM rooms WHERE owner=?', (u['id'],)).fetchone()
-        return {'id': u['id'], 'name': u['name'], 'avatar': json.loads(u['avatar']) if u['avatar'] else None, 'roomId': r['id'] if r else None,
+        if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'rooms': [], 'telegram': False, 'canWrite': False, 'news': news}
+        rooms = [dict(r) for r in self.db.execute('SELECT id, theme, title, made, (SELECT COUNT(*) FROM letters l WHERE l.room=rooms.id AND l.opened IS NULL) hidden FROM rooms WHERE owner=? ORDER BY made DESC, id', (u['id'],))]
+        return {'id': u['id'], 'name': u['name'], 'avatar': json.loads(u['avatar']) if u['avatar'] else None, 'roomId': next((r['id'] for r in rooms if r['theme'] == self.c.theme), None), 'rooms': rooms,
                 'telegram': u['tg'] is not None, 'canWrite': bool(u['can_write']), 'news': news}
 
     def save_me(self, auth, body):
@@ -264,7 +278,7 @@ class Store:
         return self.me(auth)
 
     def forget(self, auth):
-        """The person, his room with everything in it and the letters he wrote are gone. Somebody blocked in a room stays blocked: of him an empty line with his number is kept."""
+        """The person, all his rooms with everything in them and the letters he wrote are gone. Somebody blocked in a room stays blocked: of him an empty line with his number is kept."""
         u = self.find(auth)
         if u:
             me = {'u': u['id']}; rooms = 'SELECT id FROM rooms WHERE owner=:u'; letters = f'SELECT id FROM letters WHERE writer=:u OR room IN ({rooms})'
@@ -276,14 +290,15 @@ class Store:
 
     # -- rooms
     def create_room(self, auth, body):
-        """One room per person: asking again changes its title and note, and onlyTelegram when it is given."""
-        title = clean_text(body.get('title'), self.c.max_title, 'title_long'); note = clean_text(body.get('note'), self.c.max_note, 'note_long'); only = body.get('onlyTelegram')
-        if only is not None and not isinstance(only, bool): raise ApiError(400, 'bad_request')
+        """One room per person and theme: asking again changes its title and note, and onlyTelegram when it is given. theme: which of his rooms (without it the present one); a new one is made for the present theme only."""
+        title = clean_text(body.get('title'), self.c.max_title, 'title_long'); note = clean_text(body.get('note'), self.c.max_note, 'note_long'); only = body.get('onlyTelegram'); theme = body.get('theme', self.c.theme)
+        if only is not None and not isinstance(only, bool) or not isinstance(theme, str) or not _id_like.fullmatch(theme): raise ApiError(400, 'bad_request')
         if only and not self.c.bot_token: raise ApiError(400, 'telegram_off')       # then nobody at all could write
         with Write(self.db):
-            u = self.need(auth); r = self.db.execute('SELECT id FROM rooms WHERE owner=?', (u['id'],)).fetchone()
+            u = self.need(auth); r = self.db.execute('SELECT id FROM rooms WHERE owner=? AND theme=?', (u['id'], theme)).fetchone()
             if r: room = r['id']; self.db.execute('UPDATE rooms SET title=?, note=?, only_tg=COALESCE(?, only_tg) WHERE id=?', (title, note, only, room))
-            else: room = new_id(); self.db.execute('INSERT INTO rooms(id,owner,title,note,theme,made,only_tg) VALUES(?,?,?,?,?,?,?)', (room, u['id'], title, note, 'yangi-yil', ms(), int(only or 0)))
+            elif theme != self.c.theme: raise ApiError(404, 'no_room')
+            else: room = new_id(); self.db.execute('INSERT INTO rooms(id,owner,title,note,theme,made,only_tg) VALUES(?,?,?,?,?,?,?)', (room, u['id'], title, note, theme, ms(), int(only or 0)))
         return self.room(auth, room)
 
     def new_link(self, auth, room):
@@ -371,11 +386,11 @@ class Store:
         return self._letter(l, self._person(u), True, True), wake
 
     def _due(self, r, now):
-        """When the bot may write about a new letter: after a minute; while the owner does not come to see, ten minutes and then an hour after the last message; after ten in a day only every four hours."""
-        c = self.c; sent = [x['due'] for x in self.db.execute("SELECT due FROM outbox WHERE room=? AND state IN ('sent','sending') AND due>? ORDER BY due DESC", (r['id'], now - 86400))]
+        """When the bot may write about a new letter: after a minute; while the owner does not come to see, ten minutes and then an hour after the last message about this room; after ten in a day, about all his rooms and with those that already wait, only every four hours."""
+        c = self.c; every = self.db.execute("SELECT room, due FROM outbox WHERE owner=? AND (state IN ('sent','sending') OR state='new' AND room<>?) AND due>? ORDER BY due DESC", (r['owner'], r['id'], now - 86400)).fetchall(); sent = [x['due'] for x in every if x['room'] == r['id']]
         due = now + c.join_seconds; unseen = sum(x * 1000 > r['seen'] for x in sent)
         if unseen: due = max(due, sent[0] + c.join_seconds * (10 if unseen == 1 else 60))
-        if len(sent) >= c.messages_day: due = max(due, sent[0] + c.join_seconds * 240)
+        if len(every) >= c.messages_day: due = max(due, every[0]['due'] + c.join_seconds * 240)
         return due
 
     def _one(self, room, letter):
@@ -766,7 +781,7 @@ async def main():
     except (ImportError, ValueError, OSError): pass
     try: await app.start()
     except OSError as e: raise SystemExit(f'cannot listen on {c.host}:{c.port}: {e.strerror}')
-    print(f'http://{c.host}:{app.port}/   Telegram: {"on" if c.bot_token else "off (no BOT_TOKEN)"}', flush=True)
+    print(f'http://{c.host}:{app.port}/   Telegram: {"on" if c.bot_token else "off (no BOT_TOKEN)"}   theme: {c.theme}', flush=True)
     await done.wait(); await app.stop()
 
 if __name__ == '__main__':

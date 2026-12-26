@@ -558,7 +558,7 @@ function collarPoint(v, torsoAt) {
 // ---------------------------------------------------------------- how he moves
 // A pose is a list of numbers. Every state writes a whole pose, the poses are mixed by weight, and hands and feet are reached for (two-bone reach), so any mix stays a possible one.
 let _n = 0; const ch = () => _n++, ch3 = () => (_n += 3) - 3;
-const HIPS = ch3(), HR = ch3(), SR = ch3(), CR = ch3(), NR = ch3(), LH = ch3(), RH = ch3(), LE = ch3(), RE = ch3(), LW = ch3(), RW = ch3(), LF = ch3(), RF = ch3(), LFP = ch(), RFP = ch(), LFY = ch(), RFY = ch(), BROW = ch(), LID = ch(), FREE = ch(), PROP = ch(), SPREAD = ch(), HOP = ch(), LG = ch3(), LN = ch3(), RG = ch3(), RN = ch3(), N = _n; // the last four: a mitten that holds on: where the fingers point, where the palm looks (0 = a loose hand)
+const HIPS = ch3(), HR = ch3(), SR = ch3(), CR = ch3(), NR = ch3(), LH = ch3(), RH = ch3(), LE = ch3(), RE = ch3(), LW = ch3(), RW = ch3(), LF = ch3(), RF = ch3(), LFP = ch(), RFP = ch(), LFY = ch(), RFY = ch(), BROW = ch(), LID = ch(), FREE = ch(), PROP = ch(), SPREAD = ch(), HOP = ch(), SPLAY = ch(), LG = ch3(), LN = ch3(), RG = ch3(), RN = ch3(), N = _n; // the last four: a mitten that holds on: where the fingers point, where the palm looks (0 = a loose hand)
 const set3 = (p, i, x, y, z) => { p[i] = x; p[i + 1] = y; p[i + 2] = z; };
 const FOOT_X = .115, STAND = new Float32Array(N);
 set3(STAND, LH, .415, .868, .075); set3(STAND, RH, -.415, .868, .075); set3(STAND, LE, .5, -.2, -1); set3(STAND, RE, -.5, -.2, -1); set3(STAND, LW, 0, 0, -.12); set3(STAND, RW, 0, 0, .12);
@@ -615,6 +615,22 @@ const WRITE = { // (pose, me)
     const kL = smooth(.2, .5, q) * (1 - smooth(.62, .85, q)), kR = smooth(.42, .7, q) * (1 - smooth(.78, 1, q)); set3(p, LF, .13, ANKLE + .34 * kL, .17 * kL); set3(p, RF, -.13, ANKLE + .26 * kR, .12 * kR - .1 * (1 - up)); p[LFP] = .3 * kL; p[RFP] = .5 * (1 - up) + .3 * kR; p[BROW] = -.5 * mid; p[LID] = .25 * mid;
     if (m.wall > .003) { WALLED.set(STAND); overHand(WALLED, m); for (let i = 0; i < N; i++) p[i] += (WALLED[i] - p[i]) * m.wall; }
   },
+  cling(p, m) { // on a toy that swings (toys.js). Its middle is before him at (0, h.y, h.z)
+    const h = m.toy, r = h.r, fast = sat(Math.hypot(h.kick, h.side) / 9), fore = max(-1, min(1, h.kick / 8)), aside = max(-1, min(1, h.side / 6)), br = .008 * sin(m.time * 2.1); p[FREE] = 1; p[BROW] = .45 + .6 * fast; p[LID] = -.08 * fast; p[SPREAD] = .04 + .1 * fast;
+    if (h.type === 2) { // he stands on top, a little in his knees, both mittens on the thread
+      const y = max(.66, min(1.26, h.knot - .14)), low = 1.26 - y, f = h.z; set3(p, LH, .1, y + .06, f - .06); set3(p, RH, -.1, y - .12, f - .06); set3(p, LG, -.9, .35, .15); set3(p, RG, .9, .35, .15); set3(p, LN, 0, 0, 1); set3(p, RN, 0, 0, 1); set3(p, LE, 1, -.5, -.4); set3(p, RE, -1, -.5, -.4);
+      for (let i = 0; i < 2; i++) { const s = i ? -1 : 1, F = i ? RF : LF; set3(p, F, s * h.fx[i], h.fy[i], h.fz[i]); p[i ? RFP : LFP] = h.ft[i]; p[i ? RFY : LFY] = .35 * s; } // see stand()
+      p[HIPS + 1] = -.1 - .34 * low - .04 * fast + br; p[HIPS + 2] = -.05 - .12 * low - .05 * fore; p[HIPS] = -.05 * aside; p[HR] = .16 + .3 * low + .1 * fore; p[HR + 2] = .1 * aside; p[SR] = .1; p[CR] = .06; p[NR] = -.24 - .2 * low; p[NR + 1] = m.lookY * .5 + .3 * aside; return;
+    }
+    const thin = h.type === 1, back = -.05 * fore; // his legs come a little late
+    for (let i = 0; i < 2; i++) {
+      const s = i ? -1 : 1, a = h.a[i], q = h.q[i], up = h.up[i], n = 1 / (r + .05), S = sin(a), C = cos(a); set3(p, i ? RH : LH, s * q * S, h.y + up, h.z - q * C); if (thin) { set3(p, i ? RN : LN, -s * h.s[i], h.m[i], h.c[i]); set3(p, i ? RG : LG, s * h.c[i], .15, h.s[i]); } else { set3(p, i ? RN : LN, -s * q * S * n, -up * n, q * C * n); set3(p, i ? RG : LG, s * C, .55, S); } set3(p, i ? RE : LE, s, thin ? -.8 : -.5, -.45);
+      const F = i ? RF : LF, P = i ? RFP : LFP, Y = i ? RFY : LFY, R = r + .09; // boots: on the glass, one on either side of the shaft, drawn up where it is short, see clasp()
+      if (thin) { const tuck = sat((h.fy[i] - .34) / .3); set3(p, F, s * h.fx[i], h.fy[i] + br, h.fz[i]); p[P] = .5 - .25 * tuck; p[Y] = h.ft[i] * s; p[SPLAY] += .3 + .2 * tuck; }
+      else { const big = sat((r - .9) / 1.1), x = mix(min(.36, r * .42), .25, big), y = mix(-.52, -.93, big) - .03 * s - .05 * fore, Q = R + .04 * big, z = h.z - sqrt(max(.05, Q * Q - x * x - y * y)); set3(p, F, s * x, h.y + y + br, z); p[P] = mix(.5, .25, big); p[Y] = .5 * s; p[SPLAY] += mix(.27, .1, big); } // round a small one, down along a big one
+    }
+    p[HIPS + 1] = br - .02 - (thin ? 0 : .04 * sat((r - .9) / 1.1)); p[HIPS + 2] = .03 + back; p[HIPS] = -.03 * aside; p[HR] = -.02 - .16 * fore * thin; p[HR + 2] = .09 * aside; p[SR] = .07; p[CR] = .05; p[NR] = -.12 - .1 * fore; p[NR + 1] = (thin ? .25 : .42) * h.look + m.lookY * .25; p[NR + 2] = -.1 * h.look;
+  },
   frozen(p, m) { set3(p, LH, .47, .905, .01); set3(p, RH, -.47, .905, .01); p[LW + 2] = 0; p[RW + 2] = 0; p[LFY] = .1; p[RFY] = -.1; p[BROW] = .35; p[LID] = -.1; },
 };
 // Hand over hand up a wall that stands right before his chest (at WALL_Z, see feel()): m.grip counts the holds (one hand and the other foot at a time) and runs backwards on the way down.
@@ -637,6 +653,30 @@ function holdOn(m) {
   else if (m.edge) { y = HANG + r; z = side + .05; h.dy = .1; h.dz = .995; h.ny = -.995; h.nz = .1; }
   else { y = HANG + r * cos(f); z = side - r * sin(f); h.dy = sin(f); h.dz = cos(f); h.ny = -cos(f); h.nz = sin(f); }
   h.y = y - h.dy * .11 - h.ny * .045; h.z = z - h.dz * .11 - h.nz * .045; h.on = m.under > .5 ? 0 : m.edge ? .1 : 0; const l = (UPPER + FORE) * ARM_LONG * .97, d = min(l * .9, h.z - h.on); h.up = h.y - sqrt(l * l - d * d) - 1.335;
+}
+/** How far round a toy his arms come. H: hold of toys.js, t: the toy */
+function embrace(h, H, t) {
+  h.of = t; h.at = H.h1; h.type = H.type; h.r = H.r; h.z = H.ahead; h.y = H.mid; h.knot = -H.high; h.low = H.low; h.near = 0; const l = (UPPER + FORE) * ARM_LONG * .95, R = H.r + .05; if (H.type === 1) return clasp(h, t, l); if (H.type === 2) return stand(h, t);
+  for (let i = 0; i < 2; i++) { const up = H.type ? i ? .16 : .36 : min(.27, R * .3), q = H.type ? R : sqrt(R * R - up * up); let a = 2.3; for (; a > .12; a -= .04) { const x = q * sin(a) - SHOULDER[0], y = h.y + up - SHOULDER[1], z = h.z - q * cos(a) - SHOULDER[2] - .03; if (x * x + y * y + z * z < l * l) break; } h.a[i] = a; h.up[i] = up; h.q[i] = q; }
+}
+/** What is no ball he holds by its drawn outline (girth() of toys.js), looked up once when he takes hold: so near that his coat lies on it (h.near: in the picture only), the palms on it, a boot on either side. */
+const FRONT = [.85, .3, 1.05, .31, 1.25, .28, 1.45, .27, 1.65, .27]; // height, and how far he stands out there
+function clasp(h, t, l) {
+  const c = cos(h.at), n = sin(h.at), thick = (y, x = 0, z = -1) => { if (!t.girth) return h.r; const a = Math.atan2(x * c + z * n, z * c - x * n); return max(t.girth(h.knot - y + .05, a), t.girth(h.knot - y - .05, a)); };
+  let d = .2, wide = 0, end = .3; for (let k = 0; k < 10; k += 2) d = max(d, thick(FRONT[k]) + FRONT[k + 1] - .03); h.near = h.z - d; h.z = d; for (let y = 1; y < 1.5; y += .1) wide = max(wide, thick(y, 1, 0)); while (end < .62 && thick(end) < .1) end += .04; // end: its lower end over his feet
+  for (let i = 0; i < 2; i++) {
+    const s = i ? -1 : 1; let up = i ? .16 : .36; while (up > -.1 && thick(h.y + up, s, 0) < .8 * wide) up -= .04; // not over its shoulder
+    let y = h.y + up, a = 2.3, q = 0, r = 0; const m = max(-1, min(1, (thick(y + .1, s, 0) - thick(y - .1, s, 0)) * 5)), off = .07 * sqrt(1 + m * m);
+    for (; a > .12; a -= .04) { r = max(thick(y, s * sin(a), -cos(a)), t.flat < .5 ? thick(y, s * sin(a + .5), -cos(a + .5)) : 0); q = r + off; const X = q * sin(a) - SHOULDER[0], Y = y - SHOULDER[1], Z = h.z - q * cos(a) - SHOULDER[2] - .03; if (X * X + Y * Y + Z * Z < l * l) break; }
+    const b = a + Math.asin(max(0, min(.9, (q * q + .0196 - (r + .03) ** 2) / (.28 * q)))); h.a[i] = a; h.up[i] = up; h.q[i] = q; h.s[i] = sin(b); h.c[i] = cos(b); h.m[i] = m; // the fingers bend in to it
+    y = max(i ? .34 : .44, end + (i ? .04 : .12)); let turn = 0; for (a = 1.35; a > .1; a -= .05) { turn = min(.8, PI / 2 - a); q = thick(y - .04, s * sin(a), -cos(a)) + .085 + .15 * max(0, cos(turn + a)); const X = q * sin(a) - HIP[0], Y = y - .7, Z = h.z - q * cos(a); if (X * X + Y * Y + Z * Z < .36) break; }
+    h.fx[i] = q * sin(a); h.fy[i] = y; h.fz[i] = h.z - q * cos(a); h.ft[i] = turn;
+  }
+}
+/** On top of a ball: beside its cap; on a big one he has one boot up on it. */
+function stand(h, t) {
+  const r = h.r, f = h.z; let top = 0, rim = 0; if (t.girth) for (let d = h.knot - .6; d < h.knot + .1; d += .03) { const g = t.girth(d); if (g > .3) { top ||= d; rim = max(rim, g); } }
+  for (let i = 0; i < 2; i++) { const on = !i && rim > .52, x = on ? .1 : top ? .24 : .17, z = on ? f - .24 : top ? max(-.2, f - rim - .2) + (i ? 0 : .06) : i ? -.06 : .1, up = sqrt(max(.01, r * r - x * x - (z - f) * (z - f))); h.fx[i] = x; h.fy[i] = ANKLE + (on ? min(.4, h.knot - top) + .03 : up - sqrt(max(.01, r * r - f * f))); h.fz[i] = z; h.ft[i] = on ? 0 : -Math.atan2(f - z, up); }
 }
 const LENGTH = { wave: 2.3, hide: 2.7, find: 3, cheer: 2.6, hush: 2.6 };
 const hopping = (t, from, every, n) => { const q = (t - from) / every, k = q - Math.floor(q); return q < 0 || q >= n ? 0 : 4 * k * (1 - k); };
@@ -669,7 +709,7 @@ EMOTE.hush = (p, m, t) => { // a mitten at his lips, a look to both sides: "nobo
   set3(p, RH, mix(-.415, -.045, up), mix(.868, 1.28 + tap, up), mix(.075, .31, up)); set3(p, RE, -.45, -1, 0); p[RW] = up; p[RW + 1] = 1.5 * up; p[RW + 2] = mix(.12, -.2, up); set3(p, LH, mix(.415, .33, up), mix(.868, .97, up), mix(.075, .09, up)); set3(p, LE, 1, 0, -.6);
   p[HR] = .03 * up; p[SR] = .05 * up; p[CR] = .05 * up; p[NR] = .06 * up; p[NR + 1] = side * .42; p[NR + 2] = .07 * up; p[HIPS + 1] = -.03 * up; p[BROW] = .9 * up; p[LID] = .16 * up;
 };
-const STATES = ['idle', 'run', 'jump', 'fall', 'hang', 'climb', 'frozen'], QUICK = { idle: 11, run: 13, jump: 22, fall: 8, hang: 16, climb: 30, frozen: 26 };
+const STATES = ['idle', 'run', 'jump', 'fall', 'hang', 'climb', 'cling', 'frozen'], QUICK = { idle: 11, run: 13, jump: 22, fall: 8, hang: 16, climb: 30, cling: 15, frozen: 26 };
 
 const FREE_HANDS = { idle: true, run: true, jump: true, fall: true, frozen: true }, PATS = .75, ON_BACK = new THREE.Quaternion().setFromEuler(new THREE.Euler(-.1, PI, .16, 'YXZ')); // for the letter in his hand: hold()
 
@@ -744,11 +784,11 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
   // Skeleton inverses were taken at rest once, so a new shape can be bound at any time.
   setConfig(config);
 
-  const me = { time: Math.random() * 20, since: 0, phase: 0, pace: 0, lookX: 0, lookY: 0, swing: 0, wall: 0, grip: 0, wide: .235, bend: 0, soft: 0, rope: 0, toes: 0, top: .5, side: .75, edge: false, under: 0, bar: 0, along: 0, going: 0, dir: 1, hold: { y: 1.8, z: .22, dy: 1, dz: 0, ny: 0, nz: 1, up: 0, on: 0 } }, weight = { idle: 1 }, pose = new Float32Array(N), one = new Float32Array(N), sum = new Float32Array(N);
+  const me = { time: Math.random() * 20, since: 0, phase: 0, pace: 0, lookX: 0, lookY: 0, swing: 0, wall: 0, grip: 0, wide: .235, bend: 0, soft: 0, rope: 0, toes: 0, top: .5, side: .75, edge: false, under: 0, bar: 0, along: 0, going: 0, dir: 1, hold: { y: 1.8, z: .22, dy: 1, dz: 0, ny: 0, nz: 1, up: 0, on: 0 }, toy: { type: 0, r: 1, y: 1.08, z: 1.3, knot: 1, low: 0, kick: 0, side: 0, look: 1, a: [1, 1], q: [1, 1], up: [.2, .2], of: null, at: 0, near: 0, push: 0, s: [1, 1], c: [0, 0], m: [0, 0], fx: [.1, .1], fy: [.3, .3], fz: [.2, .2], ft: [.3, .3] } }, weight = { idle: 1 }, pose = new Float32Array(N), one = new Float32Array(N), sum = new Float32Array(N);
   for (const s of STATES) weight[s] = s === 'idle' ? 1 : 0;
   let state = 'idle', asked = 0, first = true, emote = '', emoteT = 0, emoteW = 0, landT = 9, landK = 0, airT = 0, blink = 2, blinkT = 9, wobble = 9, lookT = 1, wantX = 0, wantY = 0, eyeX = 0, eyeY = 0;
   let walled = false, slide = 0, speed = 0, accel = 0, yaw = 0, turn = 0, py = 0, vy = 0, lastX = 0, lastZ = 0, swingV = 0, beardX = 0, beardV = 0, beardZ = 0, beardZV = 0, bump = 0, bumpV = 0;
-  const grip = { obj: null, on: false, eye: null, reach: null, w: 0, side: 0, left: false, wait: 0, give: 0, stow: 0, pats: 9, k: 1, lean: 0, free: [0, 0], fresh: true }, gEye = V(), gAt = V(), gN = V(), gU = V(), gX = V(), gO = V(), gR = V(), gP = V(), gQ = Q(); // see hold()
+  const grip = { obj: null, on: false, eye: null, reach: null, w: 0, side: 0, left: false, wait: 0, give: 0, stow: 0, pats: 9, k: 1, lean: 0, free: [0, 0], fresh: true }, gEye = V(), gAt = V(), gN = V(), gU = V(), gX = V(), gO = V(), gR = V(), gP = V(), gQ = Q(); const tilt = Q(), upright = Q(), MIDDLE = .85; let onToy = 0; // tilt: how he leans on a toy; onToy: 1 he turns about his boots, 0 about his middle; see hold()
   const touch3 = { wait: 0, sole: 0, lie: 0, lieTo: 0, soleTo: 0, push: 0, pushTo: 0, toesTo: 0, topTo: 0, barTo: 0, lean: 0, up: 0, hung: false, vx: 0, vz: 0 }, floor = { y: 0, on: null, tail: 1, fade: 1 }, PALMS = [1, -1].map(k => frame(Q(), _x.set(ARM_DIR[0] * k, ARM_DIR[1], 0), _z.set(ARM_DIR[1] * k, -ARM_DIR[0], 0)).invert()), sO = V(), sD = V(), sN = V(), sX = V(), sQ = Q(); holdOn(me); // see feel(), shade()
   const pH = V(), qH = Q(), qS = Q(), qC = Q(), qc = Q(), pS = V(), pC = V(), from = V(), to = V(), pole = V(), qi = Q(), free = V();
   const arms = [new Limb(bone('armL'), bone('foreL'), UPPER, FORE, ARM_DIR, [.25, 0, -1]), new Limb(bone('armR'), bone('foreR'), UPPER, FORE, [-ARM_DIR[0], ARM_DIR[1], 0], [-.25, 0, -1])];
@@ -760,7 +800,7 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
   function setState(s, v) {
     const wall = s === 'scale'; if (s === 'scale') s = 'climb'; if (wall !== walled) { walled = wall; if (s === state) me.since = 0; else if (wall) me.wall = 1; }
     asked = Number.isFinite(v) ? max(0, v) : -1; if (s === 'land') { if (state === 'jump' || state === 'fall') touch(); s = asked > .5 ? 'run' : 'idle'; } if (!WRITE[s]) s = 'idle'; if (s === state) return;
-    if ((state === 'jump' || state === 'fall') && (s === 'idle' || s === 'run' || s === 'frozen')) touch(); if (s === 'frozen') { wobble = 0; } if (s === 'hang') swingV += 2.2; if (s === 'jump' && state !== 'fall') bumpV += 2;
+    if ((state === 'jump' || state === 'fall') && (s === 'idle' || s === 'run' || s === 'frozen')) touch(); if (s === 'frozen') { wobble = 0; } if (s === 'hang') swingV += 2.2; if (s === 'cling') bumpV += 2.4; if (s === 'jump' && state !== 'fall') bumpV += 2;
     if (s !== 'idle' && s !== 'run' && s !== 'frozen') emote = ''; if (s === 'jump' || s === 'fall') { if (state !== 'jump' && state !== 'fall') airT = 0; } if (s === 'climb') touch3.hung = state === 'hang'; else if (s === 'hang') touch3.hung = true; state = s; me.since = 0;
   }
   function touch() { landT = 0; landK = min(1, .45 + airT * .7); }
@@ -784,6 +824,7 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
       if (look) { sO.set(g.x + sx * me.side, g.y + HANG + top + .5, g.z + cz * me.side); if (!round) { sO.x += sx * .12; sO.z += cz * .12; } const a = around.see(sO, sD.set(0, -1, 0), 1.2), y = a ? top + .5 - a.distance : top; f.topTo = abs(y - top) < .38 ? y : top; } me.top += (f.topTo - me.top) * q; holdOn(me);
       const v = me.under > .5 ? f.vz : f.vx, go = sat(abs(v) / 1.4); me.going += (go - me.going) * k; if (abs(v) > .2) me.dir = v < 0 ? -1 : 1; me.along += abs(v) * dt / .57; if (me.along > 1000) me.along %= 1;
     } else if (!h) { me.going = 0; if (state !== 'climb') { me.edge = false; me.top = .5; me.side = .75; me.under = 0; holdOn(me); } }
+    { const H = state === 'cling' ? body?.toys?.hold : null, h = me.toy; if (H) { tilt.fromArray(H.tilt); onToy = 1; const t = body.toys.held; if (t && (h.of !== t || h.type !== H.type || h.at !== H.h1 || h.knot !== -H.high)) embrace(h, H, t); const u = 1 - exp(-dt * 9); h.push += (h.near - h.push) * u; h.kick += (H.kick - h.kick) * u; h.side += (H.side - h.side) * u; h.look += ((h.side < -.8 ? -1 : h.side > .8 ? 1 : h.look < 0 ? -1 : 1) - h.look) * (1 - exp(-dt * 3.5)); } else { onToy = 0; h.push -= h.push * (1 - exp(-dt * 8)); tilt.slerp(upright, 1 - exp(-dt * 8)); } }
     f.up += ((state === 'hang' ? 1 : state === 'climb' && f.hung && !walled ? 1 - smooth(0, .16, me.since) : 0) - f.up) * (1 - exp(-dt * 26));
     const stands = state === 'idle' || state === 'run' || state === 'frozen'; // on his feet
     if (!stands || !around?.see) f.soleTo = 0; else if (look) { const a = around.see(sO.set(g.x, g.y + .9, g.z), sD.set(0, -1, 0), 1.4), y = a ? .9 - a.distance : 0; f.soleTo = abs(y) < .34 ? y : 0; } f.sole += (f.soleTo - f.sole) * (1 - exp(-dt * 12));
@@ -854,14 +895,15 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     if (grip.obj || grip.w) carry(p, dt);
 
     // the whole toy: squash and the wobble of something that was just put down
-    const wob = weight.frozen > .01 ? weight.frozen * (.085 * exp(-wobble * 2.3) * sin(wobble * 15) + .004 * sin(t * 1.7)) : 0; root.rotation.set(wob * .5 + touch3.lean, 0, wob); const sq = l * .08 - (weight.jump > .1 ? max(0, min(.05, vy * .004)) * weight.jump : 0); root.scale.set(1 + sq * .6, 1 - sq, 1 + sq * .6); { const f = touch3, h = me.hold; root.position.set(0, p[HOP] + f.sole - sin(f.lean) * f.push + h.up * f.up, cos(f.lean) * f.push + h.on * f.up); }
+    const wob = weight.frozen > .01 ? weight.frozen * (.085 * exp(-wobble * 2.3) * sin(wobble * 15) + .004 * sin(t * 1.7)) : 0; root.rotation.set(wob * .5 + touch3.lean, 0, wob); const sq = l * .08 - (weight.jump > .1 ? max(0, min(.05, vy * .004)) * weight.jump : 0); root.scale.set(1 + sq * .6, 1 - sq, 1 + sq * .6); { const f = touch3, h = me.hold; root.position.set(0, p[HOP] + f.sole - sin(f.lean) * f.push + h.up * f.up, cos(f.lean) * f.push + h.on * f.up + me.toy.push); }
+    if (tilt.w < .99999) { root.quaternion.premultiply(tilt); root.position.applyQuaternion(tilt); if (!onToy) root.position.add(gO.set(0, MIDDLE, 0)).sub(gR.copy(gO).applyQuaternion(tilt)); }
 
     // body
     pH.set(p[HIPS], rest('hips')[1] + p[HIPS + 1], p[HIPS + 2]); euler(qH, p[HR], p[HR + 1], p[HR + 2]); b.hips.position.copy(pH); b.hips.quaternion.copy(qH);
     euler(b.spine.quaternion, p[SR], p[SR + 1], p[SR + 2]); qS.copy(qH).multiply(b.spine.quaternion); pS.copy(H2S).applyQuaternion(qH).add(pH); euler(b.chest.quaternion, p[CR], p[CR + 1], p[CR + 2]); qC.copy(qS).multiply(b.chest.quaternion); pC.copy(S2C).applyQuaternion(qS).add(pS);
     euler(b.head.quaternion, p[NR], p[NR + 1], p[NR + 2]);
     // hands
-    const long = 1 + (ARM_LONG - 1) * (weight.hang + weight.climb) / (all || 1);
+    const long = 1 + (ARM_LONG - 1) * (weight.hang + weight.climb + weight.cling) / (all || 1);
     for (let i = 0; i < 2; i++) {
       const s = i ? -1 : 1, H = i ? RH : LH, E = i ? RE : LE, W = i ? RW : LW; to.set(p[H], p[H + 1], p[H + 2]); free.copy(to); to.sub(CHEST).applyQuaternion(qC).add(pC); to.lerp(free, max(sat(p[FREE]), grip.free[i]));
       const lift = smooth(1.25, 1.75, p[H + 1]) * .055; from.set(SHOULDER[0] * s, SHOULDER[1] + lift, SHOULDER[2]).sub(CHEST).applyQuaternion(qC).add(pC); armBones[i].position.set((SHOULDER[0] - lift * .5) * s, SHOULDER[1] + lift - CHEST.y, SHOULDER[2]);
@@ -871,25 +913,26 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
     if (grip.obj) carried(dt);
     // feet
     for (let i = 0; i < 2; i++) {
-      const s = i ? -1 : 1, F = i ? RF : LF; from.set(HIP[0] * s, HIP[1] - rest('hips')[1], 0).applyQuaternion(qH).add(pH); to.set(p[F], p[F + 1], p[F + 2]); pole.set(.16 * s + sin(p[i ? RFY : LFY]) * .5, 0, 1).applyQuaternion(qH); legs[i].reach(qH, from, to, pole);
+      const s = i ? -1 : 1, F = i ? RF : LF; from.set(HIP[0] * s, HIP[1] - rest('hips')[1], 0).applyQuaternion(qH).add(pH); to.set(p[F], p[F + 1], p[F + 2]); pole.set((.16 + 1.3 * p[SPLAY]) * s + sin(p[i ? RFY : LFY]) * .5, 0, 1 - .9 * p[SPLAY]).applyQuaternion(qH); legs[i].reach(qH, from, to, pole);
       euler(_q, p[i ? RFP : LFP], p[i ? RFY : LFY], 0); feet[i].quaternion.copy(legs[i].q2).invert().multiply(_q);
     }
     // the coat gives way to the knees and swings
-    qi.copy(qH).invert(); const flare = p[SPREAD] + max(0, min(.4, -vy * .022)) + abs(turn) * .012, ks = 1 - exp(-dt * 48), kb = 1 - exp(-dt * 9);
+    const toyW = weight.cling / (all || 1) || 0; if (toyW > .01) gP.set(0, -1, 0).applyQuaternion(qi.copy(tilt).multiply(qH).invert()); // on a toy it hangs straight down whatever way he leans, lies on the glass, and comes a little late
+    qi.copy(qH).invert(); const flare = p[SPREAD] + max(0, min(.4, -vy * .022)) + abs(turn) * .012, ks = 1 - exp(-dt * 48), kb = 1 - exp(-dt * 9), thick = .13 * toyW, beside = .5 - .3 * toyW; // (on a toy his knees are drawn up under it)
     for (let k = 0; k < 6; k++) {
       const a = SKIRT_AT[k], sx = sin(a), cz = cos(a); let need = -.11 * sat(speed / 9) * weight.run * (abs(a) > 2 ? 0 : 1);
       for (let i = 0; i < 2; i++) for (let j = 0; j < 4; j++) {
         const L = legs[i]; to.copy(L.joint).lerp(L.end, j * .27).sub(pH).applyQuaternion(qi); const h = .9 - (to.y + .86); if (h < .1 || h > .64) continue; const side = abs(to.x * cz - to.z * sx); if (side > .3) continue;
-        const r = (.245 + .062 * smooth(0, .25, h) + .19 * h) * (1 - .115 * abs(cz)), out = Math.atan2(to.x * sx + to.z * cz + (j ? .075 : .12) - r, h) * (1 - .5 * smooth(.14, .3, side)) / max(.45, smooth(0, .3, h / .58)); if (out > need) need = out;
+        const r = (.245 + .062 * smooth(0, .25, h) + .19 * h) * (1 - .115 * abs(cz)), out = Math.atan2(to.x * sx + to.z * cz + (j ? .075 : .12) + thick - r, h) * (1 - beside * smooth(.14, .3, side)) / max(.45, smooth(0, .3, h / .58)); if (out > need) need = out;
       }
-      const flow = running ? .035 * sin(me.phase * TAU * 2 + k) - (abs(a) > 2 ? -.1 : 0) * sat(speed / 14) : 0, goal = min(1.25, need + flare + flow); skirtA[k] += (goal - skirtA[k]) * (goal > skirtA[k] ? ks : kb); skirts[k].quaternion.setFromAxisAngle(axes[k], skirtA[k]);
+      const flow = running ? .035 * sin(me.phase * TAU * 2 + k) - (abs(a) > 2 ? -.1 : 0) * sat(speed / 14) : 0; let goal = min(1.25, need + flare + flow); if (toyW > .01) { const h = me.toy, lim = h.type ? .8 : abs(a) < 1 ? .02 : .5, late = -.3 * (sx * max(-1, min(1, h.side / 6)) + cz * max(-1, min(1, h.kick / 8))), own = max(-.2, min(.6, Math.atan2(gP.x * sx + gP.z * cz, max(.3, -gP.y)))) + late; goal += (max(min(need, 1.1), min(lim, own)) - goal) * toyW; } skirtA[k] += (goal - skirtA[k]) * (goal > skirtA[k] ? ks + (kb - ks) * toyW : kb); skirts[k].quaternion.setFromAxisAngle(axes[k], skirtA[k]);
     }
     // things that hang follow late
     const pitch = p[HR] + p[SR] + p[CR], goalB = max(-.9, min(.04, -(pitch + p[NR]) * .75 + max(-.5, min(0, vy * .03)) - max(-.3, min(.25, accel * .004)))); beardV += ((goalB - beardX) * 190 - beardV * 15) * dt; beardX += beardV * dt; if (beardX > .05) { beardX = .05; beardV = 0; }
     const goalZ = max(-.35, min(.35, bank * .8 - p[NR + 2] * .6 + p[NR + 1] * 0)); beardZV += ((goalZ - beardZ) * 120 - beardZV * 11) * dt; beardZ += beardZV * dt; const head = p[NR + 1];
     euler(b.beardA.quaternion, beardX * .55, -head * .45, beardZ * .5); euler(b.beardB.quaternion, beardX * .5, -head * .2, beardZ * .6);
     const br = max(-1.1, min(.02, -(pitch) * .8 + (beardX - goalB) + max(-.7, min(0, vy * .04)))); euler(b.braidL.quaternion, br * .6, 0, beardZ + .04); euler(b.braidL2.quaternion, br * .45, 0, beardZ); euler(b.braidR.quaternion, br * .6, 0, beardZ - .04); euler(b.braidR2.quaternion, br * .45, 0, beardZ);
-    bumpV += ((-vy * .012 - bump) * 210 - bumpV * 12) * dt; bump += bumpV * dt; bump = max(-.25, min(.25, bump)); const busy = sat((weight.hang + weight.climb) * 1.5); euler(b.sack.quaternion, max(-.12, bump * mix(.35, .12, busy)) + (running ? .05 * sin(me.phase * TAU * 2) * sat(speed / 9) : 0) - pitch * .1 * (1 - busy), 0, beardZ * .4 - (.12 * weight.hang + .75 * weight.climb) / (all || 1) /* pulling himself up: it swings to his side, not before his head */); euler(b.hat.quaternion, -bump * .5 + beardX * .06, 0, beardZ * .5);
+    bumpV += ((-vy * .012 - bump) * 210 - bumpV * 12) * dt; bump += bumpV * dt; bump = max(-.25, min(.25, bump)); const busy = sat((weight.hang + weight.climb + weight.cling) * 1.5); euler(b.sack.quaternion, max(-.12, bump * mix(.35, .12, busy)) + (running ? .05 * sin(me.phase * TAU * 2) * sat(speed / 9) : 0) - pitch * .1 * (1 - busy), 0, beardZ * .4 - (.12 * weight.hang + .75 * weight.climb) / (all || 1) /* pulling himself up: it swings to his side, not before his head */); euler(b.hat.quaternion, -bump * .5 + beardX * .06, 0, beardZ * .5);
     // face
     const bl = blinkT < .17 ? sin(sat(blinkT / .17) * PI) : 0, lid = max(-.12, max(bl * 1.12, p[LID] + me.lookX * .3 + (1 - bl) * .02)); euler(b.lidL.quaternion, lid, 0, 0); euler(b.lidR.quaternion, lid, 0, 0); const ex = max(-.2, min(.22, eyeX)), ey = max(-.32, min(.32, eyeY)); euler(b.eyeL.quaternion, ex, ey, 0); euler(b.eyeR.quaternion, ex, ey, 0);
     const hB = rest('head'); b.browL.position.y = rest('browL')[1] - hB[1] + p[BROW] * .009 - bl * .003; b.browR.position.y = b.browL.position.y; b.browL.rotation.z = p[BROW] * .1; b.browR.rotation.z = -p[BROW] * .1; const pr = max(.0001, p[PROP]); b.prop.scale.set(pr, pr, pr);

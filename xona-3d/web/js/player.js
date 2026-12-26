@@ -2,6 +2,7 @@
 // Ported from the game's MomiqController / GrabHold, made faster and kinder for a thumb: a jump toward a branch lands on it,
 // and what a jump cannot reach he catches by himself and climbs while the stick is still pushed.
 import { Vector3 } from 'three';
+import { BEND } from './limbs.js';
 
 export const FEEL = {
   walk: 7, run: 15, branchRun: 9,         // u/s at 60 % and 100 % of the stick; on branches never faster than branchRun
@@ -13,6 +14,7 @@ export const FEEL = {
   coneBranch: 65 * Math.PI / 180, edge: .32, edgeWait: .3, edgeWaitHeld: 3, // edge care on round things: s until a new push / the same long push takes him over
   scale: { Trunk: 2, Curtain: 7, Floor: 0, Wall: 0, Glass: 0, Branch: 0, Tinsel: 0, Carpet: 0, Rail: 0 }, climb: 5, scaleDown: { Trunk: 3 }, quickDown: 1.4, waitOf: { Skirting: .6 }, under: 12.5, underSpeed: 4, // hand over hand: what he can climb (by its tag) and how fast, u/s; so many times faster downward
   wallWait: .25, wallCone: Math.cos(35 * Math.PI / 180), airCone: Math.cos(50 * Math.PI / 180), wallTop: 2.05, past: 3.6, sideways: 1.1, // starts after pushing against it for so long, so straight; in the air at once; an edge this far above his feet: pulls himself up; to the side: times the speed upward
+  toyWait: .25, toyFirm: .4, toyTwice: .75, toyHurry: 1.2, toyThin: .17, toyRest: .6, toyAim: .5, toyUp: .55, toyOn: 4, fling: .82, flingOut: 3.5, flingOver: 10, // a toy: pushed so long he takes hold, a thin one sooner (it slips aside); so long not the one just left; from a branch he leaps past a higher branch at a toy only having stood so long; just caught, the button does not let go for toyFirm s, nor until toyHurry s when the tap comes within toyTwice s of the last one (a hurried child taps twice, or hammers); thumb up so long: onto the branch over it; one way so long: lets go that way; off it: so much of a jump, so much along the stick (u/s) besides the swing; past the ball he leaves at least so fast (u/s), also when the thumb lets go in the air
   shortFall: 4.5, saveDown: 13, saveSpeed: 15, saveFall: 20, // the tree catches him: after a fall this deep he is steered to a branch at most so far below, so fast
 };
 const R = .4, H = 1.8, STEP = 1 / 120, UP = .5, SIDES = [0, .25, -.25, .5, -.5, .9, -.9, 1.3, -1.3]; // his capsule; time step; contacts with normal.y above UP carry him
@@ -25,7 +27,7 @@ const turnTo = (from, to, most) => { let d = (to - from) % (2 * Math.PI); if (d 
 const BOX = 0, CAPSULE = 1, SPHERE = 2, CONE = 3;
 class Shape {
   constructor(kind, tag, surface) {
-    this.kind = kind; this.tag = tag || ''; this.surface = surface || ''; this.seen = 0; this.r = 0;
+    this.kind = kind; this.tag = tag || ''; this.surface = surface || ''; this.seen = 0; this.r = 0; this.limb = 0; // limb: its number in limbs.js when it gives way
     this.cx = this.cy = this.cz = 0;                                                                  // centre
     this.hx = this.hy = this.hz = 0; this.m = new Float64Array([1, 0, 0, 0, 1, 0, 0, 0, 1]); this.upright = true; // box: half sizes, its x, y, z axes
     this.ax = this.ay = this.az = this.bx = this.by = this.bz = 0; this.dx = this.dz = 0; this.len = 0; // capsule: ends, level direction, length
@@ -60,7 +62,8 @@ export class Solids {
       s.cx = (s.ax + s.bx) / 2; s.cy = (s.ay + s.by) / 2; s.cz = (s.az + s.bz) / 2;
       s.round = s.len > .1 && Math.abs(y) / s.len <= F.steep && s.r <= 1.3; s.dx = flat ? x / flat : 1; s.dz = flat ? z / flat : 0;
       s.solid = !s.round && s.tag !== 'Crystal';
-      add(s, c.a.map((v, i) => Math.min(v, c.b[i]) - c.r), c.a.map((v, i) => Math.max(v, c.b[i]) + c.r));
+      const give = s.round && s.tag === 'Branch' ? [.6, 1.7, .6] : [0, 0, 0]; // it bends (limbs.js)
+      add(s, c.a.map((v, i) => Math.min(v, c.b[i]) - c.r - give[i]), c.a.map((v, i) => Math.max(v, c.b[i]) + c.r + give[i] * .6));
     }
     for (const c of data.spheres || []) {
       const s = new Shape(SPHERE, c.tag, c.surface); [s.cx, s.cy, s.cz] = c.c; s.r = c.r;
@@ -250,7 +253,7 @@ export function solidsOf(colliders) { if (colliders instanceof Solids) return co
 
 // ---------------------------------------------------------------- player
 
-const FREE = 0, HANG = 1, CLIMB = 2, WALL = 3;
+const FREE = 0, HANG = 1, CLIMB = 2, WALL = 3, SWING = 4;
 const NOTHING = { x: 0, y: 0, jump: false, jumpHeld: false };
 
 export class Player {
@@ -262,17 +265,20 @@ export class Player {
     this.groundTag = '';
     this.onEvent = null;     // optional (kind, strength 0..1) => void: 'jump' 'land' 'catch' 'climb' 'fell'
     this.jumps = 0; this.catches = 0;
+    this.limbs = null; this.gone = { x: 0, y: 0, z: 0 }; this.rode = null; this.rodeX = this.rodeZ = this.sunk = this.carried = 0; /* carried: how far branches have moved him up and down so far, for the camera */ this.green = Object.assign(new Shape(CAPSULE, 'Needles', 'Needles'), { round: true, r: .16, len: 1, k: 0, out: 0, x: 0, y: 0, z: 0, rest: 0, steep: 0, near: 0 }); /* the bunch of needles he holds */ // limbs.js, set from outside: the branches that give way under him
     this.x = this.y = this.z = 0; this.ox = this.oy = this.oz = 0; // the real body, and where it was one step ago
     this.near = []; this.nearCount = 0; this.nx0 = 1e9; this.ny0 = 0; this.nz0 = 0;
-    this.hold = { shape: null, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, ox: 0, oz: 1, side: 0, inset: 0, top: 0, len: 0, t: 0, wall: null }; this.found = { ...this.hold };
+    this.hold = { shape: null, ax: 0, ay: 0, az: 0, bx: 0, by: 0, bz: 0, ox: 0, oz: 1, side: 0, inset: 0, top: 0, len: 0, t: 0, wall: null, bear: 1 }; this.found = { ...this.hold };
     this.wallOn = null; this.wnx = 0; this.wny = 0; this.wnz = 1; this.lean = 0; this.grip = .235; // what he climbs hand over hand, and its side: away from it
-    this.aim = { shape: null, x: 0, y: 0, z: 0 }; this.gx = 0; this.gy = 1; this.gz = 0;
+    this.toys = null; this.toy = this.leftToy = this.toyOver = null; this.late = false; // toys.js; the toy he clings to, the one just left, the branch over it
+    this.aim = { shape: null, toy: null, when: 0, x: 0, y: 0, z: 0 }; this.gx = 0; this.gy = 1; this.gz = 0;
     this.drop = this.solids.lo[1] - 25;
     this.reset();
   }
   reset() {
+    if (this.toy) this.toys.let(this); this.toy = this.leftToy = this.toyOver = this.aim.toy = this.past = null; this.round = false; this.noToy = -9; this.toyTime = this.clingTime = this.upTime = this.onTime = this.onX = this.onZ = 0; this.flung = false;
     this.mode = FREE; this.vx = this.vy = this.vz = 0; this.left = 0; this.time = 0; this.lift = 0; this.ground = null; this.standing = null; this.from = null; this.fromY = 0;
-    this.airTime = 0; this.groundTime = 0; this.landing = 0; this.lastGround = -9; this.jumpAt = -9; this.ownJump = false; this.noCatch = 0; this.aim.shape = null;
+    this.airTime = 0; this.groundTime = 0; this.landing = 0; this.lastGround = -9; this.jumpAt = this.tapAt = -9; this.twice = false; this.ownJump = false; this.noCatch = 0; this.aim.shape = null;
     this.edgeTime = 0; this.edgeOff = -9; this.heldX = this.heldY = this.ix = this.iy = 0; this.stopped = false; this.calm = 0; this.pushX = this.pushZ = this.jx = this.jz = 0; this.wx = this.wz = 0; this.amount = 0; this.asleep = false; this.nx0 = 1e9; this.stuck = 0;
     this.trapTime = 0; this.trapX = this.trapY = this.trapZ = 1e9; this.wallOn = null; this.pushTime = this.wallSpeed = this.wallTime = this.lowTime = this.slipTime = this.slip = this.slipX = this.slipZ = this.wallDeep = this.hitY = this.sideTime = 0; this.noWall = this.noRescue = -9; this.leapt = this.saving = false; this.leftY = -1e9; this.upX = this.upY = this.hangStill = 0;
   }
@@ -304,21 +310,71 @@ export class Player {
       if (this.ix * this.upX + this.iy * this.upY < .9 || this.y > 146 || this.ground && this.ground.tag !== 'Branch') this.upX = this.upY = 0;
       else if (this.mode === FREE) { const r = Math.hypot(this.x, this.z) || 1; this.wx = -this.x / r; this.wz = -this.z / r; }
     }
-    if (input.jump && !this.frozen) { this.jumpAt = this.time; this.asleep = false; }
+    if (input.jump && !this.frozen) { this.twice = this.time - this.tapAt < F.toyTwice; this.jumpAt = this.tapAt = this.time; this.asleep = false; }
     if (m) this.asleep = false;
-    this.left += dt; let px = this.x, pz = this.z, steps = 0;
-    while (this.left >= STEP) { this.left -= STEP; this.ox = this.x; this.oy = this.y; this.oz = this.z; this.step(STEP); steps++; }
+    this.left += dt; let px = this.x, pz = this.z, steps = 0; if (this.toys) this.toys.look(this); this.rodeX = this.rodeZ = 0;
+    while (this.left >= STEP) { this.left -= STEP; this.ox = this.x; this.oy = this.y; this.oz = this.z; if (this.limbs) { this.limbs.step(STEP); this.ride(); } this.step(STEP); if (this.toys) { this.toys.step(STEP, this); if (this.toy) this.toys.put(this); } steps++; }
     if (this.y < this.drop) { this.fire('fell', 1); this.teleport(this.lastSafe, this.lastSafeYaw); return; }
     this.lift *= Math.exp(-16 * dt); if (Math.abs(this.lift) < .002) this.lift = 0;
     const k = this.left / STEP; this.pos.set(this.ox + (this.x - this.ox) * k, this.oy + (this.y - this.oy) * k - this.lift, this.oz + (this.z - this.oz) * k);
-    if (steps) { this.vel.set((this.x - this.ox) / STEP, this.mode === FREE ? this.grounded ? 0 : this.vy : (this.y - this.oy) / STEP, (this.z - this.oz) / STEP); this.speed = Math.hypot(this.x - px, this.z - pz) / (steps * STEP); }
+    if (steps) { this.vel.set((this.x - this.ox) / STEP, this.mode === FREE ? this.grounded ? 0 : this.vy : (this.y - this.oy) / STEP, (this.z - this.oz) / STEP); this.speed = Math.hypot(this.x - px - this.rodeX, this.z - pz - this.rodeZ) / (steps * STEP); }
     if (this.mode === CLIMB && this.hold.past) this.speed = 5; else if (this.mode === WALL) this.speed = 5 * Math.min(1, Math.max(this.speed, Math.abs(this.wallSpeed)) / this.wallOn.scale); // 5 = as quick as it goes here: so briskly the camera comes round behind him, on the slow trunk too
-    this.name();
+    if (this.mode === SWING) this.speed = 0; this.name();
   }
+
+  /** The branch he stands on or holds gives way (limbs.js): he goes with it, and it is told where he is. He is carried, never thrown: he takes over its way, not its speed. */
+  ride() {
+    const L = this.limbs, f = this.hold, D = this.gone, free = this.mode === FREE, g = free ? this.grounded ? this.standing : null : this.mode === WALL || this.mode === SWING || this.mode === CLIMB && (f.wall || f.under) ? null : f.shape; { const q = this.mode === SWING ? this.toys.hold : this; L.body(this.x, this.y, this.z, q.vx, q.vy, q.vz, q !== this); } /* swinging on a toy he sweeps the green aside as well */ if (L.grip && (this.mode !== HANG || g !== this.green)) L.grip = 0; if (!free || this.grounded) this.sunk = 0;
+    if (free && g && this.asleep && L.n) for (let i = 0; i < this.nearCount; i++) if (this.near[i].limb && L.moves(this.near[i].limb)) { this.asleep = false; break; } // something beside him moves
+    if (free && g && !g.limb && this.rode && this.solids.contact(this.rode, this.x, this.y - .5, this.z) > 0) { L.load(this.rode.limb, L.outOf(this.rode.limb, this.x, this.y, this.z), 1); return; } // on the tinsel that lies over the branch: he still weighs on it
+    this.rode = g && g.limb ? g : null; if (!this.rode) return; const k = g.limb;
+    if (free) { const out = L.outOf(k, this.x, this.y, this.z); L.went(k, out, D); this.x += D.x; this.y += D.y; this.carried += D.y; this.z += D.z; this.rodeX += D.x; this.rodeZ += D.z; L.load(k, out, 1); if (L.moves(k)) this.asleep = false; }
+    else if (this.mode === HANG) { if (g === this.green) return; const q = Math.min(F.endMargin, g.len * .3) / g.len, x = g.bx - g.ax, y = g.by - g.ay, z = g.bz - g.az; f.ax = g.ax + x * q; f.ay = g.ay + y * q; f.az = g.az + z * q; f.bx = g.bx - x * q; f.by = g.by - y * q; f.bz = g.bz - z * q; L.load(k, L.outOf(k, f.ax + (f.bx - f.ax) * f.t, g.ay, f.az + (f.bz - f.az) * f.t), BEND.hang * f.bear * Math.min(1, this.moved / .12)); }
+    else { const out = L.outOf(k, this.ex, this.ey, this.ez); L.went(k, out, D); this.ex += D.x; this.ey += D.y; this.ez += D.z; if (f.past) { this.mx += D.x; this.mz += D.z; } else { this.sx += D.x; this.sy += D.y; this.sz += D.z; this.mx += D.x; this.mz += D.z; } L.load(k, out, f.past ? Math.min(1, this.moved / this.climbTime) : 1); }
+  }
+  /** He jumped, no branch is in reach and he would fall: thick green carries him too. He hangs on the side of the camera, so the green is behind him. Only then, so every way over the branches stays as it is; and always higher than the last hold, so he never goes round in circles. */
+  tryGreen() {
+    const L = this.limbs, g = this.green, s = this.solids, f = this.hold; if (!L || !L.nc || this.amount < .4 || this.vy > -BEND.grasp || this.aim.shape || this.saving || this.aim.toy && this.time < this.aim.when + .12) return; // (on the way to a toy the green lets him by)
+    if (!L.bunch(this.x + this.wx * .4, this.y, this.z + this.wz * .4, this.fromY + BEND.graspUp, g) || s.floorAt(this.x, this.z, this.y, this.fromY - 1.5) > -Infinity) return;
+    if (this.meets()) return;
+    const seen = Math.sin(this.camYaw) * -g.dz + Math.cos(this.camYaw) * g.dx, side = (Math.abs(seen) > .2 ? seen : this.wx * -g.dz + this.wz * g.dx) > 0 ? -1 : 1; for (let i = 0; i < 2; i++) { f.ox = -g.dz * (i ? -side : side); f.oz = g.dx * (i ? -side : side); if (this.roomInGreen()) break; if (i) return; }
+    f.shape = g; f.top = g.r; f.side = g.r + F.sideGap; f.len = 1; f.t = .5; f.inset = 0; f.low = f.under = f.past = false; f.wall = null; f.bear = 1; this.follow(); L.shock(-this.vy); this.greenTime = 0; L.push(g.k, g.out, this.vx, this.vy, this.vz); L.stir(g.k, 1); this.grab(true); L.grip = -g.k; L.gripX = f.ox; L.gripZ = f.oz; L.hand = g;
+  }
+  /** Would this jump still bring him to something hard: a present, a branch, a shelf? Then he means that, and lets the green go by. */
+  meets() {
+    const s = this.solids; let x = this.x, y = this.y, z = this.z, vx = this.vx, vz = this.vz, vy = this.vy; const h = .05, run = this.amount * F.run;
+    for (let t = 0; t < 1 && y > this.fromY - BEND.graspDeep; t += h) {
+      const ax = this.wx * run - vx, az = this.wz * run - vz, a = Math.hypot(ax, az), k = Math.min(1, F.airAccel * h / (a || 1)); vx += ax * k; vz += az * k; vy = Math.max(-F.maxFall, vy - DOWN * h); x += vx * h; y += vy * h; z += vz * h;
+      s.near(x - 1, y, z - 1, x + 1, y + 2.6, z + 1); for (let i = 0; i < s.count; i++) { const g = s.list[i]; if (g.tag !== 'Floor' && g !== this.from && s.contact(g, x, y, z, BEND.graspClear, 2.6) > 0) return true; }
+    }
+    return false;
+  }
+  roomInGreen() { const g = this.green, f = this.hold, x = g.x + f.ox * (g.r + F.sideGap), z = g.z + f.oz * (g.r + F.sideGap); return this.solids.free(x, g.y - F.hangDrop, z, null, R - .05, H) && this.solids.free(x, g.y - F.hangDrop - .7, z, null, R - .05, H); }
+  follow() { const g = this.green, f = this.hold; this.limbs.place(g.k, g.out, g); f.ax = g.ax = g.x - g.dx * .5; f.az = g.az = g.z - g.dz * .5; f.bx = g.bx = g.x + g.dx * .5; f.bz = g.bz = g.z + g.dz * .5; f.ay = f.by = g.ay = g.by = g.y; const s = -f.ox * g.dz + f.oz * g.dx < 0 ? -1 : 1; f.ox = -g.dz * s; f.oz = g.dx * s; }
+  inGreen(h) {
+    const f = this.hold, g = this.green, L = this.limbs; this.moved += h; this.follow(); L.load(g.k, g.out, BEND.hang * Math.min(1, this.moved / .15)); this.yaw = turnTo(this.yaw, Math.atan2(-f.ox, -f.oz), F.turn * 1.4 * h);
+    const x = this.hangX(f), y = g.y - F.hangDrop, z = this.hangZ(f); if (this.moved < this.reach) { const p = this.moved / this.reach, k = p * p * (3 - 2 * p); this.x = this.sx + (x - this.sx) * k; this.y = this.sy + (y - this.sy) * k; this.z = this.sz + (z - this.sz) * k; return; }
+    if (!this.solids.free(x, y, z, null, R - .1, H - .1)) { this.dropGreen(); return; } this.x = x; this.y = y; this.z = z; if (this.frozen) return;
+    const to = -(this.wx * f.ox + this.wz * f.oz), along = this.wx * g.dx + this.wz * g.dz, same = this.wx * this.pushX + this.wz * this.pushZ > .5; if (!same && this.amount > .3) this.pushX = this.pushZ = 0;
+    this.greenTime = this.amount > .4 && (same || to > .5) ? this.greenTime + h : 0;
+    if (this.time - this.jumpAt <= F.buffer || this.greenTime > BEND.graspWait) { // pulls himself up through it and jumps on
+      this.jumpAt = -9; L.push(g.k, g.out, 0, -9, 0); L.stir(g.k, 1); L.rustle = 1; L.grip = 0; this.mode = FREE; this.vy = JUMP; this.vx = this.wx * this.amount * 4; this.vz = this.wz * this.amount * 4; this.grounded = false; this.ownJump = true; this.leapt = false; this.from = null; this.fromY = g.rest - F.hangDrop; this.airTime = .1; this.noCatch = this.time + .12; this.leftY = this.y; this.nx0 = 1e9; this.jumps++; this.choose(); this.fire('jump', .8); return;
+    }
+    if (this.amount > .5 && to < -.6) { this.dropGreen(); return; }
+    if (this.amount > .4 && Math.abs(along) > .4) { const was = g.out; g.out = clamp(was + along * BEND.graspRun * h / L.stems.len[-g.k - 1], BEND.graspFrom, BEND.graspTo); L.place(g.k, g.out, g); if (g.steep > BEND.graspSteep || !this.roomInGreen()) g.out = was; else L.stir(g.k, .35); }
+  }
+  dropGreen() { const g = this.green; this.limbs.grip = 0; this.limbs.push(g.k, g.out, 0, -4, 0); this.letGo(); }
+  /** How much of him the branch carries when he hangs there: less where something stands so close under it that his feet would sink into it. */
+  bears(f) {
+    const g = f.shape, L = this.limbs; f.bear = 1; if (!L || !g.limb) return; const x = this.hangX(f), z = this.hangZ(f), out = L.outOf(g.limb, x, g.ay, z), sag = L.sag(g.limb, out, BEND.hang) * 1.4, y = this.holdY(f) - L.at(g.limb, out, this.gone).y - F.hangDrop;
+    for (let d = Math.min(.1, sag); ; d = Math.min(sag, d + .12)) { if (!this.solids.free(x, y - d, z, g, R - .1, H - .1)) { f.bear = Math.max(0, d - .12) / sag; return; } if (d >= sag) return; }
+  }
+  /** He jumps off a branch that has sunk under him: it gives back what it took, so he gets just as high as from one that stands still. */
+  spring(g) { const L = this.limbs, out = L.outOf(g.limb, this.x, this.y, this.z), sunk = this.sunk = Math.max(0, -L.at(g.limb, out, this.gone).y); L.leave(g.limb, out); return Math.sqrt(2 * F.gravity * (F.jumpHeight + sunk)); }
 
   // Hand over hand is 'scale'; the short pull-up over an edge is 'climb'.
   name() {
-    this.state = this.mode === HANG || this.mode === CLIMB && this.hold.under && this.hold.hands ? 'hang' : this.mode === WALL || this.mode === CLIMB && this.hold.past ? 'scale' : this.mode === CLIMB ? 'climb'
+    this.state = this.mode === SWING ? 'cling' : this.mode === HANG || this.mode === CLIMB && this.hold.under && this.hold.hands ? 'hang' : this.mode === WALL || this.mode === CLIMB && this.hold.past ? 'scale' : this.mode === CLIMB ? 'climb'
       : this.grounded || this.airTime < .07 && !this.ownJump ? this.frozen ? 'frozen' : this.landing > 0 && this.speed < 3 ? 'land' : this.speed > .5 ? 'run' : 'idle'
       : this.vy > 0 ? 'jump' : 'fall';
   }
@@ -331,6 +387,7 @@ export class Player {
     if (this.mode === HANG) return this.hanging(h);
     if (this.mode === CLIMB) return this.climbing(h);
     if (this.mode === WALL) return this.scaling(h);
+    if (this.mode === SWING) return this.swinging(h);
     if (this.asleep) { this.lastGround = this.time; return; } // stands still: nothing moves, nothing drifts, nothing to compute
     const was = this.grounded, round = was && this.ground && this.ground.round ? this.ground : null;
     if (was) this.lastGround = this.time;
@@ -343,23 +400,25 @@ export class Player {
       if (round) { this.care(round, Math.min(want, F.branchRun), h); tx = this.cx; tz = this.cz; if (this.along) { fx = tx; fz = tz; face = Math.hypot(tx, tz) > .5; } if (!this.amount) face = false; }
       else this.edgeTime = 0;
     // (the thumb often comes a moment after the jump, or turns: then he chooses again)
-    } else if ((this.ownJump && this.amount > .3 && this.vy > -5 && this.wx * this.jx + this.wz * this.jz < .5 && this.choose(), this.aim.shape) && this.aimed()) { rate = F.aimAccel; tx = this.cx; tz = this.cz; fx = this.aim.x - this.x; fz = this.aim.z - this.z; face = Math.hypot(fx, fz) > .3; }
+    } else if ((this.ownJump && this.amount > .3 && this.vy > -5 && this.wx * this.jx + this.wz * this.jz < .5 && this.choose(), this.late && this.vy < 2 && this.lateToy(), this.aim.toy) && this.toToy()) { rate = F.aimAccel; tx = this.cx; tz = this.cz; fx = tx; fz = tz; face = true; }
+    else if (this.aim.shape && this.aimed()) { rate = F.aimAccel; tx = this.cx; tz = this.cz; fx = this.aim.x - this.x; fz = this.aim.z - this.z; face = Math.hypot(fx, fz) > .3; }
     else if (this.saving) { rate = F.aimAccel; const off = Math.hypot(this.x, this.z); tx = -this.x / off * F.saveSpeed; tz = -this.z / off * F.saveSpeed; face = false; if (off < 3.2 && this.wallAhead(.5, .5, this.x / off, this.z / off)) { this.startWall(true); return; } }
-    else rate = this.amount ? F.airAccel : F.airAccel * .5;
+    else rate = this.amount ? F.airAccel : this.flung ? 5 : F.airAccel * .5; // (off a swing he keeps its speed)
+    if (this.round) { if (!this.amount) { const v = Math.max(F.flingOver, this.vx * this.goX + this.vz * this.goZ); tx = this.goX * v; tz = this.goZ * v; rate = F.airAccel; } /* the thumb let go: on the way he leapt he still gets past it */ if (this.toys.skirt(this, tx, tz, h)) { tx += this.sideX * this.sideV; tz += this.sideZ * this.sideV; rate = F.aimAccel; } else if (!this.round && !this.aim.shape) this.again(); } // off a ball, over its shoulder
     const ax = tx - this.vx, az = tz - this.vz, a = Math.hypot(ax, az), most = rate * h;
     if (a <= most) { this.vx = tx; this.vz = tz; } else { this.vx += ax / a * most; this.vz += az / a * most; }
     if (face) this.yaw = turnTo(this.yaw, Math.atan2(fx, fz), F.turn * h);
 
     // jump
     if (this.time - this.jumpAt <= F.buffer && this.time - this.lastGround <= F.coyote && !this.frozen) {
-      this.jumpAt = this.lastGround = -9; this.vy = JUMP; this.grounded = false; this.ownJump = true; this.from = this.standing; this.fromY = this.y; this.leapt = false; this.jumps++; this.landing = 0; this.airTime = .1;
+      this.jumpAt = this.lastGround = -9; this.vy = this.limbs && this.standing && this.standing.limb ? this.spring(this.standing) : JUMP; this.grounded = false; this.ownJump = true; this.from = this.standing; this.fromY = this.y; this.leapt = false; this.jumps++; this.landing = 0; this.airTime = .1;
       this.choose(); this.fire('jump', 1);
     } else if (was) this.vy = -2;
     else this.vy = Math.max(this.vy - (this.vy < 0 ? DOWN : F.gravity) * h, this.saving ? -F.saveFall : -F.maxFall);
 
     // move and push out
     const px = this.x, py = this.y, pz = this.z, fall = this.vy;
-    this.x += this.vx * h; this.y += this.vy * h; this.z += this.vz * h; if (this.y > this.leftY) this.leftY = this.y;
+    this.x += this.vx * h; this.y += this.vy * h; this.z += this.vz * h; if (this.past) this.toys.outside(this); if (this.y > this.leftY) this.leftY = this.y;
     this.look(); this.grounded = false; this.ground = null; this.wall = null;
     if (!this.solve()) { // does not fit in there: back to where he fitted
       this.x = px; this.z = pz; this.y = py; this.vx = this.vz = 0;
@@ -375,7 +434,7 @@ export class Player {
 
     if (this.grounded) {
       this.leftY = this.y; this.saving = false; if (!was) this.land(-fall);
-      this.standing = this.ground; this.airTime = 0; this.groundTime += h; this.vy = 0; this.ownJump = false; this.aim.shape = null; this.surface = this.ground ? this.ground.surface : ''; this.groundTag = this.ground ? this.ground.tag : '';
+      this.standing = this.ground; this.airTime = 0; this.groundTime += h; this.vy = 0; this.ownJump = this.flung = this.round = false; this.aim.shape = this.aim.toy = this.past = null; this.surface = this.ground ? this.ground.surface : ''; this.groundTag = this.ground ? this.ground.tag : '';
       const slow = this.vx * this.vx + this.vz * this.vz;
       if (this.groundTime > .35 && slow < 90 && this.gy > .93 && (this.calm += h) > .2) { this.calm = 0; this.lastSafe.set(this.x, this.y, this.z); this.lastSafeYaw = this.yaw; }
       if (!this.amount && slow < 1e-4 && this.groundTime > .05) { this.asleep = true; this.vx = this.vz = 0; }
@@ -383,11 +442,14 @@ export class Player {
       if (this.amount > .35 && this.wallAhead(round ? .5 : .1, wedged ? .05 : round && slow < 1 ? F.airCone : F.wallCone) && -(this.vx * this.wnx + this.vz * this.wnz) < 1.5) { const t = this.vz * this.wnx - this.vx * this.wnz, k = Math.abs(t) > 1.5 ? t - Math.sign(t) * 1.5 : 0; this.vx += this.wnz * k; this.vz -= this.wnx * k; if ((this.pushTime += h) > (this.upX || this.upY ? .06 : wedged ? .5 : F.waitOf[this.wallTag] ?? F.wallWait)) this.startWall(false, wedged ? .05 : F.airCone); } // (and does not slip round the trunk meanwhile)
       else this.pushTime = Math.max(0, this.pushTime - 4 * h);
       if (this.mode === FREE && this.wall && this.wall.round && this.amount > .5 && this.wallX * this.wx + this.wallZ * this.wz < -.7) { if ((this.sideTime += h) > F.wallWait) { this.sideTime = 0; this.from = null; this.fromY = this.y; this.aim.shape = this.wall; this.tryCatch(); } } else this.sideTime = 0; // a branch at his chest or over his head: he takes hold of it
+      if (this.toys && this.mode === FREE && this.meet(h)) return;
       if (!round && this.mode === FREE && this.trapped(h)) { this.startWall(false, .05); if (this.mode === FREE) this.squeeze(); }
     } else {
       this.airTime += h; this.groundTime = 0; this.calm = 0; this.edgeTime = 0;
-      if (this.ownJump && this.time > this.noCatch) this.tryCatch(); else if (this.airTime < .1 && !this.ownJump && this.amount > .5 && this.reachOver()) return;
-      if (this.mode === FREE && this.y < this.leftY - F.shortFall && this.vy < -8 && !this.aim.shape && this.time > this.noRescue) this.rescue();
+      if (this.ownJump && this.time > this.noCatch && !(this.aim.toy && this.time < this.aim.when + .12)) this.tryCatch(); else if (this.airTime < .1 && !this.ownJump && this.amount > .5 && this.reachOver()) return;
+      if (this.toys && this.mode === FREE && this.meet(h)) return;
+      if (this.mode === FREE && this.ownJump && this.time > this.noCatch) this.tryGreen(); if (this.mode !== FREE) return;
+      if (this.y < this.leftY - F.shortFall && this.vy < -8 && !this.aim.shape && !this.aim.toy && this.time > this.noRescue) this.rescue();
       if (this.mode === FREE && this.amount > .3 && this.vy < 4 && !this.aim.shape && this.time > this.noWall && this.time > this.noCatch && this.wallAhead(.12, F.airCone)) this.startWall();
     }
   }
@@ -395,6 +457,7 @@ export class Player {
   land(speed) {
     this.landing = speed > 6 ? .16 + Math.min(.2, speed * .006) : 0; this.groundTime = 0; this.heldX = this.ix; this.heldY = this.iy; this.edgeTime = 0;
     const g = this.ground; if (g && g.round) { const v = this.vx * g.dx + this.vz * g.dz; this.vx = g.dx * v * .6; this.vz = g.dz * v * .6; } // lands with both feet, doesn't slip over
+    if (g && g.limb && this.limbs && speed > 2.5) this.limbs.land(g.limb, this.limbs.outOf(g.limb, this.x, this.y, this.z), speed, this.vx, this.vz);
     if (speed > 5) this.fire('land', clamp(speed / 30, 0, 1));
   }
 
@@ -470,9 +533,10 @@ export class Player {
 
   // Which branch does he mean? The best one in the direction of the stick (or of his nose) that this jump can reach.
   // all: from the trunk he may leap to a branch on either side, but only upward.
+  // The button alone off a toy: the way he leaves (goX, goZ), not where he faces.
   choose(all = false) {
-    let cone; const s = this.solids, push = this.amount > .2, wx = push ? this.wx : Math.sin(this.yaw), wz = push ? this.wz : Math.cos(this.yaw), rise = this.vy > 0 ? this.vy * this.vy / (2 * F.gravity) : 0; cone = push ? F.coneBranch * (this.from && this.from.round ? 1.25 : 1) : .7;
-    this.jx = wx; this.jz = wz; if (all) cone = Math.PI; let best = 1e9; this.aim.shape = null; s.near(this.x - 9, this.y - 3, this.z - 9, this.x + 9, this.y + 6.5, this.z + 9);
+    let cone; const s = this.solids, push = this.amount > .2, off = !push && this.flung, wx = push ? this.wx : off ? this.goX : Math.sin(this.yaw), wz = push ? this.wz : off ? this.goZ : Math.cos(this.yaw), rise = this.vy > 0 ? this.vy * this.vy / (2 * F.gravity) : 0; cone = push ? F.coneBranch * (this.from && this.from.round ? 1.25 : 1) : .7;
+    this.jx = wx; this.jz = wz; if (all) cone = Math.PI; let best = 1e9; this.aim.shape = this.aim.toy = null; this.late = false; s.near(this.x - 9, this.y - 3, this.z - 9, this.x + 9, this.y + 6.5, this.z + 9);
     const n = s.count, list = this.maybe || (this.maybe = []); for (let i = 0; i < n; i++) list[i] = s.list[i];
     for (let i = 0; i < n; i++) {
       const g = list[i]; if (!g.round || g === this.from) continue;
@@ -489,6 +553,12 @@ export class Player {
         const l = Math.hypot(d, up + .5); if (s.ray(this.x, this.y + 1.2, this.z, dx / l, (up + .5) / l, dz / l, l, .3) < l || !s.free(x, y, z, g, R - .1, H - .1)) continue;
         best = cost; this.aim.shape = g; this.aim.x = x; this.aim.y = y; this.aim.z = z;
       }
+    }
+    if (this.toys && !all) { // no branch there, or clearly beside his way while a toy hangs right in it
+      const T = this.toys, t = T.mean(this, wx, wz, push ? .8 : .5, F.gravity, DOWN, 11.5, this.time < this.noToy ? this.leftToy : null), a = this.aim; if (!t) return;
+      if (a.shape) { const x = a.x - this.x, z = a.z - this.z, turn = Math.acos(clamp((x * wx + z * wz) / (Math.hypot(x, z) || 1), -1, 1)); const high = t.y + t.dy * t.long - this.y, right = T.turn < .12 && push; // right: he points straight at it
+        if (T.turn > .3 || this.from && (this.from.tag === 'Branch' || this.from.tag === 'Trunk') && (high < -1 || a.y > this.y + .8 && (this.groundTime < F.toyAim || Math.hypot(t.x - this.x, t.z - this.z) > 10)) || turn < T.turn + .5 && !(right && high > -1.3 && (a.y < this.y + .8 || high < 3.2 && Math.hypot(t.x - this.x, t.z - this.z) - t.r < Math.hypot(x, z) + .8))) return; a.shape = null; }
+      a.toy = t; a.when = this.time + T.when;
     }
   }
 
@@ -511,7 +581,7 @@ export class Player {
   aimed() {
     const a = this.aim, g = a.shape, dx = a.x - this.x, dz = a.z - this.z, d = Math.hypot(dx, dz) || 1e-6;
     if (this.amount > .3 && (this.wx * dx + this.wz * dz) / d < -.35 && d > .5 && !this.saving && !(this.leapt && this.wx * this.jx + this.wz * this.jz > .5)) { a.shape = null; return false; }
-    if (this.y < a.y - 2.9) { a.shape = null; return false; }
+    if (this.y < a.y - 2.9 - this.sunk) { a.shape = null; this.late = this.ownJump; return false; }
     const peak = this.vy > 0 ? this.y + this.vy * this.vy / (2 * F.gravity) : this.y; let time;
     if (peak < a.y) time = Math.max(.06, this.vy > 0 ? this.vy / F.gravity : .08);
     else time = this.vy > 0 ? this.vy / F.gravity + Math.sqrt(2 * (peak - a.y) / DOWN) : (Math.sqrt(this.vy * this.vy + 2 * DOWN * (peak - a.y)) + this.vy) / DOWN;
@@ -573,13 +643,13 @@ export class Player {
   }
 
   grab(push) {
-    const f = this.hold; this.mode = HANG; this.catches++; this.vx = this.vy = this.vz = 0; this.aim.shape = null; this.grounded = false; this.surface = f.shape.surface; this.groundTag = f.shape.tag;
+    const f = this.hold; if (this.toy) this.drop_(); this.mode = HANG; this.catches++; this.vx = this.vy = this.vz = 0; this.aim.shape = this.aim.toy = null; this.grounded = false; this.surface = f.shape.surface; this.groundTag = f.shape.tag;
     this.pushX = push ? this.wx : this.jx; this.pushZ = push ? this.wz : this.jz; this.sx = this.x; this.sy = this.y; this.sz = this.z; this.moved = 0; this.goUp = false; this.lift = 0; this.wallOn = null; this.saving = false;
-    this.reach = f.low ? 0 : clamp(Math.hypot(this.hangX(f) - this.x, this.holdY(f) - F.hangDrop - this.y, this.hangZ(f) - this.z) / 14, .05, .16); this.fire('catch', .6);
+    this.reach = f.low ? 0 : clamp(Math.hypot(this.hangX(f) - this.x, this.holdY(f) - F.hangDrop - this.y, this.hangZ(f) - this.z) / 14, .05, .16); this.bears(f); this.fire('catch', .6);
   }
 
   hanging(h) {
-    const f = this.hold; this.moved += h; this.yaw = turnTo(this.yaw, Math.atan2(-f.ox, -f.oz), F.turn * 1.4 * h);
+    const f = this.hold; if (f.shape === this.green) return this.inGreen(h); this.moved += h; this.yaw = turnTo(this.yaw, Math.atan2(-f.ox, -f.oz), F.turn * 1.4 * h);
     const x = this.hangX(f), y = this.holdY(f) - F.hangDrop, z = this.hangZ(f), jump = this.time - this.jumpAt <= F.buffer;
     if (this.moved < this.reach) { const p = this.moved / this.reach, k = p * p * (3 - 2 * p); this.x = this.sx + (x - this.sx) * k; this.y = this.sy + (y - this.sy) * k; this.z = this.sz + (z - this.sz) * k; return; }
     if (!f.low) { this.x = x; this.y = y; this.z = z; }
@@ -595,7 +665,7 @@ export class Player {
     let still = this.amount > .4;
     if (this.amount > .4 && f.len > .1) { // along the branch, hand over hand
       const ux = (f.bx - f.ax) / f.len, uz = (f.bz - f.az) / f.len, v = this.wx * ux + this.wz * uz, t = f.t; f.t = clamp(t + v * F.shimmy * h / f.len, 0, 1);
-      if (!this.fits(f, false)) f.t = t; still = Math.abs(f.t - t) * f.len < .2 * h;
+      if (!this.fits(f, false)) f.t = t; else if (f.shape.limb) this.bears(f); still = Math.abs(f.t - t) * f.len < .2 * h;
     }
     this.hangStill = still ? this.hangStill + h : 0;
   }
@@ -611,6 +681,71 @@ export class Player {
     if (p === 1 && f.wall) { this.mode = WALL; this.wallOn = f.wall; this.wnx = f.ox; this.wnz = f.oz; this.wallSpeed = 0; this.nx0 = 1e9; return; } // round an overhang, back on the next wall
     if (p < 1) return;
     this.mode = FREE; this.vx = this.vz = 0; this.vy = 0; this.grounded = true; this.ground = this.standing = f.shape; this.ownJump = false; this.lastGround = this.time; this.groundTime = 0; this.nx0 = 1e9; this.heldX = this.ix; this.heldY = this.iy; this.edgeTime = 0;
+  }
+
+  // ------------------------------------------------ toys on their threads (toys.js moves them)
+
+  /** The branch he meant was too high for him: from the top of the jump the toy in his way will do. */
+  lateToy() { this.late = false; const a = this.aim, T = this.toys, t = T && this.ownJump && !a.shape && !a.toy && this.amount > .3 ? T.mean(this, this.wx, this.wz, .6, F.gravity, DOWN, 11.5, this.time < this.noToy ? this.leftToy : null) : null; if (t) { a.toy = t; a.when = this.time + T.when; } }
+  /** Past the ball he left, higher or later than he thought: when is he at the toy now? */
+  again() { const a = this.aim, T = this.toys, t = this.amount > .3 && T.mean(this, this.wx, this.wz, .8, F.gravity, DOWN, 11.5, this.leftToy); if (t) { a.toy = t; a.when = this.time + T.when; } }
+  /** In the air toward the toy he means: so fast that he meets it at its height. false = he wants something else now. */
+  toToy() {
+    const a = this.aim, t = a.toy, x = t.x + t.dx * t.long - this.x, y = t.y + t.dy * t.long - this.y, z = t.z + t.dz * t.long - this.z, d = Math.hypot(x, z) || 1e-6, half = (t.b - t.a) / 2 + t.r;
+    if (this.vy < 0) a.when = Math.min(a.when, this.time + (Math.sqrt(this.vy * this.vy + 2 * DOWN * Math.max(0, 1.2 - y - half * .5)) + this.vy) / DOWN); // (he may have hit his head on the way up)
+    if (this.amount > .3 && (this.wx * x + this.wz * z) / d < -.35 && d > t.r + .5 || y - half > 2.2 && this.vy < 0) { a.toy = null; return false; }
+    const v = Math.min(clamp((d - t.r - R) / Math.max(.06, a.when - this.time), 3, F.run), d * 9); this.cx = x / d * v; this.cz = z / d * v; return true;
+  }
+
+  /** A toy at his chest: jumped or falling against it, or pushing for a while, he takes hold; otherwise it only gives way. */
+  meet(h) {
+    const c = this.toys.hit, t = c.toy; /* the one just left, or still passing it: no */ if (!t || t === this.leftToy && (this.time < this.noToy || t === this.past && this.vx * c.nx + this.vz * c.nz < 1) || this.frozen) { this.toyTime = Math.max(0, this.toyTime - 2 * h); return false; }
+    const l = Math.hypot(c.nx, c.nz), to = l > .05 ? (this.wx * c.nx + this.wz * c.nz) / l : 0, push = this.amount > .3, under = c.ny < -.6 && c.y < .6;
+    if (this.grounded) { // walking along a branch he pushes them aside
+      const walks = this.ground && this.ground.round && Math.hypot(this.vx, this.vz) > 2.5; if (!push || walks || to < F.wallCone || c.gap > .38 || c.y < .2) { this.toyTime = Math.max(0, this.toyTime - 2 * h); return false; }
+      const v = this.vx * c.nx + this.vz * c.nz; if (v > 4) { this.vx -= c.nx * (v - 4); this.vz -= c.nz * (v - 4); } // it is heavy
+      return (this.toyTime += h) > (t.round ? F.toyWait : F.toyThin) && this.cling(t);
+    }
+    this.toyTime = 0; if (this.time <= this.noCatch || c.gap > (this.ownJump ? .3 : .04)) return false;
+    if (this.aim.shape && !(this.ownJump && c.gap < .03 && c.y > .3 && to > .8)) return false; // he means a branch
+    if (t !== this.aim.toy && !(push ? to > .3 || under && to > -.5 : under || this.vx * c.nx + this.vy * c.ny + this.vz * c.nz > 1)) return false;
+    return this.cling(t);
+  }
+  cling(t) {
+    if (!this.toys.grab(t, this)) return false; this.toy = t; this.mode = SWING; this.catches++; this.aim.shape = this.aim.toy = null; this.grounded = this.ownJump = this.saving = this.leapt = this.flung = false; this.ground = this.wallOn = null; this.vx = this.vy = this.vz = 0;
+    this.clingTime = this.upTime = this.onTime = this.toyTime = this.pushTime = this.landing = this.lift = 0; this.jumpAt = -9; this.leftY = this.y; this.surface = 'Glass'; this.groundTag = 'Toy'; this.toyOver = this.overToy(t); this.fire('catch', .6); return true;
+  }
+  /** The branch right over the knot, if it is one he can stand on. */
+  overToy(t) {
+    const s = this.solids; let best = 1.3, on = null; s.near(t.x - 1, t.y - 1, t.z - 1, t.x + 1, t.y + 1.8, t.z + 1);
+    for (let i = 0; i < s.count; i++) { const g = s.list[i]; if (!g.round) continue; const ux = g.bx - g.ax, uz = g.bz - g.az, q = clamp(((t.x - g.ax) * ux + (t.z - g.az) * uz) / (ux * ux + uz * uz), 0, 1), up = g.ay + (g.by - g.ay) * q + g.r - t.y, d = Math.hypot(g.ax + ux * q - t.x, g.az + uz * q - t.z) + Math.abs(up - .6); if (up > -.5 && d < best) { best = d; on = g; } } return on;
+  }
+  drop_() { this.toys.let(this); this.leftToy = this.toy; this.noToy = this.time + F.toyRest; this.toy = null; this.leftY = this.y; this.nx0 = 1e9; }
+
+  swinging(h) {
+    this.clingTime += h; this.leftY = this.y; const T = this.toys, H = T.hold; T.pump(this.wx * this.amount, this.wz * this.amount); if (this.frozen) return;
+    if (this.clingTime < F.toyFirm || this.twice && this.clingTime < F.toyHurry) this.jumpAt = -9; /* a second tap of the same leap is no letting go */ else if (this.time - this.jumpAt <= F.buffer) return this.flingOff();
+    this.upTime = this.amount > .6 && this.iy > .8 ? this.upTime + h : 0; if (this.toyOver && this.clingTime > .9 && this.upTime > F.toyUp && this.mount()) return; // the thumb up: onto the branch it hangs from
+    if (this.amount > .6 && this.wx * this.onX + this.wz * this.onZ > .75) { if ((this.onTime += h) > F.toyOn && (H.vx * this.wx + H.vz * this.wz > 1 || this.onTime > F.toyOn + 1.5)) return this.flingOff(); } else if (this.amount > .3 && this.onTime > 0 && this.wx * this.onX + this.wz * this.onZ > 0) { this.onTime += h * .5; this.onX += (this.wx - this.onX) * 3 * h; this.onZ += (this.wz - this.onZ) * 3 * h; } else { this.onTime = 0; this.onX = this.wx; this.onZ = this.wz; } // the thumb alone, always the same way: he goes that way
+    if (this.clingTime > .6 && this.amount > .5 && H.vx * this.wx + H.vz * this.wz > 1.2) { this.look(); this.from = this.toyOver; this.fromY = this.y; this.vy = H.vy; this.aim.shape = null; this.tryCatch(); if (this.mode === SWING) this.vy = 0; } // the swing brings him to a branch he pushes toward: he changes over
+  }
+  /** Jump: lets go, flies on with the speed of the swing and a little up, to the next toy or branch there. */
+  flingOff() {
+    const t = this.toy, a = this.amount; this.jumpAt = this.lastGround = -9; this.drop_(); if (!this.solids.free(this.x, this.y, this.z)) this.freeNear();
+    let ox = this.wx * a, oz = this.wz * a; if (a < .3) { ox = this.x - t.x - t.dx * t.long; oz = this.z - t.z - t.dz * t.long; const q = Math.hypot(ox, oz); if (q < .05) { ox = -Math.sin(this.yaw); oz = -Math.cos(this.yaw); } else { ox /= q; oz /= q; } ox *= 1.8; oz *= 1.8; } /* the button alone: off it, away from it, or he comes down on it again and again, or goes through a thin one */
+    const x = this.vx + ox * F.flingOut, z = this.vz + oz * F.flingOut, l = Math.hypot(x, z), k = l > F.run ? F.run / l : 1; this.vx = x * k; this.vz = z * k; this.vy = JUMP * F.fling + clamp(this.vy, 0, 6) * .6; this.toys.recoil(t, x, z, this);
+    this.mode = FREE; this.grounded = false; this.ownJump = this.flung = true; this.leapt = false; this.from = null; this.fromY = this.y; this.airTime = .1; this.jumps++; this.noWall = this.time + .25; this.noCatch = this.time + .08; { const v = a < .3, X = v ? this.vx : ox, Z = v ? this.vz : oz, q = Math.hypot(X, Z) || 1; this.goX = X / q; this.goZ = Z / q; } this.choose(); this.fire('jump', 1); this.past = t.round || a >= .3 ? t : null; this.round = !!this.past; this.sideX = this.sideZ = this.sideV = 0;
+  }
+  /** He hung there askew: the nearest place where he fits upright. */
+  freeNear() { for (let r = .1; r < 1.4; r += .15) for (let k = 0; k < 14; k++) { const a = k * 2.4, y = 1 - 2 * k / 13, f = Math.sqrt(1 - y * y), x = this.x + Math.sin(a) * f * r, Y = this.y + y * r, z = this.z + Math.cos(a) * f * r; if (this.solids.free(x, Y, z)) { this.x = x; this.y = Y; this.z = z; return true; } } return false; }
+  mount() {
+    const g = this.toyOver, t = this.toy, s = this.solids, ux = g.bx - g.ax, uz = g.bz - g.az, m = Math.min(F.endMargin, g.len * .3) / g.len, q0 = clamp(((t.x - g.ax) * ux + (t.z - g.az) * uz) / (ux * ux + uz * uz), m, 1 - m);
+    for (let k = 0; k < 5; k++) {
+      const q = clamp(q0 + (k & 1 ? 1 : -1) * Math.ceil(k / 2) * .7 / g.len, m, 1 - m), x = g.ax + ux * q, y = g.ay + (g.by - g.ay) * q + g.r, z = g.az + uz * q; if (!s.free(x, y + .02, z, g, R - .04, H - .1)) continue;
+      const i = (this.x - x) * -g.dz + (this.z - z) * g.dx < 0 ? -1 : 1, w = g.r + R + .06, mx = x - g.dz * i * w, mz = z + g.dx * i * w; if (!s.free(mx, y - .2, mz, null, R - .1, H - .1)) continue;
+      this.drop_(); this.hoist(g, x, y + .01, z, -g.dz * i, g.dx * i, mx, mz); this.climbTime = clamp((y - this.sy) / 5, .3, .9); return true;
+    }
+    return false;
   }
 
   // ------------------------------------------------ hand over hand: trunk, presents, table, chair
@@ -630,7 +765,7 @@ export class Player {
   behind(g, x, y, z) { return g.tag === 'Table' && g.surface === 'Cloth' && this.solids.ray(x, y + 1, z, 0, 1, 0, 40) < g.cy + g.hy - y; }
 
   startWall(saved = false, cone = F.airCone) {
-    const g = saved ? this.wallAhead(.5, .5, this.wnx, this.wnz) : this.wallAhead(.5, cone); this.pushTime = 0; if (!g) return; if (this.behind(g, this.x, this.y, this.z)) return; this.aim.shape = null; this.leapt = false; this.wallOn = g; if (this.pullUp()) return;
+    const g = saved ? this.wallAhead(.5, .5, this.wnx, this.wnz) : this.wallAhead(.5, cone); this.pushTime = 0; if (!g) return; if (this.behind(g, this.x, this.y, this.z)) return; this.aim.shape = this.aim.toy = null; this.leapt = false; this.wallOn = g; if (this.pullUp()) return;
     this.mode = WALL; this.vx = this.vy = this.vz = 0; this.grounded = this.ownJump = false; this.ground = null; this.wallSpeed = this.wallTime = this.lowTime = this.slipTime = this.landing = 0; this.heldX = saved || cone < 0 ? 0 : this.ix; this.heldY = saved || cone < 0 ? 0 : this.iy; this.saving = false; this.leftY = this.y;
     this.surface = g.surface; this.groundTag = g.tag; this.catches++; this.fire('catch', .4);
   }
