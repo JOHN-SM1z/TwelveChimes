@@ -60,7 +60,11 @@ const files = new Map(); let report = null, best = 0;
 function progress() { let have = 0, all = 0; for (const f of files.values()) { have += f.have; all += Math.max(f.all, f.have); } best = Math.max(best, all ? have / all * .92 : 0); report?.(best); }
 const full = url => new URL(String(url).replace(/^(\.{0,2}\/)+/, ''), ROOT).href;
 
+/** A phone's line drops for a moment now and then: a file that did not come is asked for twice more before giving up. */
 async function fetchBytes(url, guess = 40000) {
+  for (let i = 0; ; i++) try { return await fetchOnce(url, guess); } catch (e) { if (i >= 2 || /: 4(?!29|08)\d\d$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 500 * 3 ** i)); }
+}
+async function fetchOnce(url, guess) {
   const f = { have: 0, all: guess }; files.set(url, f);
   const r = await fetch(full(url)); if (!r.ok) { files.delete(url); throw new Error(`${url}: ${r.status}`); }
   const size = +r.headers.get('content-length'); if (size && !r.headers.get('content-encoding')) f.all = size;
