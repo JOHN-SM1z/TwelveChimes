@@ -1,0 +1,383 @@
+{
+"VC_Matte": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.86,
+"metalness": 0,
+"vertexColors": true,
+"castShadow": false,
+"receiveShadow": true
+},
+"RM_Curtain": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.86,
+"metalness": 0,
+"vertexColors": true,
+"castShadow": false,
+"receiveShadow": true,
+"doubleSide": true
+},
+"RM_WhitePaint": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.55,
+"metalness": 0,
+"vertexColors": true,
+"castShadow": false,
+"receiveShadow": true
+},
+"VC_Satin": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.52,
+"metalness": 0,
+"vertexColors": true,
+"castShadow": true,
+"receiveShadow": true
+},
+"VC_Gloss": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.2,
+"metalness": 0,
+"vertexColors": true,
+"castShadow": true,
+"receiveShadow": true
+},
+"RM_Brass": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.3,
+"metalness": 1,
+"vertexColors": true,
+"castShadow": false,
+"receiveShadow": true
+},
+"VC_Ribbon": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.33,
+"metalness": 0.45,
+"vertexColors": true,
+"castShadow": true,
+"receiveShadow": true,
+"doubleSide": true
+},
+"RM_Parquet": {
+"kind": "std",
+"color": "#dbccc2",
+"roughness": 0.5,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/parquet.webp",
+"normalMap": "tex/parquet_n.webp",
+"normalScale": 0.7,
+"castShadow": false,
+"receiveShadow": true,
+"repeat": [
+4,
+4
+]
+},
+"RM_Wood": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.48,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/wood.webp",
+"normalMap": "tex/wood_n.webp",
+"normalScale": 0.5,
+"normalRepeat": [
+42,
+54
+],
+"castShadow": true,
+"receiveShadow": true,
+"repeat": [
+6,
+6
+]
+},
+"RM_Wallpaper": {
+"kind": "std",
+"color": "#b8ad8c",
+"roughness": 0.84,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/wallpaper.webp",
+"normalMap": "tex/wallpaper_n.webp",
+"normalScale": 1,
+"castShadow": false,
+"receiveShadow": true,
+"repeat": [
+6,
+6
+]
+},
+"RM_Rug": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.94,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/rug.webp",
+"normalMap": "tex/pile_n.webp",
+"normalScale": 0.8,
+"normalRepeat": [
+46.6667,
+60
+],
+"castShadow": false,
+"receiveShadow": true
+},
+"RM_WallCarpet": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.94,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/wallcarpet.webp",
+"normalMap": "tex/pile_n.webp",
+"normalScale": 0.8,
+"normalRepeat": [
+20.25,
+24.1667
+],
+"castShadow": false,
+"receiveShadow": true
+},
+"RM_Upholstery": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.88,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/upholstery.webp",
+"normalMap": "tex/upholstery_n.webp",
+"normalScale": 0.8,
+"castShadow": true,
+"receiveShadow": true,
+"repeat": [
+7,
+7
+]
+},
+"RM_Tablecloth": {
+"kind": "std",
+"color": "#edebe6",
+"roughness": 0.88,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/tablecloth.webp",
+"castShadow": true,
+"receiveShadow": true,
+"doubleSide": true,
+"repeat": [
+12,
+12
+]
+},
+"RM_Lace": {
+"kind": "std",
+"color": "#f2ebd9",
+"roughness": 0.92,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/lace.webp",
+"alphaTest": 0.5,
+"castShadow": false,
+"receiveShadow": true,
+"doubleSide": true
+},
+"RM_Pakhta": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.12,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/pakhta.webp",
+"castShadow": true,
+"receiveShadow": true
+},
+"RM_Linen": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.68,
+"metalness": 0,
+"vertexColors": true,
+"normalMap": "tex/linen_n.webp",
+"normalScale": 1,
+"castShadow": true,
+"receiveShadow": true,
+"repeat": [
+3,
+3
+]
+},
+"RM_Pages": {
+"kind": "std",
+"color": "#eddbb2",
+"roughness": 0.9,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/pages.webp",
+"castShadow": false,
+"receiveShadow": true,
+"repeat": [
+3,
+3
+]
+},
+"RM_Bread": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.62,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/bread.webp",
+"castShadow": true,
+"receiveShadow": true
+},
+"RM_Cord": {
+"kind": "std",
+"color": "#ebd6b2",
+"roughness": 0.92,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/cord.webp",
+"normalMap": "tex/cord_n.webp",
+"normalScale": 1,
+"castShadow": true,
+"receiveShadow": true,
+"repeat": [
+5,
+5
+]
+},
+"RM_PaperRed": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.45,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/paper_red.webp",
+"castShadow": true,
+"receiveShadow": true
+},
+"RM_PaperBlue": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.4,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/paper_blue.webp",
+"castShadow": true,
+"receiveShadow": true,
+"repeat": [
+2,
+2
+]
+},
+"RM_PaperGold": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.5,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/paper_gold.webp",
+"castShadow": true,
+"receiveShadow": true,
+"repeat": [
+2,
+2
+]
+},
+"RM_Picture_Registan": {
+"kind": "std",
+"color": "#ffffff",
+"roughness": 0.5,
+"metalness": 0,
+"vertexColors": true,
+"map": "tex/registan.webp",
+"castShadow": false,
+"receiveShadow": true
+},
+"RM_TinselFoil": {
+"kind": "std",
+"color": "#dbe0ed",
+"roughness": 0.24,
+"metalness": 0.7,
+"vertexColors": true,
+"castShadow": true,
+"receiveShadow": false,
+"doubleSide": true
+},
+"RM_FloorLampShade": {
+"kind": "std",
+"color": "#cc6b33",
+"roughness": 0.5,
+"metalness": 0,
+"vertexColors": true,
+"emissive": "#ffb56f",
+"emissiveIntensity": 1.5,
+"castShadow": false,
+"receiveShadow": false,
+"doubleSide": true
+},
+"RM_LampShade": {
+"kind": "std",
+"color": "#f2e6cc",
+"roughness": 0.5,
+"metalness": 0,
+"vertexColors": true,
+"emissive": "#ffcc8c",
+"emissiveIntensity": 3.2,
+"castShadow": false,
+"receiveShadow": false,
+"doubleSide": true
+},
+"GB_TvScreen": {
+"kind": "std",
+"color": "#141a24",
+"roughness": 0.5,
+"metalness": 0,
+"vertexColors": true,
+"emissive": "#16243a",
+"emissiveIntensity": 1,
+"castShadow": false,
+"receiveShadow": false
+},
+"RM_NightWindow": {
+"kind": "glow",
+"color": "#ffffff",
+"map": "tex/window.webp",
+"roughness": 1,
+"metalness": 0,
+"castShadow": false,
+"receiveShadow": false
+},
+"GB_Crystal": {
+"kind": "glass",
+"color": "#d1e6ff",
+"opacity": 0.05,
+"rim": 0.5,
+"roughness": 0.04,
+"metalness": 0,
+"doubleSide": true,
+"castShadow": false,
+"receiveShadow": false
+},
+"RM_ShelfGlass": {
+"kind": "glass",
+"color": "#80b8a8",
+"opacity": 0.2,
+"rim": 0.35,
+"roughness": 0.1,
+"metalness": 0,
+"doubleSide": true,
+"castShadow": false,
+"receiveShadow": false
+}
+}

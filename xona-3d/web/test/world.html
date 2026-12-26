@@ -1,0 +1,20 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>world test</title></head>
+<body style="margin:0;background:#000;overflow:hidden"><canvas id="c" style="position:fixed;inset:0;width:100%;height:100%;display:block"></canvas>
+<!-- ?p=x,y,z&t=x,y,z&mood=night&q=low|mid|high&fov=60&view=start|tree|chair|cabinet|window|table|title|top&rays=1&time=3&naive=1 -->
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { createWorld } from '../js/world.js';
+const q = new URLSearchParams(location.search), nums = (n, d) => (q.get(n) ?? d).split(',').map(Number);
+const VIEWS = { start: ['20,3.5,24', '8,7,-4'], gifts: ['2,14,24', '9,9,0'], tree: ['105,60,140', '-8,70,-10'], chair: ['-40,60,20', '14,48,152'], cabinet: ['0,60,60', '-75,62,0'], window: ['0,60,40', '14,70,-186'], table: ['-20,62,-30', '-75,42,-106'], title: ['112,1.5,160', '-55,54.5,29'], top: ['4,120,17', '1,121,0'], shelf: ['-62,46,16', '-10,62,150'] };
+const [p, t] = VIEWS[q.get('view') ?? 'start'] ?? VIEWS.start; const steps = [];
+const w = await createWorld(document.getElementById('c'), { quality: q.get('q') ?? 'high', mood: q.get('mood') ?? 'evening', onProgress: v => steps.push(+v.toFixed(2)) });
+window.w = w;
+let people = null; if (q.get('people') !== '0') try { const W = await import('../js/world.js'), P = await import('../js/people.js'); people = await P.createPeople(W); w.scene.add(people.group); } catch (e) { console.warn('people', e.message); }
+if (q.get('avatar') !== '0') try { const A = await import('../js/avatar.js'), a = A.createAvatar(A.defaultAvatar()); a.group.position.set(...nums('avatar', '14.5,0,16')); a.group.rotation.y = +(q.get('yaw') ?? 3.3); a.setState?.('idle', 0); a.update?.(.1); w.scene.add(a.group); window.avatar = a; } catch (e) { console.warn('avatar', e.message); } window.THREE = THREE; w.autoQuality = q.get('auto') === '1'; w.camera.fov = +(q.get('fov') ?? (innerWidth < innerHeight ? 66 : 50)); w.resize();
+w.camera.position.set(...nums('p', p)); w.camera.lookAt(...nums('t', t));
+const focus = q.get('avatar') && window.avatar ? window.avatar.group.position.clone() : w.camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(5).add(w.camera.position); let last = performance.now(), at = +(q.get('time') ?? 0), n = 0, sum = 0;
+const frame = now => { const dt = Math.min((now - last) / 1000, .05); last = now; at += dt; const a = performance.now(); people?.update(dt, at, focus, false); w.update(dt, at, focus); w.render(); sum += performance.now() - a; n++; window.__report = { ...w.stats(), cpu: +(sum / n).toFixed(2), took: w.took, quality: w.quality, steps: steps.length, mirror: Object.fromEntries(Object.entries(w.renderer.info.memory)), programs: w.renderer.info.programs.length, rays: window.rays }; requestAnimationFrame(frame); }; requestAnimationFrame(frame);
+if (q.get('rays')) setTimeout(() => { const a = performance.now(); w.raycast(new THREE.Vector3(0, 60, 40), new THREE.Vector3(1, 0, 0), 500); const first = performance.now() - a, o = new THREE.Vector3(), d = new THREE.Vector3(), N = 20000; let hit = 0, slowest = 0; const b = performance.now(), rnd = () => Math.random() - .5;
+  for (let i = 0; i < N; i++) { o.set(rnd() * 160, Math.random() * 140, rnd() * 300); d.set(rnd(), rnd(), rnd()).normalize(); const s = performance.now(); if (w.raycast(o, d, 600)) hit++; slowest = Math.max(slowest, performance.now() - s); }
+  window.rays = { triangles: w.rays.triangles, nodes: w.rays.nodes, build: +w.rays.time.toFixed(1), first: +first.toFixed(1), perRayUs: +((performance.now() - b) / N * 1000).toFixed(2), slowestMs: +slowest.toFixed(2), hitShare: hit / N }; }, 300);
+</script></body></html>

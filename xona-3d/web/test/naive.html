@@ -1,0 +1,11 @@
+<!DOCTYPE html><meta charset="utf-8"><title>naive</title><body style="margin:0;background:#000"><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three'; import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+const r=new THREE.WebGLRenderer({canvas:c,antialias:true}); r.setSize(innerWidth,innerHeight); r.toneMapping=THREE.ACESFilmicToneMapping;
+const s=new THREE.Scene(),k=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.1,900); const q=new URLSearchParams(location.search),v=(n,d)=>(q.get(n)||d).split(',').map(Number);
+k.position.set(...v('p','60,70,-150')); k.lookAt(...v('t','0,60,40')); window.k=k;
+s.add(new THREE.HemisphereLight('#ffe8cc','#40302a',2)); const l=new THREE.PointLight('#ffd9a0',40000,0); l.position.set(10,140,0); s.add(l);
+const cols=await (await fetch('naive.json')).json(); const g=await new GLTFLoader().loadAsync('naive.glb'); g.scene.traverse(o=>{if(o.isMesh){const m=cols[o.material.name]||[1,0,1,1]; o.material=new THREE.MeshStandardMaterial({color:new THREE.Color().setRGB(m[0],m[1],m[2],'srgb'),roughness:.7})}}); s.add(g.scene);
+r.render(s,k); window.__report={calls:r.info.render.calls,tri:r.info.render.triangles};
+</script>

@@ -1,0 +1,175 @@
+<!DOCTYPE html><html lang="uz"><meta charset="utf-8"><title>player test</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<link rel="stylesheet" href="../css/controls.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#1b1512;color:#f3e6c8;font:12px/1.4 ui-monospace,monospace}canvas{position:fixed;inset:0;width:100%;height:100%}#ui{position:fixed;inset:0}#log{position:fixed;left:8px;top:8px;white-space:pre-wrap;pointer-events:none;text-shadow:0 1px 2px #000}</style>
+<canvas id="c"></canvas><div id="ui"></div><div id="log">...</div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+// ?auto=1 scripted tests -> window.__report   (?only=climb,walk,... picks some)   without it: play in a world of plain shapes (?at=x,y,z&yaw=)
+import * as THREE from 'three';
+import { FollowCamera, VIEW } from '../js/camera.js';
+import { Controls } from '../js/controls.js';
+import { Player, Solids, solidsOf, FEEL } from '../js/player.js';
+const q = new URLSearchParams(location.search), get = async u => { try { const r = await fetch(u, { cache: 'no-store' }); return r.ok ? await r.json() : null; } catch { return null; } };
+const colliders = await get('../data/colliders.json'), places = await get('../data/places.json'), log = document.getElementById('log');
+const V = (x, y, z) => ({ x, y, z }), DT = 1 / 60, S = solidsOf(colliders);
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const say = t => { log.textContent += '\n' + t; };
+
+const depthOf = p => { let d = 0; const s = S; s.near(p.x - .5, p.y, p.z - .5, p.x + .5, p.y + 1.8, p.z + .5); for (let i = 0; i < s.count; i++) if (p.mode === 0 || s.list[i] !== p.hold.shape) { const v = s.contact(s.list[i], p.x, p.y, p.z); if (v > d) { d = v; depthOf.on = s.list[i]; } } return d; };
+const toward = (p, x, z, amount = 1, error = 0) => { const a = Math.atan2(x - p.x, z - p.z) + error; return { x: -Math.sin(a) * amount, y: Math.cos(a) * amount, jump: false, jumpHeld: false }; }; // camera yaw 0: forward +z, right -x
+const nearestOn = (g, p) => { if (g.kind === 0) return V(Math.max(g.cx - g.hx + .8, Math.min(g.cx + g.hx - .8, p.x)), g.cy + g.hy, Math.max(g.cz - g.hz + .8, Math.min(g.cz + g.hz - .8, p.z))); const ux = g.bx - g.ax, uz = g.bz - g.az, t = Math.max(.1, Math.min(.9, ((p.x - g.ax) * ux + (p.z - g.az) * uz) / (ux * ux + uz * uz))); return V(g.ax + ux * t, g.ay + (g.by - g.ay) * t + g.r, g.az + uz * t); };
+
+// Climbs over a list of shapes with stick and jump only. Pushes the stick the whole time, `error` rad wrong, taps jump when he stands.
+function climb(route, start, { error = 0, tap = .15, always = true } = {}) {
+  const p = new Player(colliders); p.teleport(start); let i = 0, t = 0, jumps = 0, misses = 0, fallbacks = 0, wait = 0, from = -1, stand = 0; const missed = [], tr = [];
+  while (i < route.length && t < 40 + route.length * 6) {
+    const g = route[i], n = nearestOn(g, p), d = Math.hypot(n.x - p.x, n.z - p.z), inp = toward(p, n.x, n.z, 1, error * (rnd() * 2 - 1));
+    if (tap > .5 && p.grounded && wait > 0) inp.x = inp.y = 0; if (!always && p.mode === 0 && !p.grounded) inp.x = inp.y = 0;
+    wait -= DT; if (p.grounded) stand += DT; else stand = 0;
+    const top = g.kind === 0 ? g.cy + g.hy : n.y; if (p.grounded && stand > .03 && i > 0 && top - p.y > 5.9) { if (from >= 0) missed.push(from + ' at ' + [p.x, p.y, p.z].map(v => v.toFixed(1))); i--; fallbacks++; from = -1; continue; }
+    if (p.grounded && stand > .03 && (p.standing === g || p.standing && p.y > top + .5)) { i++; from = -1; wait = tap; continue; }
+    if (p.grounded && from >= 0 && stand > .1) { misses++; missed.push(from); from = -1; }
+    if (p.grounded && stand > .05 && wait <= 0 && d < 4.2) { inp.jump = true; jumps++; from = i; wait = .4; }
+    p.update(DT, inp, 0); t += DT; if (climb.trace) tr.push(`${t.toFixed(2)} ${p.state} ${p.x.toFixed(2)} ${p.y.toFixed(2)} ${p.z.toFixed(2)} i${i} ${inp.jump ? 'JUMP' : ''} aim ${p.aim.shape ? p.aim.shape.ay : ''} in ${inp.x.toFixed(2)} ${inp.y.toFixed(2)} v ${p.vx.toFixed(1)} ${p.vz.toFixed(1)}`); const dd = depthOf(p); if (dd > .03) { climb.embedded++; if (dd > climb.deepest) { climb.deepest = dd; climb.where = [depthOf.on.tag, depthOf.on.ay, 'holding', p.hold.shape.ay, p.mode, p.moved.toFixed(2), Math.hypot(p.x, p.z).toFixed(1), p.y.toFixed(1)].join(' '); } }
+  }
+  return { reached: i, of: route.length, seconds: +t.toFixed(1), jumps, misses, fallbacks, missedAt: missed.slice(0, 12), ...(climb.trace ? { tr } : {}), catches: p.catches, at: [p.x, p.y, p.z].map(v => +v.toFixed(1)) };
+}
+climb.embedded = 0; climb.deepest = 0;
+const branches = S.all.filter(s => s.tag === 'Branch' && s.kind === 1 && s.round), ofTag = t => S.all.filter(s => s.tag === t);
+// the main stairs: every 2.8 u, the longest continuous turn (side branches at the same height are left out by angle)
+const stairs = (() => { const out = []; let angle = Math.atan2(-8.33, 12.83); for (const y of [...new Set(branches.map(b => b.ay))].sort((a, b) => a - b)) { const c = branches.filter(b => b.ay === y), at = b => Math.atan2(b.bz, b.bx), off = b => Math.abs(Math.atan2(Math.sin(at(b) - angle), Math.cos(at(b) - angle))); c.sort((a, b) => off(a) - off(b)); out.push(c[0]); angle = at(c[0]) - .24; } return out; })();
+
+window.climb = climb; window.R = { stairs, ofTag, V };
+const tests = {
+  climb() {
+    const gifts = ofTag('Gift').sort((a, b) => a.cy - b.cy), route = [...gifts, ...stairs.filter(b => b.ay < 48)], r = {};
+    r.straight = climb(route, V(14, 0, 13)); r.sloppy20 = climb(route, V(14, 0, 13), { error: .35 }); r.sloppy40 = climb(route, V(14, 0, 13), { error: .7 }); r.letsGoInAir = climb(route, V(14, 0, 13), { always: false }); r.slowTaps = climb(route, V(14, 0, 13), { tap: 1 });
+    const upper = stairs.filter(b => b.ay > 57 && b.ay < 76), top = stairs.filter(b => b.ay > 80); r.b16to22 = climb(upper.slice(1), nearestOn(upper[0], V(0, 0, 6))); r.b23to47 = climb(top.slice(1), nearestOn(top[0], V(0, 0, -6)));
+    r.wholeTree = climb(stairs.slice(1), nearestOn(stairs[0], V(9, 0, -6))); r.wholeTree30 = climb(stairs.slice(1), nearestOn(stairs[0], V(9, 0, -6)), { error: .52 }); // no step missing between the first branch and the top
+    const box = (x, y, z) => S.all.find(s => s.kind === 0 && Math.hypot(s.cx - x, s.cy - y, s.cz - z) < .3), cap = S.all.filter(s => s.kind === 2).sort((a, b) => b.cy - a.cy)[0], as = (s, t) => Object.assign(Object.create(s), t);
+    const ball = as(cap, { ax: cap.cx, ay: cap.cy, az: cap.cz, bx: cap.cx + .01, by: cap.cy, bz: cap.cz }), b22 = stairs.find(b => Math.abs(b.ay - 74.8) < .1), b23 = stairs.find(b => Math.abs(b.ay - 81) < .1); // over the glass bauble
+    r.bauble = climb([ball, b23], nearestOn(b22, V(b22.bx, 0, b22.bz)));
+    r.books = climb([[-63.5, 44.8, 41.75], [-63.5, 46.4, 43.05], [-63.5, 48, 44.35], [-63.5, 49.6, 45.65], [-63.5, 51.2, 46.95], [-74, 51.5, 53.5]].map(a => box(...a)).filter(Boolean), V(-63.5, 44.05, 30));
+    r.carpet = climb([...ofTag('Carpet').sort((a, b) => a.ay - b.ay), box(-74, 62.7, 53.5)].filter(Boolean), V(-84, 52.05, 56));
+    const across = (y0, y1) => ofTag('Tinsel').filter(b => b.cy > y0 && b.cy < y1); // over the tinsel, only the stick
+    for (const [name, list, to] of [['tinselOut', across(42, 47), V(-65, 0, 10.8)], ['tinselBack', across(57, 63), V(0, 0, 6)]]) {
+      const p = new Player(colliders), a = name === 'tinselOut' ? list.reduce((m, s) => s.cx > m.cx ? s : m) : list.reduce((m, s) => s.cx < m.cx ? s : m); p.teleport(V(a.cx, a.cy + a.r + .1, a.cz)); let t = 0, fell = 0;
+      while (t < 40 && Math.hypot(p.x - to.x, p.z - to.z) > 6) { p.update(DT, toward(p, to.x, to.z, 1, .35 * (rnd() * 2 - 1)), 0); t += DT; if (p.y < a.cy - 12) { fell++; break; } } r[name] = { seconds: +t.toFixed(1), fell, at: [p.x, p.y, p.z].map(v => +v.toFixed(1)) };
+    }
+    return r;
+  },
+  walls() { // runs, walks and jumps against every side and corner of every box and upright round thing
+    let runs = 0, embedded = 0, inside = 0, deepest = 0; const bad = {};
+    for (const s of S.all) {
+      if (s.round || s.tag === 'Floor') continue; const hx = s.kind ? s.r : s.hx, hz = s.kind ? s.r : s.hz, bottom = s.kind === 1 ? s.ay : s.cy - s.hy, sides = [];
+      for (const [u, w] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const k of u && w ? [0] : [-.7, 0, .7]) sides.push([u * (hx + 2) + (u ? 0 : k * hx), w * (hz + 2) + (w ? 0 : k * hz)]);
+      for (const [lx, lz] of sides) for (const jump of [false, true]) {
+        const m = s.m, x = s.cx + lx * m[0] + lz * m[6], z = s.cz + lx * m[2] + lz * m[8], y = S.floorAt(x, z, Math.min(bottom + 3, s.cy + (s.hy || s.r)), bottom - 60); if (y === -Infinity || !S.free(x, y + .02, z)) continue;
+        const p = new Player(colliders); p.teleport(V(x, y, z)); runs++;
+        for (let t = 0; t < 1.6; t += DT) { const i = toward(p, s.cx, s.cz, runs % 3 ? 1 : .5); i.jump = jump && rnd() < .05; p.update(DT, i, 0); const d = depthOf(p); deepest = Math.max(deepest, d); if (d > .03) { embedded++; const n = s.tag + ' ' + s.cx + ' ' + s.cy + ' ' + s.cz + ' mode ' + p.mode; bad[n] = (bad[n] || 0) + 1; } }
+        if (S.contact(s, p.x, p.y + .2, p.z, .05, 1.4) > 0) inside++;
+      }
+    }
+    return { runs, embeddedFrames: embedded, endedInside: inside, deepest: +deepest.toFixed(3), bad: Object.entries(bad).slice(0, 8) };
+  },
+  random() { // five minutes of game time, nonsense on the stick
+    const starts = [V(14, 0, 13), V(0, 0, 120), V(-75, 45.2, -106), V(-65, 44.1, 10), V(5, 58.7, 5), V(120, 0, 80), V(-40, 0, 0), V(22, 40.1, 140), V(8, 13.8, -5.1), V(-75, 0, -60)], r = { seconds: 0, embedded: 0, inWalls: 0, stuck: 0, fellOut: 0, jumps: 0, catches: 0 }, bad = [];
+    const t0 = performance.now(); let still = [];
+    for (const s of [...starts, ...starts, ...starts, ...starts, ...starts, ...starts]) {
+      const p = new Player(colliders); p.onEvent = k => { if (k === 'fell') { r.fellOut++; bad.push('fell from ' + [p.lastSafe.x, p.lastSafe.y, p.lastSafe.z].map(v => v.toFixed(0))); } }; p.teleport(s); let a = 0, amount = 1, next = 0, mark = [p.x, p.y, p.z], turns = 0, since = 0;
+      for (let t = 0; t < 30; t += DT) {
+        if (t >= next) { a = rnd() * 6.283; amount = rnd() < .15 ? 0 : .3 + rnd() * .7; next = t + .3 + rnd() * 1.6; turns++; }
+        p.update(DT, { x: Math.sin(a) * amount, y: Math.cos(a) * amount, jump: rnd() < .012, jumpHeld: false }, rnd() < .5 ? .3 : 1.2); r.seconds += DT;
+        const d = depthOf(p); if (d > .03) { if (p.mode === 0) { r.embedded++; if (bad.length < 8) bad.push(`free ${d.toFixed(2)} at ${p.x.toFixed(1)},${p.y.toFixed(1)},${p.z.toFixed(1)}`); } else r.inWalls++; }
+        since += DT; if (Math.hypot(p.x - mark[0], p.y - mark[1], p.z - mark[2]) > .6) { mark = [p.x, p.y, p.z]; since = 0; turns = 0; } if (since > 5 && turns > 4) { r.stuck++; bad.push('stuck ' + mark.map(v => v.toFixed(1))); since = 0; turns = 0; }
+      }
+      r.jumps += p.jumps; r.catches += p.catches; still.push([p.x, p.y, p.z].map(v => +v.toFixed(0)).join());
+    }
+    r.seconds = Math.round(r.seconds); r.realMs = +(performance.now() - t0).toFixed(0); r.bad = bad; return r;
+  },
+  camera() { // ten minutes behind a random walker: never inside anything, never blind, no jumps
+    const r = { frames: 0, inside: 0, blind: 0, closerThan2: 0, closerThan1: 0, jerks: 0, biggestStep: 0 }, bad = [], near = {}, v = new THREE.Vector3(); let us = 0, n = 0;
+    for (const [aspect, starts] of [[390 / 844, [V(14, 0, 13), V(-75, 45.2, -106), V(-65, 44.1, 10), V(5, 58.7, 5), V(22, 40.1, 140), V(-75, 0, -60)]], [1.78, [V(8, 13.8, -5.1), V(120, 0, 80), V(-70, 52.1, 0), V(0, 0, 120)]]]) for (const at of starts) {
+      const c = new THREE.PerspectiveCamera(60, aspect), p = new Player(colliders), f = new FollowCamera(c, colliders); p.teleport(at); f.behind(p); let a = 0, amount = 1, next = 0; const look = { x: 0, y: 0 }, last = c.position.clone(), lastP = p.pos.clone(); let turnX = 0, turnY = 0;
+      for (let t = 0; t < 60; t += DT) {
+        if (t >= next) { a = rnd() * 6.283; amount = rnd() < .2 ? 0 : .3 + rnd() * .7; next = t + .5 + rnd() * 2; turnX = rnd() < .5 ? 0 : (rnd() - .5) * .08; turnY = rnd() < .6 ? 0 : (rnd() - .5) * .04; }
+        p.update(DT, { x: Math.sin(a) * amount, y: Math.cos(a) * amount, jump: rnd() < .012 }, f.yaw); look.x = turnX; look.y = turnY; const u = performance.now(); f.update(DT, p, look, 0); us += performance.now() - u; n++; r.frames++;
+        const e = c.position; S.near(e.x - 1, e.y - 1, e.z - 1, e.x + 1, e.y + 1, e.z + 1); for (let i = 0; i < S.count; i++) if (S.list[i].solid && S.contact(S.list[i], e.x, e.y - .15, e.z, .15, .3) > 0) { r.inside++; if (bad.length < 6) bad.push('inside ' + S.list[i].tag + ' ' + [e.x, e.y, e.z, 'he', p.x, p.y, p.z].map(v => v.toFixed ? v.toFixed(1) : v)); break; }
+        v.set(p.pos.x - e.x, p.pos.y + 1.5 - e.y, p.pos.z - e.z); const d = v.length(); if (S.ray(e.x, e.y, e.z, v.x / d, v.y / d, v.z / d, d - .4) < d - .4) r.blind++;
+        if (f.dist < 2) r.closerThan2++; if (f.dist < 1) { r.closerThan1++; const k = [p.x, p.y, p.z].map(v => Math.round(v / 3) * 3).join(); near[k] = (near[k] || 0) + 1; }
+        const step = e.distanceTo(last) - lastP.distanceTo(p.pos) - Math.abs(turnX) * f.dist - Math.abs(turnY) * f.dist; if (step > .9) r.jerks++; if (step > r.biggestStep) { r.biggestStep = step; r.at = [p.x, p.y, p.z].map(v => +v.toFixed(1)); } last.copy(e); lastP.copy(p.pos);
+      }
+    }
+    r.biggestStep = +r.biggestStep.toFixed(2); r.microseconds = +(us * 1000 / n).toFixed(1); r.bad = bad; r.near = Object.entries(near).sort((a, b) => b[1] - a[1]).slice(0, 8); return r;
+  },
+  thumbUp() { // the laziest player: thumb always straight up, taps jump, never touches the camera. How high does he get from Branch_00?
+    const out = []; for (const [pause, aspect] of [[.1, .46], [.35, .46], [.7, .46], [1.2, .46], [2, .46], [.35, 1.78], [1, 1.78]]) { const c = new THREE.PerspectiveCamera(60, aspect), p = new Player(colliders), f = new FollowCamera(c, colliders), a = nearestOn(stairs[0], V(9, 0, -6)); p.teleport(V(a.x, a.y + .02, a.z), Math.atan2(-6, -5)); f.behind(p); let wait = .5, best = 0, falls = 0, t = 0;
+      for (; t < 60 && best < 46; t += DT) { wait -= DT; const jump = p.grounded && wait <= 0; if (jump) wait = pause + .3; p.update(DT, { x: 0, y: 1, jump }, f.yaw); f.update(DT, p, null, 0); if (p.y < best - 6) { falls++; best = p.y; } best = Math.max(best, p.y); } out.push({ pause, aspect, height: +best.toFixed(1), seconds: +t.toFixed(1), jumps: p.jumps, falls }); } return out;
+  },
+  still() { // 60 s on every branch, put down 0.25 u beside its middle
+    let n = 0, fell = 0, worst = 0, off = 0; const odd = [];
+    for (const g of S.all.filter(s => s.round)) {
+      const p = new Player(colliders), a = nearestOn(g, V(g.bx, 0, g.bz)), x = a.x - g.dz * .25, z = a.z + g.dx * .25; p.teleport(V(x, a.y + .05, z)); for (let t = 0; t < 1; t += DT) p.update(DT); const at = [p.x, p.y, p.z]; n++;
+      for (let t = 0; t < 60; t += DT) p.update(DT); worst = Math.max(worst, Math.hypot(p.x - at[0], p.y - at[1], p.z - at[2])); if (p.y < a.y - .5) fell++; const o = Math.abs((p.x - a.x) * -g.dz + (p.z - a.z) * g.dx); off = Math.max(off, o); if (o > .1 || Math.hypot(p.x - at[0], p.z - at[2]) > .01) odd.push([Math.hypot(p.x - at[0], p.z - at[2]).toFixed(2), (p.y - at[1]).toFixed(2), g.tag, g.ay, g.az, +o.toFixed(2), p.groundTag, +p.gy.toFixed(2)].join(' '));
+    } return { branches: n, fell, worstDrift: +worst.toFixed(5), offMiddle: +off.toFixed(3), odd: odd.slice(0, 12) };
+  },
+  walk() { // along every branch to its tip and back with the stick 35 degrees wrong, slowly and fast: does he fall off?
+    let n = 0, fell = 0; const bad = [];
+    for (const g of branches) for (const amount of [.5, 1]) { const p = new Player(colliders), a = V((g.ax + g.bx) / 2, g.ay + g.r + .02, (g.az + g.bz) / 2); p.teleport(a); n++; for (const end of [1, -1]) for (let t = 0; t < 1.6; t += DT) { const yaw = Math.atan2(g.dx * end, g.dz * end) + .6 * end; p.update(DT, { x: -Math.sin(yaw) * amount, y: Math.cos(yaw) * amount }, 0); } if (p.y < a.y - .6) { fell++; if (bad.length < 5) bad.push([g.ay, p.y.toFixed(1)]); } }
+    return { walks: n, fell, bad };
+  },
+  leave() { // but he can still step off on purpose: seconds of pushing across
+    const g = stairs[4], p = new Player(colliders), a = nearestOn(g, V(g.bx, 0, g.bz)); p.teleport(V(a.x, a.y + .02, a.z)); let t = 0; while (p.y > a.y - 2 && t < 5) { p.update(DT, { x: -(-g.dz), y: g.dx, jump: false }, 0); t += DT; } return { secondsToLeave: +t.toFixed(2) };
+  },
+  falls() {
+    let n = 0, bad = 0, slow = 0; const where = [];
+    for (let i = 0; i < 300; i++) { const x = (rnd() - .5) * 280, z = (rnd() - .5) * 340; if (!S.free(x, 150, z)) continue; const p = new Player(colliders); p.reset(); p.x = p.ox = x; p.y = p.oy = 150; p.z = p.oz = z; let t = 0; const dt = [DT, 1 / 30, 1 / 20, .1][i % 4]; while (!p.grounded && p.state !== 'scale' /* holds on to the trunk */ && t < 12) { p.update(dt); t += dt; } n++; if (t >= 12) slow++; if (depthOf(p) > .03 || p.y < -.01) { bad++; where.push([x, p.y, z]); } }
+    return { falls: n, through: bad, neverLanded: slow, where: where.slice(0, 4) };
+  },
+  places() { if (!places) return 'no places.json yet'; return places.map(a => { const p = new Player(colliders); p.teleport(V(...a.pos), a.yaw || 0); const at = [p.x, p.y, p.z]; for (let t = 0; t < 3; t += DT) p.update(DT); return { id: a.id, ok: p.grounded && p.state === 'idle' && Math.hypot(p.x - a.pos[0], p.z - a.pos[2]) < .6 && Math.abs(p.y - a.pos[1]) < .6 && depthOf(p) < .01, off: +Math.hypot(p.x - a.pos[0], p.y - a.pos[1], p.z - a.pos[2]).toFixed(2), on: p.groundTag || p.surface }; }); },
+  cost() { // microseconds per update(1/60)
+    const time = (setup, input) => { const p = new Player(colliders); p.teleport(setup); const n = 20000; for (let i = 0; i < 2000; i++) p.update(DT, input(i), 0); const t = performance.now(); for (let i = 0; i < n; i++) p.update(DT, input(i), 0); return +((performance.now() - t) * 1000 / n).toFixed(2); }, I = { x: 0, y: 0, jump: false };
+    return { idle: time(V(14, 0, 13), () => I), running: time(V(0, 0, 60), i => { const a = i / 90; I.x = Math.sin(a); I.y = Math.cos(a); I.jump = false; return I; }), jumpingInTheTree: time(nearestOn(stairs[5], V(0, 0, 0)), i => { const a = Math.floor(i / 40) * 2.4; I.x = Math.sin(a); I.y = Math.cos(a); I.jump = i % 25 === 0; return I; }), setupMs: (() => { const t = performance.now(); new Solids(colliders); return +(performance.now() - t).toFixed(1); })() };
+  },
+  jump() { const p = new Player(colliders); p.teleport(V(60, 0, 60)); p.update(DT, { x: 0, y: 0, jump: true }, 0); let top = 0, t = DT; while (!p.grounded && t < 3) { p.update(DT); t += DT; top = Math.max(top, p.y); } const r = new Player(colliders); r.teleport(V(60, 0, 60)); let run = 0; for (; run < 1; run += DT) { r.update(DT, { x: 0, y: 1 }, 0); if (r.speed > 14.5) break; } const z = r.z; let stop = 0; while (r.speed > .2 && stop < 2) { r.update(DT); stop += DT; } return { height: +top.toFixed(2), seconds: +t.toFixed(2), toFullSpeed: +run.toFixed(2), brakeSeconds: +stop.toFixed(2), brakeWay: +(r.z - z).toFixed(2) }; },
+};
+if (q.get('auto')) {
+  const only = (q.get('only') || Object.keys(tests).join()).split(','), out = {}; log.textContent = 'auto';
+  for (const k of only) { try { const t = performance.now(); out[k] = tests[k](); say(k + ' ' + (performance.now() - t).toFixed(0) + ' ms ' + JSON.stringify(out[k])); } catch (e) { out[k] = 'ERROR ' + e.stack; say(out[k]); } await new Promise(r => setTimeout(r)); }
+  if (out.climb) out.climb.touching = { frames: climb.embedded, deepest: +climb.deepest.toFixed(2), where: climb.where }; window.__report = out;
+} else await play();
+
+// ---------------------------------------------------------------- to play and to look at
+async function play() {
+  const canvas = document.getElementById('c'), num = (k, d) => (q.get(k) || d).split(',').map(Number); let scene, camera, world = null, render, avatar = null;
+  if (q.get('world')) { world = await (await import('../js/world.js')).createWorld(canvas, { quality: q.get('q') || 'mid', onProgress() {} }); ({ scene, camera } = world); world.resize(); addEventListener('resize', () => world.resize()); }
+  else {
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); scene = new THREE.Scene(); scene.background = new THREE.Color('#2a211d'); scene.fog = new THREE.Fog('#2a211d', 60, 300); camera = new THREE.PerspectiveCamera(60, 1, .15, 700);
+    const size = () => { renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }; size(); addEventListener('resize', size); render = () => renderer.render(scene, camera);
+    scene.add(new THREE.HemisphereLight('#ffe8cc', '#4a3a30', 2.2)); const sun = new THREE.DirectionalLight('#ffd9a0', 1.6); sun.position.set(40, 90, -30); scene.add(sun);
+    const grid = (() => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#999'; g.strokeRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(60, 72); return t; })();
+    const color = s => ({ Floor: '#8a5a36', Wall: '#7d7452', Gift: '#d6a02c', Trunk: '#5a3b26', Branch: '#6f8a45', Tinsel: '#d8c070', Carpet: '#a33a34' })[s.tag] || '#a07a55';
+    for (const s of S.all) {
+      const geo = s.kind === 0 ? new THREE.BoxGeometry(s.hx * 2, s.hy * 2, s.hz * 2) : s.kind === 1 ? new THREE.CapsuleGeometry(s.r, s.len, 4, 10) : new THREE.SphereGeometry(s.r, 20, 14), m = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: color(s), map: s.tag === 'Floor' ? grid : null })); m.position.set(s.cx, s.cy, s.cz);
+      if (s.kind === 0) m.quaternion.setFromRotationMatrix(new THREE.Matrix4().set(s.m[0], s.m[3], s.m[6], 0, s.m[1], s.m[4], s.m[7], 0, s.m[2], s.m[5], s.m[8], 0, 0, 0, 0, 1)); if (s.kind === 1) m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(s.bx - s.ax, s.by - s.ay, s.bz - s.az).normalize()); scene.add(m);
+    }
+  }
+  const player = new Player(world ? world.colliders : colliders), cam = new FollowCamera(camera, world ? world.colliders : colliders), controls = new Controls(document.getElementById('ui')), start = num('at', '14,0,13'); player.teleport(V(...start), +(q.get('yaw') || 3.14)); cam.behind(player);
+  try { if (!q.get('plain')) { const a = await import('../js/avatar.js'); avatar = a.createAvatar(a.defaultAvatar()); scene.add(avatar.group); } } catch (e) { console.warn('avatar: ' + e.message); }
+  const doll = new THREE.Group(); if (!avatar) { const m = new THREE.Mesh(new THREE.CapsuleGeometry(.4, 1, 6, 14), new THREE.MeshLambertMaterial({ color: '#d8322a' })); m.position.y = .9; const n = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, .3), new THREE.MeshLambertMaterial({ color: '#fff' })); n.position.set(0, 1.4, .4); doll.add(m, n); scene.add(doll); }
+  let then = performance.now(), frames = 0, t = 0; const taps = [], states = {}; controls.onTap = (x, y) => taps.push([Math.round(x), Math.round(y)]);
+  const auto = { on: null }; // tests put a function here: (t) => input
+  window.T = { THREE, player, cam, controls, camera, world, taps, auto, states, scene, get avatar() { return avatar; } };
+  const frame = now => {
+    const dt = Math.min(.1, (now - then) / 1000); then = now; t += dt; frames++; const input = controls.read(), used = auto.on ? auto.on(t, dt) : input;
+    player.update(dt, used, cam.yaw); states[player.state] = (states[player.state] || 0) + 1; cam.update(dt, player, controls.look, controls.zoom);
+    const who = avatar ? avatar.group : doll; who.position.copy(player.pos); who.rotation.y = player.yaw; if (avatar) { avatar.setState(player.state, player.speed); avatar.update(dt); } who.visible = cam.dist > 1;
+    if (world) { world.update(dt, t, player.pos); world.render(); } else render();
+    if (frames % 6 === 0) log.textContent = q.get('clean') ? '' : `${player.state} ${player.speed.toFixed(1)} u/s  y ${player.pos.y.toFixed(1)}  cam ${cam.dist.toFixed(1)}  jumps ${player.jumps} catches ${player.catches}`;
+    window.__report = { state: player.state, pos: player.pos.toArray().map(v => +v.toFixed(2)), yaw: +player.yaw.toFixed(2), cam: { yaw: +cam.yaw.toFixed(2), pitch: +cam.pitch.toFixed(2), dist: +cam.dist.toFixed(1), fov: Math.round(camera.fov) }, taps, frames };
+    requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+</script></html>

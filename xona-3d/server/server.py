@@ -1,0 +1,774 @@
+#!/usr/bin/env python3
+"""Rooms and hidden letters: the small server of the game. Python 3.9+, standard library only.
+
+  python3 server/server.py                   -> http://127.0.0.1:8124  (web/ and /api/)
+  python3 server/server.py --backup FOLDER   -> a safe copy of the database while the server runs, one file per weekday
+
+One process, one asyncio loop: a waiting browser costs a few KB, not a thread. All SQLite work runs in ONE worker thread, so every
+request is one short transaction and the loop never waits for the disk. Settings: environment or server/.env (see .env.example).
+Nothing about letters, names, secrets or room ids is ever written to the log.
+"""
+import asyncio, base64, collections, concurrent.futures, gzip, hashlib, hmac, ipaddress, json, math, os, random, re, secrets, signal, socket, sqlite3, stat, sys, time, unicodedata
+from email.utils import formatdate
+from urllib.parse import parse_qsl, quote, unquote_to_bytes
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = 'yangi-yil-xonasi'          # /api/hello says this, so that api.js knows it talks to the right server
+VERSION = 1
+
+# ---------------------------------------------------------------- settings
+
+def read_env_file(path):
+    out = {}
+    try:
+        with open(path, encoding='utf-8') as f:
+            for line in f:
+                line = line.strip()
+                if not line or line.startswith('#') or '=' not in line: continue
+                k, v = line.split('=', 1); v = v.strip()
+                if len(v) > 1 and v[0] == v[-1] and v[0] in '"\'': v = v[1:-1]
+                out[k.strip()] = v
+    except FileNotFoundError: pass
+    return out
+
+class Config:
+    """Everything that can be set. The environment wins over server/.env."""
+    def __init__(self, env=None):
+        if env is None: env = {**read_env_file(os.path.join(HERE, '.env')), **os.environ}
+        g = lambda k, d='': (env.get(k) or d).strip()
+        self.host = g('HOST', '127.0.0.1'); self.port = int(g('PORT', '8124'))
+        self.web = os.path.realpath(g('WEB_DIR', os.path.join(HERE, '..', 'web')))
+        self.db = g('DB_PATH', os.path.join(HERE, 'data', 'rooms.db'))
+        self.bot_token = g('BOT_TOKEN')
+        self.bot_username = g('BOT_USERNAME').lstrip('@')
+        self.bot_app = g('BOT_APP')                       # short name of the Mini App from /newapp; empty = the bot's main app
+        self.app_url = g('APP_URL')
+        self.telegram_api = g('TELEGRAM_API', 'https://api.telegram.org').rstrip('/')
+        self.trust_proxy = g('TRUST_PROXY') == '1'        # behind nginx/caddy: take the caller's address from X-Forwarded-For
+        self.initdata_max_age = int(g('INITDATA_MAX_AGE', '86400'))
+        self.log = g('LOG') == '1'
+        # limits (the numbers of the game's rules)
+        self.max_text, self.max_sign, self.max_name, self.max_note, self.max_title = 300, 24, 24, 60, 40
+        self.max_letters_room, self.max_letters_guest, self.max_letters_hour = 200, 10, 20
+        self.max_body, self.max_head = 8192, 32768
+        self.ip_rate = float(g('IP_RATE', '40')); self.ip_burst = self.ip_rate * 10      # many phones share one address behind a mobile operator
+        self.user_rate, self.user_burst = 4.0, 60.0
+        self.ip_letters_hour = float(g('IP_LETTERS_HOUR', '400'))
+        # a browser's secret is free to invent, so guests who are not known through Telegram are also counted by address and by room (0 = no limit)
+        self.ip_room_hour, self.room_hour, self.ip_people_hour = float(g('IP_ROOM_LETTERS_HOUR', '30')), float(g('ROOM_LETTERS_HOUR', '60')), float(g('IP_PEOPLE_HOUR', '300'))
+        self.max_connections, self.max_open_ip = int(g('MAX_CONNECTIONS', '5000')), int(g('MAX_OPEN_IP', '500'))       # one address may never fill the whole server
+        self.body_seconds = 8.
+        self.poll_seconds = float(g('POLL_SECONDS', '25'))
+        self.join_seconds = float(g('JOIN_SECONDS', '60'))  # letters of this long are joined into one Telegram message
+        self.messages_day = 10                              # after so many Telegram messages about one room in 24 hours the bot becomes slow
+        self.utc_offset = float(g('UTC_OFFSET', '5')); q = re.fullmatch(r'(\d{1,2})-(\d{1,2})', g('QUIET_HOURS', '22-8')); self.quiet = (int(q.group(1)) % 24, int(q.group(2)) % 24) if q else (0, 0)       # then the bot writes without a sound
+        if self.bot_username and not re.fullmatch(r'[A-Za-z0-9_]{3,40}', self.bot_username): raise SystemExit('BOT_USERNAME looks wrong')
+        if self.bot_app and not re.fullmatch(r'[A-Za-z0-9_]{1,40}', self.bot_app): raise SystemExit('BOT_APP looks wrong')
+
+# The room with its hall behind the east wall, web coordinates, a little margin (window niche, tops of things)
+ROOM_MIN, ROOM_MAX = (-160., -3., -196.), (276., 176., 194.)
+
+class ApiError(Exception):
+    def __init__(self, status, code, **extra): super().__init__(code); self.status, self.code, self.extra = status, code, extra
+
+# ---------------------------------------------------------------- checking what people send
+
+_never = set(map(chr, [0x061C, 0x200E, 0x200F, *range(0x202A, 0x202F), *range(0x2066, 0x206A), 0x034F, 0x17B4, 0x17B5, *range(0x180B, 0x1810), *range(0xFE00, 0xFE0E), *range(0xE0100, 0xE01F0)]))      # direction tricks and marks nobody can see
+_blank = set('\u115f\u1160\u2800\u3164\uffa0')                            # letters and signs that look like nothing
+def _kind(ch): return 'So' if '\U0001f000' <= ch <= '\U0001faff' else unicodedata.category(ch)       # emoji newer than this Python too
+def clean_text(value, limit, code, lines=False, name=False):
+    """Plain text without control characters, direction tricks, invisible fillers and towers of accents. Too long is an error, not a cut.
+    What shows nothing becomes ''. A name needs a letter, a digit or an emoji."""
+    if value is None: value = ''
+    if not isinstance(value, str): raise ApiError(400, 'bad_request')
+    if len(value) > limit * 8: raise ApiError(400, code)
+    value = unicodedata.normalize('NFC', value.replace('\r\n', '\n').replace('\r', '\n').replace('\u2028', '\n').replace('\u2029', '\n'))
+    out, marks, base = [], 0, ''
+    for i, ch in enumerate(value):
+        if ch == '\n' or ch == '\t': ch = '\n' if ch == '\n' and lines else ' '
+        cat = _kind(ch)
+        if ch == '\u200d':                                                    # joins emoji, and is nothing anywhere else
+            if base == 'So' and _kind(value[i + 1:i + 2] or ' ') == 'So': out.append(ch)
+            continue
+        if ch in _never or (cat == 'Cc' and ch != '\n') or cat in ('Cs', 'Co', 'Cf'): continue
+        if cat in ('Mn', 'Me'):
+            marks += 1
+            if marks > 3: continue
+        else: marks, base = 0, cat
+        out.append(ch)
+    value = ''.join(out)
+    value = re.sub(r'\n{3,}', '\n\n', value) if lines else re.sub(r'\s+', ' ', value)
+    value = value.strip()
+    if not any(ch not in _blank and _kind(ch)[0] in ('LNS' if name else 'LNSP') for ch in value): value = ''
+    if len(value) > limit: raise ApiError(400, code)
+    return value
+
+def clean_vector(v, low=None, high=None):
+    if not isinstance(v, (list, tuple)) or len(v) != 3: raise ApiError(400, 'bad_place')
+    out = []
+    for i, x in enumerate(v):
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or not -1e6 < x < 1e6: raise ApiError(400, 'bad_place')      # also refuses NaN
+        if low and not low[i] <= x <= high[i]: raise ApiError(400, 'bad_place')
+        out.append(round(float(x), 3) + 0.0)
+    return out
+
+def clean_normal(v):
+    v = clean_vector(v); n = math.sqrt(sum(x * x for x in v))
+    if n < 1e-3: raise ApiError(400, 'bad_place')
+    return [round(x / n, 4) + 0.0 for x in v]
+
+_id_like = re.compile(r'[#A-Za-z0-9_.\-]{0,32}')
+def clean_avatar(a):
+    """A small flat JSON of ids; the page checks the meaning (cleanAvatar), here only the form counts."""
+    if a is None: return None
+    if not isinstance(a, dict) or len(a) > 24: raise ApiError(400, 'bad_avatar')
+    for k, v in a.items():
+        if not re.fullmatch(r'[A-Za-z0-9_]{1,24}', k): raise ApiError(400, 'bad_avatar')
+        if isinstance(v, str): ok = _id_like.fullmatch(v)
+        elif isinstance(v, bool): ok = True
+        else: ok = isinstance(v, (int, float)) and -1e6 < v < 1e6
+        if not ok: raise ApiError(400, 'bad_avatar')
+    a = json.dumps(a, separators=(',', ':'), sort_keys=True)
+    if len(a) > 400: raise ApiError(400, 'bad_avatar')                        # the game's own is about 130
+    return a
+
+def clean_color(c):
+    if isinstance(c, int) and not isinstance(c, bool) and 0 <= c < 1000 or c is None or isinstance(c, str) and _id_like.fullmatch(c): return json.dumps(c)       # an id, '#rrggbb' or a number
+    raise ApiError(400, 'bad_request')
+
+def check_init_data(raw, token, max_age, now=None):
+    """Telegram's own rule: secret = HMAC('WebAppData', bot token), hash = HMAC(secret, all fields but hash, sorted, one per line).
+    Returns the user (dict) or raises ApiError."""
+    if not token: raise ApiError(401, 'telegram_off')
+    if not raw or len(raw) > 8192: raise ApiError(401, 'telegram_bad')
+    try: pairs = parse_qsl(raw, keep_blank_values=True, strict_parsing=True, max_num_fields=40)
+    except ValueError: raise ApiError(401, 'telegram_bad')
+    fields = dict(pairs)
+    if len(fields) != len(pairs): raise ApiError(401, 'telegram_bad')
+    given = fields.pop('hash', '')
+    if not re.fullmatch(r'[0-9a-f]{64}', given): raise ApiError(401, 'telegram_bad')
+    text = '\n'.join(f'{k}={v}' for k, v in sorted(fields.items()))
+    key = hmac.new(b'WebAppData', token.encode(), hashlib.sha256).digest()
+    if not hmac.compare_digest(hmac.new(key, text.encode('utf-8', 'surrogatepass'), hashlib.sha256).hexdigest(), given): raise ApiError(401, 'telegram_bad')
+    now = time.time() if now is None else now
+    if not re.fullmatch(r'\d{1,12}', fields.get('auth_date', '')): raise ApiError(401, 'telegram_bad')
+    age = now - int(fields['auth_date'])
+    if age > max_age or age < -300: raise ApiError(401, 'telegram_old')
+    try:
+        user = json.loads(fields.get('user', '')); uid = user['id']
+        if isinstance(uid, bool) or not isinstance(uid, int) or not 0 < uid < 1 << 53 or user.get('is_bot'): raise ValueError
+    except (ValueError, KeyError, TypeError, AttributeError): raise ApiError(401, 'telegram_bad')
+    return user
+
+# ---------------------------------------------------------------- database (used by bot.py too)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, secret BLOB UNIQUE, tg INTEGER UNIQUE, name TEXT NOT NULL DEFAULT '', avatar TEXT,
+  can_write INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS rooms(id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id), title TEXT NOT NULL, note TEXT NOT NULL, theme TEXT NOT NULL, made INTEGER NOT NULL,
+  only_tg INTEGER NOT NULL DEFAULT 0, linked INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS letters(id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id), writer TEXT NOT NULL REFERENCES users(id), cid TEXT NOT NULL,
+  pos TEXT NOT NULL, normal TEXT NOT NULL, color TEXT NOT NULL, sign TEXT NOT NULL, text TEXT NOT NULL, open INTEGER NOT NULL, at INTEGER NOT NULL, opened INTEGER, told INTEGER NOT NULL DEFAULT 0,
+  UNIQUE(room, writer, cid)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS letters_writer ON letters(writer, at);
+CREATE TABLE IF NOT EXISTS blocks(room TEXT NOT NULL, guest TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY(room, guest)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS news(n INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT NOT NULL, type TEXT NOT NULL, room TEXT NOT NULL, letter TEXT NOT NULL, who TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS news_user ON news(user, n);
+CREATE TABLE IF NOT EXISTS outbox(n INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, owner TEXT NOT NULL, due REAL NOT NULL, tries INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'new', at INTEGER NOT NULL);
+CREATE UNIQUE INDEX IF NOT EXISTS outbox_one ON outbox(room) WHERE state='new';
+CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state, due);
+"""
+
+def open_db(path):
+    folder = os.path.dirname(os.path.abspath(path)); os.makedirs(folder, mode=0o700, exist_ok=True)
+    if not os.path.exists(path): os.close(os.open(path, os.O_CREAT | os.O_RDWR, 0o600))       # letters are private: only this user may read the file
+    db = sqlite3.connect(path, timeout=5, isolation_level=None, check_same_thread=False); db.row_factory = sqlite3.Row
+    db.execute('PRAGMA journal_mode=WAL'); db.execute('PRAGMA synchronous=NORMAL'); db.execute('PRAGMA foreign_keys=ON'); db.execute('PRAGMA cache_size=-8000')
+    db.execute('PRAGMA secure_delete=ON'); db.executescript(SCHEMA)
+    with Write(db):                                                           # a database of the first version
+        have = {c['name'] for c in db.execute('PRAGMA table_info(rooms)')}
+        for name in ('only_tg', 'linked', 'seen'):                            # guests from Telegram only; when the present link was made; when the owner was last there
+            if name not in have: db.execute(f'ALTER TABLE rooms ADD COLUMN {name} INTEGER NOT NULL DEFAULT 0')
+    return db
+def open_or_stop(make, path):
+    """For the two programs: a database that cannot be opened is said in plain words (and is not taken for a busy port)."""
+    try: return make()
+    except (OSError, sqlite3.Error) as e: raise SystemExit(f'cannot open the database {path}: {getattr(e, "strerror", None) or e}')
+
+class Write:
+    """with Write(db): one transaction that takes the write lock at once (so two processes never deadlock)."""
+    def __init__(self, db): self.db = db
+    def __enter__(self): self.db.execute('BEGIN IMMEDIATE'); return self.db
+    def __exit__(self, kind, *_):
+        try:
+            if kind is None: self.db.execute('COMMIT')
+        finally:
+            if self.db.in_transaction: self.db.execute('ROLLBACK')            # a full disk may already have ended it; the first error is the one to report
+
+ID = re.compile(r'[A-Za-z0-9_-]{6,60}')
+def new_id(n=16): return secrets.token_urlsafe(n)       # 16 bytes = 128 bits, 22 characters of A-Z a-z 0-9 _ -
+def ms(): return int(time.time() * 1000)
+
+class Store:
+    """All rules about who may see and do what. Every method runs in the one database thread."""
+    def __init__(self, config):
+        self.c = c = config; self.db = open_db(c.db); hour = lambda n: Buckets(n / 3600, n)
+        self.buckets = self.new_people, self.ip_room, self.whole_room, self.writer = hour(c.ip_people_hour), hour(c.ip_room_hour), hour(c.room_hour), hour(c.max_letters_hour)
+    @staticmethod
+    def _slow(wait, code):
+        if wait: raise ApiError(429, code, retry=wait)
+
+    # -- people. auth = ('guest', hash of the browser's secret, address) or ('tg', Telegram's user, address)
+    def find(self, auth):
+        if auth[0] == 'tg': return self.db.execute('SELECT * FROM users WHERE tg=?', (auth[1]['id'],)).fetchone()
+        return self.db.execute('SELECT * FROM users WHERE secret=?', (auth[1],)).fetchone()
+    @staticmethod
+    def guest_id(digest): return 'u' + hashlib.sha256(b'public id' + digest).hexdigest()[:20]       # says nothing about the secret
+    def need(self, auth, name=''):
+        """The user's row, made on the first real action (a mere visit in the browser leaves nothing behind). Call inside Write."""
+        u = self.find(auth)
+        if u: return u
+        if auth[0] == 'tg':
+            t = auth[1]
+            try: name = name or clean_text(str(t.get('first_name') or '')[:self.c.max_name], self.c.max_name, 'name_long', name=True)
+            except ApiError: pass
+            self.db.execute('INSERT INTO users(id,tg,name,can_write,made) VALUES(?,?,?,?,?)', ('t' + new_id(12), t['id'], name, int(t.get('allows_write_to_pm') is True), ms()))
+        else:
+            self._slow(self.new_people.take(auth[2]), 'too_fast')              # otherwise one computer fills the disk with people
+            self.db.execute('INSERT INTO users(id,secret,name,made) VALUES(?,?,?,?)', (self.guest_id(auth[1]), auth[1], name, ms()))
+        return self.find(auth)
+
+    def me(self, auth):
+        u = self.find(auth)
+        if auth[0] == 'tg' and (u is None or (auth[1].get('allows_write_to_pm') is True and not u['can_write'])):
+            with Write(self.db):
+                u = self.need(auth)
+                if auth[1].get('allows_write_to_pm') is True: self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],))
+            u = self.find(auth)
+        last = self.db.execute('SELECT seq FROM sqlite_sequence WHERE name=?', ('news',)).fetchone(); news = last[0] if last else 0
+        if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'telegram': False, 'canWrite': False, 'news': news}
+        r = self.db.execute('SELECT id FROM rooms WHERE owner=?', (u['id'],)).fetchone()
+        return {'id': u['id'], 'name': u['name'], 'avatar': json.loads(u['avatar']) if u['avatar'] else None, 'roomId': r['id'] if r else None,
+                'telegram': u['tg'] is not None, 'canWrite': bool(u['can_write']), 'news': news}
+
+    def save_me(self, auth, body):
+        name = clean_text(body.get('name'), self.c.max_name, 'name_long', name=True); avatar = clean_avatar(body.get('avatar'))
+        if not name: raise ApiError(400, 'name_empty')
+        with Write(self.db):
+            u = self.need(auth, name); self.db.execute('UPDATE users SET name=?, avatar=COALESCE(?, avatar) WHERE id=?', (name, avatar, u['id']))
+        return self.me(auth)
+
+    def can_write(self, auth, body):
+        if auth[0] != 'tg': raise ApiError(400, 'bad_request')
+        with Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE id=?', (int(body.get('allowed') is True), self.need(auth)['id']))
+        return self.me(auth)
+
+    def forget(self, auth):
+        """The person, his room with everything in it and the letters he wrote are gone. Somebody blocked in a room stays blocked: of him an empty line with his number is kept."""
+        u = self.find(auth)
+        if u:
+            me = {'u': u['id']}; rooms = 'SELECT id FROM rooms WHERE owner=:u'; letters = f'SELECT id FROM letters WHERE writer=:u OR room IN ({rooms})'
+            with Write(self.db):
+                for s in (f'DELETE FROM news WHERE user=:u OR who=:u OR letter IN ({letters})', 'DELETE FROM outbox WHERE owner=:u', f'DELETE FROM blocks WHERE room IN ({rooms})', f'DELETE FROM letters WHERE writer=:u OR room IN ({rooms})', 'DELETE FROM rooms WHERE owner=:u'): self.db.execute(s, me)
+                if self.db.execute('SELECT 1 FROM blocks WHERE guest=:u', me).fetchone(): self.db.execute("UPDATE users SET name='', avatar=NULL, can_write=0 WHERE id=:u", me)
+                else: self.db.execute('DELETE FROM users WHERE id=:u', me)
+        return {'ok': True}
+
+    # -- rooms
+    def create_room(self, auth, body):
+        """One room per person: asking again changes its title and note, and onlyTelegram when it is given."""
+        title = clean_text(body.get('title'), self.c.max_title, 'title_long'); note = clean_text(body.get('note'), self.c.max_note, 'note_long'); only = body.get('onlyTelegram')
+        if only is not None and not isinstance(only, bool): raise ApiError(400, 'bad_request')
+        if only and not self.c.bot_token: raise ApiError(400, 'telegram_off')       # then nobody at all could write
+        with Write(self.db):
+            u = self.need(auth); r = self.db.execute('SELECT id FROM rooms WHERE owner=?', (u['id'],)).fetchone()
+            if r: room = r['id']; self.db.execute('UPDATE rooms SET title=?, note=?, only_tg=COALESCE(?, only_tg) WHERE id=?', (title, note, only, room))
+            else: room = new_id(); self.db.execute('INSERT INTO rooms(id,owner,title,note,theme,made,only_tg) VALUES(?,?,?,?,?,?,?)', (room, u['id'], title, note, 'yangi-yil', ms(), int(only or 0)))
+        return self.room(auth, room)
+
+    def new_link(self, auth, room):
+        """The room moves to a new address with everything in it; the old link leads nowhere. Who knew only the old one is not told the new one (see open_letter)."""
+        r = self._owner_only(auth, room); new = new_id()
+        with Write(self.db):
+            self.db.execute('PRAGMA defer_foreign_keys=ON'); self.db.execute('UPDATE rooms SET id=?, linked=? WHERE id=?', (new, ms(), room))
+            for table in ('letters', 'blocks', 'outbox'): self.db.execute(f'UPDATE {table} SET room=? WHERE room=?', (new, room))
+            self.db.execute('UPDATE news SET room=? WHERE room=? AND user=?', (new, room, r['owner']))
+        return self.room(auth, new)
+
+    def clean(self, auth, room):
+        """After a flood: every letter not found yet from guests without Telegram goes away at once."""
+        r = self._owner_only(auth, room); which = 'SELECT l.id FROM letters l JOIN users u ON u.id=l.writer WHERE l.room=? AND l.writer<>? AND l.opened IS NULL AND u.tg IS NULL'
+        with Write(self.db):
+            self.db.execute(f'DELETE FROM news WHERE letter IN ({which})', (room, r['owner'])); n = self.db.execute(f'DELETE FROM letters WHERE id IN ({which})', (room, r['owner'])).rowcount
+        return {'ok': True, 'removed': n}
+
+    def _room(self, room):
+        r = self.db.execute('SELECT * FROM rooms WHERE id=?', (room,)).fetchone()
+        if not r: raise ApiError(404, 'no_room')
+        return r
+    @staticmethod
+    def _person(u, room=None):
+        """room: for the eyes of other guests, an id that is good in this room only, so that nobody can be followed from room to room."""
+        return {'id': 'g' + hashlib.sha256(f"{room} {u['id']}".encode()).hexdigest()[:20] if room else u['id'], 'name': u['name'], 'avatar': json.loads(u['avatar']) if u['avatar'] else None}
+    def _blocked(self, room, uid): return uid is not None and self.db.execute('SELECT 1 FROM blocks WHERE room=? AND guest=?', (room, uid)).fetchone() is not None
+
+    @staticmethod
+    def _letter(l, person, text, mine):
+        out = {'id': l['id'], 'pos': json.loads(l['pos']), 'normal': json.loads(l['normal']), 'color': json.loads(l['color']), 'from': person, 'at': l['at'], 'opened': l['opened'] is not None, 'open': bool(l['open']), 'mine': mine}
+        if text: out['sign'] = l['sign']; out['text'] = l['text']
+        return out
+
+    def room(self, auth, room):
+        r = self._room(room); u = self.find(auth); uid = u['id'] if u else None; mine = uid == r['owner']; now = ms()
+        if mine and now - r['seen'] > 60000:
+            with Write(self.db): self.db.execute('UPDATE rooms SET seen=? WHERE id=?', (now, room))       # the bot's next message comes quickly again
+        people = {p['id']: self._person(p, None if mine or p['id'] == uid else room) for p in self.db.execute('SELECT DISTINCT u.id, u.name, u.avatar FROM letters l JOIN users u ON u.id=l.writer WHERE l.room=?', (room,))}
+        owner = self.db.execute('SELECT id, name, avatar FROM users WHERE id=?', (r['owner'],)).fetchone()
+        blocked = {b['guest'] for b in self.db.execute('SELECT guest FROM blocks WHERE room=?', (room,))}
+        if uid in blocked: raise ApiError(403, 'blocked')
+        letters, hidden, guests = [], 0, {}
+        for l in self.db.execute('SELECT * FROM letters WHERE room=? ORDER BY at, id', (room,)):
+            w = l['writer']; found = l['opened'] is not None; hidden += not found
+            if w != r['owner'] and w not in blocked and (mine or (found and l['open'])): guests[w] = l['at'] if mine else None      # that somebody left a private letter is the owner's business only
+            if mine: letters.append(self._letter(l, people[w], found or w == uid, w == uid))
+            elif w == uid or (found and l['open']): letters.append(self._letter(l, people[w], True, w == uid))
+        o = self._person(owner)
+        return {'id': r['id'], 'title': r['title'], 'note': r['note'], 'theme': r['theme'], 'owner': {'name': o['name'], 'avatar': o['avatar']}, 'mine': mine, 'hidden': hidden,
+                'canLeave': mine or not (r['only_tg'] and auth[0] == 'guest'), 'onlyTelegram': bool(r['only_tg']),
+                'guests': [{**people[g], 'at': at} for g, at in sorted(guests.items(), key=lambda x: -(x[1] or 0))][:60], 'letters': letters}
+
+    # -- letters
+    def leave(self, auth, room, body):
+        c = self.c
+        pos = clean_vector(body.get('pos'), ROOM_MIN, ROOM_MAX); normal = clean_normal(body.get('normal') or [0, 1, 0]); color = clean_color(body.get('color'))
+        text = clean_text(body.get('text'), c.max_text, 'text_long', lines=True); sign = clean_text(body.get('sign'), c.max_sign, 'sign_long')
+        if not text: raise ApiError(400, 'text_empty')
+        cid = body.get('cid')
+        if cid is None: cid = new_id(9)
+        if not isinstance(cid, str) or not ID.fullmatch(cid): raise ApiError(400, 'bad_request')
+        now = ms(); wake = []
+        with Write(self.db):
+            r = self._room(room); u = self.find(auth); q = lambda s, *a: self.db.execute(s, a).fetchone(); browser = auth[0] == 'guest'
+            if r['only_tg'] and browser and not (u and u['id'] == r['owner']): raise ApiError(403, 'only_telegram')
+            u = u or self.need(auth, clean_text(sign, c.max_sign, 'sign_long', name=True)); uid = u['id']
+            if self._blocked(room, uid): raise ApiError(403, 'blocked')
+            again = q('SELECT * FROM letters WHERE room=? AND writer=? AND cid=?', room, uid, cid)      # the same letter sent twice over a bad line
+            if again: return self._letter(again, self._person(u), True, True), wake
+            if q('SELECT COUNT(*) FROM letters WHERE room=?', room)[0] >= c.max_letters_room: raise ApiError(409, 'room_full')
+            if uid != r['owner'] and q('SELECT COUNT(*) FROM letters WHERE room=? AND writer=?', room, uid)[0] >= c.max_letters_guest: raise ApiError(409, 'guest_full')
+            if q('SELECT COUNT(*) FROM letters WHERE writer=? AND at>?', uid, now - 3600000)[0] >= c.max_letters_hour: raise ApiError(429, 'too_many_letters', retry=600)
+            own = uid == r['owner']
+            if browser and not own: self._slow(self.ip_room.take((room, auth[2])) or self.whole_room.take(room), 'room_busy')       # a new secret is a new person, the address stays
+            self._slow(self.writer.take(auth[1] if browser else auth[1]['id']), 'too_many_letters')      # also when he takes letters back and writes again
+            lid = new_id(12)
+            self.db.execute('INSERT INTO letters(id,room,writer,cid,pos,normal,color,sign,text,open,at,told) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',
+                            (lid, room, uid, cid, json.dumps(pos), json.dumps(normal), color, sign or u['name'], text, int(body.get('open') is True), now, int(own)))
+            if not own:
+                self.db.execute('INSERT INTO news(user,type,room,letter,who,at) VALUES(?,?,?,?,?,?)', (r['owner'], 'letter', room, lid, uid, now)); wake.append(r['owner'])
+                if q('SELECT tg FROM users WHERE id=? AND tg IS NOT NULL AND can_write=1', r['owner']):
+                    self.db.execute("INSERT INTO outbox(room,owner,due,at) VALUES(?,?,?,?) ON CONFLICT(room) WHERE state='new' DO UPDATE SET due=MIN(outbox.due, excluded.due) WHERE outbox.tries=0", (room, r['owner'], self._due(r, now / 1000), now))
+            l = q('SELECT * FROM letters WHERE id=?', lid)
+        return self._letter(l, self._person(u), True, True), wake
+
+    def _due(self, r, now):
+        """When the bot may write about a new letter: after a minute; while the owner does not come to see, ten minutes and then an hour after the last message; after ten in a day only every four hours."""
+        c = self.c; sent = [x['due'] for x in self.db.execute("SELECT due FROM outbox WHERE room=? AND state IN ('sent','sending') AND due>? ORDER BY due DESC", (r['id'], now - 86400))]
+        due = now + c.join_seconds; unseen = sum(x * 1000 > r['seen'] for x in sent)
+        if unseen: due = max(due, sent[0] + c.join_seconds * (10 if unseen == 1 else 60))
+        if len(sent) >= c.messages_day: due = max(due, sent[0] + c.join_seconds * 240)
+        return due
+
+    def _one(self, room, letter):
+        l = self.db.execute('SELECT * FROM letters WHERE id=? AND room=?', (letter, room)).fetchone()
+        if not l: raise ApiError(404, 'no_letter')
+        return l
+
+    def open_letter(self, auth, room, letter):
+        """The owner finds a letter. Others may read it here too when they are allowed to see it anyway; for them everything else does not exist, and for a blocked guest nothing does."""
+        r = self._room(room); u = self.find(auth); uid = u['id'] if u else None; l = self._one(room, letter); wake = []
+        if self._blocked(room, uid): raise ApiError(404, 'no_letter')
+        if uid == r['owner']:
+            if l['opened'] is None:
+                with Write(self.db):
+                    n = self.db.execute('UPDATE letters SET opened=?, told=1 WHERE id=? AND opened IS NULL', (ms(), letter)).rowcount
+                    if n and l['writer'] != uid and not self._blocked(room, l['writer']):       # who wrote before the link was changed does not learn the new one
+                        self.db.execute('INSERT INTO news(user,type,room,letter,who,at) VALUES(?,?,?,?,?,?)', (l['writer'], 'opened', room if l['at'] > r['linked'] else '', letter, uid, ms())); wake.append(l['writer'])
+                l = self._one(room, letter)
+        elif not (l['writer'] == uid or (l['open'] and l['opened'] is not None)): raise ApiError(404, 'no_letter')
+        w = self.db.execute('SELECT * FROM users WHERE id=?', (l['writer'],)).fetchone()
+        return self._letter(l, self._person(w, None if uid in (r['owner'], w['id']) else room), True, l['writer'] == uid), wake
+
+    def _owner_only(self, auth, room):
+        r = self._room(room); u = self.find(auth)
+        if not u or u['id'] != r['owner']: raise ApiError(403, 'not_owner')
+        return r
+
+    def delete_letter(self, auth, room, letter):
+        """The owner deletes any letter in his room; the writer may take his own back until it is found."""
+        r = self._room(room); u = self.find(auth); uid = u['id'] if u else None
+        with Write(self.db):
+            if uid != r['owner'] and (uid is None or self._blocked(room, uid) or not self.db.execute('SELECT 1 FROM letters WHERE id=? AND room=? AND writer=? AND opened IS NULL', (letter, room, uid)).fetchone()): raise ApiError(403, 'not_owner')
+            self._one(room, letter); self.db.execute('DELETE FROM letters WHERE id=? AND room=?', (letter, room)); self.db.execute('DELETE FROM news WHERE letter=?', (letter,))
+            if uid != r['owner']: self.db.execute('INSERT INTO news(user,type,room,letter,who,at) VALUES(?,?,?,?,?,?)', (r['owner'], 'taken', room, letter, uid, ms()))          # his open page counts one letter less
+        return {'ok': True}, [r['owner']] if uid != r['owner'] else []
+
+    def block(self, auth, room, body, on=True):
+        r = self._owner_only(auth, room); guest = body.get('guestId')
+        if not isinstance(guest, str) or not ID.fullmatch(guest) or guest == r['owner']: raise ApiError(400, 'bad_request')
+        with Write(self.db):
+            if not self.db.execute('SELECT 1 FROM users WHERE id=?', (guest,)).fetchone(): raise ApiError(404, 'no_guest')
+            if not on: self.db.execute('DELETE FROM blocks WHERE room=? AND guest=?', (room, guest))
+            else:
+                self.db.execute('INSERT INTO blocks VALUES(?,?,?) ON CONFLICT DO NOTHING', (room, guest, ms()))
+                self.db.execute('UPDATE letters SET told=1 WHERE room=? AND writer=?', (room, guest))       # no message about them any more
+                self.db.execute('DELETE FROM news WHERE room=? AND user=?', (room, guest))                    # nothing more about this room for him
+                if body.get('removeLetters') is True: self.db.execute('DELETE FROM news WHERE letter IN (SELECT id FROM letters WHERE room=? AND writer=?)', (room, guest)); self.db.execute('DELETE FROM letters WHERE room=? AND writer=?', (room, guest))
+        return {'ok': True}
+
+    # -- news for the page
+    def news(self, auth, since):
+        u = self.find(auth); last = self.db.execute('SELECT seq FROM sqlite_sequence WHERE name=?', ('news',)).fetchone(); last = last[0] if last else 0
+        if u is None or since is None: return [], last
+        rows = self.db.execute('SELECT n.*, u.id uid, u.name, u.avatar FROM news n JOIN users u ON u.id=n.who WHERE n.user=? AND n.n>? ORDER BY n.n LIMIT 50', (u['id'], since)).fetchall()
+        return [{'type': x['type'], 'roomId': x['room'], 'letterId': x['letter'], 'at': x['at'], 'from': {'id': x['uid'], 'name': x['name'], 'avatar': json.loads(x['avatar']) if x['avatar'] else None}} for x in rows], rows[-1]['n'] if len(rows) == 50 else last
+    def user_id(self, auth):
+        u = self.find(auth); return u['id'] if u else (self.guest_id(auth[1]) if auth[0] == 'guest' else None)
+    def tidy(self):
+        """Every hour: old news, and what browsers left behind that nobody will miss (guests without a letter after 14 days, rooms without a letter and an avatar after 30)."""
+        for b in self.buckets: b.tidy()
+        days = lambda n: (ms() - n * 86400000,)
+        with Write(self.db):
+            self.db.execute('DELETE FROM news WHERE at<?', days(7)); self.db.execute("DELETE FROM outbox WHERE state NOT IN ('new','sending') AND at<?", days(7))
+            self.db.execute('DELETE FROM rooms WHERE made<? AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.room=rooms.id) AND EXISTS(SELECT 1 FROM users u WHERE u.id=rooms.owner AND u.tg IS NULL AND u.avatar IS NULL)', days(30))
+            self.db.execute('DELETE FROM users WHERE made<? AND tg IS NULL AND NOT EXISTS(SELECT 1 FROM rooms r WHERE r.owner=users.id) AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.writer=users.id)', days(14))
+            self.db.execute('DELETE FROM blocks WHERE room NOT IN (SELECT id FROM rooms)')
+        self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchall()           # deleted letters leave the side file too
+
+# ---------------------------------------------------------------- limits
+
+class Buckets:
+    """Token buckets: `rate` a second, `burst` at once. Kept in memory: one process."""
+    def __init__(self, rate, burst): self.rate, self.burst, self.b = rate, max(burst, 1), {}
+    def take(self, key):
+        """0 if allowed, otherwise the seconds to wait."""
+        if self.rate <= 0: return 0
+        now = time.monotonic(); left, at = self.b.get(key, (self.burst, now)); left = min(self.burst, left + (now - at) * self.rate)
+        if left < 1: self.b[key] = (left, now); return max(1, math.ceil((1 - left) / self.rate))
+        self.b[key] = (left - 1, now)
+        if len(self.b) > 50000: self.tidy()
+        return 0
+    def tidy(self):
+        now = time.monotonic(); self.b = {k: v for k, v in self.b.items() if v[0] + (now - v[1]) * self.rate < self.burst}
+        if len(self.b) > 200000: self.b.clear()
+
+# ---------------------------------------------------------------- files of the page
+
+TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
+         '.glb': 'model/gltf-binary', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.woff': 'font/woff', '.woff2': 'font/woff2',
+         '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json'}
+PACK = {'.html', '.js', '.mjs', '.css', '.json', '.glb', '.svg', '.txt', '.webmanifest', '.wav'}
+KEEP = {'.woff', '.woff2', '.mp3', '.ogg', '.m4a', '.wav'}             # kept for a day. Everything else is always asked again (304 when unchanged): new code never meets old models, colliders or pictures
+
+class Files:
+    def __init__(self, root, dev): self.root, self.dev, self.cache, self.size = os.path.realpath(root), dev, {}, 0
+    def path(self, target):
+        """The real file for a URL path, or None. Only known kinds of files, nothing hidden, nothing outside web/ (links included)."""
+        try: p = unquote_to_bytes(target).decode('utf-8')
+        except UnicodeDecodeError: return None
+        if '\0' in p or '\\' in p: return None
+        parts = [x for x in p.split('/') if x]
+        if any(x.startswith('.') for x in parts): return None
+        if not self.dev and parts and parts[0].lower() == 'test': return None
+        if p.endswith('/'): parts.append('index.html')
+        full = os.path.realpath(os.path.join(self.root, *parts))
+        if not full.startswith(self.root + os.sep) or os.path.splitext(full)[1].lower() not in TYPES: return None
+        return full
+    def get(self, target):
+        """(type, extension, etag, date, plain bytes, gzip bytes or None, headers of a page); runs in a worker thread, cached until the file changes."""
+        full = self.path(target)
+        if not full: return None
+        try: s = os.stat(full)
+        except OSError: return None
+        if not stat.S_ISREG(s.st_mode): return None
+        hit = self.cache.get(full); mark = (s.st_mtime_ns, s.st_size)
+        if hit and hit[0] == mark: return hit[1]
+        with open(full, 'rb') as f: data = f.read()
+        ext = os.path.splitext(full)[1].lower(); packed = None
+        if ext in PACK and len(data) > 400:
+            packed = gzip.compress(data, 6 if self.dev else 9, mtime=0)
+            if len(packed) > len(data) * .95: packed = None
+        out = (TYPES[ext], ext, '"' + hashlib.sha256(data).hexdigest()[:20] + '"', formatdate(s.st_mtime, usegmt=True), data, packed, page_headers(data) if ext == '.html' else '')
+        if len(data) < 16 << 20:
+            if len(self.cache) > 600: self.cache.clear()
+            self.cache[full] = (mark, out)
+        return out
+
+# ---------------------------------------------------------------- HTTP
+
+REASON = {200: 'OK', 204: 'No Content', 206: 'Partial Content', 304: 'Not Modified', 400: 'Bad Request', 401: 'Unauthorized', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 408: 'Request Timeout', 409: 'Conflict',
+          411: 'Length Required', 413: 'Content Too Large', 416: 'Range Not Satisfiable', 429: 'Too Many Requests', 431: 'Headers Too Large', 500: 'Internal Server Error', 501: 'Not Implemented', 503: 'Service Unavailable'}
+CDN = 'https://cdn.jsdelivr.net/npm/three@0.180.0/'                           # as in index.html; anybody can publish on the rest of the CDN
+def page_headers(data):
+    """Only the scripts written in the page itself may run inside it (by their fingerprint). Telegram shows the page in a frame on the web; nobody else may."""
+    own = [code.replace(b'\r\n', b'\n') for attributes, code in re.findall(rb'<script\b([^>]*)>(.*?)</script\s*>', data, re.S | re.I) if not re.search(rb'\bsrc\s*=', attributes, re.I)]
+    prints = ''.join(" 'sha256-%s'" % base64.b64encode(hashlib.sha256(code).digest()).decode() for code in dict.fromkeys(own))
+    return (f"Content-Security-Policy: default-src 'self' {CDN} data: blob:; script-src 'self'{prints} 'wasm-unsafe-eval' {CDN} https://telegram.org/js/ blob:; "
+            "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org\r\n"
+            "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\r\n")
+COMMON = 'X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n'
+
+class Request:
+    __slots__ = 'method path query headers body ip'.split()
+
+class Connection(asyncio.StreamReaderProtocol):
+    """A stream connection that also tells a waiting long poll when the browser has gone."""
+    waiter = None
+    def _gone(self):
+        if self.waiter and not self.waiter.done(): self.waiter.set_result(False)
+    def eof_received(self): self._gone(); return super().eof_received()
+    def connection_lost(self, exc): self._gone(); super().connection_lost(exc)
+
+class App:
+    def __init__(self, config):
+        self.c = config; self.dev = config.host in ('127.0.0.1', 'localhost', '::1') and not config.trust_proxy
+        self.files = Files(config.web, self.dev); self.store = None
+        self.thread = concurrent.futures.ThreadPoolExecutor(1, 'db'); self.disk = concurrent.futures.ThreadPoolExecutor(2, 'files')
+        self.by_ip = Buckets(config.ip_rate, config.ip_burst); self.by_user = Buckets(config.user_rate, config.user_burst); self.letters_ip = Buckets(config.ip_letters_hour / 3600, config.ip_letters_hour)
+        self.by_file = Buckets(config.ip_rate * 20, config.ip_burst * 20)        # a visit asks for about 70 files, and a refused one breaks the page: far more than many honest phones behind one address need
+        self.busy = {}                                                           # requests being answered now, by address
+        self.waiting = {}; self.open = 0; self.server = None; self.tasks = set(); self.stopping = False
+        self.routes = [(m, re.compile(p), f) for m, p, f in (
+            ('GET', r'/api/hello', self.hello), ('GET', r'/api/me', self.me), ('POST', r'/api/me', self.save_me), ('DELETE', r'/api/me', self.forget), ('POST', r'/api/me/write', self.can_write), ('GET', r'/api/news', self.news),
+            ('POST', r'/api/rooms', self.create_room), ('GET', r'/api/rooms/([\w-]{6,60})', self.room), ('POST', r'/api/rooms/([\w-]{6,60})/letters', self.leave),
+            ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/open', self.open_letter), ('DELETE', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})', self.delete_letter),
+            ('POST', r'/api/rooms/([\w-]{6,60})/block', self.block), ('POST', r'/api/rooms/([\w-]{6,60})/unblock', self.unblock),
+            ('POST', r'/api/rooms/([\w-]{6,60})/newlink', self.new_link), ('POST', r'/api/rooms/([\w-]{6,60})/clean', self.clean))]
+
+    # -- life
+    async def start(self):
+        loop = asyncio.get_running_loop(); self.store = await loop.run_in_executor(self.thread, open_or_stop, lambda: Store(self.c), self.c.db)
+        def connection():
+            reader = asyncio.StreamReader(limit=self.c.max_head, loop=loop); return Connection(reader, self.serve, loop=loop)
+        self.server = await loop.create_server(connection, self.c.host, self.c.port, backlog=1024, reuse_address=True)
+        self.port = self.server.sockets[0].getsockname()[1]; self.keeper = loop.create_task(self.tidy()); return self
+    async def tidy(self):
+        while True:
+            await asyncio.sleep(3600)
+            for b in (self.by_ip, self.by_file, self.by_user, self.letters_ip): b.tidy()
+            try: await self.db(self.store.tidy)
+            except Exception as e: print('tidy failed:', type(e).__name__, file=sys.stderr)
+    async def stop(self):
+        self.stopping = True; self.server.close(); self.keeper.cancel()
+        for waiters in list(self.waiting.values()):
+            for w in waiters:
+                if not w.done(): w.set_result(True)
+        await asyncio.sleep(.05)
+        for t in list(self.tasks): t.cancel()
+        await asyncio.gather(*self.tasks, return_exceptions=True)
+        await asyncio.get_running_loop().run_in_executor(self.thread, self.store.db.close); self.thread.shutdown(); self.disk.shutdown()
+    def db(self, f, *a): return asyncio.get_running_loop().run_in_executor(self.thread, f, *a)
+
+    # -- one connection, many requests
+    async def serve(self, reader, writer):
+        task = asyncio.current_task(); self.tasks.add(task); self.open += 1; first = True
+        try:
+            if self.open > self.c.max_connections: await self.send(writer, 503, b'', keep=False); return
+            sock = writer.get_extra_info('socket')
+            if sock is not None and sock.family in (socket.AF_INET, socket.AF_INET6): sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            while not self.stopping:
+                try: head = await asyncio.wait_for(reader.readuntil(b'\r\n\r\n'), 15 if first else 75)
+                except asyncio.LimitOverrunError: await self.send(writer, 431, b'', keep=False); return
+                except (asyncio.TimeoutError, asyncio.IncompleteReadError): return
+                first = False
+                if not await self.one(head, reader, writer): return
+        except (ConnectionError, asyncio.TimeoutError, asyncio.CancelledError, OSError): pass
+        finally:
+            self.open -= 1; self.tasks.discard(task)
+            try: writer.close()
+            except Exception: pass
+
+    async def one(self, head, reader, writer):
+        """Reads and answers one request; returns whether the connection stays open."""
+        r = Request()
+        try:
+            lines = head.decode('latin-1').split('\r\n'); m = re.fullmatch(r'([A-Z]{3,7}) (/[^\s\x00-\x20]*) HTTP/1\.([01])', lines[0])
+            if not m: raise ApiError(400, 'bad_request')
+            r.method, target, minor = m.groups(); r.path, _, r.query = target.partition('?'); r.headers = {}
+            for line in lines[1:]:
+                if not line: continue
+                k, colon, v = line.partition(':'); k = k.lower()
+                if not colon or not re.fullmatch(r"[!#$%&'*+.^_`|~0-9a-z-]+", k) or (k in r.headers and k in ('content-length', 'host', 'authorization', 'x-guest')): raise ApiError(400, 'bad_request')
+                r.headers[k] = r.headers[k] + ',' + v.strip() if k in r.headers else v.strip()
+            keep = minor == '1' and r.headers.get('connection', '').lower() != 'close'
+            if 'transfer-encoding' in r.headers: raise ApiError(411, 'bad_request')
+            n = r.headers.get('content-length', '0')
+            if not re.fullmatch(r'\d{1,9}', n): raise ApiError(400, 'bad_request')
+            n = int(n)
+        except ApiError as e: await self.send(writer, e.status, json.dumps({'error': e.code}).encode(), 'application/json', keep=False); return False
+        # who asks is known now: his limits come before his body, and what he keeps open is counted
+        r.ip = self.caller(r, writer); here = self.busy.get(r.ip, 0); api = r.path.startswith('/api/')
+        wait = 20 if here >= self.c.max_open_ip > 0 else (self.by_ip if api and r.path != '/api/hello' else self.by_file).take(r.ip)      # hello is a constant: refusing it would send the page into its trial mode
+        if wait:
+            if n:
+                try: await asyncio.wait_for(reader.readexactly(min(n, self.c.max_body)), 1)      # mostly here already; otherwise the browser may see a broken line instead of the answer
+                except (asyncio.TimeoutError, asyncio.IncompleteReadError): pass
+            keep = keep and not n; await self.send(writer, 429, json.dumps({'error': 'too_fast', 'retry': wait}).encode(), 'application/json', f'Retry-After: {wait}\r\nCache-Control: no-store\r\n', keep, r.method == 'HEAD'); return keep
+        self.busy[r.ip] = here + 1
+        try: return await self.answer(r, n, keep, reader, writer)
+        finally:
+            self.busy[r.ip] -= 1
+            if not self.busy[r.ip]: del self.busy[r.ip]
+
+    async def answer(self, r, n, keep, reader, writer):
+        t = time.perf_counter(); route = '-'
+        if n > self.c.max_body:
+            left = n if n <= 1 << 20 else 0                                   # swallow it, otherwise the browser sees a broken line instead of the answer
+            while left > 0:
+                got = len(await asyncio.wait_for(reader.read(min(left, 65536)), self.c.body_seconds)); left -= got
+                if not got: break
+            await self.send(writer, 413, b'{"error":"too_big"}', 'application/json', keep=False); return False
+        try: r.body = await asyncio.wait_for(reader.readexactly(n), self.c.body_seconds) if n else b''
+        except asyncio.IncompleteReadError: return False
+        if r.path.startswith('/api/'):
+            status, out, extra = 200, None, ''
+            try:
+                found = False
+                for method, pattern, f in self.routes:
+                    hit = pattern.fullmatch(r.path)
+                    if not hit: continue
+                    found = True
+                    if method == r.method: route = f.__name__; out = await f(r, writer, *hit.groups()); break
+                else: raise ApiError(405 if found else 404, 'bad_request')
+            except ApiError as e:
+                status = e.status; out = {'error': e.code, **e.extra}
+                if 'retry' in e.extra: extra = f"Retry-After: {e.extra['retry']}\r\n"
+            except sqlite3.OperationalError as e: status, out = 503, {'error': 'busy'}; print('database:', e, file=sys.stderr)       # SQLite's own words: "database or disk is full", "database is locked"
+            except (ConnectionError, asyncio.CancelledError): raise
+            except Exception as e:                                        # the kind and the place, never the content
+                tb = e.__traceback__
+                while tb.tb_next: tb = tb.tb_next
+                status, out = 500, {'error': 'server'}; print(f'error in {route}: {type(e).__name__} line {tb.tb_lineno}', file=sys.stderr)
+            data = json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'replace')
+            if len(data) > 1400 and 'gzip' in r.headers.get('accept-encoding', ''): data = gzip.compress(data, 5, mtime=0); extra += 'Content-Encoding: gzip\r\n'
+            await self.send(writer, status, data, 'application/json; charset=utf-8', extra + 'Cache-Control: no-store\r\nVary: Accept-Encoding\r\n', keep)
+        else: status = await self.static(r, writer, keep); route = 'file'
+        if self.c.log: print(f'{r.method} {route} {status} {(time.perf_counter() - t) * 1000:.1f} ms', flush=True)
+        return keep and not self.stopping
+
+    def caller(self, r, writer):
+        if self.c.trust_proxy and r.headers.get('x-forwarded-for'): ip = r.headers['x-forwarded-for'].split(',')[-1].strip()[:64]       # the last one was written by our own proxy
+        else: ip = (writer.get_extra_info('peername') or ('?',))[0]
+        try: a = ipaddress.ip_address(ip.split('%')[0])
+        except ValueError: return '?'
+        return str(a) if a.version == 4 else str(a.ipv4_mapped) if a.ipv4_mapped else '%x::/64' % (int(a) >> 64)        # IPv6: one home has a whole /64
+
+    async def send(self, writer, status, body, kind='text/plain; charset=utf-8', extra='', keep=True, bodyless=False):
+        writer.write((f'HTTP/1.1 {status} {REASON.get(status, "")}\r\n' + (f'Content-Type: {kind}\r\n' if status not in (204, 304) else '') + (f'Content-Length: {len(body)}\r\n' if status not in (204, 304) else '') +
+                      COMMON + extra + ('' if keep else 'Connection: close\r\n') + '\r\n').encode('latin-1'))
+        if not bodyless:
+            view = memoryview(body)
+            for i in range(0, len(body), 65536): writer.write(view[i:i + 65536]); await asyncio.wait_for(writer.drain(), 60)
+        else: await asyncio.wait_for(writer.drain(), 60)
+
+    async def static(self, r, writer, keep):
+        if r.method not in ('GET', 'HEAD'): await self.send(writer, 405, b'', extra='Allow: GET, HEAD\r\n', keep=keep); return 405
+        f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, r.path)
+        if not f: await self.send(writer, 404, 'Bunday sahifa yo‘q'.encode(), keep=keep, bodyless=r.method == 'HEAD'); return 404
+        kind, ext, tag, date, data, packed, page = f
+        cache = 'public, max-age=86400, stale-while-revalidate=604800' if ext in KEEP and not self.dev else 'no-cache'
+        extra = f'Cache-Control: {cache}\r\nETag: {tag}\r\nLast-Modified: {date}\r\n' + ('Vary: Accept-Encoding\r\n' if packed else '') + page
+        if tag in r.headers.get('if-none-match', ''): await self.send(writer, 304, b'', extra=extra, keep=keep, bodyless=True); return 304
+        status = 200; m = re.fullmatch(r'bytes=(\d{0,12})-(\d{0,12})', r.headers.get('range', ''))
+        if m and (m.group(1) or m.group(2)) and not packed:                                              # Safari asks for sound in pieces
+            n = len(data); a = int(m.group(1)) if m.group(1) else max(0, n - int(m.group(2))); b = min(n - 1, int(m.group(2)) if m.group(1) and m.group(2) else n - 1)
+            if a > b: await self.send(writer, 416, b'', extra=f'Content-Range: bytes */{n}\r\n', keep=keep); return 416
+            data = data[a:b + 1]; status = 206; extra += f'Content-Range: bytes {a}-{b}/{n}\r\n'
+        elif packed and 'gzip' in r.headers.get('accept-encoding', ''): data = packed; extra += 'Content-Encoding: gzip\r\n'
+        if ext in ('.mp3', '.ogg', '.m4a', '.wav'): extra += 'Accept-Ranges: bytes\r\n'
+        await self.send(writer, status, data, kind, extra, keep, r.method == 'HEAD'); return status
+
+    # -- the API
+    def who(self, r):
+        h = r.headers.get('authorization', '')
+        if h[:4].strip() == 'tma': u = check_init_data(h[4:], self.c.bot_token, self.c.initdata_max_age); auth = ('tg', u, r.ip); key = 't%d' % u['id']
+        else:
+            s = h[6:] if h[:6] == 'guest ' else r.headers.get('x-guest', '')                          # Authorization is the better place: web servers leave it out of their logs
+            if not re.fullmatch(r'[A-Za-z0-9_-]{43}', s): raise ApiError(401, 'who')                    # 256 random bits
+            d = hashlib.sha256(s.encode()).digest(); auth = ('guest', d, r.ip); key = d
+        wait = self.by_user.take(key)
+        if wait: raise ApiError(429, 'too_fast', retry=wait)
+        return auth
+    @staticmethod
+    def body(r):
+        try: b = json.loads(r.body.decode('utf-8'))
+        except (ValueError, RecursionError): raise ApiError(400, 'bad_json')
+        if not isinstance(b, dict): raise ApiError(400, 'bad_json')
+        return b
+
+    async def hello(self, r, w): return {'app': APP, 'v': VERSION, 'bot': self.c.bot_username if self.c.bot_token and self.c.bot_username else None, 'botApp': self.c.bot_app or None, 'telegram': bool(self.c.bot_token)}
+    async def me(self, r, w): return await self.db(self.store.me, self.who(r))
+    async def save_me(self, r, w): return await self.db(self.store.save_me, self.who(r), self.body(r))
+    async def forget(self, r, w): return await self.db(self.store.forget, self.who(r))
+    async def can_write(self, r, w): return await self.db(self.store.can_write, self.who(r), self.body(r))
+    async def create_room(self, r, w): return await self.db(self.store.create_room, self.who(r), self.body(r))
+    async def room(self, r, w, room): return await self.db(self.store.room, self.who(r), room)
+    async def delete_letter(self, r, w, room, letter): out, wake = await self.db(self.store.delete_letter, self.who(r), room, letter); self.wake(wake); return out
+    async def block(self, r, w, room): return await self.db(self.store.block, self.who(r), room, self.body(r))
+    async def unblock(self, r, w, room): return await self.db(self.store.block, self.who(r), room, self.body(r), False)
+    async def new_link(self, r, w, room): return await self.db(self.store.new_link, self.who(r), room)
+    async def clean(self, r, w, room): return await self.db(self.store.clean, self.who(r), room)
+    async def leave(self, r, w, room):
+        auth, body = self.who(r), self.body(r); wait = auth[0] == 'guest' and self.letters_ip.take(r.ip)
+        if wait: raise ApiError(429, 'too_fast', retry=wait)
+        letter, wake = await self.db(self.store.leave, auth, room, body); self.wake(wake); return letter
+    async def open_letter(self, r, w, room, letter): out, wake = await self.db(self.store.open_letter, self.who(r), room, letter); self.wake(wake); return out
+
+    def wake(self, users):
+        for u in users:
+            for f in self.waiting.get(u, ()):
+                if not f.done(): f.set_result(True)
+    async def news(self, r, w):
+        """Long poll: answers at once when there is something after `since`, otherwise when something happens or after ~25 s (wait=0: at once)."""
+        auth = self.who(r); q = dict(parse_qsl(r.query)); since = q.get('since', '')
+        since = int(since) if re.fullmatch(r'\d{1,15}', since) else None
+        user = await self.db(self.store.user_id, auth); fut = asyncio.get_running_loop().create_future()
+        mine = self.waiting.setdefault(user, []); mine.append(fut); proto = w.transport.get_protocol(); proto.waiter = fut      # wait first, then look: nothing slips through
+        while len(mine) > 4: mine.pop(0).cancel() if mine[0].done() else mine.pop(0).set_result(True)       # a person with many tabs
+        try:
+            events, last = await self.db(self.store.news, auth, since)
+            if not events and since is not None and q.get('wait') != '0' and not self.stopping and user:
+                try: await asyncio.wait_for(fut, self.c.poll_seconds + random.random() * 4)
+                except asyncio.TimeoutError: pass
+                else:
+                    if fut.result() is False: raise ConnectionError
+                    events, last = await self.db(self.store.news, auth, since)
+        finally:
+            proto.waiter = None
+            if fut in mine: mine.remove(fut)
+            if not mine and self.waiting.get(user) is mine: del self.waiting[user]
+        return {'since': last, 'events': events}
+
+def backup(config, folder):
+    os.makedirs(folder, mode=0o700, exist_ok=True); path = os.path.join(folder, time.strftime('rooms-%u.db')); part = path + '.part'
+    if os.path.exists(part): os.remove(part)
+    os.close(os.open(part, os.O_CREAT | os.O_RDWR, 0o600)); a = sqlite3.connect(f'file:{quote(os.path.abspath(config.db))}?mode=rw', uri=True, timeout=20); b = sqlite3.connect(part)
+    a.backup(b); b.execute('PRAGMA journal_mode=DELETE')                    # one plain file, no -wal beside it
+    ok = b.execute('PRAGMA integrity_check').fetchone()[0]; a.close(); b.close()
+    if ok != 'ok': raise SystemExit('the copy is damaged: ' + part)
+    for x in ('-wal', '-shm'):                                                # Apple's SQLite leaves these behind
+        if os.path.exists(part + x): os.remove(part + x)
+    os.replace(part, path); return path
+
+async def main():
+    c = Config(); app = App(c); loop = asyncio.get_running_loop(); done = asyncio.Event()
+    for s in (signal.SIGINT, signal.SIGTERM): loop.add_signal_handler(s, done.set)
+    try: import resource; soft, hard = resource.getrlimit(resource.RLIMIT_NOFILE); want = c.max_connections + 200; soft < want and resource.setrlimit(resource.RLIMIT_NOFILE, (want if hard == resource.RLIM_INFINITY else min(want, hard), hard))
+    except (ImportError, ValueError, OSError): pass
+    try: await app.start()
+    except OSError as e: raise SystemExit(f'cannot listen on {c.host}:{c.port}: {e.strerror}')
+    print(f'http://{c.host}:{app.port}/   Telegram: {"on" if c.bot_token else "off (no BOT_TOKEN)"}', flush=True)
+    await done.wait(); await app.stop()
+
+if __name__ == '__main__':
+    if sys.argv[1:2] == ['--backup'] and len(sys.argv) == 3: print(backup(Config(), sys.argv[2]))
+    else: asyncio.run(main())

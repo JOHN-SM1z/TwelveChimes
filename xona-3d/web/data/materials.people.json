@@ -1,0 +1,41 @@
+{
+ "PP_Eyes": {
+  "kind": "std",
+  "color": "#ffffff",
+  "roughness": 0.1,
+  "metalness": 0,
+  "map": "tex/people_eyes.webp",
+  "castShadow": true,
+  "receiveShadow": true
+ },
+ "PP_Fur": {
+  "kind": "std",
+  "color": "#d3dbe6",
+  "roughness": 0.84,
+  "metalness": 0,
+  "map": "tex/people_fur.webp",
+  "normalMap": "tex/people_fur_n.webp",
+  "normalScale": 0.9,
+  "repeat": [
+   2.0,
+   2.71
+  ],
+  "castShadow": true,
+  "receiveShadow": true
+ },
+ "PP_FurPale": {
+  "kind": "std",
+  "color": "#ffffff",
+  "roughness": 0.86,
+  "metalness": 0,
+  "vertexColors": true,
+  "normalMap": "tex/people_fur_n.webp",
+  "normalScale": 0.8,
+  "repeat": [
+   1.0,
+   0.69
+  ],
+  "castShadow": true,
+  "receiveShadow": true
+ }
+}

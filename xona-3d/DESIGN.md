@@ -1,0 +1,182 @@
+# Yangi yil xonasi: the 3D game Twelve Chimes, for phones, in Telegram and the browser
+
+The owner's wish, in short: *the existing game itself, its own 3D graphics, adapted to phones with joysticks, as light as possible; not a simple 2D page.*
+The pivot: you make your own Qorbobo **avatar** -> you get your own **room** (the game's New Year room) -> you share its **link** ->
+a friend comes in as a tiny Qorbobo, walks and climbs through the room, and **hides a letter anywhere** -> you get a **notification** ->
+you come back and **search the 3D room** (warm / cold) until you find and read it.
+Players speak Uzbek: every text on the screen is Uzbek (Latin; write o‘ and g‘ with U+2018, tutuq belgisi ’ U+2019). Code and comments: English, short.
+
+## Hard rules
+- The Unity game in `../TwelveChimes` is READ-ONLY. Never write there, no git commands there. Its art belongs to its makers: use only what is needed.
+- No downloads to this Mac, no installs. Tools here: python3 (3.9, numpy, PIL incl. WebP), Google Chrome. No node, no npm.
+- three.js 0.180.0 comes from the CDN by import map (copy it from web/test/naive.html): `three`, `three/addons/`. No other libraries. Plain ES modules, no build step.
+- No personal data, names of real people, e-mail addresses, tokens or keys in any file. Nothing is published.
+- Own only YOUR files (table below). Need something from another module? Use the contract. If a contract must change, say so in your report.
+- Temporary files go to the scratch folder named in your task, not here. Own test pages: `web/test/<module>.html`.
+
+## Tools you have
+- `tools/unity.py`: reads the game's scene, shapes, materials; already converted to web coordinates. READ ITS DOCSTRINGS FIRST.
+- `tools/glb.py`: writes .glb (quantised, instancing, skins, morphs). Materials there carry only names.
+- `tools/shot.py URL OUT.png [--size 390x844] [--seconds 6] [--js CODE] [--touch]`: a picture of a page in an invisible Chrome with WebGL. Look at your pictures with the Read tool. Use it a lot.
+  The page may set `window.__report = {...}`; it is printed.
+- A server runs at http://localhost:8123 and serves `web/`. Do not start another on that port, do not stop it.
+- `web/test/naive.html?p=x,y,z&t=x,y,z`: the raw room without textures, to orient yourself (camera at p looking at t).
+- Reference pictures of the real game: `../TwelveChimes/Store/Screenshots/*.jpg`, `../TwelveChimes/Store/Reference/title-screen.jpg`. This is the look to reach.
+- The game's code: `../TwelveChimes/TwelveChimes/Assets/_Project/Scripts` (World = shapes grown by code, Editor = how the room was built, Player = movement). `_Project/Settings/*.asset` = numbers.
+
+## World
+- Coordinates: three.js, right-handed, y up, 1 unit = the game's unit. web = (x, y, -z) of Unity. Yaw 0 looks along +z; forward = (sin yaw, 0, cos yaw).
+- The avatar is 1.8 units tall and 0.4 in radius: a toy on the floor of a real room. Trunk of the fir: x = z = 0, 150 high. Room: floor 300 x 360 around 0,0, ceiling 162 or so.
+  Cabinet west (x about -75), the armchair at (0, 0, 152), Mosh the cat asleep on its arm, floor lamp (38, 86, 152), window at (12, 88, -186), dining table around (-75, 45, -106), TV at (146, 62, 80), gifts at about (13, 0, -8.5), (14, 0, -1), (14, 0, 6).
+- First tree branch: 13.2 up; the branches go round the trunk like stairs, 2.8 apart, without a gap up to 148; star at 153. Five of the 62 are our own, where the original has none (49.6, 52.4, 55.2, 76.9, 78.95): `NEW_BRANCHES` in tools/room_colliders.py. After a change there run room_colliders.py, then tree.py (it grows their wood and needles and moves the boughs out of the way).
+
+## Budget (a cheap Android phone inside Telegram's WebView)
+- Everything together at most 2.5 MB over the network (three.js not counted), aim lower. At most ~110 draw calls and ~250k triangles in the worst view, ~150k typical.
+- No post-processing. No real-time shadows of the whole room: ONE shadow map drawn once. At most 1 shadow light + 2 point lights + hemisphere.
+- No garbage every frame (reuse vectors). No layout reads in the frame loop.
+- Quality levels: 'low' | 'mid' | 'high' (see world.js); the game starts at 'mid' on phones and steps down by itself when frames are slow.
+
+## Files and owners
+| Owner | Files |
+|---|---|
+| room | tools/room.py, tools/simplify.py -> web/data/room.glb, web/data/materials.json, web/data/colliders.json, web/data/places.json, web/tex/*.webp |
+| tree | tools/tree.py -> web/data/tree.glb (+ web/tex/tree_*.webp), web/js/tree.js |
+| people | tools/people.py -> web/data/people.glb, web/js/people.js |
+| world | web/js/world.js, web/js/garland.js, web/js/snow.js |
+| presents | tools/gifts.py -> web/data/gifts.json, web/tex/gifts_shade.webp; web/js/gifts.js, web/test/gifts.html |
+| avatar | web/js/avatar.js |
+| player | web/js/player.js, web/js/controls.js, web/js/camera.js, web/css/controls.css |
+| server | server/*, web/js/api.js, web/js/tg.js |
+| flow | web/index.html, web/js/app.js, web/js/ui.js, web/js/letters.js, web/js/hiding.js, web/js/texts.js, web/css/app.css, web/icons/* |
+
+## Data contracts
+**materials.json**: `{ "<name>": {"kind":"std"|"glass"|"leaf"|"glow", "color":"#rrggbb" (sRGB), "map":"tex/x.webp"?, "normalMap":"tex/y.webp"?, "normalScale":1, "repeat":[sx,sy]?, "offset":[ox,oy]?,
+  "roughness":0..1, "metalness":0..1, "emissive":"#rrggbb"?, "emissiveIntensity":1?, "opacity":1?, "alphaTest":0.5?, "doubleSide":bool?, "vertexColors":bool?, "castShadow":bool?, "receiveShadow":bool?} }`
+  UVs in the .glb files are Unity's (origin bottom left): textures are loaded with flipY = true. The tree and people owners write their own `web/data/materials.tree.json`, `web/data/materials.people.json` in the same form.
+  Plain-coloured things are merged into a few vertex-colour materials (`VC_Matte`, `VC_Satin`, `VC_Gloss`, `VC_Metal`); vertex colours are stored LINEAR.
+**room.glb / tree.glb / people.glb**: nodes; a node's `extras.group` may be 'near' (only drawn within `extras.range` units of the camera; default always).
+**colliders.json**: `{"boxes":[{"c":[x,y,z],"h":[hx,hy,hz],"q":[x,y,z,w],"tag":"","surface":""}], "capsules":[{"a":[..],"b":[..],"r":0.5,"tag":"Branch"}], "spheres":[{"c":[..],"r":1,"tag":""}]}` static, active ones only, in web coordinates.
+  The room owner writes boxes (floor, walls, furniture, gifts, shelves, books) and every other static collider of the scene INCLUDING the tree's branches and trunk, tinsel strands and wall carpet rows.
+  Where furniture looks solid but has no collider (dining table top and chairs, TV, armchair cushions, window sill) add boxes that fit what is seen, so the avatar can stand there and never walks through furniture.
+**places.json**: `[{"id":"archa","name":"Archa tagi","pos":[x,y,z],"yaw":0}]` six to eight good spots to jump to (under the tree, on the big gift, cabinet shelf, armchair arm, table, window sill, tree top, TV), feet position, checked against the colliders.
+**gifts.json**: the presents that are not in room.glb, see PRESENTS. `gifts: [[x,y,z (middle), hx,hy,hz (half sizes), yaw, tilt (degrees), paper 0..7, ribbon 0..4, band 0..3, bow 0..5, shade]]`; `ways: { south|east|north|west|pile|table: [[x,z,top]...] }` = the steps, for tests; `floors`, `soft`, `under` = the soft shadows. Their boxes are NOT in colliders.json: world.js adds them. `giftBows(data)` in gifts.js gives the bows as rough boxes too (`world.bows`): nobody bumps into them and no letter sticks to them (`noRay`), but they hide what is behind them, so hiding.js asks them for the question, for his face afterwards and for the mark.
+
+## JavaScript contracts (exact names)
+```js
+// world.js
+export async function createWorld(canvas, { quality, onProgress }) // onProgress(0..1)
+// -> { scene, camera, renderer, colliders, places, quality, setQuality(q), update(dt, t, focus /*Vector3*/), render(), resize(),
+//      raycast(origin, dir, maxDist) -> { point:Vector3, normal:Vector3, distance } | null   // against what is SEEN (room+tree), not the avatar
+//      stats() -> { calls, triangles, fps } , root /*Group with the static world*/ , setMood('evening'|'night') }
+// tree.js
+export async function createTree({ loadGltf, makeMaterials, quality }) // -> { group, update(dt, t, cameraPos), setQuality(q) }
+// gifts.js
+export async function createGifts({ makeMaterials, patchMaterial, quality }) // -> { group, boxes /* world.js puts them into colliders.boxes before anybody sees colliders */, data, setQuality(q) }
+export function giftBoxes(data) // gifts.json -> the same boxes ({ c, h, q, tag:'Gift', surface:'Card' }), for tests without a picture
+// people.js
+export async function createPeople({ loadGltf, makeMaterials }) // -> { group, update(dt, t, playerPos) }: Mosh the cat; opens one eye when somebody comes near
+// world.js also exports: loadGltf(url) -> Promise<gltf>, makeMaterials(urlOfJson) -> Promise<{ get(name) -> THREE.Material, applyTo(root) }>
+// avatar.js
+export const AVATAR_PARTS   // [{ key:'kind', name:'Kim', options:[{ id:'bobo', name:'Qorbobo', color? }, ...] }, ...] everything the maker screen offers
+export function defaultAvatar(); export function randomAvatar(); export function cleanAvatar(any) // always a valid config (small JSON of ids)
+export function createAvatar(config) // -> { group (feet at 0,0,0; looks along +z), setConfig(c), setState(state, speed), emote('wave'|'hide'|'find'|'cheer'|'hush'), update(dt), dispose(), height:1.8,
+//      hold(thing|null, { eye, reach, pat }), holding /* the thing in his hand | null */ }   see THE LETTER IN HIS HAND
+// states: 'idle' 'run' 'jump' 'fall' 'land' 'hang' 'climb' (pulls himself up over an edge) 'scale' (hand over hand up a wall) 'frozen'
+// player.js
+export class Player { constructor(colliders); pos; vel; yaw; state; grounded; speed; teleport(pos, yaw); update(dt, input, cameraYaw); lastSafe }  // input: { x:-1..1, y:-1..1 (forward), jump:bool (pressed since last frame), jumpHeld }
+// controls.js
+export class Controls { constructor(rootElement); input /*as above*/; look:{x,y} /*radians since last read*/; zoom; read() /*fills them, once per frame*/; setEnabled(b); setVisible(b); onTap /*(x,y)=>void, a short tap that was no drag*/ }
+// camera.js
+export class FollowCamera { constructor(camera, colliders); yaw; pitch; distance; update(dt, player, look, zoom); behind(player) }
+// letters.js
+export function createLetters(world) // -> { group, setLetters([{id,pos,normal,color,opened}]), ghost(pos|null, normal, color), nearest(pos) -> {id, distance}|null, update(dt,t,playerPos), reveal(id), remove(id),
+//      inHand(color) -> the one envelope for avatar.hold (always the same Object3D, new paper), plant(letter, from) -> Promise /* from: that Object3D (starts exactly where it is) or a Vector3 */ }
+// hiding.js (pure geometry, no state)
+export function picture({ world, solids, place, normal, player, eye, fov, aspect, free:{top,bottom}, others }) // -> { stand:Vector3|null, seen, yaw, from, at, up }: the picture of the question
+export function inTheWay(eye, place, feet, thing); export function covers(eye, place, feet, tall); export function facing(world, solids, feet, yaw, far) // -> { yaw, room }
+// api.js (server if there is one, otherwise everything in localStorage so that the page always works alone)
+export const api // { mode:'server'|'local', init() -> me, saveAvatar(name, avatar), createRoom({title, note, onlyTelegram?}) , getRoom(id), leaveLetter(roomId, { pos, normal, color, sign, text, open }), openLetter(roomId, letterId), deleteLetter(roomId, letterId), blockGuest(roomId, guestId, { removeLetters }), onNews(callback) -> stop, link(roomId),
+//   newLink(roomId) -> room with a NEW id, cleanRoom(roomId) -> { removed }, forgetMe(), telegram:bool /* the server has a bot */ }   see OWNER'S CONTROLS
+// me: { id, name, avatar|null, roomId|null, telegram:bool }
+// room: { id, title, note, theme:'yangi-yil', owner:{name, avatar}, mine:bool, hidden:n, canLeave:bool, onlyTelegram:bool, guests:[{id,name,avatar,at}], letters:[...] }
+//   canLeave: this visitor may hide a letter here (false for a browser guest in a room with onlyTelegram)
+//   guests for the OWNER: everybody who left a letter. For anybody else: only the writers of found open letters, with at:null and an id that is good in this room only
+//   letters for the OWNER: all, without the text until opened: { id, pos, normal, color, from, at, opened, open } (openLetter returns { ...letter, sign, text })
+//   letters for a GUEST: only letters already found by the owner that were marked open to everybody, with text, and the guest's own letters
+//   every letter has mine:bool (I wrote it); the owner's own letters come with their text
+// news: { type:'letter'|'opened'|'taken', roomId, letterId, at, from }; 'taken' = a guest took a letter back out of my room: app.js asks for the room again and says nothing; 'opened' has roomId '' when the letter was written before the link was changed (the writer is not told the new one): look the letter up by letterId
+// tg.js
+export const tg // { inside:bool, startParam, user, ready(), haptic(kind), share(url, text), back(callback|null), askToWrite() -> Promise<bool>, insets:{top,bottom,left,right}, close() }  safe outside Telegram
+```
+Frame order in app.js: controls.read -> player.update -> people.update -> avatar.setState/update -> camera.update -> letters.update -> world.update -> world.render.
+
+## The game, in rules
+- Movement: much faster than the original, for phones: walk 7, run 15 u/s (joystick amount), jump about 3.4 u high, catches edges and branches by itself after a jump (reach like the game's: up to 2.8 above the feet) and climbs up while the stick is pushed. No grip, no health, no game over.
+  Falling is harmless. Falling out of the world: back to lastSafe. In the tree a fall of more than 4.5 u steers him to a branch or, when he pushes toward the trunk, back to it: he holds on again.
+- Climbing hand over hand (player.js, mode WALL, state 'scale'): the trunk (2 u/s, past the branches about 2.2 in all), presents, table legs, table cloth, chair legs (5 u/s): what has a `scale` in FEEL. Not walls, window, television, cabinet, armchair. It begins when he pushes against it for .25 s within 35 degrees, or at once in the air; wedged between two presents after .5 s. Running past or round the trunk never begins it. Stick up = up, back = down, to the side = round it, no stick = he stays there, jump = to a branch near by; without one in reach he does not let go, he gives himself a pull up (stick up) or jumps off the wall (stick down or none). At the top he pulls himself up. Under a table top `under()` looks on all four sides of the leg, along the leg's own axes, for the cloth or the edge, and he goes round to it.
+  The same push goes on meaning "up" until the thumb turns, wherever the camera is by now, and on the trunk over every branch on the way (`upX`, `upY`): a thumb held up brings him from the carpet to the tip in 65 to 71 s, and tapping "Sakrash" meanwhile only makes it quicker: a jump does not end the push (tapping used to throw him off the trunk every time). From branch to branch by jumping it takes 35 to 65 s. The camera follows by the state and `speed` (5 = as quick as it goes there, also on the slow trunk).
+- The way up is seen: snow lies on the branches he can climb and on no others, near the trunk they are bare, and a small warm light (`showNext` in tree.js) stands on the next one up while he is in the tree; on the floor, up to 30 u away, it stands on the trunk itself at 3.6 u, on his side. The second hint at the start says it too. The snow round the foot is thin (its heap from tree.glb is pressed to a tenth in tree.js): he walks over it, and it does not dissolve.
+- **Wedged** (`trapped()`, `squeeze()` in player.js): who pushes for .8 s and gets nowhere, on the floor between presents or on a wall under something, is lifted onto the nearest free top of an upright present in his direction (at most 6.5 u up, 2.6 u aside, never more than 1 u through something else over him, such as the chair). Without this a gap between two presents could hold him for ever.
+- Nobody watches: Grandma was taken out (the user's decision, Dec 26). There is no danger, no being caught and nothing to switch off. The armchair is empty, Mosh the cat sleeps on its arm.
+- Hiding: button "Xat yashirish" -> he takes the letter out and holds it -> aim with the camera (up to 14 u from the avatar) or tap a surface; one gold ring round a faint golden shape marks the place -> write (max 300 characters), sign, choose a colour, "hammaga ochiq" on/off (off by default) -> confirm (he stands beside the place and reaches toward it) -> the letter goes from his hand to the place, he pats it and puts a mitten to his lips. See THE LETTER IN HIS HAND.
+- Finding: temperature from the distance to the nearest unopened letter: Sovuq > 60, Salqin 60-35, Iliq 35-18, Issiq 18-8, Juda issiq < 8. Within 4 u of it a button "Ochish". An envelope is about 0.9 u wide, stuck to the surface, with a soft glint visible within 25 u only.
+- "Joylar": jump to one of the places at once, so nobody has to walk for minutes.
+
+## PRESENTS (the user's wish, Dec 26: very many presents under the fir, and one can climb by them to the tree and to the table)
+- One source: `tools/gifts.py` (one seed, always the same heap, about 10 s) -> gifts.json -> gifts.js draws them AND gives their boxes to world.colliders. Never move a present by hand in the json. After a change of furniture in colliders.json run it again: it stops when something hangs, sticks in something else or stands in a way.
+- 94 round the trunk and 38 at the table, besides the three old ones of room.glb. Big boxes, stacks, flat ones that lean, slim ones between big ones, long rolls, hat boxes, small ones on top.
+- Ways up, steps of at most 3.05 u, tops at least 3.2 u wide, each step touches the next. To the lowest branches (13.2 and 16): **south** from the start place over the small old present, **east** from the carpet, **north** from the window side, **west** from the cabinet side along the back. **pile** (left of the start) ends on a present at 10.8. To the table: nine steps at the chair's south side, its seat (27), five more on the seat, the cloth (45.1). All of them work with jumping and catching alone.
+- Kept free (free_room in gifts.py): a ring of 6 u round the trunk, the way from the start to the trunk, the start and its camera, the host, the garland's button and its cable, the room above the big old present (avatar maker), the old toy. Everything stays within 36 u of the trunk; every walk on the floor is at least 4.8 u wide.
+- Leaning ones (tilt) cannot be caught by the edge: never put one on a way. Bows are not solid and no letter sticks to them (`noRay`).
+- Cost: 3 draw calls, 15,500 triangles (low: 7,100, no bevels), one picture of 2048 x 1024 with 8 papers painted at start (low: 1024 x 512): the room's three papers, the red one once more in green, and four drawn by gifts.js. Files: 34 KB together, 16 KB packed.
+- `web/test/gifts.html`: a careless player (pushes up to 30 degrees beside, jumps when he comes to a stop) on every way, back down, dropped over the whole heap to find traps, width of the walks. `?only=ways,down,traps,floor&tries=10&error=30&trace=south`.
+
+## THE LETTER IN HIS HAND (the user's wish, Dec 26: while hiding, the letter is seen in his hand)
+- **avatar.hold(thing, { eye, reach })**: `thing` = an Object3D with `userData.size = [w, h]` in u and `userData.scale`, its face along +z. `eye` (the camera) and `reach` (the place) are live world Vector3: change them, do not send new ones. He holds it out at about (0.6, 1.23, 0.13) on the camera's side (the right hand unless the camera is on his left; it changes hands in front of him) and its face always turns to `eye`. Both hands busy (every state that is not in `FREE_HANDS`: hang, climb, anything new) -> it lies on his back, further out over a sack. With `reach` he turns his head there and stretches that arm, kneels for low places, stands on his toes for high ones.
+  `hold(null)` puts it away. `hold(null, { reach })`: it has just left his hand, the arm stays stretched. `hold(null, { reach, pat:true })`: two pats (0.75 s), then the arm goes down. Nothing is allocated per frame.
+- **app.js**: `inHand()` in the frame loop is the only caller while hiding: modes aim, write, confirm with a draft -> in the hand, on paper `S.draft.color`; every other mode -> away. So no path can leave it in his hand. The one in his hand has a thin light edge (`rim` in letters.js), or a red envelope would be lost before the red carpet and the armchair.
+- **One mark**: the ring in the room (letters.js). The pale mark in the glass is there only when no place is found (`.ok .mark { display:none }`). `aiming()` looks at the mark first, then at the nearest spot round it, rather below than above; places behind him, behind the letter or under his feet are not offered (`inTheWay`), also not to a tap.
+- **The question** (`question()` + hiding.js): first a free standing spot beside the place (at most 3.3 u higher or 4.5 u lower than he is, the place at most 4.4 u above his feet), then a camera from which place, hat and feet are all above the words, he at least 0.72 u beside the line of sight. No spot: he stays where he is, small, reaching. Bows count as things in the way (`world.bows`): 8 points round the place, his hat, face and coat and the letter in his hand cost points when something hides them. Nothing at all: the place alone. Only the figure moves (`S.stand`); the player goes there after "Ha", so "Boshqa joy" gives back exactly the old position, also on the trunk.
+- **After "Ha"** the camera stays: flight, pats, then `faceMe()`: he turns round, `emote('hush')`, his face beside the panel. While he hangs or climbs he keeps holding on and the picture stays.
+- Cancel keeps a draft that has text (it waits until the next "Xat yashirish"); an empty one is dropped. `keepDraft()` in app.js also keeps it in sessionStorage (`xona.draft`, with the room), so a reload loses nothing; it is gone when the letter is sent or the tab closed. The avatar maker does the same (`xona.maker`: name and look).
+- While the letter is on its way ("Yuborilmoqda…") all three buttons, the back button and the news wait: no second letter, no way back to one that has gone.
+- In a browser the browser's own Back (or the phone's gesture) does what the arrow does: tg.js `back()` keeps one step of history ready while there is a way back; in the free room Back leaves the page as usual.
+- Rays (`Rays` in world.js) know the star as it is for him who stands before it, not turned and enlarged as it is seen from afar: letters stick to what he sees.
+
+## OWNER'S CONTROLS
+Routes of server.py behind them: `POST rooms/<id>/newlink`, `POST rooms/<id>/clean`, `DELETE me`, `DELETE rooms/<id>/letters/<id>`, `POST rooms/<id>/block {guestId, removeLetters}`, `POST rooms {title, note, onlyTelegram}`. The local mode keeps the same rules in localStorage.
+- **Letters** (list): a hidden letter shows who and when, never where. "..." -> "O‘chirish" / "Bloklash", unread too; each asks first, in the place of the row. Blocking always takes all letters of that guest along (list, room, counter, guest book).
+- **Taking back**: whoever wrote a letter takes it back until it is found, from the list or from the letter itself, the owner in his own room too. Found meanwhile: the server says not_owner, the page looks again, says so, and the button is gone.
+- **Settings**, owner: "Faqat Telegramdan mehmonlar" (only when `api.telegram`, or when it is still on), then apart at the end "Yangi havola", "Brauzer mehmonlarining topilmagan xatlarini o‘chirish"; everybody: "Hammasini o‘chirish". Each asks in its own place and says there what came of it.
+- **New link**: the room gets a new id. `newLink()` in app.js moves what this device keeps under the old one (`place.<id>`, `momiq.<id>`), S.me.roomId and S.room. If the answer is lost, `createRoom` tells the present id. Another device of the owner still has the old id: its next action gets no_room and the page starts anew with the present room (`moved`, `refresh`).
+- **Only Telegram**: `canLeave` false -> `telegramOnly()` instead of the hiding mode, with "Telegramda oching" when `api.link` is a t.me address. It asks the server again at once, so a room that was opened meanwhile lets him in. A letter he was writing is kept.
+- **Everything goes** (`forgetMe`): server and this browser (`xona.*` of this person), then `startAnew()`: the page loads without the link and begins at the avatar maker. If it fails, nothing is lost and news go on.
+
+## FREE LOOK (Dec 26: the eye button; walking and looking are two things)
+In one sentence: free look differs from normal looking only in that his walking direction does not change.
+- **Contract**: `controls.free.on` (true while the eye is held or lit), `controls.lit`, `controls.setEye(on)` (app.js `mode()` shows the eye only in mode 'room', so it is off in menus, lists, aim, writing); `camera.free(on)`, `camera.forward` (the direction "forward" of the stick; equals `yaw` in normal play), `camera.close` (lens less than 1 u from him: app.js hides him in 'room' and 'menu'; other modes decide themselves). Frame order: controls.read -> camera.free(controls.free.on) -> player.update(dt, input, camera.forward) -> ... -> camera.update.
+- **The eye** (`.ctl-eye`, "Qarash"): 64 px (60 on low pictures), above the jump button; left of it when the picture is at most 700 px wide, because "Ochish" stands above the jump there; lower right corner with a mouse. HOLD and drag = look, let go = back. Short TAP (under 400 ms, under 11 px) = stays on: gold, "Qaytish", a line for 5 s; ends with a second tap, a NEW push of the stick or a jump. While it is lit the left half stays the stick and the right half looks. Who already walks when he taps walks straight on.
+- **Turning**: half of the short side = 180 degrees; at the edge of the picture (30 px, counted from the direction of the drag) the held thumb goes on turning, so one hold has no end to either side. Up and down 60 % of that. Field of view +9 degrees, softly. Nothing turns by itself meanwhile. Way back .35 s, the short way round; what is left of the smoothed thumb is dropped, or his way would be bent.
+- **Computer**: hold V or Alt (V also as a tap), arrows or mouse turn; gamepad: press the right stick. Ends with menu, letter, places, aim, blur, a turned phone, a lost pointer.
+- **Normal looking**: W A S D walk, Shift slowly; arrows turn the camera, 120 degrees/s sideways and 75 up and down (times the camera speed of the settings), soft over .12 s; they work in aim too. "Forward" is always where the camera looks: W + right arrow = a curve. Sideways as fast as before; up and down 75 % of sideways, so half the picture height is about 60 degrees.
+- **Up and down**: `pitch` from -1.42 to 1.22 = view from 86 degrees up to 66 down, everywhere. The lens goes as low as .87 u over the ground (`above`; less, and the floor pushes it close to him), below that it only tilts and he slides out at the lower edge. Do not put a stop at the horizon again.
+- **Something close behind the lens** (`hard < 2.5` in camera.js): the thick ray (`fat`) would throw the lens into his neck at every corner of a present, so a thin one looks past the corner and `clear()` keeps the lens' own room; still under 1.5 and not looking freely: quickly up, where he can be seen. While he goes hand over hand up trunk, present or cloth the view stays within 2 rad of his back (`round`), or the trunk would stand between. In a long fall the view keeps up with him: he stays in the picture.
+- **What the player set stays** (`mine`) while he stands or hangs still. By itself, only on the way: a little lower near the trunk and on a long climb (.4 s after the last look), slowly behind him and slowly out of an extreme view, above 30 or below 44 degrees (1.3 s after it; from the ceiling to 34 degrees in 6 s).
+- Known: from inside the fir a look straight up shows needles; the lens does not push through them.
+- First visit: after the walking lines one line about the eye, once (`mem` key 'eye').
+
+## LANDSCAPE (the user's decision, Dec 25: "on the phone it is played horizontally, not vertically"). Overrides everything above that says portrait.
+The game is ALWAYS a wide picture. One module, `web/js/screen.js`, is the only place that knows how the picture lies in the window; nobody else reads innerWidth / innerHeight / clientX / clientY for the game.
+- `#stage` (in index.html, around canvas, controls and ui) has `position:fixed; container-type:size; transform-origin:0 0`. Three cases:
+  1. Window wider than tall: the stage is the window.
+  2. Touch phone held upright (rotation lock on, or not turned yet): the stage is turned a quarter clockwise, `width = innerHeight, height = innerWidth`, so the picture is right when the phone is turned to the left (its top points left). Then: game x = clientY, game y = innerWidth - clientX. Game top = phone right, game right = phone bottom, game bottom = phone left, game left = phone top (safe areas follow the same rule).
+  3. Mouse and a window taller than wide: a 4:3 picture in the middle, dark around it, and below it the sentence "Oynani kengaytiring: xona kattaroq ko‘rinadi." (`.widen`).
+  Any picture narrower than 560 px is laid out at 560 and made smaller by scale. The airy layout of app.css (computer, tablet) begins at 900 x 560, everything smaller has the compact one.
+- `screen` = { width, height, turned, scale, toGame(clientX, clientY, out) -> {x, y}, toGameDelta(dx, dy, out), rect(el) -> {left, top, right, bottom, width, height} in game pixels, insets, onChange(f), upright(on) }. Changes come once per change, after layout, never inside the frame loop.
+- CSS: no vw / vh / dvh and no @media on width, height or orientation inside the stage: container units (cqw, cqh) and @container instead.
+- Writing (name, letter): the phone's keyboard always follows the phone, not our turned picture. So while a text field is in use in case 2, `screen.upright(true)` turns the stage back upright and a narrow writing sheet is shown; afterwards it turns wide again. In case 1 the keyboard leaves only about 150-190 px of height: the field and its button stand side by side and stay visible.
+- Full screen: Telegram requestFullscreen (8.0+); lockOrientation only once the PHONE really is wide (it locks what is there, it can't choose): Telegram may open the page low and wide in an upright phone, so tg.js asks `screen.phoneWide()` too, not only `screen.lie`, and unlocks when the picture is not wide any more. Browser: on the first tap, on touch phones only, requestFullscreen + screen.orientation.lock('landscape'), both allowed to fail in silence.
+- A hint "Telefonni yonboshlating" with a small turning phone is shown in case 2 for about 3 s at the start, left of the eye. It blocks nothing.
+- News ("Sizga yangi xat yashirildi"): the card is shown only in the free room. While a screen is open, or while aiming, a small envelope with a number (`.news-dot`) waits in the upper right corner, not in the avatar maker, on the writing screen or over a question. "Qidirish" goes through `toNews()` in app.js: a guest who has written something is asked first (`ui.question`, screen name 'ask'), and "Xatga qaytish" keeps both his text and the news.
+- Short messages (`ui.say`) wait in a queue while somebody types, aims, writes, reads or is in the avatar maker; over the other screens they are shown at the bottom, beside the panel where the avatar stands there.
+- Sizes to test: 844x390, 667x375, 568x320, 932x430, 1280x800, and upright 390x844, 360x640, 430x932; mouse 420x800.

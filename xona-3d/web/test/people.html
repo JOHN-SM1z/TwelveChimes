@@ -1,0 +1,35 @@
+<!DOCTYPE html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>people</title>
+<body style="margin:0;background:#1a120c;overflow:hidden"><canvas id="c" style="display:block;width:100vw;height:100vh"></canvas>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<!-- ?state=still|live  &at=8 (stop at this second)  &p=x,y,z &t=x,y,z (camera)  &me=x,y,z (player)  &fov=45  &room=0 (no room)  &world=1 (the real world.js)  &clay=1 -->
+<script type="module">
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'; import { createPeople } from '../js/people.js';
+const Q = new URLSearchParams(location.search), vec = (n, d) => (Q.get(n) || d).split(',').map(Number), state = Q.get('state') || 'live', stop = Number(Q.get('at') || 0);
+const base = new URL('../', location.href).href, files = u => /^https?:/.test(u) ? u : base + u; THREE.DefaultLoadingManager.setURLModifier(u => u.replace('/web/test/', '/web/').replace(/\/test\/(data|tex)\//, '/$1/'));
+let renderer, scene, camera, loadGltf, makeMaterials, world = null, colliders = null;
+if (Q.get('world') === '1') {
+  const W = await import('../js/world.js'); world = await W.createWorld(document.getElementById('c'), { quality: Q.get('q') || 'mid' }); ({ renderer, scene, camera } = world); loadGltf = W.loadGltf; makeMaterials = W.makeMaterials; colliders = world.colliders;
+} else { // a small room of my own, with the light of the real one as far as I know it
+  const c = document.getElementById('c'); renderer = new THREE.WebGLRenderer({ canvas: c, antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setSize(innerWidth, innerHeight); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  scene = new THREE.Scene(); camera = new THREE.PerspectiveCamera(45, innerWidth / innerHeight, .1, 900);
+  scene.add(new THREE.HemisphereLight('#ffe9d0', '#5a4230', 1.15)); const lamp = new THREE.PointLight('#ffc987', 5200, 0, 1.8); lamp.position.set(38, 92, 146); scene.add(lamp); const top = new THREE.SpotLight('#ffe0b8', 42000, 0, 1.1, .6, 1.9); top.position.set(20, 158, 20); top.target.position.set(0, 20, 150); top.castShadow = true; top.shadow.mapSize.set(2048, 2048); top.shadow.camera.near = 20; top.shadow.camera.far = 260; top.shadow.bias = -.0006; top.shadow.normalBias = .3; scene.add(top, top.target);
+  { const env = new THREE.Scene(); env.background = new THREE.Color('#4a3524'); for (const [x, y, z, s, i] of [[20, 30, 5, 9, 9], [-25, 12, 10, 12, 1.6], [10, 5, 30, 6, 4]]) { const m = new THREE.Mesh(new THREE.SphereGeometry(s), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd9a0').multiplyScalar(i) })); m.position.set(x, y, z); env.add(m); } scene.environment = new THREE.PMREMGenerator(renderer).fromScene(env, .04).texture; scene.environmentIntensity = .5; }
+  const gl = new GLTFLoader(); loadGltf = u => gl.loadAsync(files(u));
+  makeMaterials = async u => { const J = await (await fetch(files(u))).json(), T = new THREE.TextureLoader(), made = {}; const tex = (f, m, srgb) => { const t = T.load(files(f)); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (m.repeat) t.repeat.set(...m.repeat); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
+    const get = n => made[n] ??= (m => { const o = new THREE.MeshStandardMaterial({ name: n, color: m.color, roughness: m.roughness, metalness: m.metalness, vertexColors: !!m.vertexColors }); if (Q.get('clay')) { o.color.set('#bbb'); o.vertexColors = false; return o; } if (m.map) o.map = tex(m.map, m, true); if (m.normalMap) { o.normalMap = tex(m.normalMap, m); o.normalScale.setScalar(m.normalScale ?? 1); } return o; })(J[n]);
+    return { get, applyTo(root) { root.traverse(o => { if (o.isMesh) { o.material = get(o.material.name); o.castShadow = o.receiveShadow = true; } }); } }; };
+  if (Q.get('room') !== '0') { const cols = await (await fetch('naive.json')).json(), r = await gl.loadAsync('naive.glb'); r.scene.traverse(o => { if (o.isMesh) { const m = cols[o.material.name] || [1, 0, 1, 1]; o.material = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(m[0], m[1], m[2], 'srgb'), roughness: .8 }); o.receiveShadow = true; } }); scene.add(r.scene); }
+  try { colliders = await (await fetch('../data/colliders.json')).json(); } catch { }
+}
+const people = await createPeople({ loadGltf, makeMaterials, seed: .37 }); scene.add(people.group);
+camera.position.set(...vec('p', '2,58,112')); camera.fov = Number(Q.get('fov') || 45); camera.updateProjectionMatrix(); camera.lookAt(...vec('t', '18,44,150'));
+const me = new THREE.Vector3(...vec('me', '10,60,90')); let t = 0, spent = 0, n = 0; window.people = people; window.me = me; window.camera = camera;
+const run = dt => { t += dt; const a = performance.now(); people.update(dt, t, me); spent += performance.now() - a; n++; };
+const draw = () => { if (world) { world.update(1 / 60, t, me); world.render(); } else renderer.render(scene, camera); };
+const report = () => { const i = renderer.info.render; window.__report = { calls: i.calls, triangles: i.triangles, peek: +people.peek.toFixed(2), t: +t.toFixed(2), ms: +(spent / n).toFixed(4) }; };
+if (state !== 'live') {
+  const go = (s, dt = 1 / 60) => { for (let i = 0; i < s / dt; i++) run(dt); }; go(stop || 6);
+  window.go = s => { go(s); draw(); report(); }; const img = () => { draw(); report(); }; img(); let k = 0; const again = () => { img(); if (++k < 400) requestAnimationFrame(again); }; requestAnimationFrame(again); // the world needs some frames until its light and mirrors are ready
+} else { let last = performance.now(); const loop = now => { const dt = Math.min(.05, (now - last) / 1000); last = now; run(dt); draw(); report(); requestAnimationFrame(loop); }; requestAnimationFrame(loop); }
+if (!world) addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); draw(); });
+</script></body></html>

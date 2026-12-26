@@ -1,0 +1,56 @@
+<!DOCTYPE html><html lang="uz"><meta charset="utf-8"><title>gifts test</title>
+<style>body{margin:0;background:#1b1512;color:#f3e6c8;font:13px/1.45 ui-monospace,monospace}pre{margin:10px;white-space:pre-wrap}</style><pre id="log">...</pre>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
+<script type="module">
+// Scripted walks over the heap of presents, without a picture -> window.__report.   ?only=ways,down,traps,floor   ?tries=10   ?error=30 (degrees he pushes beside the right way)   ?trace=way
+import { giftBoxes } from '../js/gifts.js';
+import { Player, solidsOf } from '../js/player.js';
+const q = new URLSearchParams(location.search), get = u => fetch(u, { cache: 'no-store' }).then(r => r.json()), log = document.getElementById('log'), say = (...a) => { log.textContent += '\n' + a.join(' '); };
+const [colliders, places, data] = await Promise.all([get('../data/colliders.json'), get('../data/places.json'), get('../data/gifts.json')]); colliders.boxes.push(...giftBoxes(data));
+const S = solidsOf(colliders), V = (x, y, z) => ({ x, y, z }), DT = 1 / 60, tries = +(q.get('tries') ?? 10), wrong = (+(q.get('error') ?? 30)) * Math.PI / 180, only = q.get('only')?.split(',');
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const push = (p, x, z, off) => { const a = Math.atan2(x - p.x, z - p.z) + off; return { x: -Math.sin(a), y: Math.cos(a), jump: false, jumpHeld: false }; };   // camera yaw 0: forward +z, right -x
+
+/** A careless player: goes roughly to the next step he sees, jumps whenever he comes to a stop; when nothing has come of it for 5 s he walks back to where he began. steps: [x, z, top]; done(p): there. */
+function go(steps, start, done, limit) {
+  const p = new Player(colliders); p.teleport(start); let t = 0, off = 0, next = 0, slow = 0, falls = 0, jumps = 0, high = 0, best = 0, since = 0, back = 0; const trace = [];
+  while (t < limit) {
+    let i = steps.findIndex(s => s[2] > p.y + .4); if (i < 0) i = steps.length - 1; const s = steps[i]; if (t > next) { off = wrong * (rnd() * 2 - 1); next = t + .4 + rnd() * .4; }
+    if (p.grounded) { if (p.y < high - 2) { falls++; high = p.y; } high = Math.max(high, p.y); if (done(p)) return { ok: true, t, falls, jumps, trace }; }
+    if (p.grounded && p.y > best + .5) { best = p.y; since = t; } if (p.y < best - 3) best = p.y; if (t > since + 5 && !back) back = t; if (back && (t > back + 6 || Math.hypot(p.x - start.x, p.z - start.z) < 2)) { back = 0; best = p.y; since = t; }
+    const input = back ? push(p, start.x, start.z, off) : push(p, s[0], s[1], off); slow = p.grounded && p.speed < 2 ? slow + DT : 0; if (slow > .15) { input.jump = true; jumps++; slow = -.2; }
+    p.update(DT, input, 0); t += DT; if (q.get('trace') && Math.round(t * 60) % 20 === 0) trace.push([t, p.x, p.y, p.z].map(v => v.toFixed(1)).join(' ') + ' ' + p.state + ' ' + i);
+  }
+  return { ok: false, t, falls, jumps, at: [p.x, p.y, p.z].map(v => +v.toFixed(1)), trace };
+}
+const many = (steps, starts, done, limit) => { let good = 0, sum = 0, falls = 0; const lost = [], all = []; for (let k = 0; k < tries; k++) { const r = go(steps, starts[k % starts.length], done, limit); all.push(r); if (r.ok) { good++; sum += r.t; } else lost.push(r.at.join(',')); falls += r.falls; } if (q.get('trace')) say(all.map(r => r.ok + '\n' + r.trace.join('\n')).join('\n\n')); return { good, of: tries, seconds: +(sum / (good || 1)).toFixed(1), falls, ...(lost.length ? { lost } : {}) }; };
+const W = data.ways, b = (x, z, y) => [x, z, y], onBranch = p => p.standing?.tag === 'Branch', first = b(9.5, -6.2, 13.7), second = b(9.1, -9.7, 16.5), spread = (x, z, n = 5) => Array.from({ length: n }, (_, i) => V(x + (i - (n - 1) / 2) * 1.6, 0, z));
+const tests = {
+  ways() {
+    const r = {}, tree = { south: [[...W.south, first], spread(20, 13)], east: [[...W.east, first], [V(38, 0, -10), V(37, 0, -14), V(38, 0, -7), V(40, 0, -12), V(36, 0, -9)]], north: [[...W.north, second], spread(5, -38)], west: [[...W.west, second], [V(-29, 0, -18), V(-28, 0, -21), V(-28, 0, -15), V(-30, 0, -19), V(-27, 0, -22)]] };
+    for (const [k, [steps, starts]] of Object.entries(tree)) if (!q.get('trace') || q.get('trace') === k) r[k] = many(steps, starts, onBranch, 90);
+    if (!q.get('trace') || q.get('trace') === 'table') r.table = many(W.table, [V(-6, 0, -78), V(-2, 0, -79), V(-10, 0, -76), V(3, 0, -80), V(-6, 0, -74)], p => p.y > 45, 150);
+    if (!q.get('trace') || q.get('trace') === 'pile') r.pile = many(W.pile, spread(9, 30), p => p.y > 10.6, 60); return r;
+  },
+  down() { // from the table and from the big present back to the floor: he only pushes
+    const r = {}; for (const [k, from, to] of [['table', V(-33, 45.13, -125.5), [...W.table].reverse().slice(1)], ['tree', V(13, 10.51, -8.5), [...W.south].reverse().slice(1)]]) { let good = 0, sum = 0;
+      for (let n = 0; n < tries; n++) { const p = new Player(colliders); p.teleport(from); let t = 0, off = 0, next = 0; const end = k === 'table' ? [-6, -78] : [22, 14]; while (t < 60 && !(p.grounded && p.y < .3)) { if (t > next) { off = wrong * (rnd() * 2 - 1); next = t + .4 + rnd() * .4; } const s = to.find(s => s[2] < p.y - .4) ?? end; p.update(DT, push(p, s[0], s[1], off), 0); t += DT; } if (t < 60) { good++; sum += t; } } r[k] = { good, of: tries, seconds: +(sum / (good || 1)).toFixed(1) }; }
+    return r;
+  },
+  traps() { // dropped everywhere over the heap: from where he lands he must get away again, whichever of 12 ways he tries
+    let drops = 0; const bad = []; for (const [x0, x1, z0, z1, y] of [[-34, 40, -38, 34, 13], [-31, 4, -114, -78, 30]]) for (let x = x0; x < x1; x += 1.3) for (let z = z0; z < z1; z += 1.3) {
+      if (!S.free(x, y, z)) continue; const p = new Player(colliders); p.teleport(V(x, y, z)); for (let t = 0; t < 2 && !p.grounded; t += DT) p.update(DT, { x: 0, y: 0 }, 0); if (p.y > y - 1) continue; drops++; const at = V(p.x, p.y, p.z); let out = false;
+      for (let k = 0; k < 12 && !out; k++) { const a = k * Math.PI / 6, o = new Player(colliders); o.teleport(at); let slow = 0; for (let t = 0; t < 2.6 && !out; t += DT) { const input = push(o, at.x + Math.sin(a) * 50, at.z + Math.cos(a) * 50, 0); slow = o.speed < 2 ? slow + DT : 0; if (slow > .15) { input.jump = true; slow = -.2; } o.update(DT, input, 0); out = o.grounded && Math.hypot(o.x - at.x, o.z - at.z) > 3.2; } }
+      if (!out) bad.push([at.x, at.y, at.z].map(v => +v.toFixed(1)).join(','));
+    } return { drops, trapped: bad.length, bad: bad.slice(0, 20) };
+  },
+  floor() { // how wide the walks on the floor are: the widest round thing that comes from the start to each of these places
+    const goals = { trunk: [4.2, 3.2], cabinetFoot: [-52, 2], button: [-9.5, 22], chair: [-14, -78], table: [-75, -84], window: [18, -150], armchair: [0, 112], tv: [110, 58], behindTree: [0, -42], ringBack: [-3.9, -3.6] }, r = {};
+    for (const [name, [gx, gz]] of Object.entries(goals)) { r[name] = 0; for (const R of [2.4, 1.6, 1.1, .7, .45]) { const N = 420, x0 = -110, z0 = -165, d = .75, seen = new Uint8Array(N * N), at = (x, z) => Math.round((x - x0) / d) + N * Math.round((z - z0) / d), list = [at(20, 15)], goal = at(gx, gz); let ok = false; seen[list[0]] = 1;
+      while (list.length) { const c = list.pop(), i = c % N, j = c / N | 0; if (Math.abs(i - goal % N) < 4 && Math.abs(j - (goal / N | 0)) < 4) { ok = true; break; } for (const [a, e] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const m = i + a, n = j + e, k = m + N * n; if (m < 0 || n < 0 || m >= N || n >= N || seen[k]) continue; seen[k] = 1; if (S.free(x0 + m * d, .62, z0 + n * d, null, R, 1.2)) list.push(k); } } if (ok) { r[name] = R * 2; break; } } }
+    for (const p of places) { const [x, y, z] = p.pos; r['place ' + p.id] = S.free(x, y + .05, z, null, .8, 1.8); } return r;
+  },
+};
+const report = {}; for (const [k, f] of Object.entries(tests)) if (!only || only.includes(k)) { const t = performance.now(); report[k] = f(); say(k, ((performance.now() - t) / 1000).toFixed(1) + ' s', JSON.stringify(report[k], null, 1)); await new Promise(r => setTimeout(r)); }
+window.__report = report;
+</script>

@@ -1,0 +1,400 @@
+// The glue: one small state machine that connects the room, the player, the letters, the server and the signs.
+//   loading -> maker (once) -> ready (own room made) -> room <-> menu | letter
+//                          \-> guest (somebody's room) -> room -> aim -> write -> confirm -> sent
+// Every module is loaded by itself; the room and the server are needed, everything else may be missing.
+import * as THREE from 'three';
+import { T, ning } from './texts.js';
+import { createUI, COLORS } from './ui.js';
+import { screen, touch } from './screen.js';
+import { picture, facing, inTheWay, behindBow } from './hiding.js';
+
+const query = new URLSearchParams(location.search), stubs = query.get('stub');
+const load = name => stubs === '1' || stubs?.split(',').includes(name) ? import(`../test/stubs/${name}.js`) : import(`./${name}.js`);
+const mem = { get(k, d = null) { try { return JSON.parse(localStorage.getItem('xona.' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('xona.' + k, JSON.stringify(v)); } catch { /* no storage: this visit only */ } } };
+const tab = { get(k) { try { return JSON.parse(sessionStorage.getItem('xona.' + k)); } catch { return null; } }, set(k, v) { try { if (v) sessionStorage.setItem('xona.' + k, JSON.stringify(v)); else sessionStorage.removeItem('xona.' + k); } catch { /* no storage */ } } }; // what is half written, until this page is closed: it outlives a reload
+const REACH = 4, AIM = 14, STAGE_YAW = 2.6 /* behind him: the armchair and the fir */, MARK_Y = .4, CLOSE_UP = 40 /* field of view for portraits */;
+const settings = { quality: touch ? 'mid' : 'high', camSpeed: 1, ...mem.get('settings', {}) };
+const saveSettings = () => mem.set('settings', settings);
+const V = () => new THREE.Vector3();
+
+const S = { mode: 'loading', me: null, room: null, owner: false, t: 0, draft: null, aimed: false, locked: null, near: null, act: null, welcome: null, stand: null, held: null, reach: null, face: null }; // stand: where the figure is shown in the question "here?" (the player himself stays); held: colour of the letter in his hand; reach: the point he stretches to; face: he turns to this yaw
+let ui, api, tg, world, letters, player, camera, controls, people = null, avatarMod = null, avatar = null, host = null, tellAim = null;
+let last = 0, drawn = 0, tick = 0, tooNear = false;
+const cine = { on: false, pos: V(), at: V(), from: V(), fromAt: V(), t: 1, long: .9, shift: 0, shiftX: 0, nowUp: 0, nowLeft: 0, fov: 0, fromFov: 0 }, stage = { pos: V(), yaw: 0, turn: 0, spin: true };
+const v = V(), v2 = V(), chest = V(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v2d = { x: 0, y: 0 };
+
+// ---------------------------------------------------------------- small things
+const plainly = e => { if (e?.code) return e.message; console.error(e); return T.failed; }; // api.js has a friendly sentence for everything it knows
+const say = (e, s) => ui.say(typeof e === 'string' ? e : plainly(e), s);
+const thumbs = new Map();
+function portrait(box, p) {
+  if (p?.id === 'momiq') { const i = new Image(); i.alt = ''; i.src = 'icons/app.webp'; box.append(i); return; }
+  box.textContent = (p?.name || '?').trim().slice(0, 1).toUpperCase(); if (!avatarMod?.avatarThumb || !p?.avatar) return;
+  const a = avatarMod.cleanAvatar(p.avatar), key = JSON.stringify(a); if (!thumbs.has(key)) thumbs.set(key, Promise.resolve().then(() => avatarMod.avatarThumb(a, 128)));
+  thumbs.get(key).then(x => { let e = x; if (typeof x === 'string') { e = new Image(); e.alt = ''; e.src = x; } else if (x instanceof HTMLCanvasElement) { e = document.createElement('canvas'); e.width = x.width; e.height = x.height; e.getContext('2d').drawImage(x, 0, 0); } if (e instanceof Node) box.replaceChildren(e); }).catch(() => {});
+}
+const who = l => ({ id: l.from?.id, name: l.sign || l.from?.name || T.someone, avatar: l.from?.avatar || null });
+const person = l => ({ ...who(l), name: l.from?.name || l.sign || T.someone });
+const unopened = () => S.room.letters.filter(l => !l.opened);
+const free = () => S.mode === 'room' && !ui.open;
+
+function mode(name) {
+  S.mode = name; const walk = name === 'room' || name === 'aim'; controls?.setEnabled(walk); controls?.setVisible(walk); controls?.setEye?.(name === 'room'); ui.set('hidden', name !== 'room'); if (S.room) ui.hudVisible(name === 'room');
+  tg?.back(ui.hasBack ? ui.back : null); if (walk && document.activeElement?.tagName === 'BUTTON' && !document.activeElement.closest('.screen')) document.activeElement.blur(); // or the space key would press it again
+  keepDraft(); tooNear = false; if (avatar) avatar.group.visible = true; /* read() and guestArrives() hide him */ if (name === 'room') follow();
+  if (name !== 'confirm' && name !== 'write') S.stand = null; if (name !== 'sent') S.face = null;
+}
+const keepDraft = () => { if (S.room) tab.set('draft', S.draft?.text.trim() ? { room: S.room.id, text: S.draft.text, sign: S.draft.sign, color: S.draft.color, open: S.draft.open } : null); };
+/** Moves the picture up or left without bending it, so that the avatar stands beside the signs. `soft`: it glides there (glide() below). */
+function lens(up, left, soft) { cine.shift = up; cine.shiftX = left; if (soft) return; cine.nowUp = up; cine.nowLeft = left; shift(); }
+function shift() { const c = world.camera, w = screen.width, h = screen.height, up = cine.nowUp, left = cine.nowLeft; if (up || left) c.setViewOffset(w, h, Math.round(left * w), Math.round(up * h), w, h); else if (c.view) c.clearViewOffset(); }
+const gliding = () => cine.nowUp !== cine.shift || cine.nowLeft !== cine.shiftX;
+function glide(dt) { const k = 1 - Math.exp(-dt * 13), to = (a, b) => (Math.abs(b - a) < .002 ? b : a + (b - a) * k); cine.nowUp = to(cine.nowUp, cine.shift); cine.nowLeft = to(cine.nowLeft, cine.shiftX); shift(); }
+/** The camera goes behind him again. */
+function follow() { const cut = cine.on; cine.on = false; lens(0, 0, !cut); camera.fit?.(); }
+function look(pos, at, { long = .9, up = 0, left = 0, fov = 0 } = {}) {
+  camera.fit?.(); const usual = world.camera.fov; cine.fromFov = cine.on && cine.fov ? cine.fov : usual; cine.fov = fov || usual;
+  cine.from.copy(world.camera.position); world.camera.getWorldDirection(cine.fromAt).multiplyScalar(at.distanceTo(pos)).add(cine.from); cine.pos.copy(pos); cine.at.copy(at); cine.long = long; cine.t = cine.on || long ? 0 : 1; cine.on = true; lens(up, left); }
+
+// ---------------------------------------------------------------- start
+async function boot() {
+  ui = createUI(document.getElementById('ui'), { portrait, plainly, haptic: k => tg?.haptic(k === 'tap' ? 'light' : k) }); window.__game = game;
+  let p = 0, over = false; const step = x => { if (over) return; p = Math.max(p, x); ui.loading(p, T.loading[Math.min(T.loading.length - 1, Math.floor(p * T.loading.length))]); }; step(.02);
+  try {
+    [{ tg }, { api }] = await Promise.all([load('tg'), load('api')]); tg.ready();
+    const got = await Promise.all([
+      api.init().then(me => { S.me = me; }), load('world').then(m => m.createWorld(document.getElementById('view'), { quality: settings.quality, onProgress: x => step(.05 + x * .8) })),
+      load('player'), load('controls').catch(warn), load('camera'), load('avatar').catch(warn), load('letters'),
+    ]);
+    world = got[1]; const [, , { Player }, control, { FollowCamera }] = got; avatarMod = got[5]; world.resize(); if (!tg.inside) screen.fullOnTap();
+    letters = got[6].createLetters(world); world.scene.add(letters.group);
+    player = new Player(world.colliders); camera = new FollowCamera(world.camera, world.colliders); screen.onChange(resized); resized(); const start = startPlace(); player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player);
+    if (control) { controls = new control.Controls(document.getElementById('controls')); controls.onTap = tapped; controls.setEnabled(false); controls.setVisible(false); }
+    if (avatarMod) { avatar = avatarMod.createAvatar(avatarMod.cleanAvatar(S.me.avatar || avatarMod.defaultAvatar())); world.scene.add(avatar.group); }
+    step(.9);
+    Promise.all([load('people'), load('world')]).then(([m, w]) => m.createPeople({ loadGltf: w.loadGltf, makeMaterials: w.makeMaterials })).then(x => { people = x; world.scene.add(x.group); }).catch(warn); // the cat may come a little later
+    listen(); await arrive(); step(1);
+    requestAnimationFrame(t => { last = t; frame(t); }); setTimeout(() => ui.loaded(), 250);
+  } catch (e) { over = true; console.error(e); failed(e); }
+}
+const warn = e => { console.warn('missing module:', e?.message || e); return null; };
+function failed(e) {
+  const room = e?.code === 'no_room' || e?.code === 'blocked', buttons = [[T.retry, () => location.reload()]];
+  if (room) buttons.unshift([T.ownRoomInstead, () => { forgetLink(); location.href = address(); }]);
+  ui.error(e?.code ? e.message : /webgl|context/i.test(e?.message || '') ? T.error3d : T.errorNet, buttons);
+}
+/** This page without the other room in its address. */
+const address = () => { const q = new URLSearchParams(location.search); q.delete('room'); const s = q.toString(); return location.pathname + (s ? '?' + s : ''); };
+const linked = () => { const id = api.linkedRoom ? api.linkedRoom() : (tg.startParam || '').replace(/^r_/, '') || query.get('room'); return !query.get('room') && id && id === left() ? null : id; };
+/** Telegram's own start link stays with the page at every reload; one that leads nowhere any more is left behind for this visit. */
+const left = () => { try { return sessionStorage.getItem('xona.left'); } catch { return null; } };
+function forgetLink() { try { sessionStorage.setItem('xona.left', linked() || left() || ''); } catch { /* no storage */ } }
+/** The page from the beginning, for my own room. */
+function startAnew() { S.mode = 'gone'; forgetLink(); history.replaceState(null, '', address()); location.reload(); }
+
+/** Where does this person belong now? */
+async function arrive() {
+  const id = linked(), other = id && id !== S.me.roomId ? await api.getRoom(id) : null;
+  if (!S.me.avatar || !S.me.name) return makeAvatar({ guestOf: other && !other.mine ? other : null, done: () => (other ? enter(other) : ownRoom()) });
+  return other ? enter(other) : ownRoom();
+}
+async function ownRoom() {
+  history.replaceState(history.state, '', address());
+  if (S.me.roomId) return enter(await api.getRoom(S.me.roomId));
+  S.room = await api.createRoom({ title: T.roomTitle(S.me.name), note: T.noteDefault }); S.me.roomId = S.room.id; S.owner = true; ready();
+}
+const localNote = () => api.mode === 'local' ? T.localNote : null;
+
+// ---------------------------------------------------------------- avatar maker
+const byWord = re => world.places?.find(p => re.test(p.id + ' ' + p.name.toLowerCase()));
+const startPlace = () => byWord(/archa|tree/) || world.places?.[0] || { pos: [6, .2, -16], yaw: 0 };
+/** The avatar on a gift, the camera close before him, the room behind. */
+function onStage() {
+  const g = byWord(/sovg|gift/) || startPlace(); stage.pos.fromArray(g.pos); stage.yaw = game.stageYaw ?? STAGE_YAW; player.teleport(stage.pos, stage.yaw); stage.pos.copy(player.pos); stage.turn = stage.age = 0; stage.spin = true;
+}
+/** Puts the camera before a figure so that it fills exactly the part of the screen the signs leave free. */
+function portraitOf(pos, yaw, tall, long = 0, rise = .28) {
+  const r = ui.room(), f = 2 * Math.tan(CLOSE_UP * Math.PI / 360), d = Math.max(tall / (r.bottom - r.top) / f, tall * .62 / (r.right - r.left) / f / (screen.width / screen.height), 2.4); shown = [pos, yaw, tall, 0, rise];
+  v2.copy(pos); v2.y += tall * .45; v.set(Math.sin(yaw) * d, d * rise, Math.cos(yaw) * d).add(v2); look(v, v2, { long, up: .5 - (r.top + r.bottom) / 2, left: .5 - (r.left + r.right) / 2, fov: CLOSE_UP });
+}
+let shown = null;
+function makeAvatar({ guestOf, done, edit }) {
+  mode('maker'); onStage(); const begun = !edit && tab.get('maker') || {}, note = x => { if (!edit) tab.set('maker', Object.assign(begun, x)); }; let config = avatarMod ? avatarMod.cleanAvatar(S.me.avatar || begun.avatar || avatarMod.randomAvatar()) : { kind: 'bobo' }; avatar?.setConfig(config);
+  const set = c => { config = avatarMod ? avatarMod.cleanAvatar(c) : c; note({ avatar: config }); avatar?.setConfig(config); stage.spin = false; stage.back = 1; return config; };
+  ui.maker({
+    parts: avatarMod?.AVATAR_PARTS || [], name: S.me.name || begun.name || tg.user?.name || '', avatar: config, title: edit ? T.makerEdit : guestOf ? T.makerGuest(guestOf.owner.name) : T.makerTitle, sub: guestOf ? T.makerGuestSub : null, doneText: edit ? T.save : T.done,
+    onChange: set, onName: name => note({ name }), onRandom: () => { tg.haptic('select'); avatar?.emote('wave'); /* a jump would take his hat out of the picture */ return set(avatarMod ? avatarMod.randomAvatar() : config); }, back: edit ? () => { avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar)); done(false); } : null,
+    onDone: async (name, a) => { const old = S.me.name; S.me = { ...S.me, ...await api.saveAvatar(name, a) }; tab.set('maker', null); tg.haptic('success'); avatar?.emote('wave'); await done(true, old); },
+  });
+  portraitOf(stage.pos, stage.yaw, 2.05, edit ? .9 : 0); tg.back(ui.hasBack ? ui.back : null);
+}
+function editMe() {
+  const back = { pos: player.pos.toArray(), yaw: player.yaw };
+  makeAvatar({ edit: true, done: async (saved, old) => {
+    if (saved && S.owner && S.room.title === T.roomTitle(old) && old !== S.me.name) { const r = await api.createRoom({ title: T.roomTitle(S.me.name), note: S.room.note }).catch(() => null); if (r) S.room.title = r.title; ui.set('title', S.room.title); }
+    player.teleport(v.fromArray(back.pos), back.yaw); camera.behind(player); toRoom();
+  } });
+}
+
+function ready() {
+  mode('ready'); if (!cine.on) onStage(); stage.spin = false; stage.back = 1; avatar?.emote('cheer');
+  ui.ready({ note: S.room.note, local: !!localNote(), onNote: note => api.createRoom({ title: S.room.title, note }).then(r => { S.room.note = r.note; }).catch(say), onShare: share, onLook: () => enter(S.room, true) }); portraitOf(stage.pos, stage.yaw, 2.2, cine.on ? .8 : 0); tg.back(null);
+}
+async function share() {
+  const url = api.link(S.me.roomId), how = await tg.share(url, T.shareText(S.me.name));
+  if (how === 'copied') say(T.copied); else if (how === 'failed' || how === false) { const was = S.mode; ui.link(url, () => (was === 'ready' ? ready() : toRoom()), tg.copy); }
+  if (tg.inside && !S.me.canWrite) tg.askToWrite().then(ok => { if (ok) S.me.canWrite = true; }); // so that the bot may tell about new letters
+}
+
+// ---------------------------------------------------------------- entering a room
+function enter(room, first = false) {
+  S.room = room; S.owner = !!room.mine; S.near = S.act = null; if (!S.draft) { const { room: r, ...d } = tab.get('draft') || {}; if (r === room.id) S.draft = { ...d, pos: [0, 0, 0], normal: [0, 1, 0] }; } const key = 'place.' + room.id, saved = mem.get(key), start = startPlace();
+  if (S.owner) welcomeLetter(start); showLetters();
+  const at = !first && saved?.pos?.length === 3 ? saved : start; player.teleport(v.fromArray(at.pos), at.yaw || 0); camera.behind(player); placeHost(); avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar));
+  ui.hud({ title: room.title || T.roomTitle(room.owner.name), owner: S.owner, onMenu: menu, onLetters: lettersList, onPlaces: placesList, onAct: act, onHide: startHide });
+  ui.set('count', hiddenCount()); const seen = mem.get('visits', 0); mem.set('visits', seen + 1);
+  if (!S.owner) return guestArrives();
+  toRoom(); if (!seen || first) hints(); else eyeHint();
+}
+function hints() { for (const x of touch ? T.hintTouch : T.hintKeys) ui.say(x, 5); eyeHint(); if (S.welcome && !S.welcome.opened) ui.say(T.hintSearch, 6); }
+function eyeHint() { if (mem.get('eye')) return; mem.set('eye', 1); ui.say(touch ? T.hintEye : T.hintEyeKeys, 5); } // once in a lifetime
+const hiddenCount = () => S.owner ? unopened().filter(l => !l.local).length : S.room.hidden || 0;
+function toRoom() { ui.hide(); mode('room'); tg.back(null); if (S.owner) document.title = T.game; }
+const showLetters = () => letters.setLetters(S.room.letters.map(l => ({ id: l.id, pos: l.pos, normal: l.normal, color: l.color || COLORS[0], opened: l.opened || (!S.owner && !l.mine) })));
+
+/** The first letter of every room: from the old toy on the tree. It lives only on this device and is not counted. */
+function welcomeLetter(start) {
+  const key = 'momiq.' + S.room.id; let m = mem.get(key); if (m?.gone) return;
+  if (!m?.pos) { m = { opened: false, at: Date.now(), ...nearSpot(start) }; mem.set(key, m); }
+  S.welcome = { id: 'momiq', local: true, key, color: '#c8963a', from: { id: 'momiq', name: T.momiq }, sign: T.momiq, text: T.welcome(S.me.name), open: false, ...m }; S.room.letters = [S.welcome, ...S.room.letters.filter(l => !l.local)];
+}
+/** A side of something 9..24 u from the start, a little aside from where he looks. */
+function nearSpot(start) {
+  const from = v.fromArray(start.pos).add(v2.set(0, 1.5, 0)).clone(), d = V(); let best = null;
+  for (const a of [55, -55, 75, -75, 95, -95, 35, -35, 120, -120, 150, 180, 15, 0]) for (const y of [0, .06, -.05]) {
+    const yaw = (start.yaw || 0) + a * Math.PI / 180, h = world.raycast(from, d.set(Math.sin(yaw), y, Math.cos(yaw)).normalize(), 24); if (!h || h.distance < 9) continue;
+    const p = h.point, n = h.normal; if (Math.abs(n.y) < .3 && n.dot(d) < -.45 && p.y - start.pos[1] > .7 && p.y - start.pos[1] < 3.4) return { pos: p.toArray(), normal: n.toArray() }; best ||= { pos: p.toArray(), normal: n.toArray() };
+  }
+  return best || { pos: [start.pos[0] + 5, start.pos[1] + .05, start.pos[2] - 5], normal: [0, 1, 0] };
+}
+const inOwn = () => S.owner && S.room?.id === S.me.roomId;
+
+// ---------------------------------------------------------------- the owner of the room, as a guest sees him
+function placeHost() {
+  if (host) { world.scene.remove(host.group); host.dispose(); host = null; } if (S.owner || !avatarMod) return;
+  host = avatarMod.createAvatar(avatarMod.cleanAvatar(S.room.owner.avatar || avatarMod.defaultAvatar())); world.scene.add(host.group);
+  const s = startPlace(), y = (s.yaw || 0) + .3; let d = 6.5; v.fromArray(s.pos).y += 1.2; v2.set(Math.sin(y), 0, Math.cos(y)); const h = world.raycast(v, v2, 9); if (h) d = Math.max(2.6, Math.min(d, h.distance - 1.2)); // never inside a gift
+  host.group.position.fromArray(s.pos).addScaledVector(v2, d); v.copy(host.group.position).y += 3; const f = world.raycast(v, v2.set(0, -1, 0), 8); if (f) host.group.position.y = f.point.y;
+  host.group.rotation.y = y + Math.PI; host.setState('idle', 0); host.next = S.t + .8;
+}
+function guestArrives() {
+  mode('guest'); const n = S.room.hidden || 0; v.fromArray(startPlace().pos); player.teleport(v, startPlace().yaw || 0); camera.behind(player);
+  ui.guest({ host: S.room.owner, title: T.guestTitle(S.room.owner.name), text: T.guestCount(n), note: S.room.note, onHide: () => { toRoom(); startHide(); }, onWalk: () => { toRoom(); if (mem.get('visits', 0) < 2) hints(); else eyeHint(); } }); if (host) { if (avatar) avatar.group.visible = false; portraitOf(host.group.position, host.group.rotation.y, 2.1, 0, .16); } tg.back(null);
+}
+
+// ---------------------------------------------------------------- menus
+const paused = f => (...a) => { ui.hush(); f(...a); mode('menu'); if (!cine.on) lens(0, screen.width < 640 ? -.44 : screen.width < screen.height * 1.5 ? -.41 : -.32, true); }; // he steps aside, out of the words
+const menu = paused(() => {
+  const m = T.menuItems, items = [[m.resume, toRoom]];
+  if (S.owner) items.push([m.letters, lettersList, hiddenCount() || null], [m.guests, guestsList, S.room.guests.length || null], [m.share, share]);
+  else items.push([m.hide, () => { toRoom(); startHide(); }], [m.letters, lettersList], [m.guests, guestsList, S.room.guests.length || null], [S.me.roomId ? m.home : m.make, goHome]);
+  items.push([m.settings, settingsList]); if (S.owner && api.mode === 'local') items.push([T.tryGuest, () => window.open(tryLink(), '_blank', 'noopener')]);
+  ui.menu(S.room.title || T.game, items, toRoom);
+});
+const tryLink = () => api.link(S.me.roomId) + '&as=guest' + (stubs ? '&stub=' + encodeURIComponent(stubs) : '');
+const goHome = () => { ui.hide(); ownRoom().catch(e => (e?.code === 'no_room' ? startAnew() : say(e))); }; // my link was changed on another device
+const placesList = paused(() => ui.places(world.places || [], p => { toRoom(); jump(p); }, toRoom));
+const guestsList = paused(() => ui.guests(S.room.guests, S.owner, menu, fill()));
+const fill = () => S.owner ? [T.share, share] : [T.hide, () => { toRoom(); startHide(); }]; // the button of an empty list
+const lettersList = paused(() => {
+  const all = S.room.letters.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map(l => ({ l, who: person(l), at: l.at }));
+  const found = S.owner ? all.filter(x => x.l.opened) : all.filter(x => x.l.opened && x.l.text && x.l.open), hidden = all.filter(x => !found.includes(x)); // a guest's own private letter is never among the open ones
+  ui.letters({ found, hidden, guest: !S.owner, onRead: x => read(x.l, lettersList), act: fill(), canBlock: x => canBlock(x.l),
+    onDelete: async x => { const said = await removeLetter(x.l); lettersList(); say(said); }, onBlock: async x => { const said = await block(x.l); lettersList(); say(said); } }, menu);
+});
+const settingsList = paused(() => ui.settings({ quality: world.quality || settings.quality, camSpeed: settings.camSpeed, notify: tg.inside || !('Notification' in window) || api.mode === 'local' ? null : Notification.permission === 'granted' ? 'on' : Notification.permission === 'denied' ? 'no' : 'ask' }, {
+  quality: x => { settings.quality = x; saveSettings(); world.setQuality(x); people?.setQuality?.(x); }, camSpeed: x => { settings.camSpeed = x; saveSettings(); },
+  notify: async () => await Notification.requestPermission() === 'granted', edit: editMe,
+  owner: S.owner && { onlyTelegram: api.telegram || S.room.onlyTelegram ? !!S.room.onlyTelegram : null, setOnlyTelegram, newLink, share, clean },
+  hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; startAnew(); await new Promise(() => {}); /* until the page is new */ },
+}, menu));
+function jump(p) { ui.veil(() => { player.teleport(v.fromArray(p.pos), p.yaw || 0); camera.behind(player); }); }
+
+// ---------------------------------------------------------------- the owner's controls, and taking back one's own letter
+/** Letters leave the list, the room and the counter. */
+function without(which) {
+  const gone = S.room.letters.filter(which); S.room.letters = S.room.letters.filter(l => !gone.includes(l)); for (const l of gone) letters.remove(l.id); S.room.hidden = Math.max(0, (S.room.hidden || 0) - gone.filter(l => !l.opened && !l.local).length);
+  if (S.owner) S.room.guests = S.room.guests.filter(g => S.room.letters.some(l => l.from?.id === g.id)); ui.set('count', hiddenCount());
+}
+const canBlock = l => S.owner && !l.local && !!l.from?.id && l.from.id !== S.me.id;
+/** Whoever wrote it, until it is found. */
+const canTake = l => !!l.mine && !l.opened;
+/** no_room in my own room: its link was changed on another device. The page begins anew with the present one (refresh). */
+const moved = e => { if (e?.code === 'no_room' && inOwn()) refresh(); throw e; };
+/** The owner deletes any letter, read or not; a guest takes his own back until it is found. -> what to say */
+async function removeLetter(l) {
+  if (l.local) mem.set(l.key, { gone: true });
+  else try { await api.deleteLetter(S.room.id, l.id); } catch (e) { // gone already, or found a moment ago?
+    if (e?.code !== 'no_letter' && e?.code !== 'not_owner') moved(e); const why = await refresh(), x = S.room.letters.find(x => x.id === l.id); if (x) return why && !x.opened ? plainly(why) : T.foundFirst; // the room may be closed to him: then nobody knows whether it was found
+  }
+  without(x => x.id === l.id); return S.owner && !canTake(l) ? T.deleted : T.takenBack;
+}
+async function block(l) { await api.blockGuest(S.room.id, l.from.id, { removeLetters: true }).catch(moved); without(x => x.from?.id === l.from.id); return T.blocked(person(l).name); }
+async function setOnlyTelegram(on) { const r = await api.createRoom({ title: S.room.title, note: S.room.note, onlyTelegram: on }); return S.room.onlyTelegram = r.onlyTelegram; }
+async function clean() { const { removed } = await api.cleanRoom(S.room.id).catch(moved); await refresh(); return T.cleaned(removed); }
+/** The room gets a new number; whatever is remembered under the old one goes with it. */
+async function newLink() {
+  const old = S.room.id; let r = null;
+  try { r = await api.newLink(old); } catch (e) { // the answer may have been lost on its way: asking for my room tells its present number
+    if (/^(offline|busy|server)$/.test(e?.code)) r = await api.createRoom({ title: S.room.title, note: S.room.note }).catch(() => null); if (!r || r.id === old) moved(e);
+  }
+  for (const k of ['place.', 'momiq.']) { const x = mem.get(k + old); if (x) mem.set(k + r.id, x); try { localStorage.removeItem('xona.' + k + old); } catch { /* no storage */ } }
+  if (linked() === old) forgetLink(); S.me.roomId = r.id; take(r); return T.newLinkDone;
+}
+/** Only guests from Telegram may hide letters here, and this one came with a browser: a kind word and the way in. */
+const telegramOnly = paused(() => { refresh().then(() => { if (S.room.canLeave && ui.open === 'telegram') { toRoom(); startHide(); } }); /* open for everybody again? */ const url = api.link(S.room.id); ui.telegram({ host: S.room.owner, link: /^https:\/\/t\.me\//.test(url) ? url : null }, toRoom); });
+
+// ---------------------------------------------------------------- finding and reading
+async function act() { if (free() && S.act) { const l = S.room.letters.find(x => x.id === S.act.id); if (l) await openLetter(l); } }
+async function openLetter(l) {
+  if (!S.owner || l.opened) return read(l, toRoom); if (S.mode !== 'room') return;
+  mode('letter'); ui.hush(); avatar?.emote('find'); tg.haptic('success');
+  try {
+    const [full] = await Promise.all([l.local ? l : api.openLetter(S.room.id, l.id), letters.reveal(l.id)]); Object.assign(l, { sign: full.sign, text: full.text, opened: true });
+    if (l.local) mem.set(l.key, { pos: l.pos, normal: l.normal, at: l.at, opened: true }); else S.room.hidden = Math.max(0, (S.room.hidden || 1) - 1);
+    ui.set('count', hiddenCount()); read(l, gone => { toRoom(); if (gone !== true && !unopened().length) say(l.local && !S.room.letters.some(x => !x.local) ? T.firstDone : T.allFound); });
+  } catch (e) { toRoom(); say(e); refresh(); }
+}
+function read(l, next) {
+  const more = S.owner && unopened().length > 0; if (avatar) avatar.group.visible = false; // or his back stands behind the buttons
+  ui.letter({ who: person(l), at: l.at, text: l.text || '', sign: l.sign }, {
+    more, canManage: S.owner && !canTake(l), canTake: canTake(l), onNext: next, nextText: next === lettersList ? T.back : null,
+    onDelete: async () => { const said = await removeLetter(l); next(true); say(said); },
+    onBlock: canBlock(l) ? async () => { const said = await block(l); next(true); say(said); } : null,
+  }); S.mode = 'letter'; tg.back(next);
+}
+async function refresh() { const { id } = S.room; try { const r = await api.getRoom(id); if (r.id !== S.room.id) return; take(r); } catch (e) { if (e?.code === 'no_room' && inOwn() && S.room.id === id) startAnew(); /* my link was changed on another device; anything else: next time */ return e; } }
+function take(r) { S.room = r; if (inOwn()) welcomeLetter(startPlace()); showLetters(); ui.set('count', hiddenCount()); }
+
+// ---------------------------------------------------------------- hiding a letter
+function startHide() {
+  if (S.room.canLeave === false) return telegramOnly();
+  S.draft ||= { text: '', sign: S.me.name, color: COLORS[0], open: false, pos: [0, 0, 0], normal: [0, 1, 0] }; aim();
+}
+function aim() { S.locked = null; S.aimed = false; S.reach = null; if (S.held) S.held = 'again'; ui.hush(); mode('aim'); follow(); if (avatar) avatar.group.visible = true; tellAim = ui.aim({ onHere: () => { if (S.aimed) write(); }, onCancel: () => { letters.ghost(null); if (!S.draft.text.trim()) S.draft = null; /* what he wrote waits for him */ toRoom(); } }); tellAim(false); tg.back(ui.back); }
+/** The letter is in his hand exactly while he is hiding one, on paper of the chosen colour. Asked in every picture, does something only when that changes. */
+function inHand() {
+  if (!avatar?.hold) return; const color = S.draft && (S.mode === 'aim' || S.mode === 'write' || S.mode === 'confirm') ? S.draft.color : null;
+  if (color) { if (S.held !== color) { S.held = color; avatar.hold(letters.inHand(color), { eye: world.camera.position, reach: S.reach }); } } else if (S.held && S.mode !== 'plant') { S.held = null; avatar.hold(null); }
+}
+// Where the ring looks for a place, seen from the mark (x, y in half pictures): at the mark itself, then the nearest spot round it, rather below than above.
+const MARK = 1 - 2 * MARK_Y, SEEK = [0, -.1, .1, -.2, -.3, .2, -.42, -.55, -.7, .35].flatMap(y => [0, .07, -.07, .14, -.14, .22, -.22, .32, -.32, .44, -.44].map(x => [x, MARK + y, Math.hypot(x * 2, y * (y > 0 ? 1.6 : 1))])).sort((a, b) => a[2] - b[2]); let seek = SEEK[0];
+function aimAt(x, y) { // -> true when there is a surface within reach that neither he nor the letter in his hand nor the bow of a present hides
+  ray.setFromCamera(ndc.set(x, y), world.camera); const h = world.raycast(ray.ray.origin, ray.ray.direction, AIM + 14);
+  if (!h || chest.copy(player.pos).setY(player.pos.y + .9).distanceTo(h.point) > AIM || inTheWay(ray.ray.origin, h.point, player.pos, avatar?.holding) || behindBow(world, ray.ray.origin, ray.ray.direction, h.distance)) return false; h.point.toArray(S.draft.pos); h.normal.toArray(S.draft.normal); return true;
+}
+function aiming() {
+  if (S.locked) { if (chest.copy(player.pos).distanceTo(v.fromArray(S.draft.pos)) > AIM + 2 || S.locked.angleTo(world.camera.getWorldDirection(v2)) > .3) S.locked = null; else return; }
+  world.camera.updateMatrixWorld(); const all = tick % 5 === 0, was = S.aimed; S.aimed = !all && was && aimAt(seek[0], seek[1]); if (!S.aimed && (all || was)) for (const s of SEEK) if (aimAt(s[0], s[1])) { S.aimed = true; seek = s; break; }
+  tellAim(S.aimed); letters.ghost(S.aimed ? S.draft.pos : null, S.draft.normal, S.draft.color);
+}
+function write() { mode('write'); ui.write(S.draft, { onNext: confirm, onPlace: aim, back: aim }); tg.back(ui.back); }
+function confirm() {
+  const d = S.draft; d.text = d.text.trim(); mode('confirm'); letters.ghost(d.pos, d.normal, d.color); ui.confirm({ onYes: send, onEdit: write, onPlace: aim, back: write }); tg.back(ui.back); question();
+}
+/** The picture for the question: he beside the place, the letter in his stretched hand, both seen from the side (hiding.js). Only the figure moves; the player goes there when he says yes. */
+function question() {
+  const d = S.draft, H = screen.height, title = document.querySelector('.s-confirm h2'); if (!title) return; camera.fit?.(); const place = V().fromArray(d.pos); S.reach = place.clone().addScaledVector(v2.fromArray(d.normal).normalize(), .28); // the letter stays before the place, not in it
+  const p = picture({ world, solids: player.solids, place, normal: V().fromArray(d.normal).normalize(), player, eye: world.camera.position, fov: world.camera.fov, aspect: screen.width / H, free: { top: screen.insets.top / H + .02, bottom: (screen.rect(title).top - 8) / H }, others: host ? [host.group.position] : [] });
+  S.stand = p.stand ? { pos: p.stand, yaw: p.yaw } : player.grounded ? { pos: player.pos, yaw: p.yaw } : null; S.held = 'again'; if (avatar) avatar.group.visible = p.seen; look(p.from, p.at, { up: p.up });
+}
+async function send() {
+  const d = S.draft, l = await api.leaveLetter(S.room.id, { pos: d.pos, normal: d.normal, color: d.color, sign: d.sign.trim() || S.me.name, text: d.text, open: d.open }).catch(e => { if (e?.code !== 'only_telegram') throw e; }); // the owner has just closed the room for browsers
+  if (!l) { S.room.canLeave = false; letters.ghost(null); follow(); return telegramOnly(); }
+  const thing = avatar?.holding, stand = S.stand, place = V().fromArray(d.pos);
+  S.draft = null; S.room.letters.push({ from: { id: S.me.id, name: S.me.name, avatar: S.me.avatar }, ...l, mine: true }); S.room.hidden = (S.room.hidden || 0) + 1; ui.set('count', hiddenCount()); letters.ghost(null); ui.hide(); S.mode = 'plant'; tg.back(null); lens(0, 0, true); tg.haptic('success'); // the camera stays: one sees how the letter leaves his hand, how he pats the place, and then his face with a mitten at his lips
+  if (stand) { player.teleport(stand.pos, stand.yaw); S.stand = null; } const home = player.yaw, flight = letters.plant({ id: l.id, pos: d.pos, normal: d.normal, color: d.color, opened: false }, thing || chest.copy(player.pos).setY(player.pos.y + 1.1)); avatar?.hold?.(null, { reach: place }); await flight;
+  avatar?.hold?.(null, { reach: place, pat: true }); S.held = null; await new Promise(r => setTimeout(r, 820)); mode('sent'); const own = !!S.me.roomId, stay = () => { player.yaw = home; camera.behind(player); toRoom(); };
+  ui.sent({ text: S.owner || api.mode === 'local' ? T.sentLocal : T.sentText(S.room.owner.name), note: localNote(), ownText: own ? T.menuItems.home : T.makeOwn, onOwn: goHome, onAgain: () => { stay(); startHide(); }, onStay: stay }); tg.back(stay); faceMe();
+}
+/** He turns round to the player, the camera comes before his face. */
+function faceMe() {
+  if (!player.grounded) return lens(0, -.24, true); // he is holding on to something: both hands are needed, the picture stays
+  const c = world.camera.position, f = facing(world, player.solids, player.pos, Math.atan2(c.x - player.pos.x, c.z - player.pos.z), 5); S.face = f.yaw; avatar?.emote('hush'); portraitOf(player.pos, f.yaw, 2.3, 1.1, .2);
+  const d = cine.pos.distanceTo(cine.at); if (d > f.room) cine.pos.sub(cine.at).multiplyScalar(Math.max(f.room, 1.6) / d).add(cine.at);
+}
+
+function tapped(x, y) {
+  if (S.mode !== 'room' && S.mode !== 'aim') return; const nx = x / screen.width * 2 - 1, ny = 1 - y / screen.height * 2; // x, y: game pixels
+  if (S.mode === 'aim') { if (aimAt(nx, ny)) { S.aimed = true; S.locked = world.camera.getWorldDirection(V()); tellAim(true); letters.ghost(S.draft.pos, S.draft.normal, S.draft.color); tg.haptic('select'); } return; }
+  if (!free()) return; ray.setFromCamera(ndc.set(nx, ny), world.camera); const id = letters.pick(ray.ray, AIM + 2, player.pos), l = id && S.room.letters.find(q => q.id === id); if (l && (S.owner || l.text) && clear(l)) openLetter(l);
+}
+/** Nothing stands between the eyes and the letter. */
+function clear(l) { const o = world.camera.position; v.fromArray(l.pos).addScaledVector(v2.fromArray(l.normal), .15); const d = v.distanceTo(o), h = world.raycast(o, v.sub(o).normalize(), d); return !h || h.distance > d - .6; }
+
+// ---------------------------------------------------------------- news
+/** "Qidirish": to my own room, where the new letter is. Somebody who is writing a letter here is asked first. */
+function toNews() {
+  document.title = T.game; if (inOwn()) return toRoom(); const back = { write, aim, confirm }[S.mode]; if (!back || !S.draft?.text.trim()) return goHome();
+  mode('menu'); ui.question({ title: T.leaveAsk, text: T.leaveText, no: T.leaveNo, yes: T.leaveYes, onNo: back, onYes: () => { S.draft = null; letters.ghost(null); goHome(); } }); tg.back(ui.back);
+}
+function listen() {
+  api.onNews(async e => {
+    if (e.type === 'opened') { const l = !S.owner && S.room?.letters.find(x => x.id === e.letterId); if (l && !l.opened) { l.opened = true; S.room.hidden = Math.max(0, (S.room.hidden || 1) - 1); showLetters(); ui.set('count', hiddenCount()); } return void say(T.newsOpened(e.from?.name || T.someone)); } // too late to take it back
+    if (e.type === 'taken') return void (inOwn() && refresh());
+    if (e.type && e.type !== 'letter') return;
+    if (inOwn()) await refresh(); tg.haptic('success'); document.title = '★ ' + T.newsTitle;
+    ui.news(e.from?.name, toNews);
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') try { const n = new Notification(T.newsTitle, { body: e.from?.name ? T.newsFrom(e.from.name) : '', icon: 'icons/app.webp', tag: 'letter' }); n.onclick = () => { focus(); n.close(); }; } catch { /* phones: only from a service worker */ }
+  });
+  const leave = () => { if (S.room && player && ['room', 'menu', 'letter'].includes(S.mode)) mem.set('place.' + S.room.id, { pos: (player.grounded ? player.pos : player.lastSafe).toArray().map(x => +x.toFixed(2)), yaw: +player.yaw.toFixed(2) }); };
+  addEventListener('pagehide', () => { keepDraft(); leave(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { keepDraft(); leave(); } else last = performance.now(); }); setInterval(leave, 15000);
+  addEventListener('keydown', e => { if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && free() && S.act && e.target === document.body) act(); });
+  const c = document.getElementById('view'); let lost = 0; c.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = setTimeout(() => ui.error(T.errorNet, [[T.retry, () => location.reload()]]), 4000); }); c.addEventListener('webglcontextrestored', () => clearTimeout(lost));
+  let x = null; const across = e => screen.toGame(e.clientX, e.clientY, v2d).x; c.addEventListener('pointerdown', e => { if (S.mode === 'maker' || S.mode === 'ready') { x = across(e); stage.spin = false; stage.back = 0; c.setPointerCapture(e.pointerId); } }); c.addEventListener('pointermove', e => { if (x !== null) { const now = across(e); stage.turn += (now - x) * .011; x = now; } }); for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { x = null; }); // turn the avatar with a finger
+}
+
+// ---------------------------------------------------------------- every frame
+const LOOSE = new Set(['idle', 'run', 'land', 'jump', 'fall', 'frozen']), REST = { x: 0, y: 0, jump: false, jumpHeld: false }, turn = { x: 0, y: 0 }, STEPS = [60, 35, 18, 8, 0];
+const heat = d => { let i = 0; while (d < STEPS[i] && i < 4) i++; return i; };
+const warmth = d => { const i = heat(d), hi = i ? STEPS[i - 1] : 160, lo = STEPS[i]; return (i + Math.min(1, Math.max(0, (hi - d) / (hi - lo)))) / 5; };
+
+function frame(now) {
+  requestAnimationFrame(frame); if (document.hidden) return; if (screen.writing) { last = now; return; } // the writing sheet covers everything
+  const calm = S.mode === 'menu' || S.mode === 'write' || (S.mode === 'letter' && ui.open); if (calm && !gliding() && now - drawn < 48) return; drawn = now; // a covered room is drawn 20 times a second
+  const dt = Math.min(.05, Math.max(.001, (now - last) / 1000)); last = now; S.t += dt; tick++;
+  if (gliding()) glide(dt); const walk = S.mode === 'room' || S.mode === 'aim', c = world.camera; let input = REST, zoom = 0; turn.x = turn.y = 0;
+  if (controls) { controls.read(); if (walk) { input = controls.input; const k = [.6, 1, 1.6][settings.camSpeed] || 1; turn.x = controls.look.x * k; turn.y = controls.look.y * k; zoom = controls.zoom; } }
+  if (S.mode === 'maker' || S.mode === 'ready') {
+    if (stage.spin) stage.turn = Math.sin(stage.age = (stage.age || 0) + dt * .6) * -.28; else if (stage.back) stage.turn -= Math.atan2(Math.sin(stage.turn), Math.cos(stage.turn)) * Math.min(1, dt * 5);
+    if (avatar) { avatar.group.position.copy(stage.pos); avatar.group.rotation.y = stage.yaw + stage.turn; avatar.setState('idle', 0); avatar.update(dt); }
+  } else {
+    camera.free?.(walk && !!controls?.free?.on); if (walk || (S.mode === 'write' && !player.grounded)) player.update(dt, input, camera.forward ?? camera.yaw); // free look turns the camera, not his way
+    people?.update(dt, S.t, player.pos);
+    if (S.face !== null) { const a = S.face - player.yaw; player.yaw += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 8); } inHand();
+    if (avatar) { const who = S.stand || player; avatar.group.position.copy(who.pos); avatar.group.rotation.y = who.yaw; avatar.setState(walk || S.mode === 'write' && !S.stand || !S.stand && !player.grounded && !LOOSE.has(player.state) ? player.state : 'idle', player.speed); avatar.update(dt); } // who holds on to a branch goes on holding on
+  }
+  if (host) { v.copy(player.pos).sub(host.group.position); if (S.t > host.next && v.lengthSq() < 400) { host.emote('wave'); host.next = S.t + 6 + Math.random() * 5; } if (walk && v.lengthSq() > 1 && v.lengthSq() < 900) { const a = Math.atan2(v.x, v.z) - host.group.rotation.y; host.group.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 3); } host.update(dt); }
+  if (cine.on) { cine.t = cine.long ? Math.min(1, cine.t + dt / cine.long) : 1; const k = cine.t * cine.t * (3 - 2 * cine.t); c.position.lerpVectors(cine.from, cine.pos, k); c.lookAt(v.lerpVectors(cine.fromAt, cine.at, k)); const fov = cine.fromFov + (cine.fov - cine.fromFov) * k; if (Math.abs(fov - c.fov) > .01) { c.fov = fov; c.updateProjectionMatrix(); } } else camera.update(dt, player, turn, zoom);
+  const may = S.mode === 'room' || S.mode === 'menu', near = may && !cine.on && !!camera.close; if (near !== tooNear) { tooNear = near; if (avatar && may) avatar.group.visible = !near; } // the lens is right at his head: he is not drawn
+  if (S.mode === 'aim') aiming(); if (tick % 8 === 0) signs();
+  const feet = S.stand ? S.stand.pos : player.pos; letters.update(dt, S.t, feet); world.update(dt, S.t, feet); world.render();
+}
+/** The signs that depend on where he stands: ten times a second are enough. */
+function signs() {
+  if (S.mode !== 'room' || !S.room) return; chest.copy(player.pos).y += .9; const n = S.owner && !letters.flying ? letters.nearest(chest) : null, d = n ? n.distance : 0, id = n?.id;
+  ui.set('temp', n ? heat(d) : -1); if (n) ui.set('near', Math.round(warmth(d) * 40) / 40);
+  let a = null; if (n && (d < REACH || (d < AIM && inSight(id)))) a = { id, text: T.open }; else { const o = letters.nearest(chest, true); if (o && o.distance < 3) { const l = S.room.letters.find(x => x.id === o.id); if (l?.text) a = { id: o.id, text: T.read }; } }
+  S.act = a; ui.set('act', a?.text || '');
+}
+/** A letter too high to reach: standing below and looking straight at it is enough. */
+function inSight(id) { const l = S.room.letters.find(x => x.id === id); if (!l || l.pos[1] - player.pos.y < REACH || Math.hypot(l.pos[0] - player.pos.x, l.pos[2] - player.pos.z) > 7) return false; v.fromArray(l.pos).sub(world.camera.position).normalize(); return v.dot(world.camera.getWorldDirection(v2)) > .985 && clear(l); }
+
+function resized() { if (screen.lie === 'upright') return; world.resize(); world.camera.aspect = screen.width / screen.height; camera.fit?.(); if (S.mode === 'confirm') question(); else if (cine.on && shown && ['maker', 'ready', 'guest', 'sent'].includes(S.mode)) portraitOf(...shown); else if (cine.shift || cine.shiftX) lens(cine.shift, cine.shiftX); }
+
+/** For tests and the console. */
+const game = window.__game = {
+  get state() { return S; }, get world() { return world; }, get player() { return player; }, get letters() { return letters; }, get api() { return api; }, get camera() { return camera; }, get people() { return people; }, get ui() { return ui; }, get avatar() { return avatar; }, get host() { return host; }, settings, stageYaw: undefined,
+  go(name) { const f = { room: toRoom, menu, letters: lettersList, guests: guestsList, places: placesList, settings: settingsList, maker: editMe, ready, share, hide: startHide, write, confirm, home: goHome, open: () => { const l = unopened()[0]; return l && openLetter(l); }, read: () => { const l = S.room.letters.find(x => x.text); if (l) read(l, toRoom); }, news: () => ui.news('Zilola', toNews), guest: guestArrives }[name]; return f?.(); },
+};
+boot();

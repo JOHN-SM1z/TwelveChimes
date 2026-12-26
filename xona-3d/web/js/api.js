@@ -1,0 +1,234 @@
+// Rooms and letters. With a server: /api/ on the same origin. Without one (the page alone): everything in this browser's localStorage,
+// under the same rules, so the game can be tried by itself; there a second visitor on the same device is ?as=guest.
+//
+// Beyond the first contract: newLink(room), forgetMe(), cleanRoom(room), and the writer may take his own letter back until it is found (deleteLetter).
+//
+// me      { id, name, avatar|null, roomId|null, telegram, canWrite /* the bot may write to him */ }
+// room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, onlyTelegram, guests:[{id,name,avatar,at}], letters:[...] }
+//         guests: for the owner everybody who left a letter; for others only the writers of found open letters, with at:null and an id good in this room only
+// letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */ } + { sign, text } when it may be read
+// news    { type:'letter' (a new letter in my room) | 'opened' (my letter was found) | 'taken' (a guest took his own back out of my room), roomId, letterId, at, from:{id,name,avatar} }, one per call of onNews' callback
+// Errors  Error with .code and a friendly Uzbek .message
+import { tg } from './tg.js';
+
+const TEXTS = {
+  offline: 'Internet aloqasi uzildi. Yana bir marta urinib ko‘ring.',
+  server: 'Serverda nosozlik bor. Birozdan keyin urinib ko‘ring.', busy: 'Hozir juda gavjum. Birozdan keyin urinib ko‘ring.', too_fast: 'Biroz sekinroq: bir necha soniyadan keyin urinib ko‘ring.',
+  who: 'Sahifani yangilab, qaytadan kiring.', telegram_off: 'Bu yerda Telegram orqali kirish hali yoqilmagan.', telegram_bad: 'Telegram sizni tanitmadi. O‘yinni yopib, qaytadan oching.', telegram_old: 'O‘yin uzoq ochiq turibdi. Yopib, qaytadan oching.',
+  no_room: 'Bunday xona topilmadi. Havola to‘liq ko‘chirilganini tekshiring.', no_letter: 'Bu xat topilmadi. Balki u o‘chirilgandir.', no_guest: 'Bunday mehmon topilmadi.', not_owner: 'Buni faqat xona egasi qila oladi.',
+  blocked: 'Bu xonaga kirib bo‘lmaydi.', room_full: 'Bu xona xatlarga to‘lib ketdi. Yangi xat sig‘maydi.', guest_full: 'Bu xonaga 10 ta xat yashirdingiz, shunisi yetarli.', too_many_letters: 'Bir soatda 20 tadan ko‘p xat yashirib bo‘lmaydi. Keyinroq davom eting.',
+  name_empty: 'Avval ismingizni yozing.', name_long: 'Ism 24 ta belgidan oshmasin.', title_long: 'Xona nomi 40 ta belgidan oshmasin.', note_long: 'So‘zingiz 60 ta belgidan oshmasin.', text_empty: 'Avval xat yozing.', text_long: 'Xat 300 ta belgidan oshmasin.', sign_long: 'Imzo 24 ta belgidan oshmasin.',
+  only_telegram: 'Bu xonaga faqat Telegram orqali xat yashirsa bo‘ladi.', room_busy: 'Hozir bu xonaga juda ko‘p xat kelyapti. Birozdan keyin urinib ko‘ring.',
+  bad_place: 'Bu yerga yashirib bo‘lmaydi. Boshqa joy tanlang.', bad_avatar: 'Avatarni saqlab bo‘lmadi. Qaytadan yasab ko‘ring.', storage: 'Bu qurilmada saqlash uchun joy qolmadi.',
+};
+export class ApiError extends Error {
+  constructor(code, retry = 0) { super(TEXTS[code] || 'Hozircha bo‘lmadi. Yana bir marta urinib ko‘ring.'); this.name = 'ApiError'; this.code = code; this.retry = retry; }
+}
+const fail = (code, retry) => { throw new ApiError(code, retry); };
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+// ------------------------------------------------------------ this browser
+const memory = new Map();                                             // when storage is forbidden the game still works until the page is closed
+const store = {
+  get(k) { try { return localStorage.getItem(k) ?? memory.get(k) ?? null; } catch { return memory.get(k) ?? null; } },
+  set(k, v) { memory.set(k, v); try { localStorage.setItem(k, v); } catch (e) { if (e?.name === 'QuotaExceededError' && v.length > 1000) fail('storage'); } },
+};
+const query = new URLSearchParams(location.search);
+const asked = /^\w{1,16}$/.test(query.get('as') || '') ? '.' + query.get('as') : '', HOME = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const as = () => api.mode === 'server' && !HOME ? '' : asked;          // ?as=guest: another person on this device, only for trying the game; on the real server it would make a blocked guest somebody new
+const token = n => { const a = crypto.getRandomValues(new Uint8Array(n)); return btoa(String.fromCharCode(...a)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=/g, ''); };
+function secret() { const k = 'xona.secret' + as(); let s = store.get(k); if (!/^[\w-]{43}$/.test(s || '')) store.set(k, s = token(32)); return s; }       // 256 random bits: who has it is this guest
+
+// ------------------------------------------------------------ the server
+let hello = null, me = null, since = null;
+
+async function ask(path, { method = 'GET', body, limit = 12000, signal } = {}) {
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), limit), end = () => stop.abort(); signal?.addEventListener('abort', end);
+  const headers = hello?.telegram && tg.inside && tg.initData && !as() ?       // a server without the bot's key knows everybody by the browser's secret
+    { Authorization: 'tma ' + tg.initData } : { Authorization: 'guest ' + secret() };             // web servers keep this header out of their logs
+  if (body) headers['Content-Type'] = 'application/json';
+  try {
+    const r = await fetch('/api/' + path, { method, headers, body: body && JSON.stringify(body), signal: stop.signal, cache: 'no-store', credentials: 'omit' });
+    const out = await r.json().catch(() => null);
+    if (r.ok && out) return out;
+    throw new ApiError(out?.error || (r.status === 429 ? 'too_fast' : r.status >= 502 && r.status <= 504 ? 'busy' : 'server'), out?.retry || 0);
+  } catch (e) { throw e instanceof ApiError ? e : new ApiError('offline'); } finally { clearTimeout(t); signal?.removeEventListener('abort', end); }
+}
+/** Once more after a lost line. Only for requests that may safely arrive twice (reading, saving, opening, a letter with its own number). */
+async function sure(path, options) {
+  for (let i = 0; ; i++) try { return await ask(path, options); } catch (e) { if (i >= 2 || (e.code !== 'offline' && e.code !== 'busy')) throw e; await sleep(600 * 3 ** i); }
+}
+
+/** true: our server; false: certainly none; throws 'offline' when nobody answers although there should be one. */
+async function find() {
+  if (!/^https?:$/.test(location.protocol)) return false;
+  const linked = api.linkedRoom(), known = store.get('xona.server') === '1' || !!linked && !load().rooms[linked];       // somebody's link means there is a server: never tell a guest that the room does not exist only because the line was bad
+  let busy = 0;
+  for (const limit of [1500, 6000]) {
+    const stop = new AbortController(); let late = false; const t = setTimeout(() => { late = true; stop.abort(); }, limit);
+    try {
+      const r = await fetch('/api/hello', { signal: stop.signal, cache: 'no-store', credentials: 'omit' }), h = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
+      if (h?.app === 'yangi-yil-xonasi') { hello = h; store.set('xona.server', '1'); return true; }
+      if (r.status === 429) { busy = Math.min(5, +r.headers.get('retry-after') || 2); await sleep(busy * 1000); continue; }
+      if (r.ok || r.status === 404 || r.status === 501) return store.get('xona.server') === '1' ? fail('server') : false;        // somebody answered and it is not our server
+    } catch { if (!late && !known) return false; } finally { clearTimeout(t); }
+    // no answer in time: a slow phone line, not a missing server. Falling into the local mode here would show an owner an empty room
+    if (!late) await sleep(700);
+  }
+  return fail(busy ? 'busy' : 'offline', busy);
+}
+const keep = m => { if (since === null) since = m.news; const { news, ...rest } = m; return me = rest; };
+
+const remote = {
+  async init() { return keep(await sure('me')); },
+  async saveAvatar(name, avatar) { return keep(await sure('me', { method: 'POST', body: { name, avatar } })); },
+  /** onlyTelegram: true / false changes the switch, left out it stays as it is. */
+  async createRoom({ title = '', note = '', onlyTelegram } = {}) { const r = await sure('rooms', { method: 'POST', body: { title, note, onlyTelegram } }); if (me) me.roomId = r.id; return r; },
+  async newLink(room) { const r = await ask(`rooms/${room}/newlink`, { method: 'POST' }); if (me) me.roomId = r.id; return r; },
+  cleanRoom: room => sure(`rooms/${room}/clean`, { method: 'POST' }),
+  async forgetMe() { await sure('me', { method: 'DELETE' }); return forgotten(); },
+  getRoom: id => ID.test(id) ? sure('rooms/' + id) : fail('no_room'),
+  leaveLetter: (room, l) => sure(`rooms/${room}/letters`, { method: 'POST', body: { ...l, pos: plain(l.pos), normal: plain(l.normal), cid: token(12) } }),
+  openLetter: (room, letter) => sure(`rooms/${room}/letters/${letter}/open`, { method: 'POST' }),
+  deleteLetter: (room, letter) => ask(`rooms/${room}/letters/${letter}`, { method: 'DELETE' }),
+  blockGuest: (room, guestId, { removeLetters = false } = {}) => sure(`rooms/${room}/block`, { method: 'POST', body: { guestId, removeLetters } }),
+  /** Long polling: one waiting request, none while the page is hidden (unless he allowed this page to show notifications); short questions every 20 s when some proxy keeps cutting the line. */
+  listen(tell) {
+    let on = true, stop = null, wakeUp = null, bad = 0, cut = 0;
+    const asleep = () => document.hidden && !(window.Notification?.permission === 'granted');
+    const seen = () => { if (asleep()) stop?.abort(); else wakeUp?.(); };
+    document.addEventListener('visibilitychange', seen); addEventListener('online', seen);
+    const pause = ms => new Promise(r => { const t = setTimeout(r, ms); wakeUp = () => { clearTimeout(t); r(); }; });
+    (async () => {
+      while (on) {
+        if (asleep()) { await pause(3600000); continue; }
+        const long = cut < 3, began = performance.now(); stop = new AbortController();
+        try {
+          const r = await ask(`news?since=${since ?? ''}${long ? '' : '&wait=0'}`, { limit: 40000, signal: stop.signal });
+          if (!on) return;
+          since = r.since; bad = 0; if (long) cut = 0; for (const e of r.events) tell(e);
+          if (!long) await pause(20000);
+        } catch (e) {
+          if (!on) return;
+          if (stop.signal.aborted) continue;                          // hidden meanwhile
+          if (/^(who|telegram_)/.test(e.code)) return;                // nothing to hope for
+          if (long && performance.now() - began > 4000) cut++; bad++;
+          await pause(Math.max((e.retry || 0) * 1000, Math.min(60000, 1000 * 2 ** bad)) * (.7 + .6 * Math.random()));
+        }
+      }
+    })();
+    return () => { on = false; stop?.abort(); wakeUp?.(); document.removeEventListener('visibilitychange', seen); removeEventListener('online', seen); };
+  },
+};
+
+// ------------------------------------------------------------ the same without a server
+const ID = /^[\w-]{6,60}$/, DB = 'xona.local';
+const plain = v => Array.isArray(v) ? v.slice(0, 3) : v && typeof v === 'object' ? [v.x, v.y, v.z] : v;       // a THREE.Vector3 is welcome too
+const load = () => { try { const d = JSON.parse(store.get(DB)); if (d?.users) return d; } catch { /* start anew */ } return { users: {}, rooms: {}, letters: [], blocks: [] }; };
+const save = d => store.set(DB, JSON.stringify(d));
+const tidy = (s, max, code, lines) => {
+  s = String(s ?? '').normalize('NFC').replace(/\r\n?|[\u2028\u2029]/g, '\n').replace(/[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u202a-\u202e\u2060-\u206f\ufeff]/g, '');
+  s = (lines ? s.replace(/\t/g, ' ').replace(/\n{3,}/g, '\n\n') : s.replace(/\s+/g, ' ')).trim(); return [...s].length > max ? fail(code) : s;
+};
+const myId = () => 'u' + [...secret()].reduce((h, c) => (h * 33n ^ BigInt(c.charCodeAt(0))) & (1n << 80n) - 1n, 5381n).toString(16);
+const person = (d, id) => ({ id, name: d.users[id]?.name || '', avatar: d.users[id]?.avatar || null });
+const view = (d, l, text, mine) => { const { id, pos, normal, color, at, open } = l; return { id, pos, normal, color, from: person(d, l.by), at, opened: !!l.opened, open, mine, ...(text ? { sign: l.sign, text: l.text } : {}) }; };
+const room = (d, id) => d.rooms[id] || fail('no_room');
+/** Nothing of him stays in this browser either; what the game keeps about its rooms begins with "xona." too. */
+function forgotten() { const mine = 'xona.secret' + as(), gone = k => k.startsWith('xona.') && k !== DB && k !== 'xona.server' && (k === mine || !k.startsWith('xona.secret')); for (const k of [...memory.keys()]) if (gone(k)) memory.delete(k); try { for (const k of Object.keys(localStorage)) if (gone(k)) localStorage.removeItem(k); } catch { /* no storage */ } me = null; since = null; return { ok: true }; }
+const mineOnly = (d, id) => room(d, id).owner === myId() || fail('not_owner');
+
+const local = {
+  async init() { const d = load(), id = myId(), u = d.users[id]; return me = { id, name: u?.name || '', avatar: u?.avatar || null, roomId: Object.keys(d.rooms).find(r => d.rooms[r].owner === id) || null, telegram: false, canWrite: false }; },
+  async saveAvatar(name, avatar) { name = tidy(name, 24, 'name_long') || fail('name_empty'); const d = load(); d.users[myId()] = { name, avatar: avatar || d.users[myId()]?.avatar || null }; save(d); return local.init(); },
+  async createRoom({ title = '', note = '' } = {}) {
+    title = tidy(title, 40, 'title_long'); note = tidy(note, 60, 'note_long');
+    const d = load(), by = myId(), id = Object.keys(d.rooms).find(r => d.rooms[r].owner === by) || token(16); d.rooms[id] = { owner: by, title, note }; save(d); if (me) me.roomId = id; return local.getRoom(id);
+  },
+  async getRoom(id) {
+    const d = load(), r = room(d, id), who = myId(), mine = r.owner === who, all = d.letters.filter(l => l.room === id), blocked = g => d.blocks.includes(id + ' ' + g), guests = {};
+    if (blocked(who)) fail('blocked');
+    for (const l of all) if (l.by !== r.owner && !blocked(l.by) && (mine || (l.opened && l.open))) guests[l.by] = mine ? l.at : null;
+    const { name, avatar } = person(d, r.owner);
+    return { id, title: r.title, note: r.note, theme: 'yangi-yil', owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, canLeave: true, onlyTelegram: false,
+      guests: Object.entries(guests).sort((a, b) => b[1] - a[1]).map(([g, at]) => ({ ...person(d, g), at })),
+      letters: all.filter(l => mine || l.by === who || (l.opened && l.open)).map(l => view(d, l, !mine || l.opened || l.by === who, l.by === who)) };
+  },
+  async leaveLetter(id, l) {
+    const d = load(), r = room(d, id), by = myId(), text = tidy(l.text, 300, 'text_long', true) || fail('text_empty'), sign = tidy(l.sign, 24, 'sign_long'), pos = plain(l.pos), normal = plain(l.normal) || [0, 1, 0];
+    if (![pos, normal].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) fail('bad_place');
+    if (d.blocks.includes(id + ' ' + by)) fail('blocked');
+    const all = d.letters.filter(x => x.room === id); if (all.length >= 200) fail('room_full'); if (by !== r.owner && all.filter(x => x.by === by).length >= 10) fail('guest_full');
+    d.users[by] ||= { name: sign, avatar: null };
+    const one = { id: token(9), room: id, by, pos, normal, color: l.color ?? null, sign: sign || d.users[by].name, text, open: l.open === true, at: Date.now(), opened: 0 }; d.letters.push(one); save(d); return view(d, one, true, true);
+  },
+  async openLetter(id, letter) {
+    const d = load(), r = room(d, id), who = myId(), l = d.letters.find(x => x.id === letter && x.room === id);
+    if (!l || !(r.owner === who || l.by === who || (l.open && l.opened))) fail('no_letter');
+    if (r.owner === who && !l.opened) { l.opened = Date.now(); save(d); }
+    return view(d, l, true, l.by === who);
+  },
+  async newLink(id) { const d = load(); mineOnly(d, id); const to = token(16); d.rooms[to] = d.rooms[id]; delete d.rooms[id]; for (const l of d.letters) if (l.room === id) l.room = to; d.blocks = d.blocks.map(b => b.startsWith(id + ' ') ? to + b.slice(id.length) : b); save(d); if (me) me.roomId = to; return local.getRoom(to); },
+  async cleanRoom(id) { const d = load(); mineOnly(d, id); const n = d.letters.length; d.letters = d.letters.filter(l => l.room !== id || l.opened || l.by === d.rooms[id].owner); save(d); return { ok: true, removed: n - d.letters.length }; },
+  async forgetMe() {
+    const d = load(), who = myId(), mine = Object.keys(d.rooms).filter(r => d.rooms[r].owner === who); for (const r of mine) delete d.rooms[r]; delete d.users[who];
+    d.letters = d.letters.filter(l => l.by !== who && !mine.includes(l.room)); d.blocks = d.blocks.filter(b => !mine.includes(b.split(' ')[0])); save(d); return forgotten();
+  },
+  async deleteLetter(id, letter) { const d = load(), l = d.letters.find(x => x.id === letter && x.room === id); if (!(l && l.by === myId() && !l.opened)) mineOnly(d, id); d.letters = d.letters.filter(l => l.id !== letter); save(d); return { ok: true }; },
+  async blockGuest(id, guest, { removeLetters = false } = {}) { const d = load(); mineOnly(d, id); if (!d.blocks.includes(id + ' ' + guest)) d.blocks.push(id + ' ' + guest); if (removeLetters) d.letters = d.letters.filter(l => l.room !== id || l.by !== guest); save(d); return { ok: true }; },
+  /** Another tab of this browser (?as=guest) changed something. */
+  listen(tell) {
+    const seen = d => new Map(d.letters.map(l => [l.id, !!l.opened])); let old = seen(load());
+    const look = e => {
+      if (e.key !== DB) return;
+      const d = load(), who = myId();
+      for (const l of d.letters) {
+        const owner = d.rooms[l.room]?.owner, base = { roomId: l.room, letterId: l.id };
+        if (!old.has(l.id) && owner === who && l.by !== who) tell({ type: 'letter', ...base, at: l.at, from: person(d, l.by) });
+        if (!old.get(l.id) && l.opened && l.by === who && owner !== who) tell({ type: 'opened', ...base, at: l.opened, from: person(d, owner) });
+      }
+      old = seen(d);
+    };
+    addEventListener('storage', look); return () => removeEventListener('storage', look);
+  },
+};
+
+// ------------------------------------------------------------ what the game uses
+let how = null, started = null;
+const callbacks = new Set(); let stopNews = null;
+const go = name => async (...a) => { await api.init(); return how[name](...a); };
+
+export const api = {
+  mode: 'local',
+  /** Finds out where the rooms live and who I am. Safe to call again (a failed start is tried anew). */
+  init() {
+    return started ||= (async () => {
+      const server = await find(); how = server ? remote : local; api.mode = server ? 'server' : 'local';
+      tg.onWrite = ok => { if (server && me?.telegram) ask('me/write', { method: 'POST', body: { allowed: ok } }).then(keep).catch(() => {}); };
+      return how.init();
+    })().catch(e => { started = null; throw e; });
+  },
+  get me() { return me; },
+  /** Does the server know people from Telegram? Without its bot nobody could hide a letter in a room for Telegram's guests only. */
+  get telegram() { return !!hello?.telegram; },
+  saveAvatar: go('saveAvatar'), createRoom: go('createRoom'), getRoom: go('getRoom'), leaveLetter: go('leaveLetter'), openLetter: go('openLetter'), deleteLetter: go('deleteLetter'), blockGuest: go('blockGuest'), newLink: go('newLink'), cleanRoom: go('cleanRoom'),
+  /** Everything of mine goes away, on the server and here; afterwards the page has to be loaded anew. */
+  async forgetMe() { await api.init(); const done = await how.forgetMe(); if (stopNews) { stopNews(); stopNews = null; } return done; }, // when it failed, news go on arriving
+
+  /** callback(news) for everything new from now on; returns a function that ends it. */
+  onNews(callback) {
+    const f = e => callback(e); callbacks.add(f);
+    if (callbacks.size === 1) api.init().then(() => { if (callbacks.size && !stopNews) stopNews = how.listen(e => { for (const c of [...callbacks]) try { c(e); } catch (x) { console.error(x); } }); }).catch(() => {});
+    return () => { callbacks.delete(f); if (!callbacks.size && stopNews) { stopNews(); stopNews = null; } };
+  },
+
+  /** The address to share. */
+  link(id) {
+    if (hello?.bot) return `https://t.me/${hello.bot}/${hello.botApp || ''}?startapp=r_${id}`.replace(/\/\?/, '?');
+    return location.origin + location.pathname + '?room=' + id;
+  },
+  /** The room in the address this page was opened with: ?room=<id> or Telegram's startapp=r_<id>; null if none. */
+  linkedRoom() {
+    const id = query.get('room') || (tg.startParam.startsWith('r_') ? tg.startParam.slice(2) : ''); return ID.test(id) ? id : null;
+  },
+};

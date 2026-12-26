@@ -1,0 +1,1 @@
+export const tg = { inside: false, startParam: '', user: null, ready() {}, haptic() {}, async share() { return false; }, back() {}, askToWrite: async () => false, insets: { top: 0, bottom: 0, left: 0, right: 0 }, close() {} };

@@ -1,0 +1,30 @@
+<!doctype html><html lang="uz"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>api.js, tg.js</title>
+<!-- Plays an owner here and a guest (?as=guest) in the frame below, through api.js, with whatever is behind this address: our server or only this browser. -->
+<style>body{font:15px/1.5 system-ui;margin:16px;background:#1a120e;color:#f3e6cf}li.bad{color:#ff8d7a}iframe{width:100%;height:170px;border:1px solid #5a4632;border-radius:8px}h1{font-size:18px}</style>
+<h1 id="h"></h1><ol id="log"></ol><div id="f"></div>
+<script type="module">
+import { api } from '../js/api.js'; import { tg } from '../js/tg.js';
+const q = new URLSearchParams(location.search), guest = q.get('as') === 'guest', report = window.__report = { ok: 0, bad: [] };
+const say = (t, ok = true) => { const li = document.createElement('li'); li.textContent = t; if (!ok) li.className = 'bad'; log.append(li); };
+const is = (name, value, want = true) => { const ok = JSON.stringify(value) === JSON.stringify(want); ok ? report.ok++ : report.bad.push(name + ': ' + JSON.stringify(value)); say(name + (ok ? '' : ' → ' + JSON.stringify(value)), ok); };
+const code = p => p.then(() => 'fine', e => [e.code, e.message.length > 5, e instanceof Error].join());
+const within = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('too late')), ms))]);
+const next = type => new Promise(r => { const stop = api.onNews(n => { if (n.type === type) { stop(); r(n); } }); });
+try {
+  await tg.ready(); const me = await api.init(); h.textContent = (guest ? 'Mehmon' : 'Ega') + ' · ' + api.mode; report.mode = api.mode; report.telegram = [tg.inside, tg.startParam, tg.user?.name ?? null, me.telegram]; report.insets = { ...tg.insets };
+  if (guest) {
+    const id = api.linkedRoom(); await api.saveAvatar('Lola', { kind: 'bobo' }); let r = await api.getRoom(id); is('guest sees no letters', [r.mine, r.letters.length, r.hidden], [false, 0, 0]);
+    const news = next('opened'), l = await api.leaveLetter(id, { pos: { x: 1, y: 2, z: 3 }, normal: [0, 1, 0], color: '#a3262a', sign: 'Lola', text: 'Yangi yilingiz bilan!\nO‘zim yozdim', open: true }); is('letter hidden', [l.pos, l.text.includes('\n'), l.mine, l.opened], [[1, 2, 3], true, true, false]);
+    is('empty text', await code(api.leaveLetter(id, { pos: [1, 1, 1], normal: [0, 1, 0], text: ' ' })), 'text_empty,true,true'); is('long text', await code(api.leaveLetter(id, { pos: [1, 1, 1], normal: [0, 1, 0], text: 'x'.repeat(301) })), 'text_long,true,true'); is('bad place', await code(api.leaveLetter(id, { pos: [1, NaN, 1], normal: [0, 1, 0], text: 'x' })), 'bad_place,true,true');
+    const n = await within(news, 8000); is('found: too late to take it back', await code(api.deleteLetter(id, l.id)), 'not_owner,true,true'); is('told that it was found', [n.type, n.letterId === l.id, n.from.name], ['opened', true, 'Shohida']);
+    r = await api.getRoom(id); is('own letter readable', r.letters.map(x => [x.opened, x.sign]), [[true, 'Lola']]); await new Promise(r => setTimeout(r, 900)); is('blocked', await code(api.getRoom(id)), 'blocked,true,true'); parent.postMessage(report, location.origin);
+  } else {
+    is('no name', await code(api.saveAvatar('  ', null)), 'name_empty,true,true'); const m = await api.saveAvatar('Shohida', { kind: 'momiq' }); is('saved', [m.name, m.avatar.kind], ['Shohida', 'momiq']);
+    const r = await api.createRoom({ title: 'Xona', note: 'Salom' }); is('room', [r.mine, r.note, r.owner.name, api.me.roomId === r.id], [true, 'Salom', 'Shohida', true]); report.link = api.link(r.id).replace(r.id, '<id>'); is('no such room', await code(api.getRoom('AAAAAAAAAAAAAAAAAAAAAA')), 'no_room,true,true'); is('nonsense id', await code(api.getRoom('../x')), 'no_room,true,true');
+    const news = next('letter'), t = performance.now(), done = new Promise(r => addEventListener('message', e => e.origin === location.origin && e.data?.bad && r(e.data))), f = document.createElement('iframe'); f.src = '?as=guest&room=' + r.id; document.getElementById('f').append(f);
+    const n = await within(news, 12000); is('news of the letter', [n.roomId === r.id, n.from.name], [true, 'Lola']); let now = await api.getRoom(r.id); is('text stays closed', [now.hidden, now.letters[0].text ?? null, now.letters[0].pos, now.guests[0].name], [1, null, [1, 2, 3], 'Lola']);
+    const l = await api.openLetter(r.id, n.letterId); is('opened', [l.text.split('\n')[0], l.sign, l.opened, l.open], ['Yangi yilingiz bilan!', 'Lola', true, true]); now = await api.getRoom(r.id); is('text now in the room', now.letters[0].sign, 'Lola');
+    await new Promise(r => setTimeout(r, 400)); await api.blockGuest(r.id, n.from.id); const g = await within(done, 12000); is('guest frame', [g.bad, g.mode], [[], api.mode]); report.guest = g.ok; await api.deleteLetter(r.id, l.id); is('deleted', (await api.getRoom(r.id)).letters.length, 0);
+  }
+} catch (e) { report.bad.push(String(e.stack || e)); say(String(e), false); }
+</script>

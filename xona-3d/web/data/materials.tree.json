@@ -1,0 +1,124 @@
+{
+ "Tree_Bark": {
+  "kind": "std",
+  "color": "#ffffff",
+  "map": "tex/tree_bark.webp",
+  "normalMap": "tex/tree_bark_n.webp",
+  "normalScale": 1,
+  "roughness": 0.86,
+  "metalness": 0,
+  "vertexColors": true,
+  "castShadow": true,
+  "receiveShadow": true
+ },
+ "Tree_Needles": {
+  "kind": "leaf",
+  "color": "#ffffff",
+  "map": "tex/tree_atlas.webp",
+  "alphaTest": 0.45,
+  "roughness": 0.62,
+  "metalness": 0,
+  "doubleSide": true,
+  "castShadow": true,
+  "receiveShadow": true
+ },
+ "Tree_NeedlesNear": {
+  "kind": "leaf",
+  "color": "#ffffff",
+  "roughness": 0.55,
+  "metalness": 0,
+  "doubleSide": true,
+  "vertexColors": true,
+  "receiveShadow": true
+ },
+ "Tree_NeedlesFar": {
+  "kind": "leaf",
+  "color": "#ffffff",
+  "map": "tex/tree_atlas.webp",
+  "alphaTest": 0.45,
+  "roughness": 0.7,
+  "metalness": 0,
+  "doubleSide": true,
+  "castShadow": true,
+  "receiveShadow": true
+ },
+ "Tree_NeedlesMid": {
+  "kind": "leaf",
+  "color": "#ffffff",
+  "map": "tex/tree_atlas.webp",
+  "alphaTest": 0.45,
+  "roughness": 0.7,
+  "metalness": 0,
+  "doubleSide": true,
+  "receiveShadow": true
+ },
+ "Tree_NeedlesBranch": {
+  "kind": "leaf",
+  "color": "#ffffff",
+  "roughness": 0.55,
+  "metalness": 0,
+  "doubleSide": true,
+  "vertexColors": true,
+  "receiveShadow": true
+ },
+ "Tree_BarkFar": {
+  "kind": "std",
+  "color": "#ffffff",
+  "map": "tex/tree_bark.webp",
+  "roughness": 0.9,
+  "metalness": 0,
+  "vertexColors": true
+ },
+ "Tree_Prickles": {
+  "kind": "std",
+  "color": "#ffffff",
+  "roughness": 0.5,
+  "metalness": 0,
+  "doubleSide": true,
+  "vertexColors": true,
+  "receiveShadow": true
+ },
+ "Tree_Cotton": {
+  "kind": "std",
+  "color": "#ffffff",
+  "roughness": 0.95,
+  "metalness": 0,
+  "emissive": "#242220",
+  "emissiveIntensity": 1,
+  "doubleSide": true,
+  "castShadow": false,
+  "receiveShadow": true
+ },
+ "Tree_Foil": {
+  "kind": "std",
+  "color": "#ebedf5",
+  "roughness": 0.2,
+  "metalness": 1,
+  "doubleSide": true
+ },
+ "Tree_Glass": {
+  "kind": "std",
+  "color": "#ffffff",
+  "roughness": 0.09,
+  "metalness": 0.88,
+  "vertexColors": true,
+  "castShadow": true
+ },
+ "Tree_Toys": {
+  "kind": "std",
+  "color": "#ffffff",
+  "map": "tex/tree_atlas.webp",
+  "roughness": 0.2,
+  "metalness": 1,
+  "vertexColors": true,
+  "castShadow": true,
+  "receiveShadow": true
+ },
+ "Tree_Star": {
+  "kind": "std",
+  "color": "#ffffff",
+  "roughness": 0.2,
+  "metalness": 1,
+  "vertexColors": true
+ }
+}
