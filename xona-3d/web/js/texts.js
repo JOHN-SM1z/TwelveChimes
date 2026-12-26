@@ -55,7 +55,7 @@ export const T = {
   open: 'Ochish', read: 'O‘qish',
   temp: ['Sovuq', 'Salqin', 'Iliq', 'Issiq', 'Juda issiq'],
   tempLabel: 'Xatgacha',
-  hintTouch: ['Chap tomonda yuring, o‘ng tomonda atrofga qarang.', 'Istalgan narsa tomon yuring: o‘zi tirmashib chiqadi. O‘yinchoqqa sakrang: ushlab, tebranadi.'],
+  hintTouch: ['Joystik bilan yuring, ekranni surib atrofga qarang.', 'Istalgan narsa tomon yuring: o‘zi tirmashib chiqadi. O‘yinchoqqa sakrang: ushlab, tebranadi.'],
   hintKeys: ['W A S D: yurish  ·  strelkalar yoki sichqoncha: atrofga qarash  ·  probel: sakrash', 'Istalgan narsa tomon yuring: o‘zi tirmashib chiqadi.'],
   hintEye: 'Ko‘z tugmasini bosib suring: xonani aylantirib ko‘rasiz.', hintEyeKeys: 'Ko‘z tugmasini yoki V ni bosib turib suring: xonani aylantirib ko‘rasiz.',
   eye: 'Qarash', eyeLabel: 'Atrofga qarash', eyeBack: 'Qaytish', eyeHow: 'Qaytish uchun ko‘zni yana bosing',

@@ -1,12 +1,12 @@
 // Thumbs, mouse, keys and gamepad -> one simple input, read once per picture.
-//   left half: a joystick appears where the thumb lands   right half: drag = look around, two fingers = zoom   big button: jump
+//   lower left corner: a joystick that never leaves its place, only its knob moves   everywhere else: drag = look around, two fingers = zoom   big button: jump
 //   eye button (V, Alt, right stick of a gamepad): free look. Hold and drag = as long as it is held; a short tap = it stays on (lit) until the next tap, a new push of the stick or a jump.
 //   W A S D walk, the arrow keys turn the camera. `free.on` says whether camera.free() is wanted; during it `look` comes faster, and a thumb at the edge of the picture goes on turning.
 // look.x > 0 = turn right, look.y > 0 = look up (radians since the last read). zoom > 0 = come closer (camera distance *= exp(-zoom)).
 // Everything here is in game pixels (screen.js): when the picture lies turned on the phone, the thumbs are turned with it.
 import { screen } from './screen.js';
 import { T } from './texts.js';
-const RADIUS = 52, DEAD = .14, TAP_TIME = 260, TAP_WAY = 11;
+const RADIUS = 52, REACH = 118, DEAD = .14, TAP_TIME = 260, TAP_WAY = 11;
 const UPDOWN = .75, FREE = { half: Math.PI, updown: .6, start: 7, tap: 400, zone: 30, ramp: 22, x: 3.4, y: 1.6 }; // up / down is a little slower than sideways; free look: half of the picture's short side = half a turn, px before it follows, a tap at most (ms), the edge (px) and how fast it turns there (rad/s)
 const ARROW = { x: 120 * Math.PI / 180, y: 75 * Math.PI / 180, soft: .12 };   // rad/s, seconds to start and to stop
 const KEYS = { KeyW: 'up', ArrowUp: 'lookUp', KeyS: 'down', ArrowDown: 'lookDown', KeyA: 'left', ArrowLeft: 'lookLeft', KeyD: 'right', ArrowRight: 'lookRight', KeyV: 'eye', AltLeft: 'eye', AltRight: 'eye', ShiftLeft: 'slow', ShiftRight: 'slow', Space: 'jump' };
@@ -65,12 +65,15 @@ export class Controls {
     if (e.isPrimary) for (const old of [...this.fingers.values()]) if (old.type === f.type && old.id !== f.id) this.up({ pointerId: old.id }, 'pointercancel'); // the first finger on the glass: whatever is still remembered was lost
     if (this.button.contains(e.target)) { f.role = 'jump'; this.jumpFinger = f.id; this.jumped = true; this.button.classList.add('on'); }
     else if (this.eye.contains(e.target)) { f.role = 'eye'; this.eyeFinger = f.id; this.showEye(); }
-    else if (e.pointerType !== 'mouse' && !this.stick && x < this.width / 2) {
-      f.role = 'stick'; this.stick = f; this.baseX = Math.max(RADIUS * .6, x); this.baseY = Math.min(this.height - RADIUS * .6, y); this.sx = this.sy = 0;
-      this.ring.classList.add('on'); this.ring.style.transform = `translate(${this.baseX}px,${this.baseY}px)`; this.nudge(x, y);
-    }
+    else if (e.pointerType !== 'mouse' && !this.stick && this.onStick(x, y)) { f.role = 'stick'; this.stick = f; this.ring.classList.add('on'); this.nudge(x, y); }
     try { this.layer.setPointerCapture(e.pointerId); } catch { /* made by a test */ }
     this.fingers.set(f.id, f); this.pinch = this.spread(); this.dragging = this.count('look') > 0;
+  }
+
+  /** Is this thumb meant for the joystick? On it, a little beside it, or anywhere between it and the corner. Its place is the one in controls.css. */
+  onStick(x, y) {
+    const m = new DOMMatrixReadOnly(getComputedStyle(this.ring).transform); this.baseX = m.m41; this.baseY = m.m42;
+    return Math.hypot(Math.max(0, x - this.baseX), Math.min(0, y - this.baseY)) < REACH;
   }
 
   move(e) {
@@ -93,7 +96,7 @@ export class Controls {
 
   up(e, kind) {
     const f = this.fingers.get(e.pointerId); if (!f) return; this.fingers.delete(f.id);
-    if (f.role === 'stick') { this.stick = null; this.sx = this.sy = 0; this.ring.classList.remove('on', 'full'); this.ring.style.transform = ''; this.knob.style.transform = ''; }
+    if (f.role === 'stick') { this.stick = null; this.sx = this.sy = 0; this.ring.classList.remove('on', 'full'); this.knob.style.transform = ''; }
     if (f.role === 'jump') { this.jumpFinger = null; this.button.classList.remove('on'); }
     if (f.role === 'eye') { this.eyeFinger = null; if (kind === 'pointerup' && this.enabled && f.way < TAP_WAY && performance.now() - f.at < FREE.tap) this.lit = !this.lit; this.showEye(); }
     this.pinch = this.spread(); this.dragging = this.count('look') > 0;
@@ -102,10 +105,9 @@ export class Controls {
   count(role) { let n = 0; for (const f of this.fingers.values()) if (f.role === role) n++; return n; }
   spread() { let a = null; for (const f of this.fingers.values()) if (f.role === 'look') { if (a) return Math.hypot(f.x - a.x, f.y - a.y); a = f; } return 0; }
 
-  // The knob follows the thumb; when the thumb goes further than the ring, the ring comes along, so turning back works at once.
+  // The knob follows the thumb as far as the ring; the ring itself stays where it is, however far the thumb goes.
   nudge(x, y) {
-    let dx = x - this.baseX, dy = y - this.baseY, d = Math.hypot(dx, dy); const far = RADIUS * 1.35;
-    if (d > far) { const k = (d - far) / d; this.baseX += dx * k; this.baseY += dy * k; dx -= dx * k; dy -= dy * k; d = far; this.ring.style.transform = `translate(${this.baseX}px,${this.baseY}px)`; }
+    const dx = x - this.baseX, dy = y - this.baseY, d = Math.hypot(dx, dy);
     const m = Math.min(1, d / RADIUS), k = d ? (m < DEAD ? 0 : (m - DEAD) / (1 - DEAD)) / d : 0; this.sx = dx * k; this.sy = -dy * k;
     const show = d > RADIUS ? RADIUS / d : 1; this.knob.style.transform = `translate(${dx * show}px,${dy * show}px)`; this.ring.classList.toggle('full', m >= .98);
   }
@@ -167,7 +169,7 @@ export class Controls {
   reset() {
     for (const f of this.fingers.values()) { try { this.layer.releasePointerCapture(f.id); } catch { /* already gone */ } }
     this.fingers.clear(); this.keys.clear(); this.stick = null; this.sx = this.sy = this.lx = this.ly = this.lz = this.px = this.py = 0; this.jumped = false; this.jumpFinger = null; this.dragging = false; this.pinch = 0; this.ax = this.ay = 0; this.pushed = false; this.shut();
-    this.ring.classList.remove('on', 'full'); this.ring.style.transform = this.knob.style.transform = ''; this.button.classList.remove('on');
+    this.ring.classList.remove('on', 'full'); this.knob.style.transform = ''; this.button.classList.remove('on');
   }
   setEnabled(on) { on = !!on; if (on === this.enabled) return; this.enabled = on; this.reset(); this.layer.classList.toggle('off', !on); if (on) this.measure(); }
   setVisible(on) { on = !!on; if (on === this.visible) return; this.visible = on; this.layer.classList.toggle('gone', !on); if (!on) this.reset(); }

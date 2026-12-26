@@ -2,7 +2,7 @@
 .ctl { --c-cream: var(--cream, #faf2e0); --c-gold: var(--gold, #ffd175); --c-b: var(--safe-bottom, env(safe-area-inset-bottom, 0px)); --c-l: var(--safe-left, env(safe-area-inset-left, 0px)); --c-r: var(--safe-right, env(safe-area-inset-right, 0px));
   position: fixed; inset: 0; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; color: var(--c-cream); font: 400 14px/1 Lora, Georgia, 'Times New Roman', serif }
 .ctl.off { pointer-events: none } .ctl.gone { display: none }
-/* at rest it waits faintly in the left corner; the touch puts it under the thumb */
+/* it stands in the left corner and never moves; controls.js reads its place from here */
 .ctl-stick { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; opacity: .5; transform: translate(calc(var(--c-l) + 96px), calc(100cqh - var(--c-b) - 92px)); transition: opacity .25s }
 .ctl-stick::before { content: ''; position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; border-radius: 50%; background: radial-gradient(circle, rgba(11, 8, 14, .28) 0 40%, rgba(11, 8, 14, .5) 72%, rgba(11, 8, 14, .34) 82%, transparent 100%) }
 .ctl-ticks { position: absolute; left: -52px; top: -52px; width: 104px; height: 104px; border-radius: 50%; border: 1.5px solid rgba(255, 209, 117, .62); box-shadow: inset 0 0 12px rgba(255, 200, 110, .12), 0 0 0 1px rgba(11, 8, 14, .35) }
