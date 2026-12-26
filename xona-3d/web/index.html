@@ -14,6 +14,67 @@
 <link rel="stylesheet" href="css/controls.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js">
+<!-- everything asked for at once (bir yo‘la): otherwise each file is found only after the one before it, a dozen trips to a far server -->
+<link rel="modulepreload" href="js/app.js">
+<link rel="modulepreload" href="js/texts.js">
+<link rel="modulepreload" href="js/ui.js">
+<link rel="modulepreload" href="js/toys.js">
+<link rel="modulepreload" href="js/hiding.js">
+<link rel="modulepreload" href="js/player.js">
+<link rel="modulepreload" href="js/limbs.js">
+<link rel="modulepreload" href="js/tg.js">
+<link rel="modulepreload" href="js/api.js">
+<link rel="modulepreload" href="js/world.js">
+<link rel="modulepreload" href="js/controls.js">
+<link rel="modulepreload" href="js/camera.js">
+<link rel="modulepreload" href="js/letters.js">
+<link rel="modulepreload" href="js/avatar.js">
+<link rel="modulepreload" href="js/garland.js">
+<link rel="modulepreload" href="js/snow.js">
+<link rel="modulepreload" href="js/surfaces.js">
+<link rel="modulepreload" href="js/tree.js">
+<link rel="modulepreload" href="js/gifts.js">
+<link rel="modulepreload" href="js/trim.js">
+<link rel="modulepreload" href="js/people.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.min.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="preload" href="data/materials.json" as="fetch" crossorigin>
+<link rel="preload" href="data/places.json" as="fetch" crossorigin>
+<link rel="preload" href="data/colliders.json" as="fetch" crossorigin>
+<link rel="preload" href="data/bulbs.json" as="fetch" crossorigin>
+<link rel="preload" href="data/gifts.json" as="fetch" crossorigin>
+<link rel="preload" href="data/materials.tree.json" as="fetch" crossorigin>
+<link rel="preload" href="data/materials.people.json" as="fetch" crossorigin>
+<link rel="preload" href="data/room.glb" as="fetch" crossorigin>
+<link rel="preload" href="data/tree.glb" as="fetch" crossorigin>
+<link rel="preload" href="data/people.glb" as="fetch" crossorigin>
+<link rel="preload" href="tex/bread.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/cord.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/cord_n.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/lace.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/linen_n.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/pages.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/pakhta.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/paper_blue.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/paper_gold.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/paper_red.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/parquet.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/people_eyes.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/people_fur.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/people_fur_n.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/registan.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/rug.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/tablecloth.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/tree_atlas.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/tree_bark.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/tree_bark_n.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/upholstery.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/wallcarpet.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/wallpaper.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/wood.webp" as="fetch" crossorigin>
+<link rel="preload" href="tex/tree_wool.webp" as="image" crossorigin>
+<link rel="preload" href="tex/gifts_shade.webp" as="image" crossorigin>
 </head>
 <body>
 <div id="stage"><!-- always a wide picture; js/screen.js lays it into the window -->
