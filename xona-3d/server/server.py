@@ -204,6 +204,8 @@ CREATE INDEX IF NOT EXISTS visits_user ON visits(user, day);
 CREATE TABLE IF NOT EXISTS outbox(n INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, owner TEXT NOT NULL, due REAL NOT NULL, tries INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'new', at INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS outbox_one ON outbox(room) WHERE state='new';
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state, due);
+CREATE TABLE IF NOT EXISTS replies(letter TEXT PRIMARY KEY, text TEXT NOT NULL, at INTEGER NOT NULL, due REAL NOT NULL, tries INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'new') WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS replies_due ON replies(state, due);
 """
 
 def open_db(path):
@@ -233,6 +235,7 @@ def open_db(path):
             db.execute(f'CREATE TABLE blocks_new{BLOCKS}'); db.execute('INSERT INTO blocks_new(room, guest, at, anon) SELECT room, guest, at, anon FROM blocks'); db.execute('DROP TABLE blocks'); db.execute('ALTER TABLE blocks_new RENAME TO blocks')
         db.execute('CREATE TRIGGER IF NOT EXISTS face_goes AFTER DELETE ON users BEGIN DELETE FROM faces WHERE user=old.id; END')       # his picture goes with him, also under an earlier version that knows nothing of pictures
         db.execute("CREATE TRIGGER IF NOT EXISTS face_goes_too AFTER UPDATE OF made ON users WHEN new.made=0 BEGIN DELETE FROM faces WHERE user=old.id; UPDATE users SET tg_photo='' WHERE id=old.id; END")
+        db.execute('CREATE TRIGGER IF NOT EXISTS reply_goes AFTER DELETE ON letters BEGIN DELETE FROM replies WHERE letter=old.id; END')       # an answer lives as long as its letter, whoever deletes that and in whatever way
         db.execute('DROP TABLE IF EXISTS shown')                              # for a day it held old names back from the owner's panel
         db.execute("UPDATE OR IGNORE rooms SET theme='yangi-yil-2027' WHERE theme='yangi-yil'")       # before themes had a year. Not THEME: that one will change
     db.execute('PRAGMA foreign_keys=ON'); return db
@@ -252,6 +255,7 @@ class Write:
             if self.db.in_transaction: self.db.execute('ROLLBACK')            # a full disk may already have ended it; the first error is the one to report
 
 ID = re.compile(r'[A-Za-z0-9_-]{6,60}')
+REPLY_DAYS = 14                   # so long an answer waits for its reader to let the bot write to him; in the game it stays as long as the letter
 def new_id(n=16): return secrets.token_urlsafe(n)       # 16 bytes = 128 bits, 22 characters of A-Z a-z 0-9 _ -
 def ms(): return int(time.time() * 1000)
 def day_of(c, t=None): return int((time.time() if t is None else t) + c.utc_offset * 3600) // 86400       # the players' own day
@@ -277,7 +281,7 @@ class Store:
     """All rules about who may see and do what. Every method runs in the one database thread."""
     def __init__(self, config):
         self.c = c = config; self.db = open_db(c.db); self._begin_counting(); hour = lambda n: Buckets(n / 3600, n)
-        self.buckets = self.new_people, self.ip_room, self.whole_room, self.writer, self.visitors = hour(c.ip_people_hour), hour(c.ip_room_hour), hour(c.room_hour), hour(c.max_letters_hour), hour(c.ip_people_hour)
+        self.buckets = self.new_people, self.ip_room, self.whole_room, self.writer, self.visitors, self.answers = hour(c.ip_people_hour), hour(c.ip_room_hour), hour(c.room_hour), hour(c.max_letters_hour), hour(c.ip_people_hour), hour(60)
     def _begin_counting(self):
         """Once, over a database from before the visits were counted: who came to stay and who left a letter was there on that day. From the day in user_version on everybody is counted."""
         if self.db.execute('PRAGMA user_version').fetchone()[0]: return
@@ -324,10 +328,10 @@ class Store:
         if auth[0] == 'tg' and ((u['tg_name'], u['tg_username']) != official(auth[1]) or (self.c.admins and u['tg_photo'] != photo_of(auth[1]))):
             self._aside(lambda: keep_account(self.db, self.c, u, auth[1], photo_of(auth[1])))
         last = self.db.execute('SELECT seq FROM sqlite_sequence WHERE name=?', ('news',)).fetchone(); news = last[0] if last else 0
-        if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'rooms': [], 'telegram': False, 'canWrite': False, 'news': news}
+        if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'rooms': [], 'telegram': False, 'canWrite': False, 'replyWaits': 0, 'news': news}
         rooms = [dict(r) for r in self.db.execute('SELECT id, theme, title, made, (SELECT COUNT(*) FROM letters l WHERE l.room=rooms.id AND l.opened IS NULL) hidden FROM rooms WHERE owner=? ORDER BY made DESC, id', (u['id'],))]
         return {'id': u['id'], 'name': u['name'], 'avatar': json.loads(u['avatar']) if u['avatar'] else None, 'roomId': next((r['id'] for r in rooms if r['theme'] == self.c.theme), None), 'rooms': rooms,
-                'telegram': u['tg'] is not None, 'canWrite': bool(u['can_write']), 'news': news}
+                'telegram': u['tg'] is not None, 'canWrite': bool(u['can_write']), 'replyWaits': 0 if u['tg'] is None or u['can_write'] else self.db.execute("SELECT MAX(p.at) FROM letters l JOIN replies p ON p.letter=l.id WHERE l.writer=? AND p.state='new' AND p.at>?", (u['id'], ms() - REPLY_DAYS * 86400000)).fetchone()[0] or 0, 'news': news}
 
     def save_me(self, auth, body):
         name = clean_text(body.get('name'), self.c.max_name, 'name_long', name=True); avatar = clean_avatar(body.get('avatar'))
@@ -401,10 +405,12 @@ class Store:
         if eyes == 'owner' and l['account'] and (w['tg_name'] or w['tg_username']): p['account'] = {'name': w['tg_name'], 'username': w['tg_username']}
         return p
     @staticmethod
-    def _letter(l, person, text, mine):
+    def _letter(l, person, text, mine, reply=None):
         out = {'id': l['id'], 'anon': bool(l['anon']), 'pos': json.loads(l['pos']), 'normal': json.loads(l['normal']), 'color': json.loads(l['color']), 'from': person, 'at': l['at'], 'opened': l['opened'] is not None, 'open': bool(l['open']), 'mine': mine}
         if text: out['sign'] = l['sign']; out['text'] = l['text']
+        if reply: out['reply'] = {'text': reply['text'], 'at': reply['at']}
         return out
+    def _reply(self, letter): return self.db.execute('SELECT * FROM replies WHERE letter=?', (letter,)).fetchone()
 
     def room(self, auth, room):
         r = self._room(room); u = self.find(auth); uid = u['id'] if u else None; mine = uid == r['owner']; now = ms()
@@ -414,13 +420,13 @@ class Store:
         owner = self.db.execute('SELECT id, name, avatar FROM users WHERE id=?', (r['owner'],)).fetchone()
         blocked = {b['guest']: b['anon'] for b in self.db.execute('SELECT guest, MIN(anon) anon FROM blocks WHERE room=? GROUP BY guest', (room,))}
         if uid in blocked: raise ApiError(403, 'blocked')
-        letters, hidden, guests, nameless = [], 0, {}, []
+        letters, hidden, guests, nameless = [], 0, {}, []; answers = {p['letter']: p for p in self.db.execute('SELECT * FROM replies WHERE letter IN (SELECT id FROM letters WHERE room=?)', (room,))}
         for l in self.db.execute('SELECT * FROM letters WHERE room=? ORDER BY at, id', (room,)):
             w = l['writer']; found = l['opened'] is not None; hidden += not found; person = self._writer(l, writers[w], 'writer' if w == uid else 'owner' if mine else 'guest', room)
             if mine or (found and l['open']):                                 # that somebody left a private letter is the owner's business only
                 if l['anon']: nameless.append(l['at'])                         # counted by letters: how many people they are nobody is told
                 elif w != r['owner'] and blocked.get(w, 1): was = guests.get(w); guests[w] = {**(was if was and 'account' in was else person), 'at': l['at'] if mine else None}      # somebody blocked for a letter without a name stays in the book: his leaving it would tell whose it was
-            if mine or w == uid or (found and l['open']): letters.append(self._letter(l, person, not mine or found or w == uid, w == uid))
+            if mine or w == uid or (found and l['open']): letters.append(self._letter(l, person, not mine or found or w == uid, w == uid, answers.get(l['id']) if mine or w == uid else None))      # the answer is between the two of them, also to a letter that everybody may read
         o = self._person(owner)
         return {'id': r['id'], 'title': r['title'], 'note': r['note'], 'theme': r['theme'], 'owner': {'name': o['name'], 'avatar': o['avatar']}, 'mine': mine, 'hidden': hidden,
                 'canLeave': mine or not (r['only_tg'] and auth[0] == 'guest'), 'onlyTelegram': bool(r['only_tg']),
@@ -489,7 +495,22 @@ class Store:
                 l = self._one(room, letter)
         elif not (l['writer'] == uid or (l['open'] and l['opened'] is not None)): raise ApiError(404, 'no_letter')
         w = self.db.execute('SELECT * FROM users WHERE id=?', (l['writer'],)).fetchone()
-        return self._letter(l, self._writer(l, w, 'writer' if uid == w['id'] else 'owner' if uid == r['owner'] else 'guest', room), True, l['writer'] == uid), wake
+        return self._letter(l, self._writer(l, w, 'writer' if uid == w['id'] else 'owner' if uid == r['owner'] else 'guest', room), True, l['writer'] == uid, self._reply(letter) if uid in (l['writer'], r['owner']) else None), wake
+
+    def reply(self, auth, room, letter, body):
+        """The owner answers a letter he has found, once. Only its writer reads it: in the game, and from the bot when it may write to him (bot.py). Whether it may is not said, to nobody: of a letter without a name it would tell something about its writer."""
+        text = clean_text(body.get('text'), self.c.max_text, 'text_long', lines=True)
+        if not text: raise ApiError(400, 'text_empty')
+        r = self._owner_only(auth, room); wake = []; now = ms()
+        with Write(self.db):
+            l = self._one(room, letter); was = self._reply(letter)
+            if l['opened'] is None or l['writer'] == r['owner']: raise ApiError(400, 'bad_request')
+            if was and was['text'] != text: raise ApiError(409, 'replied')      # the same one once more: the answer to him was lost on its way
+            if not was:
+                self._slow(self.answers.take(r['owner']), 'too_fast'); self.db.execute('INSERT INTO replies(letter,text,at,due) VALUES(?,?,?,?)', (letter, text, now, now / 1000))
+                shut = self._blocked(room, l['writer']); self.db.execute('INSERT INTO news(user,type,room,letter,who,at) VALUES(?,?,?,?,?,?)', ('' if shut else l['writer'], 'reply', room if l['at'] > r['linked'] and not shut else '', '' if shut else letter, r['owner'], now)); wake += [] if shut else [l['writer']]      # as in open_letter
+            was = self._reply(letter)
+        return {'reply': {'text': was['text'], 'at': was['at']}}, wake
 
     def _owner_only(self, auth, room):
         r = self._room(room); u = self.find(auth)
@@ -640,7 +661,7 @@ class App:
         self.routes = [(m, re.compile(p), f) for m, p, f in (
             ('GET', r'/api/hello', self.hello), ('GET', r'/api/me', self.me), ('POST', r'/api/me', self.save_me), ('DELETE', r'/api/me', self.forget), ('POST', r'/api/me/write', self.can_write), ('GET', r'/api/news', self.news),
             ('POST', r'/api/rooms', self.create_room), ('GET', r'/api/rooms/([\w-]{6,60})', self.room), ('POST', r'/api/rooms/([\w-]{6,60})/letters', self.leave),
-            ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/open', self.open_letter), ('DELETE', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})', self.delete_letter),
+            ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/open', self.open_letter), ('DELETE', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})', self.delete_letter), ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/reply', self.reply),
             ('POST', r'/api/rooms/([\w-]{6,60})/block', self.block), ('POST', r'/api/rooms/([\w-]{6,60})/unblock', self.unblock),
             ('POST', r'/api/rooms/([\w-]{6,60})/newlink', self.new_link), ('POST', r'/api/rooms/([\w-]{6,60})/clean', self.clean))]
 
@@ -822,6 +843,7 @@ class App:
         if wait: raise ApiError(429, 'too_fast', retry=wait)
         letter, wake = await self.db(self.store.leave, auth, room, body); self.wake(wake); return letter
     async def open_letter(self, r, w, room, letter): out, wake = await self.db(self.store.open_letter, self.who(r), room, letter); self.wake(wake); return out
+    async def reply(self, r, w, room, letter): out, wake = await self.db(self.store.reply, self.who(r), room, letter, self.body(r)); self.wake(wake); return out
 
     def wake(self, users):
         for u in users:

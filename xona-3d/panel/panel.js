@@ -64,7 +64,7 @@ function summary() {
   fill($('all'), el('h2', {}, mark('📊'), 'Statistika'), el('div', { className: 'tiles' },
     tile(all.people, 'Odamlar', () => go()), tile(day.came, 'Bugun kirdi', () => go({ day: S.today })), tile(day.new, 'Bugun yangi', () => go({ kind: 'new' })), tile(day.letters, 'Bugungi xatlar', () => show('days')),
     tile(week.came, '7 kunda kirdi', () => show('days'), also(week)), tile(month.came, '30 kunda kirdi', () => show('days'), also(month)), tile(all.letters, 'Xatlar', () => show('rooms')), tile(all.found, 'Topilgan xatlar', () => show('rooms')),
-    tile(all.rooms, 'Xonalar', () => show('rooms')), tile(all.canWrite, 'Bot yoza oladi', () => go({ kind: 'write' })), tile(all.telegram, 'Telegramdan', () => go({ kind: 'telegram' })), tile(all.browser, 'Brauzerdan', () => go({ kind: 'browser' })), all.nameless ? tile(all.nameless, 'Ismini aytmagan mehmonlar') : null),
+    tile(all.rooms, 'Xonalar', () => show('rooms')), tile(all.canWrite, 'Bot yoza oladi'), tile(all.telegram, 'Telegramdan', () => go({ kind: 'telegram' })), tile(all.browser, 'Brauzerdan', () => go({ kind: 'browser' })), all.nameless ? tile(all.nameless, 'Ismini aytmagan mehmonlar') : null),
     el('h2', {}, mark('💬'), 'Bot xabarlari, 7 kun'), el('div', { className: 'tiles' }, tile(bot.sent, 'Yetib bordi'), tile(bot.lost, 'Yetib bormadi'), bot.waiting ? tile(bot.waiting, 'Navbatda') : null),
     el('p', { className: 'note' }, `Soat ${S.clock} holati. Bir odam bir kunda bir marta sanaladi.`));
 }
@@ -108,7 +108,7 @@ function open(p) {
   fill(sheet, el('button', { type: 'button', className: 'grab', 'aria-label': 'Yopish', onclick: () => sheet.close() }),
     el('div', { className: 'head' }, face(p, 'big'), el('div', { className: 'info' }, el('h2', { id: 'who' }, el('bdi', {}, title(p))), el('span', { className: 'sub' }, user && '@' + user, user && id && ' · ', id || (user ? '' : 'Brauzerdan kirgan')))),
     el('div', { className: 'tags' }, el('span', { className: 'tag' + (p.id ? ' tg' : '') }, p.id ? '✈️ Telegram' : '🌐 Brauzer'), p.admin && el('span', { className: 'tag boss' }, '🛡️ Admin'), p.first === S.today && el('span', { className: 'tag new' }, '✨ Yangi')),
-    el('dl', {}, p.real && p.name ? info('👤', 'Telegramdagi ismi', el('bdi', {}, p.real)) : null, info('📅', 'Birinchi kirgan', when(p.first)), info('👀', 'Oxirgi kirgan', when(p.last)), info('🗓️', 'Necha kun kirgan', p.days == null ? '–' : num(p.days)), p.id ? info('💬', 'Bot yoza oladi', p.write ? 'ha' : 'yo‘q') : null),
+    el('dl', {}, p.real && p.name ? info('👤', 'Telegramdagi ismi', el('bdi', {}, p.real)) : null, info('📅', 'Birinchi kirgan', when(p.first)), info('👀', 'Oxirgi kirgan', when(p.last)), info('🗓️', 'Necha kun kirgan', p.days == null ? '–' : num(p.days))),
     user ? el('a', { className: 'write', href: 'https://t.me/' + user, target: '_blank', rel: 'noopener noreferrer', onclick: e => { if (inside) { e.preventDefault(); say('web_app_open_tg_link', { path_full: '/' + user }); } } }, mark('💬'), 'Telegramda yozish') : null,
     el('h3', {}, mark('🏠'), 'Xonalari', el('b', {}, num(p.rooms.length))),
     p.rooms.length ? el('ul', { className: 'list' }, p.rooms.map(r => el('li', { className: 'row' }, el('span', { className: 'sign', 'aria-hidden': 'true' }, known(r).sign), el('span', { className: 'info' }, el('span', { className: 'name' }, holiday(r)), el('span', { className: 'meta' }, letters(r), el('span', {}, mark('📅'), when(r.made))))))) : el('p', { className: 'note' }, 'Hali xona ochmagan.'));
@@ -123,7 +123,7 @@ const MORE = 'Yana ko‘rsatish', card = (p, line, meta) => el('li', {}, el('but
 const person = p => card(p, under(p), [p.first === (kin.day ?? S.today) && el('span', { className: 'tag new' }, '✨ yangi'), p.admin && el('span', { className: 'tag boss' }, '🛡️ admin'), el('span', {}, mark('👀'), when(p.last)), p.days > 1 && el('span', {}, mark('📅'), `${num(p.days)} kun`), p.rooms.length > 0 && el('span', {}, mark('🏠'), num(p.rooms.length))]);
 const room = r => card(r.who, holiday(r), [letters(r), el('span', {}, mark('📅'), when(r.made))]);
 let kin = { day: null, kind: '' };                                          // whom the list of people is about
-const KINDS = [['', 'Hammasi'], ['today', '🔥 Bugun'], ['new', '✨ Yangi'], ['room', '🏠 Xonasi bor'], ['write', '💬 Bot yoza oladi'], ['telegram', '✈️ Telegram'], ['browser', '🌐 Brauzer']];
+const KINDS = [['', 'Hammasi'], ['today', '🔥 Bugun'], ['new', '✨ Yangi'], ['room', '🏠 Xonasi bor'], ['telegram', '✈️ Telegram'], ['browser', '🌐 Brauzer']];
 function kinds() {
   const now = kin.day == null ? kin.kind : kin.day === S.today ? 'today' : null, other = now == null;
   const days = el('select', { className: other ? 'on' : '', 'aria-label': 'Boshqa kun', onchange: e => pick({ day: e.target.value ? +e.target.value : null }) }, el('option', { value: '' }, '📅 Boshqa kun'), Array.from({ length: Math.max(0, S.today - S.first) }, (_, i) => S.today - 1 - i).map(d => el('option', { value: d, selected: d === kin.day }, '📅 ' + (d === S.today - 1 ? 'Kecha' : date(d)))));

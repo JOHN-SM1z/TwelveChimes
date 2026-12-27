@@ -120,6 +120,8 @@ export const tg = {
     attempt(() => { b.offClick(goBack); if (backTo) { b.onClick(goBack); b.show(); } else b.hide(); });
   },
 
+  /** Can this Telegram ask him at all? */
+  get canAsk() { return has('6.9'); },
   /** May the bot write to this person? Telegram asks him; api.js tells the server through tg.onWrite. */
   askToWrite() {
     if (!has('6.9')) return Promise.resolve(false);

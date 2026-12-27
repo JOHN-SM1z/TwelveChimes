@@ -59,10 +59,10 @@ class Panel:
         for i in range(0, len(ids), 500):
             some = ids[i:i + 500]
             for r in self.db.execute(f"{self.ROOM.format(day=self.day('r.made'))} WHERE r.owner IN ({','.join('?' * len(some))}) ORDER BY 4 DESC, r.theme", some): rooms.setdefault(r['owner'], []).append(self.room(r))
-        return [{'name': u['name'], 'real': u['tg_name'] if u['tg_name'] != u['name'] else '', 'username': u['tg_username'], 'id': u['tg'], 'admin': u['tg'] in self.c.admins, 'face': u['face'], 'write': bool(u['tg'] and u['can_write']),
+        return [{'name': u['name'], 'real': u['tg_name'] if u['tg_name'] != u['name'] else '', 'username': u['tg_username'], 'id': u['tg'], 'admin': u['tg'] in self.c.admins, 'face': u['face'],       # not whether the bot may write to him: that changes when he has hidden a letter or got an answer, and would tell whose a letter without a name was
                  'first': u['first'], 'last': u['last'], 'days': u['days'], 'rooms': rooms.get(u['id'], [])} for u in rows]
 
-    KINDS = {'new': 'u.first={today}', 'room': 'EXISTS(SELECT 1 FROM rooms r WHERE r.owner=u.id)', 'write': 'u.tg IS NOT NULL AND u.can_write=1', 'telegram': 'u.tg IS NOT NULL', 'browser': 'u.tg IS NULL'}
+    KINDS = {'new': 'u.first={today}', 'room': 'EXISTS(SELECT 1 FROM rooms r WHERE r.owner=u.id)', 'telegram': 'u.tg IS NOT NULL', 'browser': 'u.tg IS NULL'}
     def people(self, day=None, find='', page=0, kind=''):
         """Of one day by the alphabet, or everybody, who came last first. All pages up to this one, in one answer: people come while the owner reads, and then a page alone would begin at another place."""
         find = self.looking(find); most = PEOPLE * (page + 1); args = [find] * 4 if find else []; match = self.MATCH if find else ''; came = None

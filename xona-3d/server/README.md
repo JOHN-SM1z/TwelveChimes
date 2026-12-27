@@ -3,7 +3,7 @@
 Bu papkada uchta narsa bor:
 
 - `server.py`: o‘yin sahifasini beradi, xonalar va xatlarni saqlaydi;
-- `bot.py`: Telegram bot. Yangi xat haqida xabar yuboradi va `/start` ga javob beradi;
+- `bot.py`: Telegram bot. Yangi xat va xatga yozilgan javob haqida xabar yuboradi va `/start` ga javob beradi;
 - `test_server.py`: hammasini tekshiradigan sinovlar.
 
 Faqat Python 3.9 yoki undan yangisi kerak. Boshqa hech narsa o‘rnatilmaydi.
@@ -225,6 +225,8 @@ Xabarlar qanday boradi:
 - mehmonning ismi faqat u Telegram orqali kirgan bo‘lsa yoziladi. Brauzerdan kirgan odam xohlagan so‘zini ism qilib yozishi mumkin, shuning uchun u «Bir mehmon» deb ataladi. Anonim xatda hech qanday ism yozilmaydi: xabar faqat «kimdir» deydi;
 - Telegram yoki internet uzilib qolsa, bot taxminan bir kun davomida qayta-qayta urinadi.
 
+Xatga javob: egasi topgan xatiga bir marta javob yozadi. Bot uni xat yozgan odamga yuboradi: o‘z xati, uning tagida javob. Odam botga ruxsat bermagan bo‘lsa, o‘yin undan ruxsat so‘raydi, javob esa 14 kun kutadi. Brauzerdan yozgan odam javobni o‘yinning o‘zida, xatining tagida o‘qiydi. Javobni egasi va xat yozgan odamdan boshqa hech kim ko‘rmaydi. Anonim xatga ham javob yozsa bo‘ladi: egasiga xatni kim yozgani ham, bot unga yoza olgan-olmagani ham aytilmaydi.
+
 ### Yangilash
 
 Yangi versiya bazani o‘zi yangi ko‘rinishga o‘tkazadi. **Anonim xatlar qo‘shilgan versiya bir marta ishga tushgach, undan oldingisiga qaytmang**: eski versiya anonimlikni bilmaydi va xatni kim yozganini egasiga ko‘rsatib qo‘yadi, bloklash ham ishlamay qoladi. Xato chiqsa, yangi versiyaning o‘zida tuzating. Faqat `web` papkasining eskisini qo‘yish xavfsiz.
@@ -240,16 +242,16 @@ Panel o‘yindan alohida sayt: sahifasi `panel/` papkasida, dasturi `server/pane
 Botga `/start` yozing: ikkita tugma chiqadi, **O‘yinga kirish** va **Admin panel**. ID ro‘yxatda bo‘lmagan odam ikkinchi tugmani ko‘rmaydi, manzilni bilsa ham hech narsa ololmaydi: har bir so‘rovda Telegram imzosi va ID tekshiriladi. Panel oddiy brauzerda ochilmaydi, faqat botdan. Bir ochilgani 12 soat ishlaydi.
 
 - Bir odam bir kunda bir marta sanaladi. Kirgan soati saqlanmaydi.
-- Panel hozirgi holatni ko‘rsatadi: kim `/start` bossa yoki o‘yinga kirsa, darrov ro‘yxatda chiqadi (rasmi, ismi, Telegramdagi ismi, @username, Telegram ID, necha kun kirgani, xonalari va ulardagi xatlar soni). To‘rtta bo‘lim bor: **Umumiy**, **Odamlar**, **Xonalar**, **Kunlar**. Odamning ustiga bossangiz, u haqidagi hamma ma’lumot ochiladi. Brauzerdan kirib, ismini aytmagan mehmon faqat sanaladi (xona ochgan bo‘lsa, xonasi ko‘rinadi). Telefon raqamini Telegram bermaydi.
+- Panel hozirgi holatni ko‘rsatadi: kim `/start` bossa yoki o‘yinga kirsa, darrov ro‘yxatda chiqadi (rasmi, ismi, Telegramdagi ismi, @username, Telegram ID, necha kun kirgani, xonalari va ulardagi xatlar soni). Bot kimga yoza olishi odam bo‘yicha ko‘rsatilmaydi, faqat umumiy soni bor: bu belgi xat yashirgandan yoki javob kelgandan keyin o‘zgaradi va anonim xatni kim yozganini bildirib qo‘yardi. To‘rtta bo‘lim bor: **Umumiy**, **Odamlar**, **Xonalar**, **Kunlar**. Odamning ustiga bossangiz, u haqidagi hamma ma’lumot ochiladi. Brauzerdan kirib, ismini aytmagan mehmon faqat sanaladi (xona ochgan bo‘lsa, xonasi ko‘rinadi). Telefon raqamini Telegram bermaydi.
 - Panel egasi kirganlarga va xonalardagi xatlar soniga qarab, kim kimga (anonim ham) yozganini taxmin qilishi mumkin. Shuning uchun kirgan soat saqlanmaydi, kunlik ro‘yxat alifbo bo‘yicha turadi, o‘yin sozlamalarida esa bu ochiq yozilgan.
 - Profil rasmini bot Telegramdan o‘zi oladi va bazada kichik nusxasini saqlaydi (haftada bir yangilanadi, rasmi yo‘qlar har kuni qayta so‘raladi). Odam rasmini yashirgan bo‘lsa, o‘rnida ismining birinchi harfi turadi. Rasmlarni faqat panel beradi, o‘yin ularni hech kimga ko‘rsatmaydi.
 - Hamma kirishlar shu versiya ishga tushgan kundan sanaladi. Undan oldingi kunlarda faqat yangi kelganlar va xat yozganlar ko‘rinadi.
-- Panelda xat matni, anonim xatni kim yozgani va kim kimning xonasiga kirgani yo‘q.
+- Panelda xat va javob matni, anonim xatni kim yozgani va kim kimning xonasiga kirgani yo‘q.
 - `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi, @username’i va profil rasmi ham saqlanadi. Undan oldin kirganlarnikini bot Telegramdan o‘zi so‘rab oladi, Telegram aytmasa, odam qayta kirganda yoziladi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
 
 ## 4. Nimalar saqlanadi
 
-- Hammasi bitta faylda: `server/data/rooms.db`. Unda ism, avatar, xona, xat matni va joyi, Telegram foydalanuvchisining raqami bor. Xatlar shifrlanmagan, shuning uchun bu fayl va nusxalarini hech kimga bermang.
+- Hammasi bitta faylda: `server/data/rooms.db`. Unda ism, avatar, xona, xat matni va joyi, xatlarga yozilgan javoblar, Telegram foydalanuvchisining raqami bor. Xatlar shifrlanmagan, shuning uchun bu fayl va nusxalarini hech kimga bermang.
 - Brauzerdan kirgan odamning maxfiy kaliti o‘z brauzerida turadi, bazada faqat uning izi (hash) bor. Brauzer xotirasi tozalansa, u o‘z xonasiga qaytib kira olmaydi. Telegramda bunday muammo yo‘q.
 - Server va bot jurnalga (log) ism, xat, havola va kalitlarni yozmaydi. Caddy ham yozmasligi uchun 2-bo‘lim 5-qadamdagi `log` qismi kerak. Boshqa veb-server (masalan nginx) qo‘ysangiz, uning jurnalini o‘zingiz o‘chiring: u odatda har bir manzilni, ya’ni xona havolalarini ham yozadi.
 - O‘chirilgan xat o‘yindan darhol yo‘qoladi, lekin izi yana bir soatgacha bazaning yordamchi faylida (`rooms.db-wal`) va 7 kungacha kunlik nusxalarda turadi. Odam «hammasini o‘chirish» ni so‘rasa, nusxalar bilan ham shunday.

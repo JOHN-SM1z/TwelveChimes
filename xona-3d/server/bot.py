@@ -9,7 +9,7 @@ import concurrent.futures, hashlib, http.client, json, os, random, re, signal, s
 from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from server import Config, Write, open_db, open_or_stop, ID, PICTURE, back_again, day_of, keep_account, new_person, picture_kind, visit
+from server import Config, Write, open_db, open_or_stop, ID, PICTURE, back_again, day_of, keep_account, new_person, picture_kind, visit, REPLY_DAYS
 
 PER_SECOND = 25        # Telegram allows about 30 messages a second in all
 MAX_WAIT, MAX_TRIES = 600, 150     # Telegram or our own line may be away for hours: again every ten minutes, for about a day
@@ -97,6 +97,15 @@ def which_room(title, theme):
     """For an owner of several rooms. Their titles are often the same, the holiday never is."""
     holiday = theme.replace('-', ' ').capitalize(); return f'\n\nXona: {title} ({holiday})' if title else f'\n\nXona: {holiday}'
 
+def unlinked(text):
+    """What somebody wrote, as it is, only that no web address in it can be tapped in a message of the bot."""
+    return re.sub(r'(?<=\w)[.\u2024\u3002\uff0e\uff61](?=[^\W\d_]{2})', '. ', text.replace('://', ': //'))
+
+def reply_text(letter, owner, reply):
+    """An answer, with the letter it belongs to. owner: his name, None when Telegram does not know him. -> the text and what in it is a quotation (Telegram counts in UTF-16)"""
+    head = 'Mana bu xatingizga javob keldi:\n'; words = unlinked(letter if len(letter) <= 200 else letter[:199].rstrip() + '…'); size = lambda s: len(s.encode('utf-16-le')) // 2
+    return f"{head}{words}\n\n{harmless(owner) if owner else 'Xona egasi'} javob yozdi:\n{unlinked(reply)}", [{'type': 'blockquote', 'offset': size(head), 'length': size(words)}]
+
 START, START_GUEST = 'O‘yinni oching.\nDo‘stlaringizni xonangizga chaqiring.', 'Do‘stingiz xonasiga kiring.\nXat yashiring.'
 
 class Bot:
@@ -106,6 +115,7 @@ class Bot:
         with self.lock, Write(self.db):                                      # stopped in the middle of sending last time: those letters are told again
             self.db.execute("UPDATE letters SET told=0 WHERE opened IS NULL AND EXISTS(SELECT 1 FROM outbox o WHERE o.state='sending' AND o.room=letters.room AND letters.at>=o.at AND letters.writer<>o.owner) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.room=letters.room AND b.guest=letters.writer AND b.anon=letters.anon)")
             self.db.execute("UPDATE OR IGNORE outbox SET state='new' WHERE state='sending'"); self.db.execute("UPDATE outbox SET state='joined' WHERE state='sending'")       # newer letters already wait: those go with them
+            self.db.execute("UPDATE replies SET state='new' WHERE state='sending'")
 
     def tell(self, text):
         """The same trouble is written down once a minute, not once for every owner."""
@@ -152,19 +162,32 @@ class Bot:
         return False
     def send(self, job):
         o, ids, letters = job
-        if not self.wait_turn(): return self.again(o, ids, 0, count=False)
-        try: self.tg.call('sendMessage', self.message(o['tg'], letter_text(letters) + o['which'], self.button('Xonamga kirish', o['room']), self.quiet()))
+        def refused(): self.db.execute("UPDATE outbox SET state='refused' WHERE n=?", (o['n'],)); self.untold(ids)
+        self.push(o['owner'], o['tries'], lambda: self.message(o['tg'], letter_text(letters) + o['which'], self.button('Xonamga kirish', o['room']), self.quiet()), lambda delay, count=True: self.again(o, ids, delay, count), refused,
+                  lambda: self.db.execute("UPDATE outbox SET state='sent', due=? WHERE n=?", (time.time(), o['n'])))      # server.py reckons the next one from here
+    def note(self, f):
+        """Writes down what came of a message. When something else holds the database it is tried again: otherwise the message would wait for the bot's next start, or go twice."""
+        for left in range(9, -1, -1):
+            try:
+                with self.lock, Write(self.db): return f()
+            except sqlite3.OperationalError:
+                if not left or self.stop.wait(1): raise
+    def push(self, user, tries, make, again, refused, sent):
+        """Sends what make() gives (None: not wanted any more). Then again(delay, count), or inside Write refused() or sent()."""
+        if not self.wait_turn(): return again(0, count=False)
+        params = make()
+        if not params: return
+        try: self.tg.call('sendMessage', params)
         except Failed as e:
-            if e.status == 429: self.pause = time.monotonic() + max(1, e.wait); return self.again(o, ids, max(1, e.wait) + random.random(), count=False)
-            if e.status == 0 or e.status >= 500: return self.again(o, ids, min(MAX_WAIT, 5 * 2 ** o['tries']) * (.8 + .4 * random.random()))
-            if e.status in (401, 404): self.again(o, ids, 0, count=False); self.tell(NO_KEY); self.stop.set(); return       # the key was changed: everything waits for the new one
+            if e.status == 429: self.pause = time.monotonic() + max(1, e.wait); return again(max(1, e.wait) + random.random(), count=False)
+            if e.status == 0 or e.status >= 500: return again(min(MAX_WAIT, 5 * 2 ** tries) * (.8 + .4 * random.random()))
+            if e.status in (401, 404): again(0, count=False); self.tell(NO_KEY); self.stop.set(); return       # the key was changed: everything waits for the new one
             if e.status != 403 and not re.search('chat not found|user is deactivated|PEER_ID_INVALID', e.about, re.I):      # not his doing (our button, our text): he keeps his setting and gets the message once it is put right
-                self.tell(f'message refused, status {e.status}: ' + re.sub(r"'[^']*'|\S*[/=]\S*", '...', e.about)); return self.again(o, ids, MAX_WAIT)       # without addresses: they hold the room's id
-            with self.lock, Write(self.db):                                     # the person stopped the bot, or there is no such chat. Never knock again
-                self.db.execute("UPDATE outbox SET state='refused' WHERE n=?", (o['n'],)); self.untold(ids)
-                self.db.execute('UPDATE users SET can_write=0 WHERE id=?', (o['owner'],)); self.db.execute("UPDATE outbox SET state='dropped' WHERE owner=? AND state='new'", (o['owner'],))
-            self.tell(f'message refused, status {e.status}'); return
-        with self.lock, Write(self.db): self.db.execute("UPDATE outbox SET state='sent', due=? WHERE n=?", (time.time(), o['n']))      # server.py reckons the next one from here
+                self.tell(f'message refused, status {e.status}: ' + re.sub(r"'[^']*'|\S*[/=]\S*", '...', e.about)); return again(MAX_WAIT)       # without addresses: they hold the room's id
+            def gone():                                                         # the person stopped the bot, or there is no such chat. Never knock again
+                refused(); self.db.execute('UPDATE users SET can_write=0 WHERE id=?', (user,)); self.db.execute("UPDATE outbox SET state='dropped' WHERE owner=? AND state='new'", (user,))
+            self.note(gone); self.tell(f'message refused, status {e.status}'); return
+        self.note(sent)
     def untold(self, ids):
         """The next message counts them (but not those of somebody blocked meanwhile)."""
         self.db.executemany('UPDATE letters SET told=0 WHERE id=? AND opened IS NULL AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.room=letters.room AND b.guest=letters.writer AND b.anon=letters.anon)', [(i,) for i in ids])
@@ -177,12 +200,36 @@ class Bot:
             if self.db.execute("SELECT 1 FROM outbox WHERE room=? AND state='new'", (now['room'],)).fetchone():                  # newer letters already wait: go with them
                 self.db.execute("UPDATE outbox SET state='joined' WHERE n=?", (o['n'],)); self.db.execute("UPDATE outbox SET tries=MAX(tries,?), due=MAX(due,?) WHERE room=? AND state='new'", (tries, due, now['room']))
             else: self.db.execute("UPDATE outbox SET state='new', tries=?, due=? WHERE n=?", (tries, due, o['n']))
+    # -- answers -> messages
+    def replies(self, limit=PER_SECOND):
+        """Takes the answers whose time has come. Who has not allowed the bot to write to him gets his as soon as he does, within REPLY_DAYS. He is not blocked from an answer: the owner has written it to him, and nobody learns of a silence."""
+        now = time.time(); ripe = (now, int((now - REPLY_DAYS * 86400) * 1000), limit)
+        which = "FROM replies p JOIN letters l ON l.id=p.letter JOIN users w ON w.id=l.writer JOIN rooms r ON r.id=l.room JOIN users o ON o.id=r.owner WHERE p.state='new' AND p.due<=? AND p.at>? AND w.can_write=1 AND w.tg IS NOT NULL ORDER BY p.due LIMIT ?"
+        with self.lock:
+            if not self.db.execute('SELECT 1 ' + which, ripe).fetchone(): return []
+            with Write(self.db):
+                jobs = [dict(p) for p in self.db.execute('SELECT p.letter, p.text, p.tries, l.text words, l.writer, w.tg, CASE WHEN o.tg IS NULL THEN NULL ELSE o.name END owner ' + which, ripe)]
+                self.db.executemany("UPDATE replies SET state='sending' WHERE letter=?", [(p['letter'],) for p in jobs])
+        return jobs
+    def send_reply(self, p):
+        def make():
+            with self.lock: l = self.db.execute('SELECT l.room, l.at>r.linked AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.room=l.room AND b.guest=l.writer) may FROM letters l JOIN rooms r ON r.id=l.room JOIN replies p ON p.letter=l.id WHERE l.id=?', (p['letter'],)).fetchone()
+            if not l: return None                                               # deleted meanwhile, with its letter
+            text, marks = reply_text(p['words'], p['owner'], p['text']); return {**self.message(p['tg'], text, self.button('Xonaga kirish', l['room']) if l['may'] else self.button('O‘yinni ochish'), self.quiet()), 'entities': marks}      # who wrote before the link was changed does not learn the new one
+        state = lambda state, tries, due: self.db.execute('UPDATE replies SET state=?, tries=?, due=? WHERE letter=?', (state, tries, due, p['letter']))
+        def again(delay, count=True):
+            tries = p['tries'] + count
+            self.note(lambda: state('failed' if tries >= MAX_TRIES else 'new', tries, time.time() + delay))
+            if tries >= MAX_TRIES: self.tell('message given up')
+        self.push(p['writer'], p['tries'], make, again, lambda: state('new', p['tries'], time.time()), lambda: state('sent', p['tries'], time.time()))      # refused: it waits until he lets the bot write again
     def sender(self):
         while not self.stop.is_set():
             try:
-                jobs = self.due() if time.monotonic() >= self.pause else []
-                if jobs: list(self.pool.map(self.send, jobs))
-                else: self.stop.wait(1)
+                some = False
+                for take, send in (self.due, self.send), (self.replies, self.send_reply):       # one after the other: what one has taken is sent before the other is asked
+                    jobs = take() if time.monotonic() >= self.pause else []
+                    if jobs: some = True; list(self.pool.map(send, jobs))
+                if not some: self.stop.wait(1)
             except Exception as e: self.log(f'sender: {type(e).__name__}'); self.stop.wait(5)
 
     # -- what people write to the bot

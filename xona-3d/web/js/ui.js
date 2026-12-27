@@ -117,11 +117,11 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
 
   // ---- words over the picture, like the game's subtitles ----
   const queue = []; let sayTimer = 0, now = null;
-  function say(text, seconds = 0, { urgent = false, next = false } = {}) {
+  function say(text, seconds = 0, { urgent = false, next = false, keep = false } = {}) { // keep: news, which no other page sweeps away
     if (now === text || queue.some(q => q[0] === text)) return;
     if (next) { queue.unshift([text, seconds || 1.6 + text.length * .055]); clearTimeout(sayTimer); return nextWord(); } // now, and the others after it
     if (urgent) { queue.length = 0; clearTimeout(sayTimer); now = null; }
-    queue.push([text, seconds || 1.6 + text.length * .055]); if (!now) nextWord();
+    queue.push([text, seconds || 1.6 + text.length * .055, keep]); if (!now) nextWord();
   }
   function nextWord() {
     if (queue.length && (pen || /^(maker|write|aim|letter)$/.test(open?.name))) { now = queue[0][0]; subs.replaceChildren(); sayTimer = setTimeout(nextWord, 400); return; } // nobody would see it: it waits
@@ -129,7 +129,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     now = q[0]; const p = h('p.sub-line.plate.italic', null, q[0]); subs.replaceChildren(p);
     sayTimer = setTimeout(() => { p.classList.add('leaving'); sayTimer = setTimeout(nextWord, 250); }, q[1] * 1000);
   }
-  const hush = () => { queue.length = 0; clearTimeout(sayTimer); now = null; subs.replaceChildren(); };
+  const hush = () => { const kept = queue.filter(q => q[2]); queue.splice(0, queue.length, ...kept); clearTimeout(sayTimer); now = null; subs.replaceChildren(); if (kept.length) nextWord(); };
 
   // ---- the room's signs ----
   let H = null; const shown = {};
@@ -193,14 +193,14 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     const box = h('div.person'), { who } = x, own = guest || x.l.mine, ask = (...a) => asking(box, ...a, plain), words = (b, small) => h('span.words', null, h('b', null, b), h('small', null, small));
     const choose = () => { box.replaceChildren(h('div.pair', null, quiet(T.del, () => ask(who.anon ? T.delAnonAsk : T.delUnreadAsk(who.name), T.delYes, () => onDelete(x))), canBlock(x) && quiet(T.block, () => ask(who.anon ? T.blockAnonAsk : T.blockAsk(who.name), T.blockYes, () => onBlock(x)))), round('close', T.close, () => plain())); box.querySelector('button').focus({ preventScroll: true }); };
     function plain(note) {
-      box.replaceChildren(...(own ? [h('button.mine', { onclick: () => onRead(x) }, icon('letter'), words(x.l.text || who.name, [when(x.at), x.l.anon && T.anonMark, x.l.opened && T.isFound].filter(Boolean).join(' · '))), !x.l.opened && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, () => onDelete(x)))]
+      box.replaceChildren(...(own ? [h('button.mine', { onclick: () => onRead(x) }, icon('letter'), words(x.l.text || who.name, [when(x.at), x.l.anon && T.anonMark, x.l.reply ? T.hasReply : x.l.opened && T.isFound].filter(Boolean).join(' · '))), !x.l.opened && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, () => onDelete(x)))]
         : [face(who), words(who.name, when(x.at)), round('more', `${T.more} ${who.name}`, choose)]).filter(Boolean), note || '');
     }
     plain(); return box;
   }
   function letters({ found, hidden, guest, onRead, act, ...on }, back) {
     const kids = h('div.cards'), add = (...x) => kids.append(...x.flat());
-    if (found.length) add(h('h3', null, guest ? T.openLetters : T.found), found.map(l => person(l, when(l.at), T.read, () => onRead(l))));
+    if (found.length) add(h('h3', null, guest ? T.openLetters : T.found), found.map(l => person(l, when(l.at) + (guest && l.l.reply ? ' · ' + T.hasReply : ''), T.read, () => onRead(l))));
     if (hidden.length) add(h('h3', null, guest ? T.mine : T.notFound), hidden.map(x => hiddenLetter(x, { guest, onRead, ...on })));
     return sheet('letters', T.lettersTitle, kids.children.length ? kids : nothing(guest ? T.openEmpty : T.lettersEmpty, act), { back });
   }
@@ -290,14 +290,24 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     return show('telegram', h('div', null, h('div.panel', null, head(T.telegramTitle), h('div.speech', null, face(host, 50), h('p.text', null, T.telegramText(host.name))), !link && h('p.text', null, T.telegramAsk),
       h('div.pair', null, link && main(T.openTelegram, () => window.open(link, '_blank', 'noopener')), (link ? quiet : main)(T.stay, back)))), { back, label: T.telegramTitle });
   }
-  function letter({ who, at, text, sign, anon }, { more, canManage, canTake, onNext, nextText, onDelete, onBlock, onAccount }) {
-    const foot = h('div.beside'), plain = () => foot.replaceChildren(...[main(nextText || (more ? T.keepSearching : T.backToRoom), onNext), canManage && h('button.round.plate', { onclick: manage, 'aria-label': T.more }, icon('more')), canTake && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, onDelete))].filter(Boolean));
-    const manage = () => { foot.replaceChildren(quiet(T.del, () => ask(T.delAsk, T.delYes, onDelete)), ...(onBlock ? [quiet(T.block, () => ask(who.anon ? T.blockAnonAsk : T.blockAsk(who.name), T.blockYes, onBlock))] : []), h('button.round.plate', { onclick: plain, 'aria-label': T.close }, icon('close'))); foot.children[0].focus({ preventScroll: true }); };
+  /** answer: { by, text, at, sent }, what the owner of the room has answered (sent: he himself reads it). onReply: he may answer now. */
+  function letter({ who, at, text, sign, anon, answer }, { more, canManage, canTake, onNext, nextText, onReply, onDelete, onBlock, onAccount }) {
+    const foot = h('div.beside'), plain = () => foot.replaceChildren(...[onReply && main(T.reply, onReply), (onReply ? quiet : main)(nextText || (more ? T.keepSearching : T.backToRoom), onNext), canManage && h('button.round.plate', { onclick: manage, 'aria-label': T.more }, icon('more')), canTake && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, onDelete))].filter(Boolean));
+    const manage = () => { foot.replaceChildren(quiet(T.del, () => ask(answer ? T.delBothAsk : T.delAsk, T.delYes, onDelete)), ...(onBlock ? [quiet(T.block, () => ask(who.anon ? T.blockAnonAsk : T.blockAsk(who.name), T.blockYes, onBlock))] : []), h('button.round.plate', { onclick: plain, 'aria-label': T.close }, icon('close'))); foot.children[0].focus({ preventScroll: true }); };
     const ask = (q, yes, f) => { const since = performance.now(); foot.replaceChildren(fit(h('p.ask.italic', { role: 'alert' }, q), q), quiet(T.no, plain), quiet(yes, async () => { if (performance.now() - since < 400) return; for (const b of foot.querySelectorAll('button')) b.disabled = true; try { await f(); } catch (x) { plain(); foot.prepend(h('p.err', { role: 'alert' }, plainly(x))); } }, { class: 'btn quiet danger' })); foot.querySelector('button').focus(); };
     plain();
-    const title = who.anon ? T.anonLetter : T.from(who.name), words = h('div.words', { tabindex: 0 }, text, !anon && h('span.sign', null, sign || who.name)); // white-space: pre-wrap keeps the lines; the name stands under the last one
+    const title = who.anon ? T.anonLetter : T.from(who.name), words = h('div.words', { tabindex: 0 }, text, !anon && h('span.sign', null, sign || who.name), answer && h('span.answer', null, h('span.by', null, h('b', null, answer.by), h('small', null, answer.sent ? T.replyAt(when(answer.at)) : when(answer.at))), answer.text)); // white-space: pre-wrap keeps the lines; the name stands under the last one
     const more_ = () => words.classList.toggle('more', words.scrollHeight - words.clientHeight - words.scrollTop > 8); words.addEventListener('scroll', more_, { passive: true }); new ResizeObserver(more_).observe(words); // the lower edge fades while there is more to read
     return show('letter', h('div', null, paper(h('header', null, face(who, 38), h('p', null, h('b', null, title), who.account && account(who.account, onAccount), h('small', null, when(at) + (anon && !who.anon ? ' · ' + T.anonMark : '')))), words), foot), { back: onNext, label: title });
+  }
+  /** The owner answers a letter he has found. d.text: what he writes, kept by app.js until it has gone. While it is on its way everything waits. */
+  function reply({ who, text }, d, { onSend, back }) {
+    let busy = false; const err = h('p.err', { role: 'alert' }), left = h('small.left'), count = () => { const n = 300 - area.value.length; left.textContent = n <= 80 ? T.left(n) : ''; err.textContent = ''; }, leave = () => { if (!busy) back(); };
+    const area = field({ label: T.replyTitle, value: d.text, max: 300, lines: 6, hint: T.replyPlaceholder, look: 'letter', cls: '.area', onText: v => { d.text = v; count(); } }), title = who.anon ? T.replyToAnon : T.replyTo(who.name);
+    const wait = on => { busy = on; for (const b of el.querySelectorAll('button')) b.disabled = on; area.el.inert = on; send.lastChild.textContent = on ? T.sending : T.send; };
+    const send = main(T.send, async () => { if (busy) return; if (!area.value.trim()) { err.textContent = T.replyMissing; area.ask(T.replyMissing); return; } err.textContent = ''; wait(true); try { await onSend(); } catch (x) { wait(false); err.textContent = plainly(x); } });
+    const el = h('div', null, paper(h('header', null, face(who, 38), h('p', null, h('b', null, title), h('small.quote', null, text.replace(/\s+/g, ' ')))), area.el, h('div.under', null, who.anon && h('small.told', null, T.replyAnonTold), left)), h('div.beside', null, err, send, quiet(T.back, leave)));
+    count(); show('write', el, { back: leave, label: title }); area.ask(''); return el; // he pressed "Javob yozish": the field opens at once
   }
   const envelopes = (value, onPick) => {
     const g = h('div.dyes', { role: 'radiogroup', 'aria-label': T.color }), paint = v => [...g.children].forEach((b, i) => b.setAttribute('aria-checked', String(COLORS[i] === v)));
@@ -363,5 +373,5 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     }
     return { left: left / W, right: right / W, top: s.top / H, bottom: bottom / H };
   }
-  return { room, loading, loaded, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, write, aim, confirm, question, sent, news, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
+  return { room, loading, loaded, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, reply, write, aim, confirm, question, sent, news, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
 }

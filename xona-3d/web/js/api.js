@@ -3,14 +3,14 @@
 //
 // Beyond the first contract: newLink(room), forgetMe(), cleanRoom(room), and the writer may take his own letter back until it is found (deleteLetter).
 //
-// me      { id, name, avatar|null, roomId|null /* my room of the present theme */, rooms, telegram, canWrite /* the bot may write to him */ }
+// me      { id, name, avatar|null, roomId|null /* my room of the present theme */, rooms, telegram, canWrite /* the bot may write to him */, replyWaits /* ms: when the newest answer to a letter of his was written that the bot may not bring him; 0: none */ }
 //         rooms: all of mine, one for each theme, newest first: [{ id, theme:'yangi-yil-2027', title, made /* ms */, hidden /* letters not found yet, as of the last answer */ }]
 // room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, onlyTelegram, guests:[{id,name,avatar,at}], nameless:{letters, at}|null, letters:[...] }
 //         guests: for the owner everybody who left a letter; for others only the writers of found open letters, with at:null and an id good in this room only
 //         nameless: how many letters without a name there are (for guests: found open ones); whose they are, or whether of one person, nobody is told
-// letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */, anon } + { sign, text } when it may be read
+// letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */, anon } + { sign, text } when it may be read, + reply { text, at } when the owner of the room has answered: only for him and for the writer
 //         anon: nobody but the writer is told who wrote it: from is { id:null, name:'', avatar:null }. from.account { name, username } only for the owner of the room, of somebody from Telegram who chose to write with his name
-// news    { type:'letter' (a new letter in my room) | 'opened' (my letter was found) | 'taken' (a guest took his own back out of my room), roomId, letterId, at, anon, from:{id,name,avatar} }, one per call of onNews' callback
+// news    { type:'letter' (a new letter in my room) | 'opened' (my letter was found) | 'reply' (it was answered) | 'taken' (a guest took his own back out of my room), roomId, letterId, at, anon, from:{id,name,avatar} }, one per call of onNews' callback
 // Errors  Error with .code and a friendly Uzbek .message
 import { tg } from './tg.js';
 
@@ -21,7 +21,7 @@ const TEXTS = {
   no_room: 'Bunday xona topilmadi. Havola to‘liq ko‘chirilganini tekshiring.', no_letter: 'Bu xat topilmadi. Balki u o‘chirilgandir.', no_guest: 'Bunday mehmon topilmadi.', not_owner: 'Buni faqat xona egasi qila oladi.',
   blocked: 'Bu xonaga kirib bo‘lmaydi.', room_full: 'Bu xona xatlarga to‘lib ketdi. Yangi xat sig‘maydi.', guest_full: 'Bu xonaga 10 ta xat yashirdingiz, shunisi yetarli.', too_many_letters: 'Bir soatda 20 tadan ko‘p xat yashirib bo‘lmaydi. Keyinroq davom eting.',
   name_empty: 'Avval ismingizni yozing.', name_long: 'Ism 24 ta belgidan oshmasin.', title_long: 'Xona nomi 40 ta belgidan oshmasin.', note_long: 'So‘zingiz 60 ta belgidan oshmasin.', text_empty: 'Avval xat yozing.', text_long: 'Xat 300 ta belgidan oshmasin.', sign_long: 'Imzo 24 ta belgidan oshmasin.',
-  only_telegram: 'Bu xonaga faqat Telegram orqali xat yashirsa bo‘ladi.', room_busy: 'Hozir bu xonaga juda ko‘p xat kelyapti. Birozdan keyin urinib ko‘ring.',
+  replied: 'Bu xatga avvalroq javob yozgan ekansiz.', only_telegram: 'Bu xonaga faqat Telegram orqali xat yashirsa bo‘ladi.', room_busy: 'Hozir bu xonaga juda ko‘p xat kelyapti. Birozdan keyin urinib ko‘ring.',
   bad_place: 'Bu yerga yashirib bo‘lmaydi. Boshqa joy tanlang.', bad_avatar: 'Avatarni saqlab bo‘lmadi. Qaytadan yasab ko‘ring.', storage: 'Bu qurilmada saqlash uchun joy qolmadi.',
 };
 export class ApiError extends Error {
@@ -99,6 +99,8 @@ const remote = {
   /** cid: the letter's own number. Sent twice with the same one it is one letter, as it arrived first (then with again: true). */
   leaveLetter: (room, l) => sure(`rooms/${room}/letters`, { method: 'POST', body: { ...l, pos: plain(l.pos), normal: plain(l.normal), cid: l.cid || token(12) } }),
   openLetter: (room, letter) => sure(`rooms/${room}/letters/${letter}/open`, { method: 'POST' }),
+  /** The owner's answer to a letter he has found, one for each. -> { reply }. The same words may arrive twice. */
+  replyLetter: (room, letter, text) => sure(`rooms/${room}/letters/${letter}/reply`, { method: 'POST', body: { text } }),
   deleteLetter: (room, letter) => ask(`rooms/${room}/letters/${letter}`, { method: 'DELETE' }),
   blockGuest: (room, who, { removeLetters = false } = {}) => sure(`rooms/${room}/block`, { method: 'POST', body: { ...(who.letterId ? { letterId: who.letterId } : { guestId: who }), removeLetters } }),
   /** Long polling: one waiting request, none while the page is hidden (unless he allowed this page to show notifications); short questions every 20 s when some proxy keeps cutting the line. */
@@ -145,7 +147,7 @@ const tidy = (s, max, code, lines) => {
 const myId = () => 'u' + [...secret()].reduce((h, c) => (h * 33n ^ BigInt(c.charCodeAt(0))) & (1n << 80n) - 1n, 5381n).toString(16);
 const person = (d, id) => ({ id, name: d.users[id]?.name || '', avatar: d.users[id]?.avatar || null });
 const NOBODY = () => ({ id: null, name: '', avatar: null }), writer = (d, l, mine) => l.anon && !mine ? NOBODY() : person(d, l.by);
-const view = (d, l, text, mine) => { const { id, pos, normal, color, at, open } = l; return { id, anon: !!l.anon, pos, normal, color, from: writer(d, l, mine), at, opened: !!l.opened, open, mine, ...(text ? { sign: l.sign, text: l.text } : {}) }; };
+const view = (d, l, text, mine) => { const { id, pos, normal, color, at, open } = l; return { id, anon: !!l.anon, pos, normal, color, from: writer(d, l, mine), at, opened: !!l.opened, open, mine, ...(text ? { sign: l.sign, text: l.text } : {}), ...(l.reply && (mine || d.rooms[l.room]?.owner === myId()) ? { reply: l.reply } : {}) }; };
 const room = (d, id) => d.rooms[id] || fail('no_room');
 const roomsOf = (d, who) => Object.entries(d.rooms).filter(([, r]) => r.owner === who).map(([id, { theme, title, made }]) => ({ id, theme, title, made, hidden: d.letters.filter(l => l.room === id && !l.opened).length })).sort((a, b) => b.made - a.made);
 /** Nothing of him stays in this browser either; what the game keeps about its rooms begins with "xona." too. */
@@ -153,7 +155,7 @@ function forgotten() { const mine = 'xona.secret' + as(), gone = k => k.startsWi
 const mineOnly = (d, id) => room(d, id).owner === myId() || fail('not_owner');
 
 const local = {
-  async init() { const d = load(), id = myId(), u = d.users[id], rooms = roomsOf(d, id); return me = { id, name: u?.name || '', avatar: u?.avatar || null, roomId: rooms.find(r => r.theme === THEME)?.id || null, rooms, telegram: false, canWrite: false }; },
+  async init() { const d = load(), id = myId(), u = d.users[id], rooms = roomsOf(d, id); return me = { id, name: u?.name || '', avatar: u?.avatar || null, roomId: rooms.find(r => r.theme === THEME)?.id || null, rooms, telegram: false, canWrite: false, replyWaits: 0 }; },
   async saveAvatar(name, avatar) { name = tidy(name, 24, 'name_long') || fail('name_empty'); const d = load(); d.users[myId()] = { name, avatar: avatar || d.users[myId()]?.avatar || null }; save(d); return local.init(); },
   async createRoom({ title = '', note = '', theme = THEME } = {}) {
     title = tidy(title, 40, 'title_long'); note = tidy(note, 60, 'note_long');
@@ -182,6 +184,10 @@ const local = {
     if (r.owner === who && !l.opened) { l.opened = Date.now(); save(d); }
     return view(d, l, true, l.by === who);
   },
+  async replyLetter(id, letter, text) {
+    text = tidy(text, 300, 'text_long', true) || fail('text_empty'); const d = load(); mineOnly(d, id); const l = d.letters.find(x => x.id === letter && x.room === id) || fail('no_letter');
+    if (!l.opened || l.by === myId()) fail('bad_request'); if (l.reply && l.reply.text !== text) fail('replied'); l.reply ||= { text, at: Date.now() }; save(d); return { reply: l.reply };
+  },
   async newLink(id) { const d = load(); mineOnly(d, id); const to = token(16); d.rooms[to] = d.rooms[id]; delete d.rooms[id]; for (const l of d.letters) if (l.room === id) l.room = to; d.blocks = d.blocks.map(b => b.startsWith(id + ' ') ? to + b.slice(id.length) : b); save(d); return noted(await local.getRoom(to)); },
   async cleanRoom(id) { const d = load(); mineOnly(d, id); const n = d.letters.length; d.letters = d.letters.filter(l => l.room !== id || l.opened || l.by === d.rooms[id].owner); save(d); return { ok: true, removed: n - d.letters.length }; },
   async forgetMe() {
@@ -195,14 +201,16 @@ const local = {
   },
   /** Another tab of this browser (?as=guest) changed something. */
   listen(tell) {
-    const seen = d => new Map(d.letters.map(l => [l.id, !!l.opened])); let old = seen(load());
+    const seen = d => new Map(d.letters.map(l => [l.id, l])); let old = seen(load());
     const look = e => {
       if (e.key !== DB) return;
       const d = load(), who = myId();
       for (const l of d.letters) {
         const owner = d.rooms[l.room]?.owner, base = { roomId: l.room, letterId: l.id };
         if (!old.has(l.id) && owner === who && l.by !== who) tell({ type: 'letter', ...base, at: l.at, anon: !!l.anon, from: writer(d, l) });
-        if (!old.get(l.id) && l.opened && l.by === who && owner !== who) tell({ type: 'opened', ...base, at: l.opened, anon: false, from: person(d, owner) });
+        if (l.by !== who || owner === who) continue;
+        if (!old.get(l.id)?.opened && l.opened) tell({ type: 'opened', ...base, at: l.opened, anon: false, from: person(d, owner) });
+        if (!old.get(l.id)?.reply && l.reply) tell({ type: 'reply', ...base, at: l.reply.at, anon: false, from: person(d, owner) });
       }
       old = seen(d);
     };
@@ -228,7 +236,7 @@ export const api = {
   get me() { return me; },
   /** Does the server know people from Telegram? Without its bot nobody could hide a letter in a room for Telegram's guests only. */
   get telegram() { return !!hello?.telegram; },
-  saveAvatar: go('saveAvatar'), createRoom: go('createRoom'), getRoom: go('getRoom'), leaveLetter: go('leaveLetter'), openLetter: go('openLetter'), deleteLetter: go('deleteLetter'), blockGuest: go('blockGuest'), newLink: go('newLink'), cleanRoom: go('cleanRoom'),
+  saveAvatar: go('saveAvatar'), createRoom: go('createRoom'), getRoom: go('getRoom'), leaveLetter: go('leaveLetter'), openLetter: go('openLetter'), replyLetter: go('replyLetter'), deleteLetter: go('deleteLetter'), blockGuest: go('blockGuest'), newLink: go('newLink'), cleanRoom: go('cleanRoom'),
   /** Everything of mine goes away, on the server and here; afterwards the page has to be loaded anew. */
   async forgetMe() { await api.init(); const done = await how.forgetMe(); if (stopNews) { stopNews(); stopNews = null; } return done; }, // when it failed, news go on arriving
 
