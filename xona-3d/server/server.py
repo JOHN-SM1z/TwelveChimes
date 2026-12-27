@@ -192,7 +192,6 @@ CREATE TABLE IF NOT EXISTS news(n INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT N
 CREATE INDEX IF NOT EXISTS news_user ON news(user, n);
 CREATE TABLE IF NOT EXISTS visits(day INTEGER NOT NULL, user TEXT NOT NULL, PRIMARY KEY(day, user)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS visits_user ON visits(user, day);
-CREATE TABLE IF NOT EXISTS shown(user TEXT PRIMARY KEY, day INTEGER NOT NULL, name TEXT NOT NULL, tg_name TEXT NOT NULL, tg_username TEXT NOT NULL, can_write INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS outbox(n INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, owner TEXT NOT NULL, due REAL NOT NULL, tries INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'new', at INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS outbox_one ON outbox(room) WHERE state='new';
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state, due);
@@ -223,6 +222,7 @@ def open_db(path):
             db.execute('DROP TABLE rooms'); db.execute('ALTER TABLE rooms_new RENAME TO rooms')
         if not db.execute("SELECT pk FROM pragma_table_info('blocks') WHERE name='anon'").fetchone()[0]:
             db.execute(f'CREATE TABLE blocks_new{BLOCKS}'); db.execute('INSERT INTO blocks_new(room, guest, at, anon) SELECT room, guest, at, anon FROM blocks'); db.execute('DROP TABLE blocks'); db.execute('ALTER TABLE blocks_new RENAME TO blocks')
+        db.execute('DROP TABLE IF EXISTS shown')                              # for a day it held old names back from the owner's panel
         db.execute("UPDATE OR IGNORE rooms SET theme='yangi-yil-2027' WHERE theme='yangi-yil'")       # before themes had a year. Not THEME: that one will change
     db.execute('PRAGMA foreign_keys=ON'); return db
 def open_or_stop(make, path):
@@ -247,12 +247,6 @@ def day_of(c, t=None): return int((time.time() if t is None else t) + c.utc_offs
 def visit(db, c, user):
     """Somebody was here today. Not at what hour: beside an anonymous letter that would tell whose it is. Call inside Write."""
     db.execute('INSERT OR IGNORE INTO visits(day, user) VALUES(?,?)', (day_of(c), user))
-def before_change(db, c, user):
-    """His name, his account or whether the bot may write to him is about to change: the owner's panel shows him until midnight as he was known before, or the one row that changes right after an anonymous letter would tell whose it is. Call inside Write, before the change."""
-    db.execute('INSERT INTO shown(user, day, name, tg_name, tg_username, can_write) SELECT id, ?, name, tg_name, tg_username, can_write FROM users WHERE id=? ON CONFLICT(user) DO UPDATE SET day=excluded.day, name=excluded.name, tg_name=excluded.tg_name, tg_username=excluded.tg_username, can_write=excluded.can_write WHERE shown.day<excluded.day', (day_of(c), user))
-def may_write(db, c, u, on):
-    """Whether the bot may write to him. Call inside Write."""
-    if u['can_write'] != int(on): before_change(db, c, u['id']); db.execute('UPDATE users SET can_write=? WHERE id=?', (int(on), u['id']))
 def back_again(db, u):
     """Of somebody blocked who deleted himself an empty line was kept (forget). When he comes back he is new like everybody else. Call inside Write."""
     if not u['made']: db.execute('UPDATE users SET made=? WHERE id=?', (ms(), u['id']))
@@ -263,7 +257,7 @@ def new_person(db, c, t, name='', can_write=False):
     db.execute('INSERT INTO users(id,tg,name,can_write,made) VALUES(?,?,?,?,?)', ('t' + new_id(12), t['id'], name, int(can_write), ms()))
 def keep_account(db, c, u, t):
     """What is shown with his letters and in the owner's panel stays true. Without a panel nothing is added of whom nothing is kept. Call inside Write."""
-    if (c.admins or u['tg_name'] or u['tg_username']) and (u['tg_name'], u['tg_username']) != official(t): before_change(db, c, u['id']); db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(t), u['id']))
+    if (c.admins or u['tg_name'] or u['tg_username']) and (u['tg_name'], u['tg_username']) != official(t): db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(t), u['id']))
 
 class Store:
     """All rules about who may see and do what. Every method runs in the one database thread."""
@@ -308,7 +302,7 @@ class Store:
         if auth[0] == 'tg' and (u is None or not u['made'] or (auth[1].get('allows_write_to_pm') is True and not u['can_write'])):
             with Write(self.db):
                 u = self.need(auth)
-                if auth[1].get('allows_write_to_pm') is True: may_write(self.db, self.c, u, True)
+                if auth[1].get('allows_write_to_pm') is True: self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],))
             u = self.find(auth)
         uid = u['id'] if u else self.guest_id(auth[1])
         if not self.db.execute('SELECT 1 FROM visits WHERE day=? AND user=?', (day_of(self.c), uid)).fetchone() and (auth[0] == 'tg' or not self.visitors.take(auth[2])):      # once a day; one computer with invented secrets does not fill the count
@@ -325,13 +319,13 @@ class Store:
         name = clean_text(body.get('name'), self.c.max_name, 'name_long', name=True); avatar = clean_avatar(body.get('avatar'))
         if not name: raise ApiError(400, 'name_empty')
         with Write(self.db):
-            u = self.need(auth, name); u['name'] != name and before_change(self.db, self.c, u['id']); self.db.execute('UPDATE users SET name=?, avatar=COALESCE(?, avatar) WHERE id=?', (name, avatar, u['id']))
+            u = self.need(auth, name); self.db.execute('UPDATE users SET name=?, avatar=COALESCE(?, avatar) WHERE id=?', (name, avatar, u['id']))
             if not u['name'] and u['tg'] is None: self.db.execute('UPDATE users SET made=? WHERE id=?', (ms(), u['id']))      # known from now on: his line was made by his first letter, and that day must not show beside his name
         return self.me(auth)
 
     def can_write(self, auth, body):
         if auth[0] != 'tg': raise ApiError(400, 'bad_request')
-        with Write(self.db): may_write(self.db, self.c, self.need(auth), body.get('allowed') is True)
+        with Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE id=?', (int(body.get('allowed') is True), self.need(auth)['id']))
         return self.me(auth)
 
     def forget(self, auth):
@@ -340,7 +334,7 @@ class Store:
         if u:
             me = {'u': u['id']}; rooms = 'SELECT id FROM rooms WHERE owner=:u'; letters = f'SELECT id FROM letters WHERE writer=:u OR room IN ({rooms})'
             with Write(self.db):
-                for s in (f'DELETE FROM news WHERE user=:u OR who=:u OR letter IN ({letters})', 'DELETE FROM outbox WHERE owner=:u', f'DELETE FROM blocks WHERE room IN ({rooms})', f'DELETE FROM letters WHERE writer=:u OR room IN ({rooms})', 'DELETE FROM rooms WHERE owner=:u', 'DELETE FROM visits WHERE user=:u', 'DELETE FROM shown WHERE user=:u'): self.db.execute(s, me)
+                for s in (f'DELETE FROM news WHERE user=:u OR who=:u OR letter IN ({letters})', 'DELETE FROM outbox WHERE owner=:u', f'DELETE FROM blocks WHERE room IN ({rooms})', f'DELETE FROM letters WHERE writer=:u OR room IN ({rooms})', 'DELETE FROM rooms WHERE owner=:u', 'DELETE FROM visits WHERE user=:u'): self.db.execute(s, me)
                 if self.db.execute('SELECT 1 FROM blocks WHERE guest=:u', me).fetchone(): self.db.execute("UPDATE users SET name='', avatar=NULL, can_write=0, tg_name='', tg_username='', made=0 WHERE id=:u", me)
                 else: self.db.execute('DELETE FROM users WHERE id=:u', me)
         return {'ok': True}
@@ -444,7 +438,7 @@ class Store:
             if browser and not own: self._slow(self.ip_room.take((room, auth[2])) or self.whole_room.take(room), 'room_busy')       # a new secret is a new person, the address stays
             self._slow(self.writer.take(auth[1] if browser else auth[1]['id']), 'too_many_letters')      # also when he takes letters back and writes again
             lid = new_id(12); anon = bool(anon) and not own; account = body.get('anon') is False and not own and not browser and any(official(auth[1]))      # in his own room everybody knows him
-            if account and (u['tg_name'], u['tg_username']) != official(auth[1]): before_change(self.db, c, uid); self.db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(auth[1]), uid))
+            if account and (u['tg_name'], u['tg_username']) != official(auth[1]): self.db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(auth[1]), uid))
             self.db.execute('INSERT INTO letters(id,room,writer,cid,pos,normal,color,sign,text,open,at,told,anon,account) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                             (lid, room, uid, cid, json.dumps(pos), json.dumps(normal), color, '' if anon else sign or u['name'], text, int(body.get('open') is True), now, int(own), int(anon), int(account)))
             visit(self.db, c, uid)                                            # he may have opened the page before midnight: he belongs to the day of his letter
@@ -530,7 +524,7 @@ class Store:
         with Write(self.db):
             self.db.execute('DELETE FROM news WHERE at<?', days(7)); self.db.execute("DELETE FROM outbox WHERE state NOT IN ('new','sending') AND at<?", days(7))
             self.db.execute('DELETE FROM rooms WHERE made<? AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.room=rooms.id) AND EXISTS(SELECT 1 FROM users u WHERE u.id=rooms.owner AND u.tg IS NULL AND u.avatar IS NULL)', days(30))
-            self.db.execute("DELETE FROM users WHERE made<? AND tg IS NULL AND name='' AND NOT EXISTS(SELECT 1 FROM rooms r WHERE r.owner=users.id) AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.writer=users.id)", days(14)); self.db.execute('DELETE FROM shown WHERE day<?', (day_of(self.c),))
+            self.db.execute("DELETE FROM users WHERE made<? AND tg IS NULL AND name='' AND NOT EXISTS(SELECT 1 FROM rooms r WHERE r.owner=users.id) AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.writer=users.id)", days(14))
             self.db.execute('DELETE FROM blocks WHERE room NOT IN (SELECT id FROM rooms)')
         self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchall()           # deleted letters leave the side file too
 

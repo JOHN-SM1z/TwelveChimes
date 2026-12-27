@@ -240,10 +240,11 @@ Panel o‘yindan alohida sayt: sahifasi `panel/` papkasida, dasturi `server/pane
 Botga `/start` yozing: ikkita tugma chiqadi, **O‘yinga kirish** va **Admin panel**. ID ro‘yxatda bo‘lmagan odam ikkinchi tugmani ko‘rmaydi, manzilni bilsa ham hech narsa ololmaydi: har bir so‘rovda Telegram imzosi va ID tekshiriladi. Panel oddiy brauzerda ochilmaydi, faqat botdan. Bir ochilgani 12 soat ishlaydi.
 
 - Bir odam bir kunda bir marta sanaladi. Kirgan soati saqlanmaydi.
-- Bugun haqida faqat ikki son chiqadi: necha kishi kirgani va nechta xat yozilgani. Qolgan hammasi (ismlar, yangilar, 7 va 30 kunlik sonlar, jami) kecha tugagan holatida turadi, bugun ismini o‘zgartirgan odam ham ertagacha eski ismi bilan ko‘rinadi. Bot anonim xatni darrov xabar qiladi: shu payt panelda biror qator o‘zgarsa, xatni kim yozgani bilinib qolardi. Kuniga bir necha kishi kirsa, ertasiga ham taxmin qilish mumkin, buni butunlay yopib bo‘lmaydi.
+- Panel hozirgi holatni ko‘rsatadi: kim `/start` bossa yoki o‘yinga kirsa, darrov ro‘yxatda chiqadi (ismi, Telegramdagi ismi, @username, Telegram ID, necha kun kirgani). Telefon raqamini Telegram bermaydi.
+- Panel egasining o‘z xonasiga anonim xat kelsa, u kirganlarga qarab yozuvchini taxmin qilishi mumkin. Shuning uchun kirgan soat saqlanmaydi, kunlik ro‘yxat alifbo bo‘yicha turadi, o‘yin sozlamalarida esa bu ochiq yozilgan.
 - Hamma kirishlar shu versiya ishga tushgan kundan sanaladi. Undan oldingi kunlarda faqat yangi kelganlar va xat yozganlar ko‘rinadi.
 - Panelda xat matni, anonim xatni kim yozgani va kim kimning xonasiga kirgani yo‘q.
-- `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi va @username’i ham saqlanadi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
+- `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi va @username’i ham saqlanadi. Undan oldin kirganlarnikini bot yonganda Telegramdan so‘rab oladi, Telegram aytmasa, odam qayta kirganda yoziladi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
 
 ## 4. Nimalar saqlanadi
 

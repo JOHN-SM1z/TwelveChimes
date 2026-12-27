@@ -9,7 +9,7 @@ import concurrent.futures, http.client, json, os, random, re, signal, sqlite3, s
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from server import Config, Write, open_db, open_or_stop, ID, back_again, keep_account, may_write, new_person, visit
+from server import Config, Write, open_db, open_or_stop, ID, back_again, keep_account, new_person, visit
 
 PER_SECOND = 25        # Telegram allows about 30 messages a second in all
 MAX_WAIT, MAX_TRIES = 600, 150     # Telegram or our own line may be away for hours: again every ten minutes, for about a day
@@ -126,7 +126,7 @@ class Bot:
                 self.tell(f'message refused, status {e.status}: ' + re.sub(r"'[^']*'|\S*[/=]\S*", '...', e.about)); return self.again(o, ids, MAX_WAIT)       # without addresses: they hold the room's id
             with self.lock, Write(self.db):                                     # the person stopped the bot, or there is no such chat. Never knock again
                 self.db.execute("UPDATE outbox SET state='refused' WHERE n=?", (o['n'],)); self.untold(ids)
-                [may_write(self.db, self.c, u, False) for u in self.db.execute('SELECT * FROM users WHERE id=?', (o['owner'],)).fetchall()]; self.db.execute("UPDATE outbox SET state='dropped' WHERE owner=? AND state='new'", (o['owner'],))
+                self.db.execute('UPDATE users SET can_write=0 WHERE id=?', (o['owner'],)); self.db.execute("UPDATE outbox SET state='dropped' WHERE owner=? AND state='new'", (o['owner'],))
             self.tell(f'message refused, status {e.status}'); return
         with self.lock, Write(self.db): self.db.execute("UPDATE outbox SET state='sent', due=? WHERE n=?", (time.time(), o['n']))      # server.py reckons the next one from here
     def untold(self, ids):
@@ -177,7 +177,7 @@ class Bot:
             with self.lock, Write(self.db):
                 his = lambda: self.db.execute('SELECT * FROM users WHERE tg=?', (t['id'],)).fetchone(); u = his()
                 if not u: new_person(self.db, self.c, t); u = his()
-                back_again(self.db, u); may_write(self.db, self.c, u, True); keep_account(self.db, self.c, u, t); visit(self.db, self.c, u['id'])
+                back_again(self.db, u); self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],)); keep_account(self.db, self.c, u, t); visit(self.db, self.c, u['id'])
         except sqlite3.OperationalError as e: self.tell(f'start not written down: {e}')
 
     # -- the way to the owner's panel, which is a site of its own (panel.py). Whoever is not in ADMIN_IDS gets no answer at all, as to any other word
@@ -197,7 +197,26 @@ class Bot:
             try: self.aside('setMyCommands', {'commands': [{'command': 'admin', 'description': 'Admin panel'}], 'scope': {'type': 'chat', 'chat_id': a}})
             except Failed: pass
     def allow(self, tg, on):
-        with self.lock, Write(self.db): [may_write(self.db, self.c, u, on) for u in self.db.execute('SELECT * FROM users WHERE tg=?', (tg,)).fetchall()]
+        with self.lock, Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE tg=?', (on, tg))
+    def accounts(self, most=1000):
+        """Of whoever came before names and @usernames were kept, Telegram is asked for them, once at every start. Of somebody who has never spoken to the bot it tells nothing: he is asked again when he comes."""
+        if not self.c.admins: return 0
+        with self.lock: todo = self.db.execute("SELECT id, tg FROM users WHERE tg IS NOT NULL AND tg_name='' AND tg_username='' AND made>0 ORDER BY made DESC LIMIT ?", (most,)).fetchall()
+        got = 0
+        for p in todo:
+            try: t = self.aside('getChat', {'chat_id': p['tg']})
+            except Failed as e:
+                if e.status == 400: continue                                    # it does not know him
+                break                                                           # no line, too much, a wrong key: at the next start
+            if self.stop.is_set(): break
+            if not isinstance(t, dict) or t.get('id') != p['tg']: continue
+            with self.lock, Write(self.db):
+                u = self.db.execute("SELECT * FROM users WHERE id=? AND tg=? AND tg_name='' AND tg_username='' AND made>0", (p['id'], p['tg'])).fetchone()      # he may have come, or taken himself away, meanwhile
+                if u: keep_account(self.db, self.c, u, t); got += 1
+        return got
+    def remember(self):
+        try: self.accounts()
+        except Exception as e: self.log(f'accounts: {type(e).__name__}')
     def listener(self):
         offset = 0; wait = 1; self.menu()
         while not self.stop.is_set():
@@ -214,7 +233,7 @@ class Bot:
 
     def run(self):
         """Blocks until stop is set."""
-        threads = [threading.Thread(target=self.listener, name='listen', daemon=True), threading.Thread(target=self.sender, name='send', daemon=True)]
+        threads = [threading.Thread(target=self.listener, name='listen', daemon=True), threading.Thread(target=self.sender, name='send', daemon=True), threading.Thread(target=self.remember, name='accounts', daemon=True)]
         for t in threads: t.start()
         while not self.stop.wait(1): pass
         threads[1].join(20); self.pool.shutdown(); return self

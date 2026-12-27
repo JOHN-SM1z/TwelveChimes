@@ -37,7 +37,7 @@ async function ask(path) {
 const notice = text => { $('notice').textContent = text; };
 
 // ---------------------------------------------------------------- all in all
-const tile = (title, n) => el('div', { className: 'tile' }, el('p', {}, title), el('strong', {}, num(n.came)), n.new == null ? null : el('p', {}, `yangi: ${num(n.new)}`), el('p', {}, `xat: ${num(n.letters)}`));
+const tile = (title, n) => el('div', { className: 'tile' }, el('p', {}, title), el('strong', {}, num(n.came)), el('p', {}, `yangi: ${num(n.new)}`), el('p', {}, `xat: ${num(n.letters)}`));
 const line = (name, value, small) => el('div', {}, el('dt', {}, name), el('dd', {}, num(value), small ? el('small', {}, small) : null));
 function plot() {
   const days = S.days, top = Math.max(...days.map(d => d.came || 0), 1), step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].find(s => top / s <= 3) || top, high = Math.ceil(top / step) * step;
@@ -48,7 +48,7 @@ function plot() {
   const choose = i => {
     at = i; const d = days[i], today = d.day === S.today; [...bars.children].forEach((b, n) => b.setAttribute('aria-pressed', n === i)); back.disabled = !i; on.disabled = i === days.length - 1;
     text.replaceChildren(el('b', {}, `${date(d.day)}${today ? ', bugun' : ''}: ${d.came == null ? 'sanalmagan' : num(d.came) + ' kishi'}`), el('small', {}, d.new == null ? `xat: ${num(d.letters)}` : `yangi: ${num(d.new)}, xat: ${num(d.letters)}`));
-    who.disabled = today || !d.came; who.textContent = today ? 'Ismlari ertaga chiqadi' : 'Kimlar kirdi'; who.onclick = () => { $('day').value = d.day; $('find').value = ''; show('people'); people(); };
+    who.disabled = !d.came; who.textContent = 'Kimlar kirdi'; who.onclick = () => { $('day').value = d.day; $('find').value = ''; show('people'); people(); };
   };
   const pick = i => { if (days[i]) { chosen = days[i].day; choose(i); } }; said.append(back, text, on);
   days.forEach((d, i) => {
@@ -65,20 +65,21 @@ function table() {
 }
 function summary() {
   const { all, bot } = S, partly = S.first < S.whole && S.days[0].day < S.whole;
-  $('all').replaceChildren(el('div', { className: 'tiles' }, tile('Bugun kirdi', S.day), tile('7 kunda', S.week), tile('30 kunda', S.month)), el('p', { className: 'note' }, '7 va 30 kunlik sonlar kechagi kungacha.'),
+  $('all').replaceChildren(el('div', { className: 'tiles' }, tile('Bugun kirdi', S.day), tile('7 kunda', S.week), tile('30 kunda', S.month)),
     el('h2', {}, 'Kunlar bo‘yicha kirganlar'), plot(), table(),
-    el('h2', {}, 'Hammasi, kechagi kungacha'), el('dl', {}, line('Odamlar', all.people, `Telegram: ${num(all.telegram)}, brauzer: ${num(all.browser)}`), line('Bot yoza oladi', all.canWrite), line('Xonalar', all.rooms), line('Xatlar', all.letters, `topilgani: ${num(all.found)}`)),
+    el('h2', {}, 'Hammasi'), el('dl', {}, line('Odamlar', all.people, `Telegram: ${num(all.telegram)}, brauzer: ${num(all.browser)}`), line('Bot yoza oladi', all.canWrite), line('Xonalar', all.rooms), line('Xatlar', all.letters, `topilgani: ${num(all.found)}`)),
     el('h2', {}, 'Bot xabarlari, 7 kun'), el('dl', {}, line('Yetib bordi', bot.sent), bot.waiting ? line('Navbatda', bot.waiting) : null, line('Yetib bormadi', bot.lost)),
     el('p', { className: 'note' }, `Bir odam bir kunda bir marta sanaladi. ${partly ? `Hamma kirishlar ${date(S.whole)}dan beri sanaladi, undan oldin faqat yangi kelganlar va xat yozganlar bor. ` : ''}Soat ${S.clock} holati.`));
 }
 
 // ---------------------------------------------------------------- who
 let turn = 0, page = 0, listed = ''; const MORE = 'Yana ko‘rsatish';               // listed: whom the list on the screen is about
-const seen = p => p.days === undefined ? (p.new ? 'yangi' : '') : p.last === S.today - 1 ? 'kecha' : p.last ? date(p.last, true) : '', LATER = 'Bugun kirganlarning ismi ertaga chiqadi.';
-function person(p) {
+const when = d => d === S.today ? 'bugun' : d === S.today - 1 ? 'kecha' : d ? date(d, true) : '';
+function person(p, day) {
   const user = /^[A-Za-z0-9_]{3,32}$/.test(p.username) ? el('a', { href: `https://t.me/${p.username}`, target: '_blank', rel: 'noopener noreferrer', onclick: e => { if (inside) { e.preventDefault(); say('web_app_open_tg_link', { path_full: '/' + p.username }); } } }, '@' + p.username) : null;
-  const under = el('small', {}, ...[user, p.real, !p.telegram && 'brauzerdan', p.room && 'xonasi bor'].filter(Boolean).flatMap((x, i) => i ? [', ', x] : [x]));
-  return el('li', {}, el('div', {}, el('b', {}, el('bdi', {}, p.name)), under.childNodes.length ? under : null), el('div', { className: 'when' }, seen(p), p.days > 1 ? el('small', {}, `${p.days} kun kirgan`) : null));
+  const under = (...what) => { const some = what.filter(Boolean); return some.length ? el('small', {}, ...some.flatMap((x, i) => i ? [', ', x] : [x])) : null; }, fresh = p.first === (day || S.today);
+  return el('li', {}, el('div', {}, el('b', {}, el('bdi', {}, p.name || p.real || 'Ismsiz')), under(user, p.name && p.real && el('bdi', {}, p.real)), under(p.id ? `ID ${p.id}` : 'brauzerdan', p.room && 'xonasi bor')),
+    el('div', { className: 'when' }, day ? (fresh ? 'yangi' : '') : when(p.last), day ? null : el('small', {}, p.days > 1 ? `${p.days} kun kirgan` : fresh ? 'yangi' : '')));
 }
 async function people(more) {
   const me = ++turn, day = $('day').value, find = $('find').value.trim(), about = `${day} ${find}`; if (about !== listed) more = false; const next = more ? page + 1 : 0; $('fault').textContent = ''; $('more').disabled = true; $('more').textContent = more ? 'Yuklanyapti…' : MORE;
@@ -86,10 +87,9 @@ async function people(more) {
     const r = await ask(`people?page=${next}&find=${encodeURIComponent(find)}${day ? '&day=' + day : ''}`); if (me !== turn) return;
     if (r.today !== S.today) return void load();                              // midnight has passed
     page = next; listed = about;
-    const rows = r.people.map(person); more ? $('list').append(...rows) : $('list').replaceChildren(...rows); $('more').hidden = !r.more; notice('');
-    $('count').textContent = r.later ? `Bugun ${num(r.came)} kishi kirdi. Ismlari ertaga chiqadi: shu kunning o‘zida chiqsa, anonim xatni kim yozgani bilinib qolardi.`
-      : find ? (r.found ? `Topildi: ${num(r.found)}` : `Hech kim topilmadi. ${LATER}`) : day ? `${date(+day)}: ${num(r.came)} kishi kirdi${r.nameless ? `, shundan ${num(r.nameless)} kishining ismi yo‘q` : ''}`
-      : `${num(r.found)} kishi. ${LATER}`;
+    const rows = r.people.map(p => person(p, r.day)); more ? $('list').append(...rows) : $('list').replaceChildren(...rows); $('more').hidden = !r.more; notice('');
+    $('count').textContent = find ? (r.found ? `Topildi: ${num(r.found)}` : 'Hech kim topilmadi.') : day ? `${date(+day)}: ${num(r.came)} kishi kirdi${r.nameless ? `, shundan ${num(r.nameless)} kishining ismi yo‘q` : ''}`
+      : `${num(r.found)} kishi`;
   } catch (e) { if (me === turn) more ? $('fault').textContent = e.message : notice(e.message); }      // said where he has just tapped
   finally { if (me === turn) { $('more').disabled = false; $('more').textContent = MORE; } }
 }
