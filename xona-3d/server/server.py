@@ -189,7 +189,7 @@ ROOMS = """(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title
 BLOCKS = "(room TEXT NOT NULL, guest TEXT NOT NULL, at INTEGER NOT NULL, anon INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(room, guest, anon)) WITHOUT ROWID"      # by name and for a letter without a name are two different things: what is done to the one must not show in the other
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, secret BLOB UNIQUE, tg INTEGER UNIQUE, name TEXT NOT NULL DEFAULT '', avatar TEXT,
-  can_write INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT '', tg_photo TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
+  can_write INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT '', tg_photo TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS faces(user TEXT PRIMARY KEY, due INTEGER NOT NULL DEFAULT 0, mark TEXT NOT NULL DEFAULT '', data BLOB);
 CREATE TABLE IF NOT EXISTS rooms{ROOMS};
 CREATE TABLE IF NOT EXISTS letters(id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id), writer TEXT NOT NULL REFERENCES users(id), cid TEXT NOT NULL,
@@ -224,7 +224,7 @@ def open_db(path):
         for table, names, kind in (('rooms', ('only_tg', 'linked', 'seen'), 'INTEGER NOT NULL DEFAULT 0'),        # guests from Telegram only; when the present link was made; when the owner was last there
                                    ('letters', ('anon', 'account'), 'INTEGER NOT NULL DEFAULT 0'),                 # nobody is told who wrote it; the writer was told that his Telegram account is shown with it
                                    ('blocks', ('anon',), 'INTEGER NOT NULL DEFAULT 0'), ('news', ('anon',), 'INTEGER NOT NULL DEFAULT 0'),      # blocked for a letter without a name: the owner does not know whom
-                                   ('users', ('tg_name', 'tg_username', 'tg_photo'), "TEXT NOT NULL DEFAULT ''")):             # his account as Telegram itself told it, kept from his first letter with a name on; where his picture is
+                                   ('users', ('tg_name', 'tg_username', 'tg_photo', 'lang'), "TEXT NOT NULL DEFAULT ''")):     # his account as Telegram itself told it, kept from his first letter with a name on; where his picture is; the language he has chosen ('': not asked yet)
             have = {c['name'] for c in db.execute(f'PRAGMA table_info({table})')}
             for name in names:
                 if name not in have: db.execute(f'ALTER TABLE {table} ADD COLUMN {name} {kind}')
@@ -255,7 +255,9 @@ class Write:
             if self.db.in_transaction: self.db.execute('ROLLBACK')            # a full disk may already have ended it; the first error is the one to report
 
 ID = re.compile(r'[A-Za-z0-9_-]{6,60}')
+LANGS = 'uz', 'ru', 'en'          # the game and the bot speak these. Whoever has not chosen is asked: by the bot after /start, by the game when it opens, whichever comes first
 REPLY_DAYS = 14                   # so long an answer waits for its reader to let the bot write to him; in the game it stays as long as the letter
+def lang_of(body): return body.get('lang') if body.get('lang') in LANGS else None
 def new_id(n=16): return secrets.token_urlsafe(n)       # 16 bytes = 128 bits, 22 characters of A-Z a-z 0-9 _ -
 def ms(): return int(time.time() * 1000)
 def day_of(c, t=None): return int((time.time() if t is None else t) + c.utc_offset * 3600) // 86400       # the players' own day
@@ -328,17 +330,25 @@ class Store:
         if auth[0] == 'tg' and ((u['tg_name'], u['tg_username']) != official(auth[1]) or (self.c.admins and u['tg_photo'] != photo_of(auth[1]))):
             self._aside(lambda: keep_account(self.db, self.c, u, auth[1], photo_of(auth[1])))
         last = self.db.execute('SELECT seq FROM sqlite_sequence WHERE name=?', ('news',)).fetchone(); news = last[0] if last else 0
-        if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'rooms': [], 'telegram': False, 'canWrite': False, 'replyWaits': 0, 'news': news}
+        if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'rooms': [], 'lang': '', 'telegram': False, 'canWrite': False, 'replyWaits': 0, 'news': news}
         rooms = [dict(r) for r in self.db.execute('SELECT id, theme, title, made, (SELECT COUNT(*) FROM letters l WHERE l.room=rooms.id AND l.opened IS NULL) hidden FROM rooms WHERE owner=? ORDER BY made DESC, id', (u['id'],))]
         return {'id': u['id'], 'name': u['name'], 'avatar': json.loads(u['avatar']) if u['avatar'] else None, 'roomId': next((r['id'] for r in rooms if r['theme'] == self.c.theme), None), 'rooms': rooms,
-                'telegram': u['tg'] is not None, 'canWrite': bool(u['can_write']), 'replyWaits': 0 if u['tg'] is None or u['can_write'] else self.db.execute("SELECT MAX(p.at) FROM letters l JOIN replies p ON p.letter=l.id WHERE l.writer=? AND p.state='new' AND p.at>?", (u['id'], ms() - REPLY_DAYS * 86400000)).fetchone()[0] or 0, 'news': news}
+                'lang': u['lang'], 'telegram': u['tg'] is not None, 'canWrite': bool(u['can_write']), 'replyWaits': 0 if u['tg'] is None or u['can_write'] else self.db.execute("SELECT MAX(p.at) FROM letters l JOIN replies p ON p.letter=l.id WHERE l.writer=? AND p.state='new' AND p.at>?", (u['id'], ms() - REPLY_DAYS * 86400000)).fetchone()[0] or 0, 'news': news}
 
     def save_me(self, auth, body):
         name = clean_text(body.get('name'), self.c.max_name, 'name_long', name=True); avatar = clean_avatar(body.get('avatar'))
         if not name: raise ApiError(400, 'name_empty')
         with Write(self.db):
-            u = self.need(auth, name); self.db.execute('UPDATE users SET name=?, avatar=COALESCE(?, avatar) WHERE id=?', (name, avatar, u['id']))
+            u = self.need(auth, name); self.db.execute("UPDATE users SET name=?, avatar=COALESCE(?, avatar), lang=CASE lang WHEN '' THEN COALESCE(?, '') ELSE lang END WHERE id=?", (name, avatar, lang_of(body), u['id']))
             if not u['name'] and u['tg'] is None: self.db.execute('UPDATE users SET made=? WHERE id=?', (ms(), u['id']))      # known from now on: his line was made by his first letter, and that day must not show beside his name
+        return self.me(auth)
+
+    def set_lang(self, auth, body):
+        """The language he has chosen, for the bot's messages and his other devices. Of a browser that has not told a name nothing is kept."""
+        lang = lang_of(body); u = self.find(auth)
+        if not lang: raise ApiError(400, 'bad_request')
+        if u or auth[0] == 'tg':
+            with Write(self.db): self.db.execute('UPDATE users SET lang=? WHERE id=?', (lang, self.need(auth)['id']))
         return self.me(auth)
 
     def can_write(self, auth, body):
@@ -353,7 +363,7 @@ class Store:
             me = {'u': u['id']}; rooms = 'SELECT id FROM rooms WHERE owner=:u'; letters = f'SELECT id FROM letters WHERE writer=:u OR room IN ({rooms})'
             with Write(self.db):
                 for s in (f'DELETE FROM news WHERE user=:u OR who=:u OR letter IN ({letters})', 'DELETE FROM outbox WHERE owner=:u', f'DELETE FROM blocks WHERE room IN ({rooms})', f'DELETE FROM letters WHERE writer=:u OR room IN ({rooms})', 'DELETE FROM rooms WHERE owner=:u', 'DELETE FROM visits WHERE user=:u'): self.db.execute(s, me)
-                if self.db.execute('SELECT 1 FROM blocks WHERE guest=:u', me).fetchone(): self.db.execute("UPDATE users SET name='', avatar=NULL, can_write=0, tg_name='', tg_username='', made=0 WHERE id=:u", me)
+                if self.db.execute('SELECT 1 FROM blocks WHERE guest=:u', me).fetchone(): self.db.execute("UPDATE users SET name='', avatar=NULL, can_write=0, tg_name='', tg_username='', lang='', made=0 WHERE id=:u", me)
                 else: self.db.execute('DELETE FROM users WHERE id=:u', me)
         return {'ok': True}
 
@@ -659,7 +669,7 @@ class App:
         self.busy = {}                                                           # requests being answered now, by address
         self.waiting = {}; self.open = 0; self.server = None; self.tasks = set(); self.stopping = False
         self.routes = [(m, re.compile(p), f) for m, p, f in (
-            ('GET', r'/api/hello', self.hello), ('GET', r'/api/me', self.me), ('POST', r'/api/me', self.save_me), ('DELETE', r'/api/me', self.forget), ('POST', r'/api/me/write', self.can_write), ('GET', r'/api/news', self.news),
+            ('GET', r'/api/hello', self.hello), ('GET', r'/api/me', self.me), ('POST', r'/api/me', self.save_me), ('DELETE', r'/api/me', self.forget), ('POST', r'/api/me/write', self.can_write), ('POST', r'/api/me/lang', self.set_lang), ('GET', r'/api/news', self.news),
             ('POST', r'/api/rooms', self.create_room), ('GET', r'/api/rooms/([\w-]{6,60})', self.room), ('POST', r'/api/rooms/([\w-]{6,60})/letters', self.leave),
             ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/open', self.open_letter), ('DELETE', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})', self.delete_letter), ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/reply', self.reply),
             ('POST', r'/api/rooms/([\w-]{6,60})/block', self.block), ('POST', r'/api/rooms/([\w-]{6,60})/unblock', self.unblock),
@@ -794,7 +804,7 @@ class App:
     async def static(self, r, writer, keep):
         if r.method not in ('GET', 'HEAD'): await self.send(writer, 405, b'', extra='Allow: GET, HEAD\r\n', keep=keep); return 405
         f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, r.path)
-        if not f: await self.send(writer, 404, 'Bunday sahifa yo‘q'.encode(), keep=keep, bodyless=r.method == 'HEAD'); return 404
+        if not f: await self.send(writer, 404, 'Bunday sahifa yo‘q · Такой страницы нет · No such page'.encode(), keep=keep, bodyless=r.method == 'HEAD'); return 404
         kind, ext, tag, date, data, packed, page = f
         cache = 'public, max-age=86400, stale-while-revalidate=604800' if ext in KEEP and not self.dev else 'no-cache'
         extra = f'Cache-Control: {cache}\r\nETag: {tag}\r\nLast-Modified: {date}\r\n' + ('Vary: Accept-Encoding\r\n' if packed else '') + page
@@ -830,6 +840,7 @@ class App:
     async def me(self, r, w): return await self.db(self.store.me, self.who(r))
     async def save_me(self, r, w): return await self.db(self.store.save_me, self.who(r), self.body(r))
     async def forget(self, r, w): return await self.db(self.store.forget, self.who(r))
+    async def set_lang(self, r, w): return await self.db(self.store.set_lang, self.who(r), self.body(r))
     async def can_write(self, r, w): return await self.db(self.store.can_write, self.who(r), self.body(r))
     async def create_room(self, r, w): return await self.db(self.store.create_room, self.who(r), self.body(r))
     async def room(self, r, w, room): return await self.db(self.store.room, self.who(r), room)

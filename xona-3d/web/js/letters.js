@@ -147,8 +147,8 @@ export function createLetters(world) {
     if (id === null) return null; best.id = id; best.distance = Math.sqrt(d); return best;
   }
   /** The letter a tap means: close to the line of sight. */
-  function pick(ray, reach, from) {
-    let id = null, d = .75; for (const o of list.values()) { if (o.busy || o.mesh.position.distanceTo(from) > reach) continue; const x = ray.distanceToPoint(o.mesh.position); if (x < d) { d = x; id = o.id; } } return id;
+  function pick(ray, reach, from, d = .75) {
+    let id = null; for (const o of list.values()) { if (o.busy || o.mesh.position.distanceTo(from) > reach) continue; const x = ray.distanceToPoint(o.mesh.position); if (x < d) { d = x; id = o.id; } } return id;
   }
 
   // ---- flights ----
@@ -173,9 +173,11 @@ export function createLetters(world) {
     return new Promise(done => flights.push({ t: 0, long: fly + .34, step(x) { if (o.toy) { o.swung = true; const p0 = v3.copy(m.position), q0 = q2.copy(m.quaternion); swing(o); to.copy(m.position); turn.copy(m.quaternion); before.copy(to).addScaledVector(o.normal, .42); m.position.copy(p0); m.quaternion.copy(q0); } const t = ease(sat(x / fly)), k = ease(sat((x - fly + .06) / .34)); m.position.lerpVectors(a, before, t).addScaledVector(UP, Math.sin(t * Math.PI) * high).lerp(to, k); m.quaternion.slerpQuaternions(qa, turn, sat(t * 1.15)); m.scale.setScalar(s0 + (1 - s0) * t); }, end() { m.position.copy(to); m.quaternion.copy(turn); m.scale.setScalar(1); o.busy = o.shine = false; done(); } }));
   }
 
+  let pointed = null; const point = id => { pointed = id; }; // the ring round one letter he has not opened, seen from afar
   function update(dt, t, playerPos) {
     for (let i = flights.length - 1; i >= 0; i--) { const f = flights[i]; f.t += dt; f.step(f.t); if (f.t >= f.long) { flights.splice(i, 1); f.end(); } }
     if (ghostMesh.visible) { const w = .5 + .5 * Math.sin(t * 4); glass.opacity = .2 + .16 * w; halo.position.copy(ghostMesh.position).add(leap.multiplyScalar(Math.exp(-dt * 17))); const far = halo.position.distanceTo(world.camera.position); halo.scale.setScalar(Math.max(Math.min(1.4, Math.max(1.05, far * .27)), far * .105) * (1 + .08 * w)); halo.material.opacity = 1 - .22 * w; }
+    else { const o = pointed ? list.get(pointed) : null, w = .5 + .5 * Math.sin(t * 4); halo.visible = !!o && !o.busy && !o.opened; if (halo.visible) { halo.position.copy(o.mesh.position); halo.scale.setScalar(Math.max(1.5, o.mesh.position.distanceTo(world.camera.position) * .085) * (1 + .1 * w)); halo.material.opacity = 1 - .3 * w; } }
     let n = 0;
     for (const o of list.values()) {
       if (!o.busy) ride(o);
@@ -185,5 +187,5 @@ export function createLetters(world) {
     }
     gg.setDrawRange(0, n); glints.visible = n > 0; if (n) gg.attributes.position.needsUpdate = gg.attributes.color.needsUpdate = true;
   }
-  return { group, setLetters, ghost, inHand, now, nowSide, nearest, pick, update, reveal, plant, remove: drop, has: id => list.has(id), get flying() { return flights.length > 0; } };
+  return { group, setLetters, ghost, point, inHand, now, nowSide, nearest, pick, update, reveal, plant, remove: drop, has: id => list.has(id), get flying() { return flights.length > 0; } };
 }

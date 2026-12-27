@@ -3,27 +3,27 @@
 import * as THREE from 'three';
 import { patchMaterial } from './world.js'; // the room's own light and haze on his clothes
 
-// ---------------------------------------------------------------- what can be chosen
+// ---------------------------------------------------------------- what can be chosen (what it is called: parts in lang/*.js)
 export const AVATAR_PARTS = [
-  { key: 'kind', name: 'Kim', options: [{ id: 'bobo', name: 'Qorbobo' }, { id: 'qiz', name: 'Qorqiz' }] },
-  { key: 'coat', name: 'To‘n', options: [
-    { id: 'red', name: 'Qizil', color: '#c21a22' }, { id: 'blue', name: 'Moviy', color: '#2a5fb8' }, { id: 'emerald', name: 'Zumrad', color: '#12805a' },
-    { id: 'violet', name: 'Binafsha', color: '#6d3aa0' }, { id: 'gold', name: 'Oq-oltin', color: '#f0e4c8' }, { id: 'ikat', name: 'Atlas', color: '#d99a1f' }] },
-  { key: 'hat', name: 'Bosh kiyim', options: [
-    { id: 'classic', name: 'Qorbobo qalpog‘i' }, { id: 'fur', name: 'Cho‘girma' }, { id: 'doppi', name: 'Do‘ppi' }, { id: 'knit', name: 'To‘qilgan qalpoq' }, { id: 'crown', name: 'Toj' }] },
-  { key: 'beard', name: 'Soqol', only: { kind: 'bobo' }, options: [
-    { id: 'long', name: 'Uzun' }, { id: 'curly', name: 'Kalta jingalak' }, { id: 'braid', name: 'O‘rilgan' }, { id: 'stache', name: 'Faqat mo‘ylov' }] },
-  { key: 'hair', name: 'Soch rangi', options: [
-    { id: 'white', name: 'Oq', color: '#f6f3ee' }, { id: 'silver', name: 'Kumush', color: '#a9adb3' }, { id: 'copper', name: 'Mallarang', color: '#b8642c' },
-    { id: 'brown', name: 'Jigarrang', color: '#5d3b25' }, { id: 'black', name: 'Qora', color: '#2a2426' }] },
-  { key: 'skin', name: 'Yuz rangi', options: [
-    { id: 's1', name: 'Oqish', color: '#f7d3ba' }, { id: 's2', name: 'Shaftoli', color: '#efbd98' }, { id: 's3', name: 'Bug‘doyrang', color: '#d99f74' },
-    { id: 's4', name: 'Qoramag‘iz', color: '#b0764e' }, { id: 's5', name: 'To‘q', color: '#7d4f35' }] },
-  { key: 'eyes', name: 'Ko‘z rangi', options: [
-    { id: 'blue', name: 'Moviy', color: '#4a8fd0' }, { id: 'brown', name: 'Jigarrang', color: '#7a4a22' }, { id: 'green', name: 'Yashil', color: '#4f9a58' },
-    { id: 'grey', name: 'Kulrang', color: '#8595a3' }, { id: 'honey', name: 'Asalrang', color: '#c98a2b' }] },
-  { key: 'extra', name: 'Qo‘shimcha', options: [
-    { id: 'none', name: 'Yo‘q' }, { id: 'glasses', name: 'Ko‘zoynak' }, { id: 'scarf', name: 'Sharf' }, { id: 'sack', name: 'Sovg‘a qopi' }, { id: 'star', name: 'Yulduz nishon' }] },
+  { key: 'kind', options: [{ id: 'bobo' }, { id: 'qiz' }] },
+  { key: 'coat', options: [
+    { id: 'red', color: '#c21a22' }, { id: 'blue', color: '#2a5fb8' }, { id: 'emerald', color: '#12805a' },
+    { id: 'violet', color: '#6d3aa0' }, { id: 'gold', color: '#f0e4c8' }, { id: 'ikat', color: '#d99a1f' }] },
+  { key: 'hat', options: [
+    { id: 'classic' }, { id: 'fur' }, { id: 'doppi' }, { id: 'knit' }, { id: 'crown' }] },
+  { key: 'beard', only: { kind: 'bobo' }, options: [
+    { id: 'long' }, { id: 'curly' }, { id: 'braid' }, { id: 'stache' }] },
+  { key: 'hair', options: [
+    { id: 'white', color: '#f6f3ee' }, { id: 'silver', color: '#a9adb3' }, { id: 'copper', color: '#b8642c' },
+    { id: 'brown', color: '#5d3b25' }, { id: 'black', color: '#2a2426' }] },
+  { key: 'skin', options: [
+    { id: 's1', color: '#f7d3ba' }, { id: 's2', color: '#efbd98' }, { id: 's3', color: '#d99f74' },
+    { id: 's4', color: '#b0764e' }, { id: 's5', color: '#7d4f35' }] },
+  { key: 'eyes', options: [
+    { id: 'blue', color: '#4a8fd0' }, { id: 'brown', color: '#7a4a22' }, { id: 'green', color: '#4f9a58' },
+    { id: 'grey', color: '#8595a3' }, { id: 'honey', color: '#c98a2b' }] },
+  { key: 'extra', options: [
+    { id: 'none' }, { id: 'glasses' }, { id: 'scarf' }, { id: 'sack' }, { id: 'star' }] },
 ];
 const DEFAULT = { kind: 'bobo', coat: 'red', hat: 'classic', beard: 'long', hair: 'white', skin: 's2', eyes: 'blue', extra: 'none' };
 export function defaultAvatar() { return { ...DEFAULT }; }

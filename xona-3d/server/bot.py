@@ -9,7 +9,7 @@ import concurrent.futures, hashlib, http.client, json, os, random, re, signal, s
 from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from server import Config, Write, open_db, open_or_stop, ID, PICTURE, back_again, day_of, keep_account, new_person, picture_kind, visit, REPLY_DAYS
+from server import Config, Write, open_db, open_or_stop, ID, PICTURE, back_again, day_of, keep_account, new_person, picture_kind, visit, LANGS, REPLY_DAYS
 
 PER_SECOND = 25        # Telegram allows about 30 messages a second in all
 MAX_WAIT, MAX_TRIES = 600, 150     # Telegram or our own line may be away for hours: again every ten minutes, for about a day
@@ -82,31 +82,44 @@ def web_picture(url, timeout=8):
 
 # ---------------------------------------------------------------- words
 
-def harmless(name):
+# Russian: whether a name is a man's or a woman's nobody knows, so nothing is said that would need it ("спрятал" or "спрятала").
+WORDS = {
+    'uz': {'guest': 'Bir mehmon', 'someone': 'Kimdir', 'letter': '{} xat yashirdi. Topasizmi?', 'letters': '{} ta xat yashirildi. Topasizmi?', 'room': 'Xona: {}', 'answer': 'Mana bu xatingizga javob keldi:', 'answers': '{} javob yozdi:', 'owner': 'Xona egasi',
+           'start': 'Do‘stlaringiz xonangizga xat yashiradi.\nSiz qidirib topasiz.', 'visit': 'Do‘stingiz xonasiga kiring.\nXat yashiring.', 'mine': 'Xonamga kirish', 'enter': 'Xonaga kirish', 'open': 'O‘yinni ochish', 'play': 'O‘yinga kirish'},
+    'ru': {'guest': 'Гость', 'someone': None, 'letter': 'Для вас спрятали письмо. Найдёте?\nОт кого: {}', 'secret': 'Для вас спрятали анонимное письмо. Найдёте?', 'letters': 'Для вас спрятали письма: {}. Найдёте?', 'room': 'Комната: {}', 'answer': 'Вам ответили на это письмо:', 'answers': '{} отвечает:', 'owner': 'Хозяин комнаты',
+           'start': 'Друзья прячут письма в вашей комнате,\nа вы их находите.', 'visit': 'Зайдите в комнату друга.\nСпрячьте письмо.', 'mine': 'В мою комнату', 'enter': 'Войти в комнату', 'open': 'Открыть игру', 'play': 'Войти в игру'},
+    'en': {'guest': 'A guest', 'someone': 'Someone', 'letter': '{} hid a letter for you. Can you find it?', 'letters': 'Friends hid {} letters for you. Can you find them?', 'room': 'Room: {}', 'answer': 'You have a reply to this letter:', 'answers': '{} replied:', 'owner': 'The owner of the room',
+           'start': 'Friends hide letters in your room.\nYou find them.', 'visit': 'Visit your friend’s room.\nHide a letter there.', 'mine': 'Go to my room', 'enter': 'Enter the room', 'open': 'Open the game', 'play': 'Enter the game'},
+}
+HOLIDAYS = {'ru': {'yangi-yil': 'Новый год'}, 'en': {'yangi-yil': 'New Year'}}      # by theme (server.py, THEME) without its year; in Uzbek a theme is called what it is called
+ASK, NAMES = 'Tilni tanlang\nВыберите язык\nChoose your language', {'uz': 'O‘zbekcha', 'ru': 'Русский', 'en': 'English'}
+
+def words(lang): return WORDS.get(lang) or WORDS['uz']       # who has not chosen yet
+
+def harmless(name, lang='uz'):
     """A guest's name as plain words: nothing that Telegram would turn into a link or a mention."""
     name = re.sub(r'[@/:\\#]+', ' ', name); name = re.sub(r'[.\u2024\u3002\uff0e\uff61](?!\s|$)', ' ', name)
-    return re.sub(r'\s+', ' ', name).strip()[:24] or 'Bir mehmon'
+    return re.sub(r'\s+', ' ', name).strip()[:24] or words(lang)['guest']
 
-def letter_text(letters):
+def letter_text(letters, lang='uz'):
     """letters: (writer's id, his name or None when Telegram does not know him), one per letter; (None, None) for one without a name.
     What strangers call themselves is not pushed into anybody's Telegram."""
-    if len(letters) > 1: return f'{len(letters)} ta xat yashirildi. Topasizmi?'
-    (writer, name), = letters; who = 'Kimdir' if writer is None else harmless(name or ''); return f'{who} xat yashirdi. Topasizmi?'
+    W = words(lang)
+    if len(letters) > 1: return W['letters'].format(len(letters))
+    (writer, name), = letters; return W['secret'] if writer is None and 'secret' in W else W['letter'].format(W['someone'] if writer is None else harmless(name or '', lang))
 
-def which_room(title, theme):
-    """For an owner of several rooms. Their titles are often the same, the holiday never is."""
-    holiday = theme.replace('-', ' ').capitalize(); return f'\n\nXona: {title} ({holiday})' if title else f'\n\nXona: {holiday}'
+def which_room(theme, lang='uz'):
+    """For an owner of several rooms: all are called after him, the holiday tells them apart."""
+    kind, _, year = theme.rpartition('-'); holiday = HOLIDAYS.get(lang, {}).get(kind); holiday = f'{holiday} {year}' if holiday else theme.replace('-', ' ').capitalize(); return '\n\n' + words(lang)['room'].format(holiday)
 
 def unlinked(text):
     """What somebody wrote, as it is, only that no web address in it can be tapped in a message of the bot."""
     return re.sub(r'(?<=\w)[.\u2024\u3002\uff0e\uff61](?=[^\W\d_]{2})', '. ', text.replace('://', ': //'))
 
-def reply_text(letter, owner, reply):
+def reply_text(letter, owner, reply, lang='uz'):
     """An answer, with the letter it belongs to. owner: his name, None when Telegram does not know him. -> the text and what in it is a quotation (Telegram counts in UTF-16)"""
-    head = 'Mana bu xatingizga javob keldi:\n'; words = unlinked(letter if len(letter) <= 200 else letter[:199].rstrip() + '…'); size = lambda s: len(s.encode('utf-16-le')) // 2
-    return f"{head}{words}\n\n{harmless(owner) if owner else 'Xona egasi'} javob yozdi:\n{unlinked(reply)}", [{'type': 'blockquote', 'offset': size(head), 'length': size(words)}]
-
-START, START_GUEST = 'O‘yinni oching.\nDo‘stlaringizni xonangizga chaqiring.', 'Do‘stingiz xonasiga kiring.\nXat yashiring.'
+    W = words(lang); head = W['answer'] + '\n'; quoted = unlinked(letter if len(letter) <= 200 else letter[:199].rstrip() + '…'); size = lambda s: len(s.encode('utf-16-le')) // 2
+    return f"{head}{quoted}\n\n{W['answers'].format(harmless(owner, lang) if owner else W['owner'])}\n{unlinked(reply)}", [{'type': 'blockquote', 'offset': size(head), 'length': size(quoted)}]
 
 class Bot:
     def __init__(self, config, log=print):
@@ -146,12 +159,12 @@ class Bot:
         with self.lock:
             if not self.db.execute("SELECT 1 FROM outbox WHERE state='new' AND due<=? LIMIT 1", (now,)).fetchone(): return jobs
             with Write(self.db):
-                for o in self.db.execute("SELECT o.*, u.tg, u.can_write FROM outbox o JOIN users u ON u.id=o.owner WHERE o.state='new' AND o.due<=? ORDER BY o.due LIMIT ?", (now, limit)).fetchall():
+                for o in self.db.execute("SELECT o.*, u.tg, u.can_write, u.lang FROM outbox o JOIN users u ON u.id=o.owner WHERE o.state='new' AND o.due<=? ORDER BY o.due LIMIT ?", (now, limit)).fetchall():
                     letters = self.db.execute('SELECT l.id, l.at, l.writer, l.anon, u.name, u.tg FROM letters l JOIN users u ON u.id=l.writer WHERE l.room=? AND l.told=0 AND l.opened IS NULL ORDER BY l.at', (o['room'],)).fetchall()
                     if not letters or not o['can_write'] or not o['tg']: self.db.execute("UPDATE outbox SET state='dropped' WHERE n=?", (o['n'],)); continue
                     self.db.execute("UPDATE outbox SET state='sending', at=MIN(at, ?) WHERE n=?", (letters[0]['at'], o['n'])); self.db.executemany('UPDATE letters SET told=1 WHERE id=?', [(l['id'],) for l in letters])
-                    r = self.db.execute('SELECT title, theme, (SELECT COUNT(*) FROM rooms x WHERE x.owner=rooms.owner) n FROM rooms WHERE id=?', (o['room'],)).fetchone()
-                    jobs.append((dict(o, which=which_room(r['title'], r['theme']) if r['n'] > 1 else ''), [l['id'] for l in letters], [(None, None) if l['anon'] else (l['writer'], l['name'] if l['tg'] else None) for l in letters]))
+                    r = self.db.execute('SELECT theme, (SELECT COUNT(*) FROM rooms x WHERE x.owner=rooms.owner) n FROM rooms WHERE id=?', (o['room'],)).fetchone()
+                    jobs.append((dict(o, which=which_room(r['theme'], o['lang']) if r['n'] > 1 else ''), [l['id'] for l in letters], [(None, None) if l['anon'] else (l['writer'], l['name'] if l['tg'] else None) for l in letters]))
         return jobs
     def wait_turn(self):
         with self.gate_lock: at = self.gate = max(self.gate + 1 / PER_SECOND, time.monotonic(), self.pause)
@@ -163,7 +176,7 @@ class Bot:
     def send(self, job):
         o, ids, letters = job
         def refused(): self.db.execute("UPDATE outbox SET state='refused' WHERE n=?", (o['n'],)); self.untold(ids)
-        self.push(o['owner'], o['tries'], lambda: self.message(o['tg'], letter_text(letters) + o['which'], self.button('Xonamga kirish', o['room']), self.quiet()), lambda delay, count=True: self.again(o, ids, delay, count), refused,
+        self.push(o['owner'], o['tries'], lambda: self.message(o['tg'], letter_text(letters, o['lang']) + o['which'], self.button(words(o['lang'])['mine'], o['room']), self.quiet()), lambda delay, count=True: self.again(o, ids, delay, count), refused,
                   lambda: self.db.execute("UPDATE outbox SET state='sent', due=? WHERE n=?", (time.time(), o['n'])))      # server.py reckons the next one from here
     def note(self, f):
         """Writes down what came of a message. When something else holds the database it is tried again: otherwise the message would wait for the bot's next start, or go twice."""
@@ -208,14 +221,14 @@ class Bot:
         with self.lock:
             if not self.db.execute('SELECT 1 ' + which, ripe).fetchone(): return []
             with Write(self.db):
-                jobs = [dict(p) for p in self.db.execute('SELECT p.letter, p.text, p.tries, l.text words, l.writer, w.tg, CASE WHEN o.tg IS NULL THEN NULL ELSE o.name END owner ' + which, ripe)]
+                jobs = [dict(p) for p in self.db.execute('SELECT p.letter, p.text, p.tries, l.text words, l.writer, w.tg, w.lang, CASE WHEN o.tg IS NULL THEN NULL ELSE o.name END owner ' + which, ripe)]
                 self.db.executemany("UPDATE replies SET state='sending' WHERE letter=?", [(p['letter'],) for p in jobs])
         return jobs
     def send_reply(self, p):
         def make():
             with self.lock: l = self.db.execute('SELECT l.room, l.at>r.linked AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.room=l.room AND b.guest=l.writer) may FROM letters l JOIN rooms r ON r.id=l.room JOIN replies p ON p.letter=l.id WHERE l.id=?', (p['letter'],)).fetchone()
             if not l: return None                                               # deleted meanwhile, with its letter
-            text, marks = reply_text(p['words'], p['owner'], p['text']); return {**self.message(p['tg'], text, self.button('Xonaga kirish', l['room']) if l['may'] else self.button('O‘yinni ochish'), self.quiet()), 'entities': marks}      # who wrote before the link was changed does not learn the new one
+            W = words(p['lang']); text, marks = reply_text(p['words'], p['owner'], p['text'], p['lang']); return {**self.message(p['tg'], text, self.button(W['enter'], l['room']) if l['may'] else self.button(W['open']), self.quiet()), 'entities': marks}      # who wrote before the link was changed does not learn the new one
         state = lambda state, tries, due: self.db.execute('UPDATE replies SET state=?, tries=?, due=? WHERE letter=?', (state, tries, due, p['letter']))
         def again(delay, count=True):
             tries = p['tries'] + count
@@ -238,11 +251,27 @@ class Bot:
         if u.get('callback_query'): return self.pressed(u['callback_query'])
         if chat.get('type') == 'private' and re.match(r'/admin\b', text): return self.show_panel(chat, m.get('from') or {})
         if chat.get('type') == 'private' and text.startswith('/start'):
-            self.came(m.get('from') or chat); payload = text[6:].strip(); room = payload[2:] if payload.startswith('r_') and ID.fullmatch(payload[2:]) else None
-            panel = self.panel_button(m.get('from') or {}); game = self.button('Xonaga kirish' if room else 'O‘yinga kirish' if panel else 'O‘yinni ochish', room)
-            rows = (game or {}).get('inline_keyboard', []) + panel; self.answer('sendMessage', self.message(chat['id'], START_GUEST if room else START, {'inline_keyboard': rows} if rows else None))
+            who = m.get('from') or chat; payload = text[6:].strip(); room = payload[2:] if payload.startswith('r_') and ID.fullmatch(payload[2:]) else None
+            lang = self.came(who); self.answer('sendMessage', self.message(chat['id'], *self.welcome(who, lang, room)) if lang else self.which_lang(chat['id'], room))
+        elif chat.get('type') == 'private' and re.match(r'/(til|lang|language)\b', text): self.answer('sendMessage', self.which_lang(chat['id']))
         k = u.get('my_chat_member')
         if k and (k.get('chat') or {}).get('type') == 'private': self.allow(k['chat'].get('id'), int((k.get('new_chat_member') or {}).get('status') == 'member'))
+    def welcome(self, who, lang, room=None):
+        """What Start says, in his language: the words and the buttons under them."""
+        W = words(lang); panel = self.panel_button(who); game = self.button(W['enter' if room else 'play' if panel else 'open'], room); rows = (game or {}).get('inline_keyboard', []) + panel
+        return W['visit' if room else 'start'], {'inline_keyboard': rows} if rows else None
+    def which_lang(self, chat, room=None):
+        """The question in all three languages. Into whose room he was going stays in the buttons."""
+        return self.message(chat, ASK, {'inline_keyboard': [[{'text': NAMES[l], 'callback_data': f'l:{l}' + (f':{room}' if room and len(room) < 60 else '')}] for l in LANGS]})      # Telegram takes 64 bytes at most; ours have 22 letters
+    def chosen(self, k, chat, lang, room):
+        """He has pressed a language: the question turns into the welcome."""
+        try:
+            self.came(k['from'], lang); text, markup = self.welcome(k['from'], lang, room); there = (k.get('message') or {}).get('message_id')
+            try: self.answer('editMessageText', {**self.message(chat, text, markup), 'message_id': there})
+            except Failed as e:
+                if e.status != 400: raise
+                if 'not modified' not in e.about: self.answer('sendMessage', self.message(chat, text, markup))      # the question is too old to be changed, or gone
+        finally: self.answer('answerCallbackQuery', {'callback_query_id': k.get('id')})
     def answer(self, method, params):
         for last in (False, True):
             if not self.wait_turn(): return
@@ -253,16 +282,18 @@ class Bot:
     def aside(self, method, params):
         """For the panel: when Telegram finds it too much, only this is given up. The letters of the others do not wait for it."""
         if self.wait_turn(): return self.tg.call(method, params, 6)
-    def came(self, t):
-        """Somebody pressed Start: he is known from now on, and the bot may write to him. He gets his answer even when nothing can be written down."""
-        if t.get('is_bot') or not isinstance(t.get('id'), int): return
+    def came(self, t, lang=None):
+        """Somebody pressed Start, or a language: he is known from now on, and the bot may write to him. He gets his answer even when nothing can be written down. -> his language, '' when he has not chosen"""
+        if t.get('is_bot') or not isinstance(t.get('id'), int): return lang or ''
         try:
             with self.lock, Write(self.db):
                 his = lambda: self.db.execute('SELECT * FROM users WHERE tg=?', (t['id'],)).fetchone(); u = his()
                 if not u: new_person(self.db, self.c, t); u = his()
                 back_again(self.db, u); self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],)); keep_account(self.db, self.c, u, t); visit(self.db, self.c, u['id'])
                 self.db.execute('UPDATE faces SET due=0 WHERE user=? AND data IS NULL', (u['id'],))      # now Telegram may show us his picture
-        except sqlite3.OperationalError as e: self.tell(f'start not written down: {e}')
+                if lang: self.db.execute('UPDATE users SET lang=? WHERE id=?', (lang, u['id']))
+                return lang or his()['lang']
+        except sqlite3.OperationalError as e: self.tell(f'start not written down: {e}'); return lang or ''
 
     # -- the way to the owner's panel, which is a site of its own (panel.py). Whoever is not in ADMIN_IDS gets no answer at all, as to any other word
     def panel_button(self, who): return [[{'text': 'Admin panel', 'web_app': {'url': self.c.panel_url}}]] if self.c.panel_url and who.get('id') in self.c.admins else []
@@ -270,15 +301,16 @@ class Bot:
         if who.get('id') not in self.c.admins: return
         rows = self.panel_button(who); self.aside('sendMessage', self.message(chat['id'], 'Admin panel alohida ochiladi.' if rows else 'Admin panel hali ulanmagan.', {'inline_keyboard': rows} if rows else None))
     def pressed(self, k):
-        """The buttons of the panel that used to be in the chat: they lead to the site now."""
-        chat = (k.get('message') or {}).get('chat') or {}
+        """A language; or a button of the panel that used to be in the chat: it leads to the site now."""
+        chat = (k.get('message') or {}).get('chat') or {}; m = re.fullmatch(r'l:(uz|ru|en)(?::([\w-]{6,60}))?', k.get('data') or '')
+        if m and chat.get('type') == 'private' and (k.get('from') or {}).get('id') == chat.get('id'): return self.chosen(k, chat['id'], *m.groups())
         if (k.get('from') or {}).get('id') not in self.c.admins or chat.get('type') != 'private': return
         try: self.show_panel(chat, k['from'])
         finally: self.aside('answerCallbackQuery', {'callback_query_id': k.get('id')})      # or the button keeps turning
     def menu(self):
         """The command /admin in the list of commands, for the owners only. Before an owner has written to the bot Telegram does not know the chat: next time."""
         for a in self.c.admins if self.c.panel_url else ():
-            try: self.aside('setMyCommands', {'commands': [{'command': 'admin', 'description': 'Admin panel'}], 'scope': {'type': 'chat', 'chat_id': a}})
+            try: self.aside('setMyCommands', {'commands': [{'command': 'admin', 'description': 'Admin panel'}, {'command': 'til', 'description': 'Tilni o‘zgartirish'}], 'scope': {'type': 'chat', 'chat_id': a}})
             except Failed: pass
     def allow(self, tg, on):
         with self.lock, Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE tg=? AND made>0', (on, tg))

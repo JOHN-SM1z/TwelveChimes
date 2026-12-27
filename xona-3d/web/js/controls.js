@@ -26,12 +26,13 @@ export class Controls {
 
     const layer = this.layer = el('ctl', root); layer.setAttribute('aria-hidden', 'false');
     this.ring = el('ctl-stick', layer); this.knob = el('ctl-knob', this.ring); el('ctl-ticks', this.ring);
-    this.button = el('ctl-jump', layer, 'button'); this.button.type = 'button'; this.button.tabIndex = -1; this.button.setAttribute('aria-label', 'Sakrash');
-    this.button.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7.5c4.6 5.2 9 9.3 13.6 12.7-3.4.8-5.7.9-8.6.5.2 5 .9 9.3 2.3 13.3-4.7-1.7-9.9-1.7-14.6 0 1.4-4 2.1-8.3 2.3-13.3-2.9.4-5.2.3-8.6-.5C15 16.8 19.4 12.7 24 7.5z"/><path d="M13.5 40c6.8-2.5 14.2-2.5 21 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span>Sakrash</span>';
-    this.eye = el('ctl-eye', layer, 'button'); this.eye.type = 'button'; this.eye.tabIndex = -1; this.eye.setAttribute('aria-label', T.eyeLabel); this.eye.setAttribute('aria-pressed', 'false');
-    this.eye.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 14.6c7 0 12.4 3.6 16 9.4-3.6 5.8-9 9.4-16 9.4S11.6 29.8 8 24c3.6-5.8 9-9.4 16-9.4zm0 3.3a6.1 6.1 0 1 0 0 12.2 6.1 6.1 0 0 0 0-12.2zm0 3a3.1 3.1 0 1 1 0 6.2 3.1 3.1 0 0 1 0-6.2z"/><path d="M8.5 14.5C16 5.5 30.5 4.8 38.5 12M39.5 33.5C32 42.5 17.5 43.2 9.5 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M42.3 5.8l-.9 9.7-8.8-4.1zM5.7 42.2l.9-9.7 8.8 4.1z"/></svg><span></span>'; this.eye.lastChild.textContent = T.eye;
-    this.how = el('ctl-how', layer); this.how.textContent = T.eyeHow; this.how.setAttribute('role', 'status'); this.how.hidden = true;
+    this.button = el('ctl-jump', layer, 'button'); this.button.type = 'button'; this.button.tabIndex = -1; 
+    this.button.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 7.5c4.6 5.2 9 9.3 13.6 12.7-3.4.8-5.7.9-8.6.5.2 5 .9 9.3 2.3 13.3-4.7-1.7-9.9-1.7-14.6 0 1.4-4 2.1-8.3 2.3-13.3-2.9.4-5.2.3-8.6-.5C15 16.8 19.4 12.7 24 7.5z"/><path d="M13.5 40c6.8-2.5 14.2-2.5 21 0" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg><span></span>';
+    this.eye = el('ctl-eye', layer, 'button'); this.eye.type = 'button'; this.eye.tabIndex = -1; this.eye.setAttribute('aria-pressed', 'false');
+    this.eye.innerHTML = '<svg viewBox="0 0 48 48" aria-hidden="true"><path fill-rule="evenodd" d="M24 14.6c7 0 12.4 3.6 16 9.4-3.6 5.8-9 9.4-16 9.4S11.6 29.8 8 24c3.6-5.8 9-9.4 16-9.4zm0 3.3a6.1 6.1 0 1 0 0 12.2 6.1 6.1 0 0 0 0-12.2zm0 3a3.1 3.1 0 1 1 0 6.2 3.1 3.1 0 0 1 0-6.2z"/><path d="M8.5 14.5C16 5.5 30.5 4.8 38.5 12M39.5 33.5C32 42.5 17.5 43.2 9.5 36" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><path d="M42.3 5.8l-.9 9.7-8.8-4.1zM5.7 42.2l.9-9.7 8.8 4.1z"/></svg><span></span>';
+    this.how = el('ctl-how', layer); this.how.setAttribute('role', 'status'); this.how.hidden = true;
 
+    this.words();
     const quiet = { passive: false }, stop = e => { if (e.cancelable) e.preventDefault(); };
     layer.addEventListener('pointerdown', e => this.down(e)); layer.addEventListener('pointermove', e => this.move(e));
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) layer.addEventListener(k, e => this.up(e, k));
@@ -53,6 +54,8 @@ export class Controls {
     this.stopSize = screen.onChange(() => { this.reset(); this.measure(); }); this.measure(); // fingers of the old picture count no more
     if (matchMedia('(hover: hover) and (pointer: fine)').matches && !navigator.maxTouchPoints) layer.classList.add('mouse'); // a computer: keys instead of thumbs
   }
+  /** The ball goes up and down by itself, together with the hand that shows it. -> where it stands; null on a computer, where there is none */
+  show(on) { this.ring.classList.toggle('show', !!on); if (this.layer.classList.contains('mouse')) return null; const m = new DOMMatrixReadOnly(getComputedStyle(this.ring).transform); return { x: m.m41, y: m.m42 }; }
   measure() { this.width = screen.width; this.height = screen.height; const short = Math.min(this.width, this.height); this.sense = 3 / Math.max(340, Math.min(short, 620)); this.freeSense = FREE.half * 2 / Math.max(320, Math.min(short, 700)); } // a thumb's way across half a phone = about 85 degrees
 
   // ---------------- fingers
@@ -70,6 +73,8 @@ export class Controls {
     this.fingers.set(f.id, f); this.pinch = this.spread(); this.dragging = this.count('look') > 0;
   }
 
+  /** What the buttons are called, in the present language. */
+  words() { this.button.setAttribute('aria-label', T.jump); this.button.lastChild.textContent = T.jump; this.eye.lastChild.textContent = this.lit ? T.eyeBack : T.eye; this.eye.setAttribute('aria-label', T.eyeLabel); this.how.textContent = T.eyeHow; }
   /** Is this thumb meant for the joystick? On it, a little beside it, or anywhere between it and the corner. Its place is the one in controls.css. */
   onStick(x, y) {
     const m = new DOMMatrixReadOnly(getComputedStyle(this.ring).transform); this.baseX = m.m41; this.baseY = m.m42;
@@ -100,7 +105,7 @@ export class Controls {
     if (f.role === 'jump') { this.jumpFinger = null; this.button.classList.remove('on'); }
     if (f.role === 'eye') { this.eyeFinger = null; if (kind === 'pointerup' && this.enabled && f.way < TAP_WAY && performance.now() - f.at < FREE.tap) this.lit = !this.lit; this.showEye(); }
     this.pinch = this.spread(); this.dragging = this.count('look') > 0;
-    if (kind === 'pointerup' && this.enabled && (f.role === 'look' || f.role === 'stick') && f.way < TAP_WAY && performance.now() - f.at < TAP_TIME && this.onTap) { const { x, y } = screen.toGame(e.clientX, e.clientY, at); this.onTap(x, y); }
+    if (kind === 'pointerup' && this.enabled && (f.role === 'look' || f.role === 'stick') && f.way < TAP_WAY && performance.now() - f.at < TAP_TIME && this.onTap) { const { x, y } = screen.toGame(e.clientX, e.clientY, at); this.onTap(x, y, f.role === 'stick' && Math.hypot(f.x0 - this.baseX, f.y0 - this.baseY) > RADIUS + 10 ? 'beside' : f.role); /* beside the ring that is drawn it is a tap on the room */ }
   }
   count(role) { let n = 0; for (const f of this.fingers.values()) if (f.role === role) n++; return n; }
   spread() { let a = null; for (const f of this.fingers.values()) if (f.role === 'look') { if (a) return Math.hypot(f.x - a.x, f.y - a.y); a = f; } return 0; }

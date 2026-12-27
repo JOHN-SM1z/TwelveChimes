@@ -203,7 +203,7 @@ class Modes(unittest.TestCase):
 
 OLD_SCHEMA = server.SCHEMA.replace('PRIMARY KEY(room, guest, anon)', 'PRIMARY KEY(room, guest)').replace(server.ROOMS, """(id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id), title TEXT NOT NULL, note TEXT NOT NULL, theme TEXT NOT NULL, made INTEGER NOT NULL,
   only_tg INTEGER NOT NULL DEFAULT 0, linked INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID""")          # word for word as it was while everybody had one room
-for _new in (", tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT '', tg_photo TEXT NOT NULL DEFAULT ''", ' anon INTEGER NOT NULL DEFAULT 0, account INTEGER NOT NULL DEFAULT 0,', ' anon INTEGER NOT NULL DEFAULT 0, PRIMARY KEY', ', anon INTEGER NOT NULL DEFAULT 0);'):       # and before letters without a name
+for _new in (", tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT '', tg_photo TEXT NOT NULL DEFAULT '', lang TEXT NOT NULL DEFAULT ''", ' anon INTEGER NOT NULL DEFAULT 0, account INTEGER NOT NULL DEFAULT 0,', ' anon INTEGER NOT NULL DEFAULT 0, PRIMARY KEY', ', anon INTEGER NOT NULL DEFAULT 0);'):       # and before letters without a name
     assert _new in OLD_SCHEMA; OLD_SCHEMA = OLD_SCHEMA.replace(_new, ' PRIMARY KEY' if 'PRIMARY' in _new else ');' if _new.endswith(');') else '')
 OLD_SCHEMA = re.sub('CREATE TABLE IF NOT EXISTS faces.*\n', '', OLD_SCHEMA); assert 'faces' not in OLD_SCHEMA
 NEW_YEAR, NAVROZ = 'yangi-yil-2027', 'navroz-2027'
@@ -265,7 +265,7 @@ class Moving(unittest.TestCase):
             db.executemany('INSERT INTO letters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [(f'xat{i:05}', r % (i % 30), u % (i % 37), f'cid{i:05}', '[1,2,3]', '[0,1,0]', '"qizil"', 'D.', f'matn {i}', i % 2, t + i, t + i if i % 3 else None, i % 2) for i in range(400)])
             db.executemany('INSERT INTO blocks VALUES(?,?,?)', [(r % i, u % (i + 1), t) for i in range(9)]); db.executemany('INSERT INTO news(user,type,room,letter,who,at) VALUES(?,?,?,?,?,?)', [(u % i, 'letter', r % i, f'xat{i:05}', u % (i + 1), t) for i in range(9)]); db.execute('DELETE FROM news WHERE n=9')
             db.executemany('INSERT INTO outbox(room,owner,due,state,at) VALUES(?,?,?,?,?)', [(r % i, u % i, 4e9, ('new', 'sent', 'sending')[i % 3], t) for i in range(9)]); db.commit()
-        self.old = self.all('old.db'); self.new = {**self.old, 'rooms': [tuple(NEW_YEAR if x == 'yangi-yil' else x for x in r) for r in self.old['rooms']], **{t: [x + more for x in self.old[t]] for t, more in (('users', ('', '', '')), ('letters', (0, 0)), ('blocks', (0,)), ('news', (0,)))}}; self.assertNotEqual(self.old, self.new)
+        self.old = self.all('old.db'); self.new = {**self.old, 'rooms': [tuple(NEW_YEAR if x == 'yangi-yil' else x for x in r) for r in self.old['rooms']], **{t: [x + more for x in self.old[t]] for t, more in (('users', ('', '', '', '')), ('letters', (0, 0)), ('blocks', (0,)), ('news', (0,)))}}; self.assertNotEqual(self.old, self.new)
     def all(self, name):
         with contextlib.closing(sqlite3.connect(f'{self.d}/{name}')) as db: return {t: sorted(db.execute(f'SELECT * FROM {t}'), key=repr) for t in self.TABLES}
     def copy(self, name): shutil.copy(self.d + '/old.db', f'{self.d}/{name}'); return f'{self.d}/{name}'
@@ -621,6 +621,50 @@ class FakeTelegram(http.server.ThreadingHTTPServer):
             def log_message(self, *a): pass
         super().__init__(('127.0.0.1', 0), H); self.url = f'http://127.0.0.1:{self.server_address[1]}'; threading.Thread(target=self.serve_forever, daemon=True).start()
 
+class Languages(unittest.TestCase):
+    """Everybody in his own language: asked once, by the bot or by the game, and then remembered by both."""
+    def setUp(self): self.tg = FakeTelegram(); self.s = Running(TELEGRAM_API=self.tg.url, NOTIFY_DELAY='0', QUIET_HOURS=''); self.s.__enter__(); self.log = []; self.bot = bot.Bot(self.s.config, self.log.append)
+    def tearDown(self): self.bot.pool.shutdown(); self.bot.db.close(); self.s.__exit__(); self.tg.shutdown(); self.tg.server_close()
+    def write(self, text, uid=7): self.bot.update({'update_id': 1, 'message': {'chat': {'id': uid, 'type': 'private'}, 'from': {'id': uid, 'first_name': 'X'}, 'text': text}})
+    def press(self, data, uid=7, chat=None): self.tg.other.clear(); self.bot.update({'update_id': 2, 'callback_query': {'id': 'q1', 'from': {'id': uid, 'first_name': 'X'}, 'data': data, 'message': {'message_id': 77, 'chat': {'id': chat or uid, 'type': 'private'}}}}); return self.tg.other
+    def lang(self, who): return self.s.api(who, 'GET', 'me')[1]['lang']
+    def rows(self, m): return [[b['text'] for b in row] for row in m['reply_markup']['inline_keyboard']]
+    def test_asked_by_the_bot(self):
+        room = 'A' * 22; self.write('/start r_' + room); m = self.tg.sent[-1]; self.assertEqual((m['text'], self.rows(m)), (bot.ASK, [['O‘zbekcha'], ['Русский'], ['English']])); data = [r[0]['callback_data'] for r in m['reply_markup']['inline_keyboard']]
+        (how, e), (end, _) = self.press(data[1]); self.assertEqual((how, end, e['message_id'], e['text'], self.rows(e)), ('editMessageText', 'answerCallbackQuery', 77, bot.WORDS['ru']['visit'], [['Войти в комнату']])); self.assertIn('startapp=r_' + room, json.dumps(e)); self.assertEqual(self.lang(tg(7, 'X')), 'ru')       # the game does not ask again
+        self.write('/start'); self.assertEqual((self.tg.sent[-1]['text'], self.rows(self.tg.sent[-1])), (bot.WORDS['ru']['start'], [['Открыть игру']]))
+        for text in ('/til', '/lang', '/language@momiq'): self.write(text); self.assertEqual(self.tg.sent[-1]['text'], bot.ASK)
+        self.press('l:en'); self.write('/start'); self.assertEqual(self.tg.sent[-1]['text'], bot.WORDS['en']['start']); n = len(self.tg.sent)
+        for bad in ('l:xx', 'l:', 'l:uz:', "l:uz:a'b", 'x'): self.assertEqual(self.press(bad), [])
+        self.assertEqual(self.press('l:uz', 7, 8), []); self.assertEqual((len(self.tg.sent), self.lang(tg(7, 'X'))), (n, 'en'))
+        self.tg.refuse['editMessageText'] = (400, {}); self.press('l:uz'); self.assertEqual((self.tg.sent[-1]['text'], self.tg.other), (bot.WORDS['uz']['start'], [('answerCallbackQuery', {'callback_query_id': 'q1'})]))      # a question too old to be changed
+        self.write('/start r_' + 'B' * 60); self.assertEqual(self.lang(tg(7, 'X')), 'uz'); self.assertTrue(all(len(b['callback_data'].encode()) <= 64 for r in self.bot.which_lang(1, 'B' * 60)['reply_markup']['inline_keyboard'] for b in r))
+    def test_asked_by_the_game(self):
+        ali = tg(9, 'Ali'); self.assertEqual(self.lang(ali), ''); self.assertEqual(self.s.api(ali, 'POST', 'me/lang', {'lang': 'en'})[1]['lang'], 'en'); self.write('/start', 9); self.assertEqual(self.tg.sent[-1]['text'], bot.WORDS['en']['start'])       # the bot does not ask again
+        for bad in ('de', '', None, 5, ['uz'], {'a': 1}): self.assertEqual(self.s.api(ali, 'POST', 'me/lang', {'lang': bad})[0], 400, bad)
+        self.assertEqual(self.lang(ali), 'en'); self.assertEqual(self.s.api(ali, 'POST', 'me', {'name': 'Ali', 'avatar': {'kind': 'bobo'}, 'lang': 'zz'})[1]['lang'], 'en'); self.assertEqual(self.s.api(ali, 'POST', 'me', {'name': 'Ali', 'avatar': {'kind': 'bobo'}, 'lang': 'ru'})[1]['lang'], 'en')      # a page still open in the old language does not undo a newer choice
+        n = self.s.sql('SELECT count(*) FROM users')[0][0]; self.assertEqual(self.s.api('nomsiz', 'POST', 'me/lang', {'lang': 'ru'})[1]['lang'], ''); self.assertEqual(self.s.sql('SELECT count(*) FROM users')[0][0], n)       # of a browser without a name nothing is kept
+        self.assertEqual(self.s.api('nomsiz', 'POST', 'me', {'name': 'Nomli', 'avatar': {'kind': 'qiz'}, 'lang': 'ru'})[1]['lang'], 'ru'); self.assertEqual(self.s.api('nomsiz', 'POST', 'me/lang', {'lang': 'uz'})[1]['lang'], 'uz')
+        room = self.s.person(ali, 'Ali', room=True); self.assertNotIn('"lang"', json.dumps(self.s.api('nomsiz', 'GET', f'rooms/{room}')[1])); self.s.api(ali, 'DELETE', 'me'); self.assertEqual(self.lang(ali), '')       # nobody else is told; it goes with everything else
+    def test_messages(self):
+        boss, ali = tg(11, 'Malika', allows_write_to_pm=True), tg(12, 'Alibek', allows_write_to_pm=True); room = self.s.person(boss, 'Malika', room=True); self.s.person(ali, 'Alibek')
+        said = {}
+        for l in ('uz', 'ru', 'en'):
+            for who in (boss, ali): self.assertEqual(self.s.api(who, 'POST', 'me/lang', {'lang': l})[0], 200)
+            for i, how in enumerate(({}, {'anon': True}, None)):
+                if how is None: self.assertEqual([self.s.leave(x, room, l)[0] for x in ('Lola', 'Olim')], [200, 200])
+                else: last = self.s.leave(ali, room, f'{l}{i}', **how)[1]['id']
+                self.bot.db.execute('UPDATE outbox SET due=0'); [self.bot.send(j) for j in self.bot.due()]; said[l, i] = self.tg.sent[-1]
+                self.bot.db.execute('UPDATE letters SET opened=1')
+            self.s.api(boss, 'POST', f'rooms/{room}/letters/{last}/reply', {'text': 'Javob'}); self.bot.db.execute('UPDATE replies SET due=0'); [self.bot.send_reply(p) for p in self.bot.replies()]; said[l, 'reply'] = self.tg.sent[-1]
+        self.assertEqual({l: [said[l, i]['text'] for i in range(3)] for l in ('uz', 'ru', 'en')}, {'uz': ['Alibek xat yashirdi. Topasizmi?', 'Kimdir xat yashirdi. Topasizmi?', '2 ta xat yashirildi. Topasizmi?'],
+            'ru': ['Для вас спрятали письмо. Найдёте?\nОт кого: Alibek', 'Для вас спрятали анонимное письмо. Найдёте?', 'Для вас спрятали письма: 2. Найдёте?'], 'en': ['Alibek hid a letter for you. Can you find it?', 'Someone hid a letter for you. Can you find it?', 'Friends hid 2 letters for you. Can you find them?']})
+        self.assertEqual([self.rows(said[l, 0]) for l in ('uz', 'ru', 'en')], [[['Xonamga kirish']], [['В мою комнату']], [['Go to my room']]]); self.assertEqual([self.rows(said[l, 'reply']) for l in ('uz', 'ru', 'en')], [[['Xonaga kirish']], [['Войти в комнату']], [['Enter the room']]])
+        self.assertEqual([said[l, 'reply']['text'].replace('\n', '|') for l in ('uz', 'ru', 'en')], ['Mana bu xatingizga javob keldi:|uz1||Malika javob yozdi:|Javob', 'Вам ответили на это письмо:|ru1||Malika отвечает:|Javob', 'You have a reply to this letter:|en1||Malika replied:|Javob'])
+        for l in ('uz', 'ru', 'en'): m = said[l, 'reply']; e = m['entities'][0]; self.assertEqual(m['text'].encode('utf-16-le')[e['offset'] * 2:(e['offset'] + e['length']) * 2].decode('utf-16-le'), l + '1')
+        self.assertEqual([bot.which_room('yangi-yil-2027', l) for l in ('uz', 'ru', 'en', '')], ['\n\nXona: Yangi yil 2027', '\n\nКомната: Новый год 2027', '\n\nRoom: New Year 2027', '\n\nXona: Yangi yil 2027']); self.assertEqual(bot.harmless('', 'ru'), 'Гость')
+        self.assertEqual({tuple(sorted(w)) for w in ({k for k in W if k != 'secret'} for W in bot.WORDS.values())}, {tuple(sorted(bot.WORDS['uz']))}); self.assertEqual(self.log, [])
+
 class OwnersPanel(unittest.TestCase):
     """The panel's own site, the two buttons that lead to it, and that nobody but those in ADMIN_IDS gets anything."""
     BOSS, URL = 5005, 'https://panel.example/'
@@ -654,8 +698,9 @@ class OwnersPanel(unittest.TestCase):
 
     def test_two_buttons(self):
         rows = lambda: [[b['text'] for b in row] for row in self.tg.sent[-1]['reply_markup']['inline_keyboard']]
-        self.write('/start'); self.assertEqual(rows(), [['O‘yinga kirish'], ['Admin panel']]); self.assertEqual(self.tg.sent[-1]['reply_markup']['inline_keyboard'][1][0]['web_app'], {'url': self.URL}); self.assertIn('startapp', json.dumps(self.tg.sent[-1])); self.assertEqual(self.tg.sent[-1]['text'], bot.START)
-        self.write('/start r_AAAAAAAAAAAA'); self.assertEqual(rows(), [['Xonaga kirish'], ['Admin panel']]); self.assertEqual(self.tg.sent[-1]['text'], bot.START_GUEST)
+        self.write('/start'); self.assertEqual((self.tg.sent[-1]['text'], rows()), (bot.ASK, [['O‘zbekcha'], ['Русский'], ['English']])); self.press('l:uz'); self.press('l:uz', 999)      # the first time: which language
+        self.write('/start'); self.assertEqual(rows(), [['O‘yinga kirish'], ['Admin panel']]); self.assertEqual(self.tg.sent[-1]['reply_markup']['inline_keyboard'][1][0]['web_app'], {'url': self.URL}); self.assertIn('startapp', json.dumps(self.tg.sent[-1])); self.assertEqual(self.tg.sent[-1]['text'], bot.WORDS['uz']['start'])
+        self.write('/start r_AAAAAAAAAAAA'); self.assertEqual(rows(), [['Xonaga kirish'], ['Admin panel']]); self.assertEqual(self.tg.sent[-1]['text'], bot.WORDS['uz']['visit'])
         self.write('/admin'); self.assertEqual(rows(), [['Admin panel']]); self.press('a:now'); self.assertEqual(rows(), [['Admin panel']]); self.assertEqual(self.tg.other, [('answerCallbackQuery', {'callback_query_id': 'q1'})])      # a button of the old panel in the chat
         self.write('/start', 999); self.assertEqual(rows(), [['O‘yinni ochish']]); n = len(self.tg.sent)
         for text in ('/admin', '/admin x', '/stat', 'admin'): self.write(text, 999)
@@ -1049,7 +1094,7 @@ class Notifications(unittest.TestCase):
         self.tg.updates = [{'update_id': 5, 'message': {'chat': {'id': 1000, 'type': 'private'}, 'text': '/start r_' + rooms[0]}}, {'update_id': 6, 'message': {'chat': {'id': -5, 'type': 'group'}, 'text': '/start'}}, {'update_id': 7, 'my_chat_member': {'chat': {'id': 1001, 'type': 'private'}, 'new_chat_member': {'status': 'kicked'}}}, {'update_id': 8, 'message': None}]
         self.start(); self.wait(lambda: len(self.tg.sent) >= 60, 15); time.sleep(.5); t = self.tg.times
         self.assertGreater(min((b - a for a, b in zip(sorted(t), sorted(t)[25:])), default=9), .9); chats = [m['chat_id'] for m in self.tg.sent if 'yashirdi' in m['text']]; self.assertEqual(len(chats), len(set(chats))); self.assertGreaterEqual(len(chats), 59)
-        hello = [m for m in self.tg.sent if m['text'] == bot.START_GUEST]; self.assertEqual([m['chat_id'] for m in hello], [1000]); self.assertIn('startapp=r_' + rooms[0], json.dumps(hello)); self.assertEqual(self.bot.db.execute('SELECT can_write FROM users WHERE tg=1001').fetchone()[0], 0)
+        hello = [m for m in self.tg.sent if m['text'] == bot.ASK]; self.assertEqual([m['chat_id'] for m in hello], [1000]); self.assertIn('l:ru:' + rooms[0], json.dumps(hello)); self.assertEqual(self.bot.db.execute('SELECT can_write FROM users WHERE tg=1001').fetchone()[0], 0)
     def test_bad_token_and_buttons(self):
         self.bot.tg.token = 'wrong'; self.start(); self.running.join(5); self.assertFalse(self.running.is_alive()); self.assertNotIn('wrong', ' '.join(self.log)); c = self.bot.c
         c.app_url = 'https://xona.example/'; self.assertEqual(self.bot.button('x', 'ROOM12')['inline_keyboard'][0][0]['web_app']['url'], 'https://xona.example/?room=ROOM12'); c.bot_app = 'xona'; self.assertEqual(self.bot.button('x', 'ROOM12')['inline_keyboard'][0][0]['url'], 'https://t.me/xona_test_bot/xona?startapp=r_ROOM12')
@@ -1076,7 +1121,7 @@ class Notifications(unittest.TestCase):
         """Every message is about one room, says which, and its button leads there. Who has one room reads what he always read."""
         who, old = self.owner(); self.s.leave('Lola', old); self.round(); self.assertNotIn('Xona:', self.tg.sent[0]['text']); self.s.config.theme = NAVROZ; new = self.s.api(who, 'POST', 'rooms', {'title': 'Bahor', 'note': ''})[1]['id']; self.assertNotEqual(old, new)
         self.s.leave('Lola', new); [self.s.leave('Vali', old) for _ in range(2)]; self.assertEqual(self.round(), 2); got = {m['reply_markup']['inline_keyboard'][0][0]['url'].split('startapp=r_')[1]: m['text'] for m in self.tg.sent[1:]}; self.assertEqual(set(got), {old, new})
-        self.assertIn('Bir mehmon xat yashirdi', got[new]); self.assertTrue(got[new].endswith('\n\nXona: Bahor (Navroz 2027)')); self.assertIn('2 ta xat', got[old]); self.assertTrue(got[old].endswith('\n\nXona: Yangi yil 2027'), got[old])
+        self.assertIn('Bir mehmon xat yashirdi', got[new]); self.assertTrue(got[new].endswith('\n\nXona: Navroz 2027')); self.assertIn('2 ta xat', got[old]); self.assertTrue(got[old].endswith('\n\nXona: Yangi yil 2027'), got[old])
     def test_pace_for_several_rooms(self):
         """So many a day is for the owner, not for each of his rooms; a minute and ten are for the room he does not come to."""
         self.s.config.pace_seconds = 60; self.s.config.messages_day = 10; who, old = self.owner(); self.s.config.theme = NAVROZ; new = self.s.api(who, 'POST', 'rooms', {'title': '', 'note': ''})[1]['id']; n = 0

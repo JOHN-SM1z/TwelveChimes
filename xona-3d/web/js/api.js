@@ -3,7 +3,7 @@
 //
 // Beyond the first contract: newLink(room), forgetMe(), cleanRoom(room), and the writer may take his own letter back until it is found (deleteLetter).
 //
-// me      { id, name, avatar|null, roomId|null /* my room of the present theme */, rooms, telegram, canWrite /* the bot may write to him */, replyWaits /* ms: when the newest answer to a letter of his was written that the bot may not bring him; 0: none */ }
+// me      { id, name, avatar|null, roomId|null /* my room of the present theme */, rooms, lang /* 'uz' | 'ru' | 'en', '' not chosen yet */, telegram, canWrite /* the bot may write to him */, replyWaits /* ms: when the newest answer to a letter of his was written that the bot may not bring him; 0: none */ }
 //         rooms: all of mine, one for each theme, newest first: [{ id, theme:'yangi-yil-2027', title, made /* ms */, hidden /* letters not found yet, as of the last answer */ }]
 // room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, onlyTelegram, guests:[{id,name,avatar,at}], nameless:{letters, at}|null, letters:[...] }
 //         guests: for the owner everybody who left a letter; for others only the writers of found open letters, with at:null and an id good in this room only
@@ -11,21 +11,11 @@
 // letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */, anon } + { sign, text } when it may be read, + reply { text, at } when the owner of the room has answered: only for him and for the writer
 //         anon: nobody but the writer is told who wrote it: from is { id:null, name:'', avatar:null }. from.account { name, username } only for the owner of the room, of somebody from Telegram who chose to write with his name
 // news    { type:'letter' (a new letter in my room) | 'opened' (my letter was found) | 'reply' (it was answered) | 'taken' (a guest took his own back out of my room), roomId, letterId, at, anon, from:{id,name,avatar} }, one per call of onNews' callback
-// Errors  Error with .code and a friendly Uzbek .message
+// Errors  Error with .code; what the player reads about it: errors in lang/*.js
 import { tg } from './tg.js';
 
-const TEXTS = {
-  offline: 'Internet aloqasi uzildi. Yana bir marta urinib ko‘ring.',
-  server: 'Serverda nosozlik bor. Birozdan keyin urinib ko‘ring.', busy: 'Hozir juda gavjum. Birozdan keyin urinib ko‘ring.', too_fast: 'Biroz sekinroq: bir necha soniyadan keyin urinib ko‘ring.',
-  who: 'Sahifani yangilab, qaytadan kiring.', telegram_off: 'Bu yerda Telegram orqali kirish hali yoqilmagan.', telegram_bad: 'Telegram sizni tanitmadi. O‘yinni yopib, qaytadan oching.', telegram_old: 'O‘yin uzoq ochiq turibdi. Yopib, qaytadan oching.',
-  no_room: 'Bunday xona topilmadi. Havola to‘liq ko‘chirilganini tekshiring.', no_letter: 'Bu xat topilmadi. Balki u o‘chirilgandir.', no_guest: 'Bunday mehmon topilmadi.', not_owner: 'Buni faqat xona egasi qila oladi.',
-  blocked: 'Bu xonaga kirib bo‘lmaydi.', room_full: 'Bu xona xatlarga to‘lib ketdi. Yangi xat sig‘maydi.', guest_full: 'Bu xonaga 10 ta xat yashirdingiz, shunisi yetarli.', too_many_letters: 'Bir soatda 20 tadan ko‘p xat yashirib bo‘lmaydi. Keyinroq davom eting.',
-  name_empty: 'Avval ismingizni yozing.', name_long: 'Ism 24 ta belgidan oshmasin.', title_long: 'Xona nomi 40 ta belgidan oshmasin.', note_long: 'So‘zingiz 60 ta belgidan oshmasin.', text_empty: 'Avval xat yozing.', text_long: 'Xat 300 ta belgidan oshmasin.', sign_long: 'Imzo 24 ta belgidan oshmasin.',
-  replied: 'Bu xatga avvalroq javob yozgan ekansiz.', only_telegram: 'Bu xonaga faqat Telegram orqali xat yashirsa bo‘ladi.', room_busy: 'Hozir bu xonaga juda ko‘p xat kelyapti. Birozdan keyin urinib ko‘ring.',
-  bad_place: 'Bu yerga yashirib bo‘lmaydi. Boshqa joy tanlang.', bad_avatar: 'Avatarni saqlab bo‘lmadi. Qaytadan yasab ko‘ring.', storage: 'Bu qurilmada saqlash uchun joy qolmadi.',
-};
 export class ApiError extends Error {
-  constructor(code, retry = 0) { super(TEXTS[code] || 'Hozircha bo‘lmadi. Yana bir marta urinib ko‘ring.'); this.name = 'ApiError'; this.code = code; this.retry = retry; }
+  constructor(code, retry = 0) { super(code); this.name = 'ApiError'; this.code = code; this.retry = retry; }
 }
 const fail = (code, retry) => { throw new ApiError(code, retry); };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -89,7 +79,9 @@ function noted(r) {
 
 const remote = {
   async init() { return keep(await sure('me')); },
-  async saveAvatar(name, avatar) { return keep(await sure('me', { method: 'POST', body: { name, avatar } })); },
+  /** lang: the language he plays in. The server keeps nothing of a browser without a name, so it goes along with that. */
+  async saveAvatar(name, avatar, lang) { return keep(await sure('me', { method: 'POST', body: { name, avatar, lang } })); },
+  async setLang(lang) { return keep(await sure('me/lang', { method: 'POST', body: { lang } })); },
   /** onlyTelegram: true / false changes the switch, left out it stays as it is. theme: which of my rooms is changed, left out the present one (made when there is none). */
   async createRoom({ title = '', note = '', onlyTelegram, theme } = {}) { return noted(await sure('rooms', { method: 'POST', body: { title, note, onlyTelegram, theme } })); },
   async newLink(room) { return noted(await ask(`rooms/${room}/newlink`, { method: 'POST' })); },
@@ -155,8 +147,9 @@ function forgotten() { const mine = 'xona.secret' + as(), gone = k => k.startsWi
 const mineOnly = (d, id) => room(d, id).owner === myId() || fail('not_owner');
 
 const local = {
-  async init() { const d = load(), id = myId(), u = d.users[id], rooms = roomsOf(d, id); return me = { id, name: u?.name || '', avatar: u?.avatar || null, roomId: rooms.find(r => r.theme === THEME)?.id || null, rooms, telegram: false, canWrite: false, replyWaits: 0 }; },
+  async init() { const d = load(), id = myId(), u = d.users[id], rooms = roomsOf(d, id); return me = { id, name: u?.name || '', avatar: u?.avatar || null, roomId: rooms.find(r => r.theme === THEME)?.id || null, rooms, lang: '', telegram: false, canWrite: false, replyWaits: 0 }; },
   async saveAvatar(name, avatar) { name = tidy(name, 24, 'name_long') || fail('name_empty'); const d = load(); d.users[myId()] = { name, avatar: avatar || d.users[myId()]?.avatar || null }; save(d); return local.init(); },
+  async setLang() { return local.init(); }, // the page itself remembers it
   async createRoom({ title = '', note = '', theme = THEME } = {}) {
     title = tidy(title, 40, 'title_long'); note = tidy(note, 60, 'note_long');
     const d = load(), by = myId(), id = roomsOf(d, by).find(r => r.theme === theme)?.id || (theme === THEME ? token(16) : fail('no_room')); d.rooms[id] = { owner: by, theme, made: Date.now(), ...d.rooms[id], title, note }; save(d); return noted(await local.getRoom(id));
@@ -236,7 +229,7 @@ export const api = {
   get me() { return me; },
   /** Does the server know people from Telegram? Without its bot nobody could hide a letter in a room for Telegram's guests only. */
   get telegram() { return !!hello?.telegram; },
-  saveAvatar: go('saveAvatar'), createRoom: go('createRoom'), getRoom: go('getRoom'), leaveLetter: go('leaveLetter'), openLetter: go('openLetter'), replyLetter: go('replyLetter'), deleteLetter: go('deleteLetter'), blockGuest: go('blockGuest'), newLink: go('newLink'), cleanRoom: go('cleanRoom'),
+  saveAvatar: go('saveAvatar'), setLang: go('setLang'), createRoom: go('createRoom'), getRoom: go('getRoom'), leaveLetter: go('leaveLetter'), openLetter: go('openLetter'), replyLetter: go('replyLetter'), deleteLetter: go('deleteLetter'), blockGuest: go('blockGuest'), newLink: go('newLink'), cleanRoom: go('cleanRoom'),
   /** Everything of mine goes away, on the server and here; afterwards the page has to be loaded anew. */
   async forgetMe() { await api.init(); const done = await how.forgetMe(); if (stopNews) { stopNews(); stopNews = null; } return done; }, // when it failed, news go on arriving
 

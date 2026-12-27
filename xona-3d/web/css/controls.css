@@ -40,3 +40,5 @@
 @container (max-height: 345px) { .ctl-jump { width: 84px; height: 84px; right: calc(var(--c-r) + 16px); bottom: calc(var(--c-b) + 16px) } .ctl-stick { transform: translate(calc(var(--c-l) + 82px), calc(100cqh - var(--c-b) - 78px)) } }
 @container (min-height: 600px) { .ctl-jump { bottom: calc(var(--c-b) + 42px) } }
 @media (prefers-reduced-motion: reduce) { .ctl-stick, .ctl-jump, .ctl-eye { transition: none } }
+
+.ctl-stick.show:not(.on) { opacity: 1 } .ctl-stick.show:not(.on) .ctl-knob { opacity: 1; animation: hand-push 1.9s ease-in-out infinite } @keyframes hand-push { 0%, 12% { transform: translateY(0) } 50%, 78% { transform: translateY(-46px) } 100% { transform: translateY(0) } }

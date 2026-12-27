@@ -28,6 +28,9 @@
 <!-- everything asked for at once (bir yo‘la): otherwise each file is found only after the one before it, a dozen trips to a far server -->
 <link rel="modulepreload" href="js/app.js">
 <link rel="modulepreload" href="js/texts.js">
+<link rel="modulepreload" href="js/lang/uz.js">
+<link rel="modulepreload" href="js/lang/ru.js">
+<link rel="modulepreload" href="js/lang/en.js">
 <link rel="modulepreload" href="js/ui.js">
 <link rel="modulepreload" href="js/toys.js">
 <link rel="modulepreload" href="js/hiding.js">
@@ -92,20 +95,23 @@
 <canvas id="view" aria-hidden="true"></canvas>
 <div id="controls"></div>
 <div id="ui"></div>
-<div id="boot"><h1>Momiq</h1><p>Yuklanmoqda…</p></div>
+<div id="boot"><h1>Momiq</h1><p>…</p></div>
 </div>
 <script type="module" src="js/screen.js"></script>
-<noscript>Xona JavaScript bilan ishlaydi.</noscript>
+<noscript>Xona JavaScript bilan ishlaydi. · Для игры нужен JavaScript. · This game needs JavaScript.</noscript>
 <script>/* the page itself could not be loaded: say so instead of staying dark (app.js removes #boot when it starts) */
 (function () {
   function sorry() {
-    var b = document.getElementById('boot'); if (!b || b.dataset.bad) return; b.dataset.bad = 1; b.children[0].textContent = 'Xona ochilmadi'; b.children[1].textContent = 'Internet aloqasini tekshirib, yana bir marta urinib ko‘ring.';
-    var r = document.createElement('button'); r.type = 'button'; r.textContent = 'Qayta urinish'; r.onclick = function () { location.reload(); }; b.appendChild(r);
+    var b = document.getElementById('boot'); if (!b || b.dataset.bad) return; b.dataset.bad = 1; var l = ''; try { l = JSON.parse(localStorage.getItem('xona.lang')) || ''; } catch (e) { /* no storage */ } l = String(l || navigator.language || '').slice(0, 2);
+    var w = { ru: ['Комната не открылась', 'Проверьте интернет и попробуйте ещё раз.', 'Попробовать ещё раз'], en: ['The room did not open', 'Check your internet connection and try again.', 'Try again'] }[l] || ['Xona ochilmadi', 'Internet aloqasini tekshirib, yana bir marta urinib ko‘ring.', 'Qayta urinish'];
+    b.children[0].textContent = w[0]; b.children[1].textContent = w[1];
+    var r = document.createElement('button'); r.type = 'button'; r.textContent = w[2]; r.onclick = function () { location.reload(); }; b.appendChild(r);
   }
   addEventListener('error', function (e) { if (e.target && e.target.id === 'app') sorry(); }, true); setTimeout(sorry, 45000);
 })();
 </script>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-hand" viewBox="0 0 48 52"><path d="M13 25V7a4.2 4.2 0 0 1 8.4 0v12.2a3.7 3.7 0 0 1 7 .8 3.6 3.6 0 0 1 6.8 1.4 3.4 3.4 0 0 1 6 2.1V31c0 5-2.4 7.6-4.4 10H17.6C14 38 11 33.6 8 29.6c-1.9-2.6 1.4-6 4-3.9z" fill="#fff4dc" stroke="#3a2418" stroke-width="2" stroke-linejoin="round"/><path d="M21.4 19.2V27M28.4 20v7M35.2 21.4V27" fill="none" stroke="#c9ad85" stroke-width="1.6" stroke-linecap="round"/><rect x="14.5" y="39.5" width="25" height="8.5" rx="4.2" fill="#b3262a" stroke="#3a2418" stroke-width="2"/><circle cx="27" cy="43.8" r="1.7" fill="#ffd175"/></symbol>
   <symbol id="i-letter" viewBox="0 0 32 32"><path fill-rule="evenodd" d="M2 7h28v19H2zM5 9.6v13.8h22V9.6L16 18.4zM7.4 9.4h17.2L16 16z"/><circle cx="16" cy="18" r="3.2"/></symbol>
   <symbol id="i-menu" viewBox="0 0 32 32"><path d="M5 8h22v2.6H5zM5 21.4h22V24H5zM5 15.4h7.6v1.2H5zM19.4 15.4H27v1.2h-7.6zM16 11.6l1.3 2.8 3 .3-2.2 2 .6 3-2.7-1.5-2.7 1.5.6-3-2.2-2 3-.3z"/></symbol>
   <symbol id="i-places" viewBox="0 0 32 32"><path fill-rule="evenodd" d="M16 2.5c5.5 0 9.7 4.1 9.7 9.4C25.7 18.5 16 29.5 16 29.5S6.3 18.5 6.3 11.9C6.3 6.6 10.5 2.5 16 2.5zm0 4.3l1.6 3.4 3.7.4-2.8 2.5.8 3.7L16 15l-3.3 1.8.8-3.7-2.8-2.5 3.7-.4z"/></symbol>

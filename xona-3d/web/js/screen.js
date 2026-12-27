@@ -12,7 +12,7 @@ const LEAST = 560, SMALL = 3 / 4;                      // narrower pictures are 
 const LIES = { top: 'right', right: 'bottom', bottom: 'left', left: 'top' }; // turned: the game's top is the phone's right side ...
 const isField = e => !!e && !e.readOnly && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range)$/.test(e.type)));
 
-let stage = null, probe = null, tall = false, lastW = 0, fullH = 0, hold = 0, writing = false, ox = 0, oy = 0, was = '', timers = [];
+let standing = !!document.getElementById('boot'), stage = null, probe = null, tall = false, lastW = 0, fullH = 0, hold = 0, writing = false, ox = 0, oy = 0, was = '', timers = [];
 const listeners = new Set(), telegram = { device: null, content: null }, edges = { top: 0, right: 0, bottom: 0, left: 0 };
 
 export const screen = {
@@ -33,6 +33,8 @@ export const screen = {
   /** A text field is in use: on a phone held upright the stage stands upright too. */
   upright(on) { on = !!on; if (on === writing) return; writing = on; if (!on && isField(document.activeElement)) document.activeElement.blur(); measure(); },
   get writing() { return writing; },
+  /** Until the game begins the page stands upright on a phone held upright: the first thing one sees is to be read, not to be turned. */
+  begin() { if (!standing) return; standing = false; measure(); },
   /** Telegram's own numbers for the free edges (window pixels): the phone's and those of its buttons. */
   setEdges(device, content) { telegram.device = device || null; telegram.content = content || null; measure(); },
   /** A phone's browser: the first tap makes the page full screen and turns it wide. Both may be refused, then nothing happens. */
@@ -63,7 +65,7 @@ function measure() {
   // A keyboard changes only the height; a phone that is turned changes the width.
   if (!touch || w !== lastW || !field) { tall = h > w; fullH = h; } else { tall ||= h > w; if (h > fullH - KEYS) fullH = h; }
   if (!stage) tall = false; // a test page without a stage: the window as it is
-  lastW = w; const keys = touch && field && fullH - seen > KEYS, lie = !tall ? 'wide' : !touch ? 'small' : writing ? 'upright' : 'turned', turned = lie === 'turned';
+  lastW = w; const keys = touch && field && fullH - seen > KEYS, lie = !tall ? 'wide' : !touch ? 'small' : writing || standing ? 'upright' : 'turned', turned = lie === 'turned';
   let gw = turned ? fullH : w, gh = turned ? w : lie === 'small' ? w * SMALL : fullH, s = 1;
   if (stage && lie !== 'upright' && gw < LEAST) { s = gw / LEAST; gh /= s; gw = LEAST; } gw = Math.round(gw); gh = Math.round(gh);
   const x = turned ? w : 0, y = (lie === 'small' ? Math.round((h - gh * s) / 2) : 0) + (vv && !zoomed && keys ? Math.round(vv.offsetTop) : 0), free = keys && !turned ? Math.round(seen / s) : gh; // iPhones move the page under the keyboard: go along

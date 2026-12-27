@@ -58,12 +58,35 @@ small, .sub, .tiny { color: var(--faded); font-size: max(14px, .86em) }
 /* loading */
 .loading, #boot { position: absolute; inset: 0; z-index: 9; background: #0b080e; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 14px; transition: opacity .6s; pointer-events: auto }
 .loading.leaving { opacity: 0; pointer-events: none }
+.loading.asks > :is(h1, .divider, p) { display: none }
+.tongues { display: flex; justify-content: center; gap: clamp(8px, 2.4cqw, 22px); margin-top: 6cqh; width: 100%; max-width: 700px }
+.tongue { flex: 1 1 0; min-width: 0; min-height: 76px; padding: 10px 6px 12px; border-radius: 12px; border: 1px solid rgba(232, 200, 130, .34); background: rgba(232, 200, 130, .07); color: var(--head); transition: background .2s, border-color .2s }
+.tongue small { display: block; font-style: italic; font-size: 14px; color: var(--faded) } .tongue span { display: block; margin-top: 4px; font-size: 21px }
+.tongue:active, .tongue:hover { background: rgba(232, 200, 130, .16); border-color: rgba(232, 200, 130, .7) }
 .loading h1 { font-size: clamp(28px, 10cqh, 46px); line-height: 1.1; color: var(--head); margin-top: 3.4cqh }
-.loading .divider { -webkit-mask-position: center; mask-position: center } .loading p { color: var(--faded); min-height: 1.4em }
+.loading .divider { -webkit-mask-position: center; mask-position: center } 
 .bigstar { position: relative; width: clamp(96px, 34cqh, 150px); aspect-ratio: 1 }
 .bigstar i { position: absolute; inset: 0; -webkit-mask: url(../icons/star.webp) center/contain no-repeat; mask: url(../icons/star.webp) center/contain no-repeat; background: #33261f }
 .bigstar .fill { background: linear-gradient(#ffe2a0, #f0ae45); clip-path: inset(calc(100% - var(--p, 0) * 100%) 0 0 0); transition: clip-path .35s }
 #boot { z-index: 8; gap: 10px; color: var(--faded) } #boot h1 { font-size: 32px; color: var(--head) } #boot button { min-height: 48px; padding: 0 26px; margin-top: 12px; color: var(--gold); border: 1px solid }
+
+/* the story: three pictures in a row, on a phone held upright one under the other; the star of its button fills while the game loads */
+.told { gap: 14px; padding: calc(var(--t) + 14px) calc(var(--r) + 18px) calc(var(--b) + 12px) calc(var(--l) + 18px) } .told > :is(.bigstar, h1, .divider) { display: none }
+.strip { flex: 0 1 min(400px, 40cqw); min-height: 0; width: min(100%, 1040px); display: flex; gap: 12px } .strip figure { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; background: #1a1114; animation: drop .45s backwards; animation-delay: calc(var(--i) * .55s) }
+.strip figure::after { content: ''; position: absolute; inset: 4px; border: 14px solid transparent; border-image: url(../icons/corners.webp) 48; pointer-events: none }
+.strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover } .strip figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 11px; background: linear-gradient(transparent, rgba(var(--night), .9) 52%); color: var(--head); font-size: max(17px, 1.12em); line-height: 1.16; text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 1px 3px #000 }
+.strip .scale { position: absolute; top: 14px; left: 50%; width: 148px; margin-left: -74px } .strip .scale .star { --x: .1; animation: warm 3.4s 1.6s ease-in-out infinite alternate } @keyframes warm { to { transform: translateX(var(--to, 106px)) } }
+.go { min-width: 190px; min-height: 54px; font-size: 1.15em; flex: none } .go:disabled .star { opacity: 1; width: 22px; height: 22px; background: linear-gradient(0deg, var(--gold) calc(var(--p, 0) * 100%), rgba(255, 209, 117, .22) 0) }
+.tilt { display: none } [data-lie=upright] .tilt { display: flex; align-items: center; justify-content: center; gap: 16px; min-height: 62px; font-size: 17px; font-style: italic; color: var(--head) } .loading.asks .tilt { display: none } [data-lie=upright] .tongues { flex-direction: column; width: min(100%, 300px) } [data-lie=upright] .strip { flex-direction: column; flex: 1 1 auto; max-height: 660px }
+.s-how { background: rgba(var(--night), .93); align-items: center; justify-content: center; gap: 14px } .s-how .strip { flex-basis: min(400px, 40cqw) } .s-how figure { animation: none }
+/* the star moves toward a letter */
+.scale .ic { position: absolute; right: -15px; top: -2px; width: 22px; height: 22px; color: var(--gold); filter: drop-shadow(0 1px 2px #000) }
+
+/* the hand */
+.helper { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 4; pointer-events: none; opacity: 0; transition: opacity .25s; transform: translate(var(--x, 0), var(--y, 0)) } .helper:is([data-how=tap], [data-how=walk]) { opacity: 1 }
+.helper .ic { position: absolute; left: -17px; top: -3px; width: 54px; height: 58px; transform-origin: 17px 3px; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, .6)); animation: hand-tap 1.5s ease-in-out infinite } .helper[data-how=''] .ic { display: none } .helper[data-how=walk] .ic { animation: hand-push 1.9s ease-in-out infinite }
+.helper .touch { position: absolute; left: -26px; top: -26px; width: 52px; height: 52px; border-radius: 50%; border: 3px solid var(--gold); opacity: 0; animation: hand-ring 1.5s ease-out infinite } .helper:not([data-how=tap]) .touch { display: none }
+@keyframes hand-tap { 0%, 70%, 100% { transform: translate(9px, 13px) rotate(-14deg) } 34%, 44% { transform: rotate(-14deg) scale(.93) } } @keyframes hand-ring { 0%, 34% { opacity: 0; transform: scale(.3) } 42% { opacity: 1 } 90%, 100% { opacity: 0; transform: scale(1.35) } }
 
 /* "turn your phone": upright for the hand that holds it, at the phone's lower end. It blocks nothing. */
 .turn-me { position: absolute; z-index: 10; inset: 0; pointer-events: none; opacity: 0; transition: opacity .4s } .turn-me.on { opacity: 1 }
@@ -207,7 +230,7 @@ h3 { color: var(--gold); font-size: 1em; margin: .3em 0 .1em }
 }
 /* a narrow picture */
 @container stage (max-width: 700px) {
-  .places span, .left .clock { display: none } .top { gap: 10px; left: calc(var(--l) + 14px) } .right { gap: 12px } .temp { width: 132px } .scale .star { transform: translateX(calc(4px + var(--x, 0) * 106px)) } .btn { padding: 6px 13px } .act { padding: 8px 18px } .pair { column-gap: 12px } .panel > .pair { padding: 6px } .opt { padding: 4px 5px 4px 23px } .options { flex-wrap: nowrap } .settings { grid-template-columns: 1fr 1fr } .s-menu .rows { column-gap: 6px }
+  .places span, .left .clock { display: none } .top { gap: 10px; left: calc(var(--l) + 14px) } .right { gap: 12px } .temp { width: 132px } .scale .star { transform: translateX(calc(4px + var(--x, 0) * 106px)) } .btn { padding: 6px 13px } .act { padding: 8px 18px } .pair { column-gap: 12px } .panel > .pair { padding: 6px } .opt { padding: 4px 5px 4px 23px } .options { flex-wrap: nowrap } .settings { display: flex; flex-wrap: wrap; gap: 4px 18px } .settings > * { flex: 1 1 100% } .settings > .setting:not(:has(.switch)) { flex: 0 1 auto; min-width: 13.5em } .s-menu .rows { column-gap: 6px }
   .acts, .s-aim .main { right: calc(var(--r) + 16px); bottom: calc(var(--b) + 134px) }
   .screen { padding-left: calc(var(--l) + 20px); padding-right: calc(var(--r) + 14px) } .beside { width: 158px } .s-write .beside { width: 188px } .s-letter, .s-write { gap: 18px } .tab { font-size: 15px } .corner .btn { padding: 6px 18px }
 }
@@ -220,3 +243,7 @@ h3 { color: var(--gold); font-size: 1em; margin: .3em 0 .1em }
   .corner { right: 5cqw; bottom: 7cqh } .s-maker .dice { right: 5cqw; top: 6cqh } .paper { padding: 26px 34px 22px } .s-letter .paper { max-height: 560px } .s-write .paper { height: min(100%, 480px) } .beside { width: 210px } .s-write .beside { width: 236px; gap: 16px } .scroll { flex: 0 1 auto } .s-confirm { padding-bottom: 8cqh } .mouse .acts, .mouse .s-aim .main { bottom: 44px } .s-letters, .s-guests, .s-settings, .s-places, .s-link { justify-content: center } .scroll, .bar { width: min(100%, 60em) }
 }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation: none !important; transition: none !important } }
+
+.says { font-size: 1.3em; line-height: 1.25; margin: .1em 0 .6em; overflow-wrap: anywhere }
+.no { animation: nope .3s } @keyframes nope { 25% { margin-left: -9px } 75% { margin-left: 9px } }
+@container stage (max-width: 700px) { .strip .scale { width: 116px; margin-left: -66px } .strip .scale .star { --to: 78px } }
