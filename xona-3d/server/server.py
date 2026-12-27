@@ -8,9 +8,9 @@ One process, one asyncio loop: a waiting browser costs a few KB, not a thread. A
 request is one short transaction and the loop never waits for the disk. Settings: environment or server/.env (see .env.example).
 Nothing about letters, names, secrets or room ids is ever written to the log.
 """
-import asyncio, base64, collections, concurrent.futures, gzip, hashlib, hmac, ipaddress, json, math, os, random, re, secrets, signal, socket, sqlite3, stat, sys, time, unicodedata
+import asyncio, base64, collections, concurrent.futures, gzip, hashlib, hmac, html, ipaddress, json, math, os, random, re, secrets, signal, socket, sqlite3, stat, sys, time, unicodedata
 from email.utils import formatdate
-from urllib.parse import parse_qsl, quote, unquote_to_bytes
+from urllib.parse import parse_qsl, quote, unquote_to_bytes, urljoin
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = 'yangi-yil-xonasi'          # /api/hello says this, so that api.js knows it talks to the right server
@@ -554,7 +554,7 @@ PACK = {'.html', '.js', '.mjs', '.css', '.json', '.glb', '.svg', '.txt', '.webma
 KEEP = {'.woff', '.woff2', '.mp3', '.ogg', '.m4a', '.wav'}             # kept for a day. Everything else is always asked again (304 when unchanged): new code never meets old models, colliders or pictures
 
 class Files:
-    def __init__(self, root, dev): self.root, self.dev, self.cache, self.size = os.path.realpath(root), dev, {}, 0
+    def __init__(self, root, dev, address=''): self.root, self.dev, self.cache, self.size, self.address = os.path.realpath(root), dev, {}, 0, address
     def path(self, target):
         """The real file for a URL path, or None. Only known kinds of files, nothing hidden, nothing outside web/ (links included)."""
         try: p = unquote_to_bytes(target).decode('utf-8')
@@ -578,6 +578,8 @@ class Files:
         if hit and hit[0] == mark: return hit[1]
         with open(full, 'rb') as f: data = f.read()
         ext = os.path.splitext(full)[1].lower(); packed = None
+        if ext == '.html' and self.address:                                # chats want the whole address of the picture beside a link
+            data = re.sub(rb'(<meta property="og:image" content=")([^"]*)', lambda m: m[1] + html.escape(urljoin(self.address, m[2].decode())).encode(), data)
         if ext in PACK and len(data) > 400:
             packed = gzip.compress(data, 6 if self.dev else 9, mtime=0)
             if len(packed) > len(data) * .95: packed = None
@@ -615,7 +617,7 @@ class Connection(asyncio.StreamReaderProtocol):
 class App:
     def __init__(self, config):
         self.c = config; self.dev = config.host in ('127.0.0.1', 'localhost', '::1') and not config.trust_proxy
-        self.files = Files(config.web, self.dev); self.store = None
+        self.files = Files(config.web, self.dev, config.app_url if config.app_url.startswith('https://') else ''); self.store = None
         self.thread = concurrent.futures.ThreadPoolExecutor(1, 'db'); self.disk = concurrent.futures.ThreadPoolExecutor(2, 'files')
         self.by_ip = Buckets(config.ip_rate, config.ip_burst); self.by_user = Buckets(config.user_rate, config.user_burst); self.letters_ip = Buckets(config.ip_letters_hour / 3600, config.ip_letters_hour)
         self.by_file = Buckets(config.ip_rate * 20, config.ip_burst * 20)        # a visit asks for about 70 files, and a refused one breaks the page: far more than many honest phones behind one address need

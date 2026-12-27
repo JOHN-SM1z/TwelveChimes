@@ -169,6 +169,14 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(rooms), 1)
 
 class Modes(unittest.TestCase):
+    def test_picture_beside_a_link(self):
+        """A chat gets the whole address of the picture; the page and its fingerprinted scripts stay as they are otherwise."""
+        page = b'<!doctype html><meta property="og:image" content="icons/share.jpg"><script>let a = 1;</script>' + b'<p>salom</p>' * 100
+        for url, want in (('https://oyin.example/', b'"https://oyin.example/icons/share.jpg"'), ('https://oyin.example/a/?x=1&y="', b'"https://oyin.example/a/icons/share.jpg"'), ('', b'"icons/share.jpg"'), ('http://oyin.example/', b'"icons/share.jpg"')):
+            with Running(APP_URL=url) as s:
+                with open(os.path.join(s.config.web, 'index.html'), 'wb') as f: f.write(page)
+                st, h, d = s.raw('GET', '/?room=abc'); self.assertEqual((st, d), (200, page.replace(b'"icons/share.jpg"', want)), url); self.assertEqual(s.raw('GET', '/', None, {'If-None-Match': h['etag']})[0], 304)
+                self.assertIn(base64.b64encode(hashlib.sha256(b'let a = 1;').digest()).decode(), h['content-security-policy']); self.assertEqual(gzip.decompress(s.raw('GET', '/', None, {'Accept-Encoding': 'gzip'})[2]), d)
     def test_without_token(self):
         with Running(BOT_TOKEN='') as s:
             h = json.loads(s.raw('GET', '/api/hello')[2]); self.assertEqual((h['app'], h['bot'], h['telegram']), ('yangi-yil-xonasi', None, False)); self.assertEqual(s.api({'tg': init_data(1)}, 'GET', 'me'), (401, {'error': 'telegram_off'})); room = s.person('a', room=True); self.assertEqual(s.leave('b', room)[0], 200)
