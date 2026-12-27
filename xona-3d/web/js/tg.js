@@ -17,7 +17,7 @@ function launch() {
   const get = k => (bridge && hash.getAll('tgWebAppData').length < 2 ? hash.get(k) ?? kept[k] : null) ?? '';
   const data = get('tgWebAppData'), version = get('tgWebAppVersion'), platform = get('tgWebAppPlatform'), init = new URLSearchParams(data);
   let user = null;
-  try { const u = JSON.parse(init.get('user') || 'null'); if (u && u.id) user = { id: u.id, name: String(u.first_name || '').slice(0, 24), username: u.username || '', lang: u.language_code || '' }; } catch { /* broken data: the server would refuse it too */ }
+  try { const u = JSON.parse(init.get('user') || 'null'); if (u && u.id) user = { id: u.id, name: String(u.first_name || '').slice(0, 24), full: [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 64), username: u.username || '', lang: u.language_code || '' }; } catch { /* broken data: the server would refuse it too */ }
   return { data, version, platform, user, start: get('tgWebAppStartParam') || query.get('tgWebAppStartParam') || init.get('start_param') || '', bridge };
 }
 const L = launch();
@@ -110,6 +110,8 @@ export const tg = {
     return await copy(text ? text + '\n' + url : url) ? 'copied' : 'failed';
   },
   copy,
+  /** Opens the chat with somebody: inside Telegram there, from a browser in a new tab. */
+  chat(username) { const url = 'https://t.me/' + encodeURIComponent(username); if (!(W && has('6.1') && attempt(() => { W.openTelegramLink(url); return true; }))) window.open(url, '_blank', 'noopener'); },
 
   /** Telegram's back button: shown while there is a callback. In a browser its own one (or the phone's gesture) does the same: one step of history lies ready for it. */
   back(callback) {

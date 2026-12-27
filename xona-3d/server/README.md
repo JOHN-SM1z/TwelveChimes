@@ -219,11 +219,25 @@ Kalit begona qo‘lga tushib qolsa: @BotFather → `/revoke`, yangi kalitni `.en
 Xabarlar qanday boradi:
 
 - faqat ruxsat bergan xona egasiga. Kimdir botni to‘xtatsa, unga boshqa yozilmaydi;
-- bir daqiqa ichida kelgan xatlar bitta xabarga jamlanadi. Egasi kirib ko‘rmasa, keyingi xabar 10 daqiqadan, undan keyingilari bir soatdan so‘ng boradi. Bir kunda 10 tadan oshsa (odamning hamma xonalari birga), har to‘rt soatda bitta;
+- xat yashirilgach, 3 soniyada boradi, shu orada kelgan xatlar bitta xabarga jamlanadi. Egasi kirib ko‘rmasa, keyingi xabarlar orasida kamida bir daqiqa, beshinchisidan boshlab 10 daqiqa bo‘ladi. Bir kunda 30 tadan oshsa (odamning hamma xonalari birga), soatiga bitta;
 - har bir xabar bitta xona haqida, tugmasi ham o‘sha xonani ochadi. Bir nechta xonasi bor odamga qaysi xona ekani ham yoziladi;
-- kechasi, 22:00 dan 08:00 gacha, ovozsiz keladi. Vaqtini `.env` da `QUIET_HOURS` va `UTC_OFFSET` o‘zgartiradi;
-- mehmonning ismi faqat u Telegram orqali kirgan bo‘lsa yoziladi. Brauzerdan kirgan odam xohlagan so‘zini ism qilib yozishi mumkin, shuning uchun u «Bir mehmon» deb ataladi;
+- kechasi, 02:00 dan 08:00 gacha, ovozsiz keladi. Vaqtini `.env` da `QUIET_HOURS` va `UTC_OFFSET` o‘zgartiradi;
+- mehmonning ismi faqat u Telegram orqali kirgan bo‘lsa yoziladi. Brauzerdan kirgan odam xohlagan so‘zini ism qilib yozishi mumkin, shuning uchun u «Bir mehmon» deb ataladi. Anonim xatda hech qanday ism yozilmaydi: xabar faqat «kimdir» deydi;
 - Telegram yoki internet uzilib qolsa, bot taxminan bir kun davomida qayta-qayta urinadi.
+
+### Yangilash
+
+Yangi versiya bazani o‘zi yangi ko‘rinishga o‘tkazadi. **Anonim xatlar qo‘shilgan versiya bir marta ishga tushgach, undan oldingisiga qaytmang**: eski versiya anonimlikni bilmaydi va xatni kim yozganini egasiga ko‘rsatib qo‘yadi, bloklash ham ishlamay qoladi. Xato chiqsa, yangi versiyaning o‘zida tuzating. Faqat `web` papkasining eskisini qo‘yish xavfsiz.
+
+### Boshqaruv paneli
+
+`.env` dagi `ADMIN_IDS=` ga o‘zingizning raqamli Telegram ID’ingizni yozing (bir nechta bo‘lsa, vergul bilan) va server bilan botni qayta ishga tushiring. Botga `/admin` yuboring: bugun va so‘nggi 7 kunda necha kishi kirgani, kunlar bo‘yicha jadval, umumiy sonlar va oldingi kunlarda kimlar kirgani chiqadi. ID ro‘yxatda bo‘lmagan odamga bot bu buyruqqa javob bermaydi.
+
+- Bir odam bir kunda bir marta sanaladi. Kirgan soati saqlanmaydi.
+- Bugun kirganlarning faqat soni chiqadi, ismlari ertasiga ochiladi. Bot anonim xatni darrov xabar qiladi, shu payt panelda yangi ism chiqsa, xatni kim yozgani bilinib qolardi. Kuniga bir-ikki kishi kirsa, ertasiga ham taxmin qilish mumkin, buni butunlay yopib bo‘lmaydi.
+- Hamma kirishlar shu versiya ishga tushgan kundan sanaladi. Undan oldingi kunlarda faqat yangi kelganlar va xat yozganlar ko‘rinadi.
+- Panelda xat matni, anonim xatni kim yozgani va kim kimning xonasiga kirgani yo‘q.
+- `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi va @username’i ham saqlanadi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
 
 ## 4. Nimalar saqlanadi
 
@@ -233,6 +247,8 @@ Xabarlar qanday boradi:
 - O‘chirilgan xat o‘yindan darhol yo‘qoladi, lekin izi yana bir soatgacha bazaning yordamchi faylida (`rooms.db-wal`) va 7 kungacha kunlik nusxalarda turadi. Odam «hammasini o‘chirish» ni so‘rasa, nusxalar bilan ham shunday.
 - Kimdir bloklangan bo‘lsa va o‘zini o‘chirsa, uning ichki raqami (ismsiz) qoladi, aks holda blok bekor bo‘lib qolardi.
 - Xatsiz qolgan brauzer mehmonlari 14 kundan, xatsiz va avatarsiz brauzer xonalari 30 kundan keyin o‘chiriladi.
+- Kim qaysi kuni kirgani (soatisiz) saqlanadi, kunlik hisob uchun. Hammasini o‘chirgan odamniki ham o‘chadi.
+- Ismi bilan yozilgan xatda xona egasi yozuvchining Telegram akkauntini ham ko‘radi, buni yozuvchiga xat yashirishdan oldin aytamiz. Anonim xatni kim yozganini egasi ham, mehmonlar ham, bot ham aytmaydi, lekin bazaning o‘zida bu bor.
 - Xonada kim xat qoldirganini faqat egasi ko‘radi. Boshqa mehmonlar faqat topilgan «hammaga ochiq» xatlarning egalarini ko‘radi.
 - Xat matnini faqat xona egasi (topgandan keyin) va yozgan odamning o‘zi ko‘radi. «Hammaga ochiq» xat topilgach, boshqa mehmonlar ham o‘qiydi.
 

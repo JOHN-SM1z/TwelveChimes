@@ -191,9 +191,9 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   /** A letter that is still hidden: who and when, never where. The owner may delete it or block its writer unread; its writer (the owner in his own room too) may take it back. */
   function hiddenLetter(x, { guest, onRead, canBlock, onDelete, onBlock }) {
     const box = h('div.person'), { who } = x, own = guest || x.l.mine, ask = (...a) => asking(box, ...a, plain), words = (b, small) => h('span.words', null, h('b', null, b), h('small', null, small));
-    const choose = () => { box.replaceChildren(h('div.pair', null, quiet(T.del, () => ask(T.delUnreadAsk(who.name), T.delYes, () => onDelete(x))), canBlock(x) && quiet(T.block, () => ask(T.blockAsk(who.name), T.blockYes, () => onBlock(x)))), round('close', T.close, () => plain())); box.querySelector('button').focus({ preventScroll: true }); };
+    const choose = () => { box.replaceChildren(h('div.pair', null, quiet(T.del, () => ask(who.anon ? T.delAnonAsk : T.delUnreadAsk(who.name), T.delYes, () => onDelete(x))), canBlock(x) && quiet(T.block, () => ask(who.anon ? T.blockAnonAsk : T.blockAsk(who.name), T.blockYes, () => onBlock(x)))), round('close', T.close, () => plain())); box.querySelector('button').focus({ preventScroll: true }); };
     function plain(note) {
-      box.replaceChildren(...(own ? [h('button.mine', { onclick: () => onRead(x) }, icon('letter'), words(x.l.text || who.name, when(x.at) + (x.l.opened ? ' · ' + T.isFound : ''))), !x.l.opened && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, () => onDelete(x)))]
+      box.replaceChildren(...(own ? [h('button.mine', { onclick: () => onRead(x) }, icon('letter'), words(x.l.text || who.name, [when(x.at), x.l.anon && T.anonMark, x.l.opened && T.isFound].filter(Boolean).join(' · '))), !x.l.opened && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, () => onDelete(x)))]
         : [face(who), words(who.name, when(x.at)), round('more', `${T.more} ${who.name}`, choose)]).filter(Boolean), note || '');
     }
     plain(); return box;
@@ -204,7 +204,11 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     if (hidden.length) add(h('h3', null, guest ? T.mine : T.notFound), hidden.map(x => hiddenLetter(x, { guest, onRead, ...on })));
     return sheet('letters', T.lettersTitle, kids.children.length ? kids : nothing(guest ? T.openEmpty : T.lettersEmpty, act), { back });
   }
-  const guests = (list, mine, back, act) => sheet('guests', T.guestsTitle, list.length ? h('div.album', null, list.map(g => h('figure', null, h('span.photo', null, face(g, 76)), h('figcaption', null, named(g.name), h('small', null, when(g.at)))))) : nothing(mine ? T.guestsEmpty : T.guestsEmptyGuest, act), { back });
+  /** nameless: { letters, at } of those who did not say who they are: one picture for all of them, for how many people they were is not known. */
+  const guests = (list, mine, back, act, nameless, onAccount) => sheet('guests', T.guestsTitle, list.length || nameless ? h('div.album', null, [...list.map(g => h('figure', null, h('span.photo', null, face(g, 76)), h('figcaption', null, named(g.name), g.account && account(g.account, onAccount), h('small', null, when(g.at))))),
+    nameless && h('figure', null, h('span.photo', null, face({ anon: true }, 76)), h('figcaption', null, named(T.anon), h('small', null, T.letterCount(nameless.letters))))].filter(Boolean)) : nothing(mine ? T.guestsEmpty : T.guestsEmptyGuest, act), { back });
+  /** Somebody's Telegram account, as Telegram itself has told it: with a username a tap opens the chat, without one there is only the name. */
+  const account = (a, onAccount) => a.username ? h('button.account', { onclick: () => onAccount(a.username), 'aria-label': T.accountOf(a.username) }, '@' + a.username) : h('span.account', null, T.inTelegram(a.name));
 
   function choice(label, options, value, onPick) {
     const group = h('div.options', { role: 'radiogroup', 'aria-label': label });
@@ -230,6 +234,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
       choice(T.camSpeed, T.camSpeeds.map((t, i) => [i, t]), s.camSpeed, on.camSpeed),
       h('div.rows', null, s.notify && h('button.row', { onclick: async () => { note.textContent = (await on.notify()) ? T.notifyOn : T.notifyNo; } }, h('i.star'), h('span.words', null, T.notify), note), row(T.editMe, on.edit)),
       own && own.onlyTelegram !== null && toggle(T.onlyTelegram, T.onlyTelegramHint, own.onlyTelegram, own.setOnlyTelegram),
+      on.known && h('p.seenby', null, T.seenBy),
       h('div.apart', null, h('h3', null, T.careful),
         own && deed(T.newLink, T.newLinkHint, T.newLinkAsk, T.newLinkYes, async () => { const said = await own.newLink(); return h('div.done', { role: 'status' }, h('p.italic', null, said), main(T.share, own.share)); }),
         own && deed(T.clean, T.cleanHint, T.cleanAsk, T.delYes, own.clean),
@@ -285,26 +290,30 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     return show('telegram', h('div', null, h('div.panel', null, head(T.telegramTitle), h('div.speech', null, face(host, 50), h('p.text', null, T.telegramText(host.name))), !link && h('p.text', null, T.telegramAsk),
       h('div.pair', null, link && main(T.openTelegram, () => window.open(link, '_blank', 'noopener')), (link ? quiet : main)(T.stay, back)))), { back, label: T.telegramTitle });
   }
-  function letter({ who, at, text, sign }, { more, canManage, canTake, onNext, nextText, onDelete, onBlock }) {
+  function letter({ who, at, text, sign, anon }, { more, canManage, canTake, onNext, nextText, onDelete, onBlock, onAccount }) {
     const foot = h('div.beside'), plain = () => foot.replaceChildren(...[main(nextText || (more ? T.keepSearching : T.backToRoom), onNext), canManage && h('button.round.plate', { onclick: manage, 'aria-label': T.more }, icon('more')), canTake && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, onDelete))].filter(Boolean));
-    const manage = () => { foot.replaceChildren(quiet(T.del, () => ask(T.delAsk, T.delYes, onDelete)), ...(onBlock ? [quiet(T.block, () => ask(T.blockAsk(who.name), T.blockYes, onBlock))] : []), h('button.round.plate', { onclick: plain, 'aria-label': T.close }, icon('close'))); foot.children[0].focus({ preventScroll: true }); };
+    const manage = () => { foot.replaceChildren(quiet(T.del, () => ask(T.delAsk, T.delYes, onDelete)), ...(onBlock ? [quiet(T.block, () => ask(who.anon ? T.blockAnonAsk : T.blockAsk(who.name), T.blockYes, onBlock))] : []), h('button.round.plate', { onclick: plain, 'aria-label': T.close }, icon('close'))); foot.children[0].focus({ preventScroll: true }); };
     const ask = (q, yes, f) => { const since = performance.now(); foot.replaceChildren(fit(h('p.ask.italic', { role: 'alert' }, q), q), quiet(T.no, plain), quiet(yes, async () => { if (performance.now() - since < 400) return; for (const b of foot.querySelectorAll('button')) b.disabled = true; try { await f(); } catch (x) { plain(); foot.prepend(h('p.err', { role: 'alert' }, plainly(x))); } }, { class: 'btn quiet danger' })); foot.querySelector('button').focus(); };
     plain();
-    const words = h('div.words', { tabindex: 0 }, text, h('span.sign', null, sign || who.name)); // white-space: pre-wrap keeps the lines; the name stands under the last one
+    const title = who.anon ? T.anonLetter : T.from(who.name), words = h('div.words', { tabindex: 0 }, text, !anon && h('span.sign', null, sign || who.name)); // white-space: pre-wrap keeps the lines; the name stands under the last one
     const more_ = () => words.classList.toggle('more', words.scrollHeight - words.clientHeight - words.scrollTop > 8); words.addEventListener('scroll', more_, { passive: true }); new ResizeObserver(more_).observe(words); // the lower edge fades while there is more to read
-    return show('letter', h('div', null, paper(h('header', null, face(who, 38), h('p', null, h('b', null, T.from(who.name)), h('small', null, when(at)))), words), foot), { back: onNext, label: T.from(who.name) });
+    return show('letter', h('div', null, paper(h('header', null, face(who, 38), h('p', null, h('b', null, title), who.account && account(who.account, onAccount), h('small', null, when(at) + (anon && !who.anon ? ' · ' + T.anonMark : '')))), words), foot), { back: onNext, label: title });
   }
   const envelopes = (value, onPick) => {
     const g = h('div.dyes', { role: 'radiogroup', 'aria-label': T.color }), paint = v => [...g.children].forEach((b, i) => b.setAttribute('aria-checked', String(COLORS[i] === v)));
     COLORS.forEach((c, i) => g.append(h('button.env', { role: 'radio', 'aria-label': T.colors[i], title: T.colors[i], style: { '--c': c }, onclick: () => { paint(c); onPick(c); } }, h('i')))); paint(value); return g;
   };
-  function write(d, { onNext, onPlace, back }) {
+  /** choose: he says whether the owner shall know who wrote it, and reads beside it what exactly will be seen. Nothing is chosen for him. account: his own in Telegram, or null. */
+  function write(d, { onNext, onPlace, back, choose, account }) {
     const err = h('p.err', { role: 'alert' }), left = h('small.left'), count = () => { const n = 300 - area.value.length; left.textContent = n <= 80 ? T.left(n) : ''; err.textContent = ''; };
     const area = field({ label: T.writeTitle, value: d.text, max: 300, lines: 6, hint: T.writePlaceholder, look: 'letter', cls: '.area', onText: v => { d.text = v; count(); } });
     const sign = field({ label: T.sign, value: d.sign, max: 24, words: 'words', onText: v => { d.sign = v; whole(); } }), whole = () => sign.el.style.setProperty('--len', Math.max(8, [...d.sign].length + 1)); whole(); // a long name in smaller letters, never cut
     const openBox = h('button.switch', { role: 'switch', 'aria-checked': String(!!d.open), onclick: () => { d.open = !d.open; openBox.setAttribute('aria-checked', String(d.open)); } }, h('span.words', null, h('b', null, T.everybody), h('small', null, T.everybodyHint)), h('i.knob'));
-    const el = h('div', null, paper(area.el, h('div.under', null, left, h('label.signing', null, h('span', null, T.sign), sign.el))),
-      h('div.beside', null, envelopes(d.color, c => { d.color = c; }), openBox, err, main(T.next, () => { if (!area.value.trim()) { err.textContent = T.textMissing; area.ask(T.textMissing); return; } onNext(); }), quiet(T.otherPlace, onPlace)));
+    const signing = h('label.signing', null, h('span', null, T.sign), sign.el), told = h('small.told', { role: 'status' }), ways = choose && h('div.ways', { role: 'radiogroup', 'aria-label': T.whoAsk }), pick = [[false, T.byName], [true, T.anon]];
+    const paintWay = () => { if (!choose) return; [...ways.children].forEach((b, i) => b.setAttribute('aria-checked', String(d.anon === pick[i][0]))); signing.hidden = d.anon !== false; told.textContent = d.anon === undefined ? T.whoAsk : d.anon ? T.anonTold : T.nameTold(account); told.classList.toggle('open', d.anon === undefined); };
+    if (choose) { if (typeof d.anon !== 'boolean') d.anon = undefined; pick.forEach(([v, text]) => ways.append(h('button.way', { role: 'radio', onclick: () => { d.anon = v; err.textContent = ''; paintWay(); } }, h('i.star'), h('span', null, text)))); paintWay(); }
+    const el = h('div', null, paper(area.el, h(choose ? 'div.under.asked' : 'div.under', null, ways, signing, choose ? h('div.last', null, told, left) : left)),
+      h('div.beside', null, envelopes(d.color, c => { d.color = c; }), openBox, err, main(T.next, () => { if (!area.value.trim()) { err.textContent = T.textMissing; area.ask(T.textMissing); return; } if (choose && d.anon === undefined) { err.textContent = T.whoMissing; ways.children[0].focus({ preventScroll: true }); return; } onNext(); }), quiet(T.otherPlace, onPlace)));
     count(); return show('write', el, { back, label: T.writeTitle });
   }
   /** Small signs at the bottom while the room stays visible and walkable (aiming, last question). */
@@ -332,7 +341,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   // ---- a new letter ----
   // The card is shown in the free room only. While a screen is open it waits, and a small envelope with a number shines in the corner; a tap on it goes to the room.
   let fresh = null, asked = null, freshTimer = 0, card = null; const dot = h('button.news-dot.plate', { onclick: () => search() }, icon('letter'), h('b')); dot.hidden = true; root.append(dot);
-  function news(name, onSearch) { fresh = { n: (fresh?.n || 0) + 1, name, onSearch }; card?.remove(); card = null; tellNews(); }
+  function news(from, onSearch) { fresh = { n: (fresh?.n || 0) + 1, from, onSearch }; card?.remove(); card = null; tellNews(); }
   function search() { const f = asked = fresh; fresh = null; tellNews(); f?.onSearch(); asked = null; }
   function tellNews() {
     const here = !!fresh && !open && hudEl.classList.contains('on') && !hudEl.classList.contains('away'); root.classList.toggle('has-news', !!fresh);
@@ -340,7 +349,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     if (here === !!card) return; clearTimeout(freshTimer);
     if (!here) { const c = card; card = null; if (fresh) c.remove(); else { c.classList.add('leaving'); setTimeout(() => c.remove(), 260); } return; }
     const done = () => { fresh = null; tellNews(); }; hush();
-    card = h('div.news.plate', { role: 'alert' }, icon('letter'), h('p', null, h('b', null, T.newsMany(fresh.n)), fresh.name && h('small', null, T.newsFrom(fresh.name))), h('button.btn.main', { onclick: search }, h('span', null, T.search)), h('button.round', { onclick: done, 'aria-label': T.close }, icon('close')));
+    card = h('div.news.plate', { role: 'alert' }, icon('letter'), h('p', null, h('b', null, T.newsMany(fresh.n)), fresh.from && h('small', null, fresh.from)), h('button.btn.main', { onclick: search }, h('span', null, T.search)), h('button.round', { onclick: done, 'aria-label': T.close }, icon('close')));
     newsBox.replaceChildren(card); freshTimer = setTimeout(done, 14000);
   }
 

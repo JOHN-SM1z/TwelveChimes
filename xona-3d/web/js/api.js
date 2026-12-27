@@ -5,10 +5,12 @@
 //
 // me      { id, name, avatar|null, roomId|null /* my room of the present theme */, rooms, telegram, canWrite /* the bot may write to him */ }
 //         rooms: all of mine, one for each theme, newest first: [{ id, theme:'yangi-yil-2027', title, made /* ms */, hidden /* letters not found yet, as of the last answer */ }]
-// room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, onlyTelegram, guests:[{id,name,avatar,at}], letters:[...] }
+// room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, onlyTelegram, guests:[{id,name,avatar,at}], nameless:{letters, at}|null, letters:[...] }
 //         guests: for the owner everybody who left a letter; for others only the writers of found open letters, with at:null and an id good in this room only
-// letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */ } + { sign, text } when it may be read
-// news    { type:'letter' (a new letter in my room) | 'opened' (my letter was found) | 'taken' (a guest took his own back out of my room), roomId, letterId, at, from:{id,name,avatar} }, one per call of onNews' callback
+//         nameless: how many letters without a name there are (for guests: found open ones); whose they are, or whether of one person, nobody is told
+// letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */, anon } + { sign, text } when it may be read
+//         anon: nobody but the writer is told who wrote it: from is { id:null, name:'', avatar:null }. from.account { name, username } only for the owner of the room, of somebody from Telegram who chose to write with his name
+// news    { type:'letter' (a new letter in my room) | 'opened' (my letter was found) | 'taken' (a guest took his own back out of my room), roomId, letterId, at, anon, from:{id,name,avatar} }, one per call of onNews' callback
 // Errors  Error with .code and a friendly Uzbek .message
 import { tg } from './tg.js';
 
@@ -94,10 +96,11 @@ const remote = {
   cleanRoom: room => sure(`rooms/${room}/clean`, { method: 'POST' }),
   async forgetMe() { await sure('me', { method: 'DELETE' }); return forgotten(); },
   getRoom: id => ID.test(id) ? sure('rooms/' + id) : fail('no_room'),
-  leaveLetter: (room, l) => sure(`rooms/${room}/letters`, { method: 'POST', body: { ...l, pos: plain(l.pos), normal: plain(l.normal), cid: token(12) } }),
+  /** cid: the letter's own number. Sent twice with the same one it is one letter, as it arrived first (then with again: true). */
+  leaveLetter: (room, l) => sure(`rooms/${room}/letters`, { method: 'POST', body: { ...l, pos: plain(l.pos), normal: plain(l.normal), cid: l.cid || token(12) } }),
   openLetter: (room, letter) => sure(`rooms/${room}/letters/${letter}/open`, { method: 'POST' }),
   deleteLetter: (room, letter) => ask(`rooms/${room}/letters/${letter}`, { method: 'DELETE' }),
-  blockGuest: (room, guestId, { removeLetters = false } = {}) => sure(`rooms/${room}/block`, { method: 'POST', body: { guestId, removeLetters } }),
+  blockGuest: (room, who, { removeLetters = false } = {}) => sure(`rooms/${room}/block`, { method: 'POST', body: { ...(who.letterId ? { letterId: who.letterId } : { guestId: who }), removeLetters } }),
   /** Long polling: one waiting request, none while the page is hidden (unless he allowed this page to show notifications); short questions every 20 s when some proxy keeps cutting the line. */
   listen(tell) {
     let on = true, stop = null, wakeUp = null, bad = 0, cut = 0;
@@ -141,7 +144,8 @@ const tidy = (s, max, code, lines) => {
 };
 const myId = () => 'u' + [...secret()].reduce((h, c) => (h * 33n ^ BigInt(c.charCodeAt(0))) & (1n << 80n) - 1n, 5381n).toString(16);
 const person = (d, id) => ({ id, name: d.users[id]?.name || '', avatar: d.users[id]?.avatar || null });
-const view = (d, l, text, mine) => { const { id, pos, normal, color, at, open } = l; return { id, pos, normal, color, from: person(d, l.by), at, opened: !!l.opened, open, mine, ...(text ? { sign: l.sign, text: l.text } : {}) }; };
+const NOBODY = () => ({ id: null, name: '', avatar: null }), writer = (d, l, mine) => l.anon && !mine ? NOBODY() : person(d, l.by);
+const view = (d, l, text, mine) => { const { id, pos, normal, color, at, open } = l; return { id, anon: !!l.anon, pos, normal, color, from: writer(d, l, mine), at, opened: !!l.opened, open, mine, ...(text ? { sign: l.sign, text: l.text } : {}) }; };
 const room = (d, id) => d.rooms[id] || fail('no_room');
 const roomsOf = (d, who) => Object.entries(d.rooms).filter(([, r]) => r.owner === who).map(([id, { theme, title, made }]) => ({ id, theme, title, made, hidden: d.letters.filter(l => l.room === id && !l.opened).length })).sort((a, b) => b.made - a.made);
 /** Nothing of him stays in this browser either; what the game keeps about its rooms begins with "xona." too. */
@@ -156,21 +160,21 @@ const local = {
     const d = load(), by = myId(), id = roomsOf(d, by).find(r => r.theme === theme)?.id || (theme === THEME ? token(16) : fail('no_room')); d.rooms[id] = { owner: by, theme, made: Date.now(), ...d.rooms[id], title, note }; save(d); return noted(await local.getRoom(id));
   },
   async getRoom(id) {
-    const d = load(), r = room(d, id), who = myId(), mine = r.owner === who, all = d.letters.filter(l => l.room === id), blocked = g => d.blocks.includes(id + ' ' + g), guests = {};
-    if (blocked(who)) fail('blocked');
-    for (const l of all) if (l.by !== r.owner && !blocked(l.by) && (mine || (l.opened && l.open))) guests[l.by] = mine ? l.at : null;
+    const d = load(), r = room(d, id), who = myId(), mine = r.owner === who, all = d.letters.filter(l => l.room === id), blocked = g => d.blocks.includes(id + ' ' + g), guests = {}, nameless = [];
+    if (blocked(who) || blocked(who + ' anon')) fail('blocked');
+    for (const l of all) if (mine || (l.opened && l.open)) { if (l.anon) nameless.push(l.at); else if (l.by !== r.owner && !blocked(l.by)) guests[l.by] = mine ? l.at : null; }
     const { name, avatar } = person(d, r.owner);
     return { id, title: r.title, note: r.note, theme: r.theme, owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, canLeave: true, onlyTelegram: false,
-      guests: Object.entries(guests).sort((a, b) => b[1] - a[1]).map(([g, at]) => ({ ...person(d, g), at })),
+      guests: Object.entries(guests).sort((a, b) => b[1] - a[1]).map(([g, at]) => ({ ...person(d, g), at })), nameless: nameless.length ? { letters: nameless.length, at: mine ? Math.max(...nameless) : null } : null,
       letters: all.filter(l => mine || l.by === who || (l.opened && l.open)).map(l => view(d, l, !mine || l.opened || l.by === who, l.by === who)) };
   },
   async leaveLetter(id, l) {
-    const d = load(), r = room(d, id), by = myId(), text = tidy(l.text, 300, 'text_long', true) || fail('text_empty'), sign = tidy(l.sign, 24, 'sign_long'), pos = plain(l.pos), normal = plain(l.normal) || [0, 1, 0];
+    const d = load(), r = room(d, id), by = myId(), text = tidy(l.text, 300, 'text_long', true) || fail('text_empty'), anon = l.anon === true && r.owner !== by, sign = l.anon === true ? '' : tidy(l.sign, 24, 'sign_long'), pos = plain(l.pos), normal = plain(l.normal) || [0, 1, 0];
     if (![pos, normal].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) fail('bad_place');
-    if (d.blocks.includes(id + ' ' + by)) fail('blocked');
+    if (d.blocks.includes(id + ' ' + by) || d.blocks.includes(id + ' ' + by + ' anon')) fail('blocked');
     const all = d.letters.filter(x => x.room === id); if (all.length >= 200) fail('room_full'); if (by !== r.owner && all.filter(x => x.by === by).length >= 10) fail('guest_full');
     d.users[by] ||= { name: sign, avatar: null };
-    const one = { id: token(9), room: id, by, pos, normal, color: l.color ?? null, sign: sign || d.users[by].name, text, open: l.open === true, at: Date.now(), opened: 0 }; d.letters.push(one); save(d); return view(d, one, true, true);
+    const one = { id: token(9), room: id, by, pos, normal, color: l.color ?? null, sign: anon ? '' : sign || d.users[by].name, anon, text, open: l.open === true, at: Date.now(), opened: 0 }; d.letters.push(one); save(d); return view(d, one, true, true);
   },
   async openLetter(id, letter) {
     const d = load(), r = room(d, id), who = myId(), l = d.letters.find(x => x.id === letter && x.room === id);
@@ -185,7 +189,10 @@ const local = {
     d.letters = d.letters.filter(l => l.by !== who && !mine.includes(l.room)); d.blocks = d.blocks.filter(b => !mine.includes(b.split(' ')[0])); save(d); return forgotten();
   },
   async deleteLetter(id, letter) { const d = load(), l = d.letters.find(x => x.id === letter && x.room === id); if (!(l && l.by === myId() && !l.opened)) mineOnly(d, id); d.letters = d.letters.filter(l => l.id !== letter); save(d); return { ok: true }; },
-  async blockGuest(id, guest, { removeLetters = false } = {}) { const d = load(); mineOnly(d, id); if (!d.blocks.includes(id + ' ' + guest)) d.blocks.push(id + ' ' + guest); if (removeLetters) d.letters = d.letters.filter(l => l.room !== id || l.by !== guest); save(d); return { ok: true }; },
+  async blockGuest(id, who, { removeLetters = false } = {}) {
+    const d = load(); mineOnly(d, id); const l = who.letterId ? d.letters.find(l => l.id === who.letterId && l.room === id) || fail('no_letter') : null, guest = l ? l.by : who, anon = !!l?.anon, key = id + ' ' + guest + (anon ? ' anon' : '');
+    if (!d.blocks.includes(key)) d.blocks.push(key); if (removeLetters) d.letters = d.letters.filter(l => l.room !== id || l.by !== guest || !!l.anon !== anon); save(d); return { ok: true };
+  },
   /** Another tab of this browser (?as=guest) changed something. */
   listen(tell) {
     const seen = d => new Map(d.letters.map(l => [l.id, !!l.opened])); let old = seen(load());
@@ -194,8 +201,8 @@ const local = {
       const d = load(), who = myId();
       for (const l of d.letters) {
         const owner = d.rooms[l.room]?.owner, base = { roomId: l.room, letterId: l.id };
-        if (!old.has(l.id) && owner === who && l.by !== who) tell({ type: 'letter', ...base, at: l.at, from: person(d, l.by) });
-        if (!old.get(l.id) && l.opened && l.by === who && owner !== who) tell({ type: 'opened', ...base, at: l.opened, from: person(d, owner) });
+        if (!old.has(l.id) && owner === who && l.by !== who) tell({ type: 'letter', ...base, at: l.at, anon: !!l.anon, from: writer(d, l) });
+        if (!old.get(l.id) && l.opened && l.by === who && owner !== who) tell({ type: 'opened', ...base, at: l.opened, anon: false, from: person(d, owner) });
       }
       old = seen(d);
     };

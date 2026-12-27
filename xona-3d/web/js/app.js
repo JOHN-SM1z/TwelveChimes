@@ -31,12 +31,12 @@ const say = (e, s) => ui.say(typeof e === 'string' ? e : plainly(e), s);
 const thumbs = new Map();
 function portrait(box, p) {
   if (p?.id === 'momiq') { const i = new Image(); i.alt = ''; i.src = 'icons/app.webp'; box.append(i); return; }
-  box.textContent = (p?.name || '?').trim().slice(0, 1).toUpperCase(); if (!avatarMod?.avatarThumb || !p?.avatar) return;
+  box.textContent = p?.anon ? '?' : (p?.name || '?').trim().slice(0, 1).toUpperCase(); if (!avatarMod?.avatarThumb || !p?.avatar) return;
   const a = avatarMod.cleanAvatar(p.avatar), key = JSON.stringify(a); if (!thumbs.has(key)) thumbs.set(key, Promise.resolve().then(() => avatarMod.avatarThumb(a, 128)));
   thumbs.get(key).then(x => { let e = x; if (typeof x === 'string') { e = new Image(); e.alt = ''; e.src = x; } else if (x instanceof HTMLCanvasElement) { e = document.createElement('canvas'); e.width = x.width; e.height = x.height; e.getContext('2d').drawImage(x, 0, 0); } if (e instanceof Node) box.replaceChildren(e); }).catch(() => {});
 }
-const who = l => ({ id: l.from?.id, name: l.sign || l.from?.name || T.someone, avatar: l.from?.avatar || null });
-const person = l => ({ ...who(l), name: l.from?.name || l.sign || T.someone });
+/** Whom a letter names. One without a name says who wrote it only to the writer himself. */
+const person = l => l.anon && !l.mine ? { id: null, name: T.anon, avatar: null, anon: true } : { id: l.from?.id, name: l.from?.name || l.sign || T.someone, avatar: l.from?.avatar || null, account: l.from?.account || null };
 const unopened = () => S.room.letters.filter(l => !l.opened);
 const free = () => S.mode === 'room' && !ui.open;
 
@@ -46,7 +46,7 @@ function mode(name) {
   keepDraft(); tooNear = false; if (avatar) avatar.group.visible = true; /* read() and guestArrives() hide him */ if (name === 'room') follow();
   if (name !== 'confirm' && name !== 'write') S.stand = null; if (name !== 'sent') S.face = null;
 }
-const keepDraft = () => { if (S.room) tab.set('draft', S.draft?.text.trim() ? { room: S.room.id, text: S.draft.text, sign: S.draft.sign, color: S.draft.color, open: S.draft.open } : null); };
+const keepDraft = () => { if (S.room) tab.set('draft', S.draft?.text.trim() ? { room: S.room.id, text: S.draft.text, sign: S.draft.sign, color: S.draft.color, open: S.draft.open, anon: S.draft.anon, cid: S.draft.cid, first: S.draft.first } : null); };
 /** Moves the picture up or left without bending it, so that the avatar stands beside the signs. `soft`: it glides there (glide() below). */
 function lens(up, left, soft) { cine.shift = up; cine.shiftX = left; if (soft) return; cine.nowUp = up; cine.nowLeft = left; shift(); }
 function shift() { const c = world.camera, w = screen.width, h = screen.height, up = cine.nowUp, left = cine.nowLeft; if (up || left) c.setViewOffset(w, h, Math.round(left * w), Math.round(up * h), w, h); else if (c.view) c.clearViewOffset(); }
@@ -209,7 +209,7 @@ const menu = paused(() => {
 const tryLink = () => api.link(S.me.roomId) + '&as=guest' + (stubs ? '&stub=' + encodeURIComponent(stubs) : '');
 const goHome = () => { ui.hide(); ownRoom().catch(e => (e?.code === 'no_room' ? startAnew() : say(e))); }; // my link was changed on another device
 const placesList = paused(() => ui.places(world.places || [], p => { toRoom(); jump(p); }, toRoom));
-const guestsList = paused(() => ui.guests(S.room.guests, S.owner, menu, fill()));
+const guestsList = paused(() => ui.guests(S.room.guests, S.owner, menu, fill(), S.room.nameless, tg.chat));
 const fill = () => S.owner ? [T.share, share] : [T.hide, () => { toRoom(); startHide(); }]; // the button of an empty list
 const lettersList = paused(() => {
   const all = S.room.letters.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map(l => ({ l, who: person(l), at: l.at }));
@@ -221,7 +221,7 @@ const settingsList = paused(() => ui.settings({ quality: world.quality || settin
   quality: x => { settings.quality = x; saveSettings(); world.setQuality(x); people?.setQuality?.(x); }, camSpeed: x => { settings.camSpeed = x; saveSettings(); },
   notify: async () => await Notification.requestPermission() === 'granted', edit: editMe,
   owner: S.owner && { onlyTelegram: api.telegram || S.room.onlyTelegram ? !!S.room.onlyTelegram : null, setOnlyTelegram, newLink, share, clean },
-  hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; startAnew(); await new Promise(() => {}); /* until the page is new */ },
+  known: api.mode !== 'local', hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; startAnew(); await new Promise(() => {}); /* until the page is new */ },
 }, menu));
 function jump(p) { ui.veil(() => { player.teleport(v.fromArray(p.pos), p.yaw || 0); camera.behind(player); }); }
 
@@ -229,9 +229,9 @@ function jump(p) { ui.veil(() => { player.teleport(v.fromArray(p.pos), p.yaw || 
 /** Letters leave the list, the room and the counter. */
 function without(which) {
   const gone = S.room.letters.filter(which); S.room.letters = S.room.letters.filter(l => !gone.includes(l)); for (const l of gone) letters.remove(l.id); S.room.hidden = Math.max(0, (S.room.hidden || 0) - gone.filter(l => !l.opened && !l.local).length);
-  if (S.owner) S.room.guests = S.room.guests.filter(g => S.room.letters.some(l => l.from?.id === g.id)); ui.set('count', hiddenCount());
+  if (S.owner) S.room.guests = S.room.guests.filter(g => S.room.letters.some(l => !l.anon && l.from?.id === g.id)); const n = S.room.letters.filter(l => l.anon && (S.owner || (l.opened && l.open))); S.room.nameless = n.length ? { letters: n.length, at: S.owner ? Math.max(...n.map(l => l.at)) : null } : null; ui.set('count', hiddenCount());
 }
-const canBlock = l => S.owner && !l.local && !!l.from?.id && l.from.id !== S.me.id;
+const canBlock = l => S.owner && !l.local && !l.mine && (!!l.anon || !!l.from?.id);
 /** Whoever wrote it, until it is found. */
 const canTake = l => !!l.mine && !l.opened;
 /** no_room in my own room: its link was changed on another device. The page begins anew with the present one (refresh). */
@@ -244,7 +244,11 @@ async function removeLetter(l) {
   }
   without(x => x.id === l.id); return S.owner && !canTake(l) ? T.deleted : T.takenBack;
 }
-async function block(l) { await api.blockGuest(S.room.id, l.from.id, { removeLetters: true }).catch(moved); without(x => x.from?.id === l.from.id); return T.blocked(person(l).name); }
+/** The writer of a letter without a name is blocked by that letter: the server knows him, the owner does not learn who he was. Which other letters went with him only the server can say. */
+async function block(l) {
+  await api.blockGuest(S.room.id, l.anon ? { letterId: l.id } : l.from.id, { removeLetters: true }).catch(moved);
+  if (l.anon) { without(x => x.id === l.id); await refresh(); return T.blockedAnon; } without(x => !x.anon && x.from?.id === l.from.id); return T.blocked(person(l).name);
+}
 async function setOnlyTelegram(on) { const r = await api.createRoom({ title: S.room.title, note: S.room.note, onlyTelegram: on }); return S.room.onlyTelegram = r.onlyTelegram; }
 async function clean() { const { removed } = await api.cleanRoom(S.room.id).catch(moved); await refresh(); return T.cleaned(removed); }
 /** The room gets a new number; whatever is remembered under the old one goes with it. */
@@ -272,8 +276,8 @@ async function openLetter(l) {
 }
 function read(l, next) {
   const more = S.owner && unopened().length > 0; if (avatar) avatar.group.visible = false; // or his back stands behind the buttons
-  ui.letter({ who: person(l), at: l.at, text: l.text || '', sign: l.sign }, {
-    more, canManage: S.owner && !canTake(l), canTake: canTake(l), onNext: next, nextText: next === lettersList ? T.back : null,
+  ui.letter({ who: person(l), at: l.at, text: l.text || '', sign: l.anon ? '' : l.sign, anon: !!l.anon }, {
+    onAccount: tg.chat, more, canManage: S.owner && !canTake(l), canTake: canTake(l), onNext: next, nextText: next === lettersList ? T.back : null,
     onDelete: async () => { const said = await removeLetter(l); next(true); say(said); },
     onBlock: canBlock(l) ? async () => { const said = await block(l); next(true); say(said); } : null,
   }); S.mode = 'letter'; tg.back(next);
@@ -304,7 +308,9 @@ function aiming() {
   world.camera.updateMatrixWorld(); const all = tick % 5 === 0, was = S.aimed; S.aimed = !all && was && aimAt(seek[0], seek[1]); if (!S.aimed && (all || was)) for (const s of SEEK) if (aimAt(s[0], s[1])) { S.aimed = true; seek = s; break; }
   tellAim(S.aimed); letters.ghost(S.aimed ? S.draft.pos : null, S.draft.normal, S.draft.color);
 }
-function write() { mode('write'); ui.write(S.draft, { onNext: confirm, onPlace: aim, back: aim }); tg.back(ui.back); }
+/** What the owner of the room will see of somebody who writes with his name: his Telegram account goes along (as the server takes it from Telegram's own signature). */
+const account = () => api.telegram && tg.inside && tg.user ? { name: tg.user.full, username: tg.user.username } : null;
+function write() { mode('write'); ui.write(S.draft, { choose: !S.owner, account: account(), onNext: confirm, onPlace: aim, back: aim }); tg.back(ui.back); }
 function confirm() {
   player.toys?.quiet(player); /* (behind the sheet of paper) the picture shows the toy as it hangs at rest */
   const d = S.draft; d.text = d.text.trim(); mode('confirm'); letters.ghost(d.pos, d.normal, d.color); ui.confirm({ onYes: send, onEdit: write, onPlace: aim, back: write }); tg.back(ui.back); question();
@@ -316,13 +322,15 @@ function question() {
   S.stand = p.hold || (p.stand ? { pos: p.stand, yaw: p.yaw } : player.grounded ? { pos: player.pos, yaw: p.yaw } : null); S.held = 'again'; if (avatar) avatar.group.visible = p.seen; look(p.from, p.at, { up: p.up });
 }
 async function send() {
-  const d = S.draft, l = await api.leaveLetter(S.room.id, { pos: d.pos, normal: d.normal, color: d.color, sign: d.sign.trim() || S.me.name, text: d.text, open: d.open }).catch(e => { if (e?.code !== 'only_telegram') throw e; }); // the owner has just closed the room for browsers
+  const d = S.draft, now = JSON.stringify([d.text, !!d.anon, !!d.open, d.color, d.pos]); if (!d.cid) { d.cid = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); d.first = now; keepDraft(); } // its number stays with it: when the answer was lost and he sends once more, perhaps changed, it must not become two letters, one of them with his name
+  const l = await api.leaveLetter(S.room.id, { cid: d.cid, pos: d.pos, normal: d.normal, color: d.color, sign: d.anon ? '' : d.sign.trim() || S.me.name, text: d.text, open: d.open, anon: S.owner ? undefined : !!d.anon }).catch(e => { if (e?.code !== 'only_telegram') throw e; }); // the owner has just closed the room for browsers
   if (!l) { S.room.canLeave = false; letters.ghost(null); follow(); return telegramOnly(); }
-  const thing = avatar?.holding, stand = S.stand, place = letters.now(d.pos, V());
+  if (l.again) { Object.assign(d, { pos: l.pos, normal: l.normal, color: l.color }); without(x => x.id === l.id); }
+  const thing = avatar?.holding, stand = S.stand, place = letters.now(d.pos, V()), changed = l.again && d.first !== now;
   S.draft = null; S.room.letters.push({ from: { id: S.me.id, name: S.me.name, avatar: S.me.avatar }, ...l, mine: true }); S.room.hidden = (S.room.hidden || 0) + 1; ui.set('count', hiddenCount()); letters.ghost(null); ui.hide(); S.mode = 'plant'; tg.back(null); lens(0, 0, true); tg.haptic('success'); // the camera stays: one sees how the letter leaves his hand, how he pats the place, and then his face with a mitten at his lips
   if (stand) { if (stand.state) cling(player, stand); else player.teleport(stand.pos, stand.yaw); S.stand = null; } const home = player.yaw, flight = letters.plant({ id: l.id, pos: d.pos, normal: d.normal, color: d.color, opened: false }, thing || chest.copy(player.pos).setY(player.pos.y + 1.1)); avatar?.hold?.(null, { reach: place }); await flight;
   avatar?.hold?.(null, { reach: place, pat: true }); S.held = null; await new Promise(r => setTimeout(r, 820)); mode('sent'); const own = !!S.me.roomId, stay = () => { player.yaw = home; camera.behind(player); toRoom(); };
-  ui.sent({ text: S.owner || api.mode === 'local' ? T.sentLocal : T.sentText(S.room.owner.name), note: localNote(), ownText: own ? T.menuItems.home : T.makeOwn, onOwn: goHome, onAgain: () => { stay(); startHide(); }, onStay: stay }); tg.back(stay); faceMe();
+  ui.sent({ text: changed ? T.sentBefore(!!l.anon) : S.owner || api.mode === 'local' ? T.sentLocal : (l.anon ? T.sentAnon : T.sentText)(S.room.owner.name), note: localNote(), ownText: own ? T.menuItems.home : T.makeOwn, onOwn: goHome, onAgain: () => { stay(); startHide(); }, onStay: stay }); tg.back(stay); faceMe();
 }
 /** He turns round to the player, the camera comes before his face. */
 function faceMe() {
@@ -351,8 +359,8 @@ function listen() {
     if (e.type === 'taken') return void (inOwn() && refresh());
     if (e.type && e.type !== 'letter') return;
     if (inOwn()) await refresh(); tg.haptic('success'); document.title = '★ ' + T.newsTitle;
-    ui.news(e.from?.name, toNews);
-    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') try { const n = new Notification(T.newsTitle, { body: e.from?.name ? T.newsFrom(e.from.name) : '', icon: 'icons/app.webp', tag: 'letter' }); n.onclick = () => { focus(); n.close(); }; } catch { /* phones: only from a service worker */ }
+    const from = e.anon ? T.anonLetter : e.from?.name ? T.newsFrom(e.from.name) : ''; ui.news(from, toNews);
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') try { const n = new Notification(T.newsTitle, { body: from, icon: 'icons/app.webp', tag: 'letter' }); n.onclick = () => { focus(); n.close(); }; } catch { /* phones: only from a service worker */ }
   });
   const leave = () => { if (S.room && player && ['room', 'menu', 'letter'].includes(S.mode)) mem.set('place.' + S.room.id, { pos: (player.grounded ? player.pos : player.lastSafe).toArray().map(x => +x.toFixed(2)), yaw: +player.yaw.toFixed(2) }); };
   addEventListener('pagehide', () => { keepDraft(); leave(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { keepDraft(); leave(); } else last = performance.now(); }); setInterval(leave, 15000);
