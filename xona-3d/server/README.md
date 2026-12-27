@@ -240,11 +240,11 @@ Panel o‘yindan alohida sayt: sahifasi `panel/` papkasida, dasturi `server/pane
 Botga `/start` yozing: ikkita tugma chiqadi, **O‘yinga kirish** va **Admin panel**. ID ro‘yxatda bo‘lmagan odam ikkinchi tugmani ko‘rmaydi, manzilni bilsa ham hech narsa ololmaydi: har bir so‘rovda Telegram imzosi va ID tekshiriladi. Panel oddiy brauzerda ochilmaydi, faqat botdan. Bir ochilgani 12 soat ishlaydi.
 
 - Bir odam bir kunda bir marta sanaladi. Kirgan soati saqlanmaydi.
-- Panel hozirgi holatni ko‘rsatadi: kim `/start` bossa yoki o‘yinga kirsa, darrov ro‘yxatda chiqadi (ismi, Telegramdagi ismi, @username, Telegram ID, necha kun kirgani). Telefon raqamini Telegram bermaydi.
+- Panel hozirgi holatni ko‘rsatadi: kim `/start` bossa yoki o‘yinga kirsa, darrov ro‘yxatda chiqadi (ismi, Telegramdagi ismi, @username, Telegram ID, necha kun kirgani). Brauzerdan kirib, ismini aytmagan mehmon faqat sanaladi. Telefon raqamini Telegram bermaydi.
 - Panel egasining o‘z xonasiga anonim xat kelsa, u kirganlarga qarab yozuvchini taxmin qilishi mumkin. Shuning uchun kirgan soat saqlanmaydi, kunlik ro‘yxat alifbo bo‘yicha turadi, o‘yin sozlamalarida esa bu ochiq yozilgan.
 - Hamma kirishlar shu versiya ishga tushgan kundan sanaladi. Undan oldingi kunlarda faqat yangi kelganlar va xat yozganlar ko‘rinadi.
 - Panelda xat matni, anonim xatni kim yozgani va kim kimning xonasiga kirgani yo‘q.
-- `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi va @username’i ham saqlanadi. Undan oldin kirganlarnikini bot yonganda Telegramdan so‘rab oladi, Telegram aytmasa, odam qayta kirganda yoziladi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
+- `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi va @username’i ham saqlanadi. Undan oldin kirganlarnikini bot Telegramdan o‘zi so‘rab oladi, Telegram aytmasa, odam qayta kirganda yoziladi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
 
 ## 4. Nimalar saqlanadi
 

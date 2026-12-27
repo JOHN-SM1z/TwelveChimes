@@ -66,7 +66,7 @@ START, START_GUEST = 'O‘yinni oching.\nDo‘stlaringizni xonangizga chaqiring.
 class Bot:
     def __init__(self, config, log=print):
         self.c, self.log = config, log; self.tg = Telegram(config.telegram_api, config.bot_token); self.db = open_db(config.db); self.lock = threading.Lock()       # one connection, used by one thread at a time
-        self.stop = threading.Event(); self.pause = 0; self.gate = 0; self.gate_lock = threading.Lock(); self.pool = concurrent.futures.ThreadPoolExecutor(8, 'send'); self.told = {}
+        self.stop = threading.Event(); self.pause = 0; self.gate = 0; self.gate_lock = threading.Lock(); self.pool = concurrent.futures.ThreadPoolExecutor(8, 'send'); self.told = {}; self.asked = set()
         with self.lock, Write(self.db):                                      # stopped in the middle of sending last time: those letters are told again
             self.db.execute("UPDATE letters SET told=0 WHERE opened IS NULL AND EXISTS(SELECT 1 FROM outbox o WHERE o.state='sending' AND o.room=letters.room AND letters.at>=o.at AND letters.writer<>o.owner) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.room=letters.room AND b.guest=letters.writer AND b.anon=letters.anon)")
             self.db.execute("UPDATE OR IGNORE outbox SET state='new' WHERE state='sending'"); self.db.execute("UPDATE outbox SET state='joined' WHERE state='sending'")       # newer letters already wait: those go with them
@@ -197,26 +197,35 @@ class Bot:
             try: self.aside('setMyCommands', {'commands': [{'command': 'admin', 'description': 'Admin panel'}], 'scope': {'type': 'chat', 'chat_id': a}})
             except Failed: pass
     def allow(self, tg, on):
-        with self.lock, Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE tg=?', (on, tg))
+        with self.lock, Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE tg=? AND made>0', (on, tg))
     def accounts(self, most=1000):
-        """Of whoever came before names and @usernames were kept, Telegram is asked for them, once at every start. Of somebody who has never spoken to the bot it tells nothing: he is asked again when he comes."""
-        if not self.c.admins: return 0
-        with self.lock: todo = self.db.execute("SELECT id, tg FROM users WHERE tg IS NOT NULL AND tg_name='' AND tg_username='' AND made>0 ORDER BY made DESC LIMIT ?", (most,)).fetchall()
-        got = 0
-        for p in todo:
+        """Of whoever came before names and @usernames were kept, Telegram is asked for them. Of somebody who has never spoken to the bot it tells nothing: his are written down when he comes.
+        Gives (how many are known now, seconds until the rest should be asked, None when nobody is left)."""
+        if not self.c.admins: return 0, None
+        with self.lock: todo = self.db.execute("SELECT id, tg FROM users WHERE tg IS NOT NULL AND tg_name='' AND tg_username='' AND made>0 ORDER BY made DESC").fetchall()
+        got = bad = 0; todo = [p for p in todo if p['id'] not in self.asked]
+        for p in todo[:most]:
             try: t = self.aside('getChat', {'chat_id': p['tg']})
             except Failed as e:
-                if e.status == 400: continue                                    # it does not know him
-                break                                                           # no line, too much, a wrong key: at the next start
-            if self.stop.is_set(): break
+                if e.status in (400, 403): self.asked.add(p['id']); bad = 0; continue      # it does not know him, or does not tell
+                bad += 1
+                if e.status < 500 or bad > 2: return got, max(60, e.wait)       # no line, too much, or trouble at Telegram: later
+                continue
+            if self.stop.is_set(): return got, None
+            self.asked.add(p['id']); bad = 0
             if not isinstance(t, dict) or t.get('id') != p['tg']: continue
             with self.lock, Write(self.db):
                 u = self.db.execute("SELECT * FROM users WHERE id=? AND tg=? AND tg_name='' AND tg_username='' AND made>0", (p['id'], p['tg'])).fetchone()      # he may have come, or taken himself away, meanwhile
                 if u: keep_account(self.db, self.c, u, t); got += 1
-        return got
+        return got, None if all(p['id'] in self.asked for p in todo) else 60
     def remember(self):
-        try: self.accounts()
-        except Exception as e: self.log(f'accounts: {type(e).__name__}')
+        """Until everybody has been asked once. The letters never wait for it."""
+        wait = 0
+        while not self.stop.is_set():
+            try: _, again = self.accounts()
+            except Exception as e: self.log(f'accounts: {type(e).__name__}'); again = 60
+            if again is None: return
+            wait = min(MAX_WAIT, max(again, wait * 2)); self.stop.wait(wait)
     def listener(self):
         offset = 0; wait = 1; self.menu()
         while not self.stop.is_set():

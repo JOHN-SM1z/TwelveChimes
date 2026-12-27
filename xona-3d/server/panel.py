@@ -54,7 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if user['id'] not in c.admins: raise ApiError(403, 'not_admin')
         q = {k: v[-1] for k, v in parse_qs(query, max_num_fields=8).items()}
         number = lambda k, most: int(q[k]) if re.fullmatch(r'[0-9]{1,6}', q.get(k, '')) and int(q[k]) <= most else None
-        ask = {'/api/summary': lambda p: p.summary(), '/api/people': lambda p: p.people(number('day', 99999), q.get('find', ''), number('page', 99999) or 0)}.get(path)
+        ask = {'/api/summary': lambda p: p.summary(), '/api/people': lambda p: p.people(number('day', 99999), q.get('find', ''), number('page', 1999) or 0)}.get(path)
         if not ask: return None
         db = sqlite3.connect(f'file:{quote(os.path.abspath(c.db))}?mode=ro', uri=True, timeout=5, isolation_level=None)
         try: db.row_factory = sqlite3.Row; db.execute('BEGIN'); return ask(Panel(db, c))      # one moment for all numbers of an answer

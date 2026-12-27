@@ -67,7 +67,7 @@ function summary() {
   const { all, bot } = S, partly = S.first < S.whole && S.days[0].day < S.whole;
   $('all').replaceChildren(el('div', { className: 'tiles' }, tile('Bugun kirdi', S.day), tile('7 kunda', S.week), tile('30 kunda', S.month)),
     el('h2', {}, 'Kunlar bo‘yicha kirganlar'), plot(), table(),
-    el('h2', {}, 'Hammasi'), el('dl', {}, line('Odamlar', all.people, `Telegram: ${num(all.telegram)}, brauzer: ${num(all.browser)}`), line('Bot yoza oladi', all.canWrite), line('Xonalar', all.rooms), line('Xatlar', all.letters, `topilgani: ${num(all.found)}`)),
+    el('h2', {}, 'Hammasi'), el('dl', {}, line('Odamlar', all.people, `Telegram: ${num(all.telegram)}, brauzer: ${num(all.browser)}`), all.nameless ? line('Ismini aytmagan mehmonlar', all.nameless, 'brauzerdan') : null, line('Bot yoza oladi', all.canWrite), line('Xonalar', all.rooms), line('Xatlar', all.letters, `topilgani: ${num(all.found)}`)),
     el('h2', {}, 'Bot xabarlari, 7 kun'), el('dl', {}, line('Yetib bordi', bot.sent), bot.waiting ? line('Navbatda', bot.waiting) : null, line('Yetib bormadi', bot.lost)),
     el('p', { className: 'note' }, `Bir odam bir kunda bir marta sanaladi. ${partly ? `Hamma kirishlar ${date(S.whole)}dan beri sanaladi, undan oldin faqat yangi kelganlar va xat yozganlar bor. ` : ''}Soat ${S.clock} holati.`));
 }
@@ -81,15 +81,15 @@ function person(p, day) {
   return el('li', {}, el('div', {}, el('b', {}, el('bdi', {}, p.name || p.real || 'Ismsiz')), under(user, p.name && p.real && el('bdi', {}, p.real)), under(p.id ? `ID ${p.id}` : 'brauzerdan', p.room && 'xonasi bor')),
     el('div', { className: 'when' }, day ? (fresh ? 'yangi' : '') : when(p.last), day ? null : el('small', {}, p.days > 1 ? `${p.days} kun kirgan` : fresh ? 'yangi' : '')));
 }
-async function people(more) {
-  const me = ++turn, day = $('day').value, find = $('find').value.trim(), about = `${day} ${find}`; if (about !== listed) more = false; const next = more ? page + 1 : 0; $('fault').textContent = ''; $('more').disabled = true; $('more').textContent = more ? 'Yuklanyapti…' : MORE;
+async function people(more, same) {                                          // more: one page further; same: as many as there are now
+  const me = ++turn, day = $('day').value, find = $('find').value.trim(), about = `${day} ${find}`; if (about !== listed) more = same = false; const next = more ? page + 1 : same ? page : 0; $('fault').textContent = ''; $('more').disabled = true; $('more').textContent = more ? 'Yuklanyapti…' : MORE;
   try {
     const r = await ask(`people?page=${next}&find=${encodeURIComponent(find)}${day ? '&day=' + day : ''}`); if (me !== turn) return;
     if (r.today !== S.today) return void load();                              // midnight has passed
     page = next; listed = about;
-    const rows = r.people.map(p => person(p, r.day)); more ? $('list').append(...rows) : $('list').replaceChildren(...rows); $('more').hidden = !r.more; notice('');
-    $('count').textContent = find ? (r.found ? `Topildi: ${num(r.found)}` : 'Hech kim topilmadi.') : day ? `${date(+day)}: ${num(r.came)} kishi kirdi${r.nameless ? `, shundan ${num(r.nameless)} kishining ismi yo‘q` : ''}`
-      : `${num(r.found)} kishi`;
+    const rows = r.people.map(p => person(p, r.day)); $('list').replaceChildren(...rows); $('more').hidden = !r.more; notice('');
+    $('count').textContent = find ? (r.found ? `Topildi: ${num(r.found)}` : 'Hech kim topilmadi.') : day ? `${date(+day)}: ${num(r.came)} kishi kirdi${r.nameless ? `, shundan ${num(r.nameless)} mehmon brauzerdan, ismini aytmagan` : ''}`
+      : `${num(r.found)} kishi${r.nameless ? `, yana ${num(r.nameless)} mehmon brauzerdan, ismini aytmagan` : ''}`;
   } catch (e) { if (me === turn) more ? $('fault').textContent = e.message : notice(e.message); }      // said where he has just tapped
   finally { if (me === turn) { $('more').disabled = false; $('more').textContent = MORE; } }
 }
@@ -107,9 +107,9 @@ async function load(quiet) {
   asked = Date.now(); if (!LOGIN) return notice(TROUBLE.telegram_bad);
   $('again').classList.add('busy');
   try {
-    const before = S?.today; S = await ask('summary'); const first = !document.querySelector('main').classList.contains('shown');
+    S = await ask('summary'); const first = !document.querySelector('main').classList.contains('shown');
     if (first) { document.querySelector('main').classList.add('shown'); document.querySelector('nav').hidden = false; show('all'); }
-    summary(); dayList(); notice(''); if (quiet !== true || !page || before !== S.today) await people();      // back from somebody's chat: a long list stays where he was in it
+    summary(); dayList(); notice(''); await people(false, quiet === true);      // back from somebody's chat: a long list is as long as he left it
   } catch (e) { notice(e.message); } finally { $('again').classList.remove('busy'); }
 }
 let typing; $('find').oninput = () => { clearTimeout(typing); typing = setTimeout(people, 250); }; $('day').onchange = () => people(); $('more').onclick = () => people(true);
