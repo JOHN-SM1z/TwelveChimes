@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="uz">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Momiq · Admin panel</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="panel.css">
+<header>
+  <h1>Momiq <span>Admin panel</span></h1>
+  <button id="again" type="button" aria-label="Yangilash" title="Yangilash"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+</header>
+<nav role="tablist" aria-label="Bo‘limlar" hidden>
+  <button type="button" role="tab" id="tab-all" aria-controls="all" aria-selected="true">Umumiy</button>
+  <button type="button" role="tab" id="tab-people" aria-controls="people" aria-selected="false" tabindex="-1">Odamlar</button>
+</nav>
+<main>
+  <p id="notice" role="status">Ochilyapti…</p>
+  <section id="all" role="tabpanel" aria-labelledby="tab-all" hidden></section>
+  <section id="people" role="tabpanel" aria-labelledby="tab-people" hidden>
+    <form role="search">
+      <input id="find" type="search" placeholder="Ism yoki username" aria-label="Ism yoki username bo‘yicha qidirish" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="search">
+      <select id="day" aria-label="Kun"></select>
+    </form>
+    <p id="count" role="status"></p>
+    <ul id="list"></ul>
+    <button id="more" type="button" hidden>Yana ko‘rsatish</button>
+    <p id="fault" role="alert"></p>
+  </section>
+</main>
+<script type="module" src="panel.js"></script>

@@ -1,91 +1,61 @@
-"""The owner's panel inside the bot: how many came, who came, all in all. Python 3.9+, standard library only.
+"""What the owner's panel knows: how many came, who came, all in all. Python 3.9+, standard library only. panel.py shows it on a site of its own.
 
-Only the Telegram ids in ADMIN_IDS get it (bot.py asks before every answer). It never shows what is in a letter, who wrote one without a name, or in whose
-room somebody was. The owner has a room too, so he must not find out by looking here before and after an anonymous letter: of a visit only the day is kept,
-the people of a day stand by the alphabet, and today there are only numbers. Names come when the day is over.
+It never tells what is in a letter, who wrote one without a name, or in whose room somebody was. The owner has a room too, so he must not find out by looking
+here before and after an anonymous letter: of a visit only the day is kept, the people of a day stand by the alphabet, and of today there are two numbers, how
+many came and how many letters. Everything else, also names that change and all other sums, stands as it was when yesterday ended.
 """
-import html, re, time
+import time
 from server import day_of
 
-MONTHS = 'yanvar fevral mart aprel may iyun iyul avgust sentabr oktabr noyabr dekabr'.split(); SHORT = 'yan fev mar apr may iyn iyl avg sen okt noy dek'.split()
-DAYS, PEOPLE = 14, 15                                                       # on one page
-ASK = re.compile(r'a:(now|days|who|all)(?::(\d{1,6}))?(?::(\d{1,4}))?')      # days as their number since 1970: an old button still opens what is written on it
-LATER = 'Bugun kirganlarning ismi ertaga chiqadi. Shu kunning o‘zida chiqsa, anonim xatni kim yozgani bilinib qolardi.'
-
-def date(day, short=False): t = time.gmtime(day * 86400); return f'{t.tm_mday}-{(SHORT if short else MONTHS)[t.tm_mon - 1]}'
-def button(text, data): return {'text': text, 'callback_data': data}
-def bold(text): return f'<b>{text}</b>'
-def plain(name): return html.escape(re.sub(r'[@/]+|(?<=\S)\.(?=\S)', ' ', name).strip())      # a name is only a name: nothing in it can become a link
+DAYS, PEOPLE = 30, 50                                                       # days in the picture, people on one page
+FROM_LETTERS = 'FROM letters l JOIN rooms r ON r.id=l.room WHERE l.writer<>r.owner'      # what somebody hid for himself is not counted
 
 class Panel:
-    def __init__(self, db, config): self.db, self.c, self.shift = db, config, int(config.utc_offset * 3600)
+    def __init__(self, db, config):
+        self.db, self.c, self.shift = db, config, int(config.utc_offset * 3600); self.today = today = day_of(config); db.create_function('fold', 1, lambda s: (s or '').casefold())      # SQLite itself knows capitals only in English
+        self.known = (f"(SELECT u.id, u.tg, COALESCE(s.can_write, u.can_write) can_write, {self.day('u.made')} first, COALESCE(s.name, u.name) name, COALESCE(s.tg_name, u.tg_name) tg_name, COALESCE(s.tg_username, u.tg_username) tg_username "
+                      f"FROM users u LEFT JOIN shown s ON s.user=u.id AND s.day={today} WHERE {self.day('u.made')}<{today} AND COALESCE(s.name, u.name)<>'')")      # everybody with a name, as he was known when yesterday ended (see before_change() in server.py)
     def one(self, q, *a): return self.db.execute(q, a).fetchone()[0] or 0
     def day(self, column): return f'(({column} / 1000 + {self.shift}) / 86400)'
     def since(self):
         """(first day in the count, day from which everybody is counted: see server.py)"""
-        whole = self.one('PRAGMA user_version') or day_of(self.c); return min(self.one('SELECT MIN(day) FROM visits') or whole, whole), whole
-
-    def page(self, data):
-        """(text as HTML, rows of buttons) for what a button of the panel carries, or None when it carries nothing of ours."""
-        m = ASK.fullmatch(data or '')
-        if not m: return None
-        a, b = int(m.group(2) or 0), int(m.group(3) or 0); return {'now': self.now, 'days': lambda: self.days(a), 'who': lambda: self.who(a, b), 'all': lambda: self.all(a)}[m.group(1)]()
+        whole = self.one('PRAGMA user_version') or self.today; return min(self.one('SELECT MIN(day) FROM visits') or whole, whole), whole
 
     def between(self, first, last):
-        """Different people, those of them who are new, and letters of these days."""
-        return (self.one('SELECT COUNT(DISTINCT user) FROM visits WHERE day BETWEEN ? AND ?', first, last), self.one(f"SELECT COUNT(*) FROM users u WHERE name<>'' AND {self.day('made')} BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM visits v WHERE v.user=u.id AND v.day BETWEEN ? AND ?)", first, last, first, last),
-                self.one(f"SELECT COUNT(*) FROM letters l JOIN rooms r ON r.id=l.room WHERE l.writer<>r.owner AND {self.day('l.at')} BETWEEN ? AND ?", first, last))
+        """Different people, those of them who are new, and letters of these days. New ones are told when the day is over."""
+        return {'came': self.one('SELECT COUNT(DISTINCT user) FROM visits WHERE day BETWEEN ? AND ?', first, last),
+                'new': None if last >= self.today else self.one(f'SELECT COUNT(*) FROM {self.known} u WHERE first BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM visits v WHERE v.user=u.id AND v.day BETWEEN ? AND ?)', first, last, first, last),
+                'letters': self.one(f"SELECT COUNT(*) {FROM_LETTERS} AND {self.day('l.at')} BETWEEN ? AND ?", first, last)}
 
-    def now(self):
-        today = day_of(self.c); first, whole = self.since(); clock = time.strftime('%H:%M', time.gmtime(time.time() + self.shift)); out = [bold('Momiq: boshqaruv paneli'), f'{date(today)}, soat {clock}']
-        for title, begin in (('Bugun', today), ('So‘nggi 7 kun', today - 6)):
-            came, new, letters = self.between(begin, today); out += ['', bold(title), f'Kirdi: {came} kishi', f'Shundan yangi: {new}', f'Yashirilgan xatlar: {letters}']
-        people, tg, write = self.one("SELECT COUNT(*) FROM users WHERE name<>''"), self.one("SELECT COUNT(*) FROM users WHERE name<>'' AND tg IS NOT NULL"), self.one('SELECT COUNT(*) FROM users WHERE tg IS NOT NULL AND can_write=1')
-        letters = 'FROM letters l JOIN rooms r ON r.id=l.room WHERE l.writer<>r.owner'; state = lambda *s: self.one(f"SELECT COUNT(*) FROM outbox WHERE state IN ({','.join('?' * len(s))})", *s)
-        out += ['', bold('Hammasi'), f'Odamlar: {people} (Telegram: {tg}, brauzer: {people - tg})', f'Bot yoza oladi: {write} kishiga', f'Xonalar: {self.one("SELECT COUNT(*) FROM rooms")}',
-                f'Xatlar: {self.one("SELECT COUNT(*) " + letters)}, topilgani: {self.one("SELECT COUNT(*) " + letters + " AND l.opened IS NOT NULL")}']
-        waits, lost = state('new', 'sending'), state('refused', 'failed'); out += ['', bold('Bot xabarlari, 7 kun'), f'Yetib bordi: {state("sent")}' + (f', navbatda: {waits}' if waits else '') + (f', yetib bormadi: {lost}' if lost else '')]
-        if first < whole and today - 6 < whole: out += ['', f'<i>Hamma kirishlar {date(whole)}dan beri sanaladi. Undan oldingi kunlarda faqat yangi kelganlar va xat yozganlar bor.</i>']
-        return '\n'.join(out), [[button('Kunlar bo‘yicha', 'a:days:0'), button('Kimlar kirdi', 'a:who:0:0')], [button('Yangilash', 'a:now')]]
-
-    def days(self, last):
-        """Two weeks up to the day `last` (0: today)."""
-        today = day_of(self.c); last = min(last or today, today); first, whole = self.since(); begin = last - DAYS + 1; rows = ['kun     kirdi  yangi   xat']
-        for d in range(last, begin - 1, -1): came, new, letters = self.between(d, d); rows.append(f'{date(d, True):<7}{came if d >= first else "-":>6}{new if d >= first else "-":>7}{letters:>6}')
-        text = f'{bold("Kunlar bo‘yicha")}\n{date(begin)} – {date(last)}\n\n<pre>{chr(10).join(rows)}</pre>\nKirdi: o‘yinni yoki botni ochganlar. Bir odam bir kunda bir marta sanaladi.' + (f'\n{date(whole)}gacha faqat yangi kelganlar va xat yozganlar sanalgan.' if begin < whole and first < whole else '')
-        turn = ([button('‹ Oldinroq', f'a:days:{begin - 1}')] if begin > first else []) + ([button('Keyinroq ›', f'a:days:{min(today, last + DAYS)}')] if last < today else [])
-        return text, ([turn] if turn else []) + [[button('Kimlar kirdi', 'a:who:0:0'), button('Umumiy', 'a:now')]]
+    def summary(self):
+        today, begin = self.today, self.today - DAYS + 1; first, whole = self.since(); count = lambda q: dict(self.db.execute(q, (begin, today)).fetchall())
+        came = count('SELECT day, COUNT(*) FROM visits WHERE day BETWEEN ? AND ? GROUP BY day')
+        new = count(f'SELECT first, COUNT(*) FROM {self.known} u WHERE first BETWEEN ? AND ? AND EXISTS(SELECT 1 FROM visits v WHERE v.user=u.id AND v.day=first) GROUP BY first')
+        letters = count(f"SELECT {self.day('l.at')} d, COUNT(*) {FROM_LETTERS} AND d BETWEEN ? AND ? GROUP BY d"); state = dict(self.db.execute('SELECT state, COUNT(*) FROM outbox GROUP BY state').fetchall())
+        people, tg = self.one(f'SELECT COUNT(*) FROM {self.known}'), self.one(f'SELECT COUNT(*) FROM {self.known} WHERE tg IS NOT NULL'); before = f"AND {self.day('l.at')}<{today}"
+        return {'today': today, 'clock': time.strftime('%H:%M', time.gmtime(time.time() + self.shift)), 'first': first, 'whole': whole,
+                'day': self.between(today, today), 'week': self.between(today - 7, today - 1), 'month': self.between(today - DAYS, today - 1),      # if today were in them, the three together would tell since when somebody has been away
+                'days': [{'day': d, 'came': came.get(d, 0) if d >= first else None, 'new': new.get(d, 0) if first <= d < today else None, 'letters': letters.get(d, 0)} for d in range(begin, today + 1)],
+                'all': {'people': people, 'telegram': tg, 'browser': people - tg, 'canWrite': self.one(f'SELECT COUNT(*) FROM {self.known} WHERE tg IS NOT NULL AND can_write=1'), 'rooms': self.one(f"SELECT COUNT(*) FROM rooms WHERE {self.day('made')}<{today}"),
+                        'letters': self.one(f'SELECT COUNT(*) {FROM_LETTERS} {before}'), 'found': self.one(f'SELECT COUNT(*) {FROM_LETTERS} {before} AND {self.day("l.opened")}<{today}')},
+                'bot': {'sent': state.get('sent', 0), 'waiting': state.get('new', 0) + state.get('sending', 0), 'lost': state.get('refused', 0) + state.get('failed', 0)}}      # tidy() keeps a week of them
 
     @staticmethod
     def person(u):
         """His name in the game, and what Telegram calls him."""
-        name, real = plain(u['name']) or 'Ismsiz', plain(u['tg_name'])
-        if u['tg'] is None: return f'{name} (brauzer)'
-        more = [x for x in (real if real != name else '', '@' + u['tg_username'] if u['tg_username'] else '') if x]
-        return (name if u['tg_username'] else f'<a href="tg://user?id={u["tg"]}">{name}</a>') + (f' ({", ".join(more)})' if more else '')      # without a username the name opens his account, where Telegram allows it
+        return {'name': u['name'], 'real': u['tg_name'] if u['tg_name'] != u['name'] else '', 'username': u['tg_username'], 'telegram': u['tg'] is not None}
 
-    def who(self, d, page):
-        """The people of one day (0: the last one with names). Today only how many."""
-        today = day_of(self.c); came = lambda d: self.one('SELECT COUNT(*) FROM visits WHERE day=?', d); d = min(d, today) if d else today - 1 if came(today - 1) else today; n = came(d); first, whole = self.since(); which = {today: 'bugun, ', today - 1: 'kecha, '}.get(d, '')
-        out = [bold('Kimlar kirdi'), f'{which}{date(d)}: {n} kishi', '']; rows = []
-        if d == today: out.append(LATER if n else 'Bugun hali hech kim kirmadi.')
-        else:
-            named = "FROM visits v JOIN users u ON u.id=v.user WHERE v.day=? AND u.name<>''"; known = self.one('SELECT COUNT(*) ' + named, d)
-            rows = self.db.execute(f"SELECT u.*, {self.day('u.made')} first {named} ORDER BY u.name COLLATE NOCASE, u.id LIMIT ? OFFSET ?", (d, PEOPLE + 1, page * PEOPLE)).fetchall()
-            out += [f'{page * PEOPLE + i}. {self.person(u)}{", yangi" if u["first"] == d else ""}' for i, u in enumerate(rows[:PEOPLE], 1)]
-            if n > known and len(rows) <= PEOPLE: out.append(f'{"Yana " if known else ""}{n - known} kishi kirib, ismini yozmagan.')
-            if not n: out.append('Bu kuni hech kim kirmagan.' if d >= whole else 'Bu kuni kirganlar sanalmagan.')
-        turn = ([button(f'‹ {date(d - 1)}', f'a:who:{d - 1}:0')] if d > first else []) + ([button(f'{date(d + 1)} ›', f'a:who:{d + 1}:0')] if d < today else [])
-        return '\n'.join(out), [r for r in (self.pages(f'a:who:{d}', page, len(rows)), turn, [button('Hamma odamlar', 'a:all:0'), button('Umumiy', 'a:now')]) if r]
-
-    def all(self, page):
-        """Everybody up to yesterday, who came last first."""
-        today = day_of(self.c); old = f"u.name<>'' AND {self.day('u.made')}<{today}"; n, new = self.one(f'SELECT COUNT(*) FROM users u WHERE {old}'), self.one(f"SELECT COUNT(*) FROM users u WHERE u.name<>'' AND NOT ({old})")
-        rows = self.db.execute(f'SELECT u.*, (SELECT MAX(day) FROM visits v WHERE v.user=u.id AND day<{today}) last, (SELECT COUNT(*) FROM visits v WHERE v.user=u.id AND day<{today}) days, EXISTS(SELECT 1 FROM rooms r WHERE r.owner=u.id) room FROM users u WHERE {old} ORDER BY last DESC, u.name COLLATE NOCASE, u.id LIMIT ? OFFSET ?', (PEOPLE + 1, page * PEOPLE)).fetchall()
-        when = lambda d: 'kecha kirgan' if d == today - 1 else f'oxirgi kirgani {date(d)}' if d else 'kirgani sanalmagan'
-        out = [bold('Hamma odamlar'), f'{n} kishi, kechagi kungacha', ''] + [f'{page * PEOPLE + i}. {self.person(u)}: {when(u["last"])}' + (f', jami {u["days"]} kun' if u['days'] > 1 else '') + (', xonasi bor' if u['room'] else '') for i, u in enumerate(rows[:PEOPLE], 1)]
-        if new: out += ([''] if n else []) + [f'Bugun yana {new} kishi qo‘shildi, ularning ismi ertaga chiqadi.']
-        return '\n'.join(out), [r for r in (self.pages('a:all', page, len(rows)), [button('Kun bo‘yicha', 'a:who:0:0'), button('Umumiy', 'a:now')]) if r]
-
-    @staticmethod
-    def pages(data, page, n): return ([button('‹ Oldingi 15 ta', f'{data}:{page - 1}')] if page else []) + ([button('Keyingi 15 ta ›', f'{data}:{page + 1}')] if n > PEOPLE else [])
+    def people(self, day=None, find='', page=0):
+        """Of one day by the alphabet, or everybody up to yesterday, who came last first."""
+        today = self.today; find = find.strip().lstrip('@').casefold()[:64]; args = []; match = ''
+        if find: match = " AND (instr(fold(u.name), ?) OR instr(fold(u.tg_name), ?) OR instr(fold(u.tg_username), ?))"; args = [find] * 3
+        if day is not None:
+            came = self.one('SELECT COUNT(*) FROM visits WHERE day=?', day)
+            if day >= today: return {'today': today, 'day': day, 'came': came if day == today else 0, 'later': day == today, 'nameless': 0, 'found': 0, 'people': [], 'more': False}
+            named = f'FROM visits v JOIN {self.known} u ON u.id=v.user WHERE v.day=?'
+            rows = self.db.execute(f"SELECT u.* {named}{match} ORDER BY fold(u.name), u.id LIMIT ? OFFSET ?", (day, *args, PEOPLE + 1, page * PEOPLE)).fetchall()
+            return {'today': today, 'day': day, 'came': came, 'later': False, 'nameless': came - self.one('SELECT COUNT(*) ' + named, day), 'found': self.one(f'SELECT COUNT(*) {named}{match}', day, *args), 'people': [{**self.person(u), 'new': u['first'] == day} for u in rows[:PEOPLE]], 'more': len(rows) > PEOPLE}
+        rows = self.db.execute(f"SELECT u.*, (SELECT MAX(day) FROM visits v WHERE v.user=u.id AND day<{today}) last, (SELECT COUNT(*) FROM visits v WHERE v.user=u.id AND day<{today}) days, EXISTS(SELECT 1 FROM rooms r WHERE r.owner=u.id AND {self.day('r.made')}<{today}) room "
+                               f'FROM {self.known} u WHERE 1{match} ORDER BY last DESC, fold(u.name), u.id LIMIT ? OFFSET ?', (*args, PEOPLE + 1, page * PEOPLE)).fetchall()
+        return {'today': today, 'day': None, 'found': self.one(f'SELECT COUNT(*) FROM {self.known} u WHERE 1{match}', *args),
+                'people': [{**self.person(u), 'last': u['last'], 'days': u['days'], 'room': bool(u['room'])} for u in rows[:PEOPLE]], 'more': len(rows) > PEOPLE}

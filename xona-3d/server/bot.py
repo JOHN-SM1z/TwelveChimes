@@ -3,14 +3,13 @@
 
   python3 server/bot.py      (runs beside server.py on the same computer; both use the same database file)
 
-Needs BOT_TOKEN; BOT_USERNAME, BOT_APP and APP_URL make the buttons. The token is never printed: every error is reduced to its kind.
+Needs BOT_TOKEN; BOT_USERNAME, BOT_APP and APP_URL make the buttons, ADMIN_IDS and PANEL_URL the one to the owner's panel (panel.py). The token is never printed: every error is reduced to its kind.
 """
 import concurrent.futures, http.client, json, os, random, re, signal, sqlite3, sys, threading, time
 from urllib.parse import urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from server import Config, Write, open_db, open_or_stop, ID, keep_account, new_person, visit
-from admin import Panel
+from server import Config, Write, open_db, open_or_stop, ID, back_again, keep_account, may_write, new_person, visit
 
 PER_SECOND = 25        # Telegram allows about 30 messages a second in all
 MAX_WAIT, MAX_TRIES = 600, 150     # Telegram or our own line may be away for hours: again every ten minutes, for about a day
@@ -53,26 +52,20 @@ def harmless(name):
     return re.sub(r'\s+', ' ', name).strip()[:24] or 'Bir mehmon'
 
 def letter_text(letters):
-    """letters: (writer's id, his name or None when Telegram does not know him), one per letter, oldest first; (None, None) for one without a name: it is counted, and nothing says whether its writer is one of the named.
+    """letters: (writer's id, his name or None when Telegram does not know him), one per letter; (None, None) for one without a name.
     What strangers call themselves is not pushed into anybody's Telegram."""
-    signed = [(w, name) for w, name in letters if w is not None]; n, nameless = len(letters), len(letters) - len(signed)
-    who = dict(signed); people = len(who); names = list(dict.fromkeys(harmless(x) for x in who.values() if x))[:2]; more = people - len(names)
-    if not names: who = 'Bir mehmon' if people == 1 else f'{people} mehmon'
-    else: who = ', '.join(names) + f' va yana {more} kishi' if more else ' va '.join(names)
-    if n == 1 and nameless: return 'Sizga yangi xat yashirildi!\n\nKimdir xonangizga kirib, anonim xat yashirib ketdi. Qani, topa olasizmi?'
-    if n == 1: return f'Sizga yangi xat yashirildi!\n\n{who} xonangizga mitti Qorbobo bo‘lib kirdi va xatini yashirib ketdi. Qani, topa olasizmi?'
-    if n == nameless: return f'Sizga {n} ta yangi xat yashirildi!\n\nUlarning hammasi anonim. Qani, hammasini topa olasizmi?'
-    return f'Sizga {n} ta yangi xat yashirildi!\n\n{who} xonangizga kirib, {"xatini" if len(signed) == 1 else "xatlarini"} yashirib ketdi.{f" Yana {nameless} ta xat anonim." if nameless else ""} Qani, hammasini topa olasizmi?'
+    if len(letters) > 1: return f'{len(letters)} ta xat yashirildi. Topasizmi?'
+    (writer, name), = letters; who = 'Kimdir' if writer is None else harmless(name or ''); return f'{who} xat yashirdi. Topasizmi?'
 
 def which_room(title, theme):
     """For an owner of several rooms. Their titles are often the same, the holiday never is."""
     holiday = theme.replace('-', ' ').capitalize(); return f'\n\nXona: {title} ({holiday})' if title else f'\n\nXona: {holiday}'
 
-START = 'Assalomu alaykum! Bu Momiq. Bu yerda sizning yangi yil xonangiz bor.\n\nO‘z Qorbobongizni yasang, xonangiz havolasini do‘stlaringizga yuboring. Ular kirib, xat yashirib ketishadi, siz esa ularni qidirib topasiz.'
+START, START_GUEST = 'O‘yinni oching.\nDo‘stlaringizni xonangizga chaqiring.', 'Do‘stingiz xonasiga kiring.\nXat yashiring.'
 
 class Bot:
     def __init__(self, config, log=print):
-        self.c, self.log = config, log; self.tg = Telegram(config.telegram_api, config.bot_token); self.db = open_db(config.db); self.panel = Panel(self.db, config); self.lock = threading.Lock()       # one connection, used by one thread at a time
+        self.c, self.log = config, log; self.tg = Telegram(config.telegram_api, config.bot_token); self.db = open_db(config.db); self.lock = threading.Lock()       # one connection, used by one thread at a time
         self.stop = threading.Event(); self.pause = 0; self.gate = 0; self.gate_lock = threading.Lock(); self.pool = concurrent.futures.ThreadPoolExecutor(8, 'send'); self.told = {}
         with self.lock, Write(self.db):                                      # stopped in the middle of sending last time: those letters are told again
             self.db.execute("UPDATE letters SET told=0 WHERE opened IS NULL AND EXISTS(SELECT 1 FROM outbox o WHERE o.state='sending' AND o.room=letters.room AND letters.at>=o.at AND letters.writer<>o.owner) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.room=letters.room AND b.guest=letters.writer AND b.anon=letters.anon)")
@@ -133,7 +126,7 @@ class Bot:
                 self.tell(f'message refused, status {e.status}: ' + re.sub(r"'[^']*'|\S*[/=]\S*", '...', e.about)); return self.again(o, ids, MAX_WAIT)       # without addresses: they hold the room's id
             with self.lock, Write(self.db):                                     # the person stopped the bot, or there is no such chat. Never knock again
                 self.db.execute("UPDATE outbox SET state='refused' WHERE n=?", (o['n'],)); self.untold(ids)
-                self.db.execute('UPDATE users SET can_write=0 WHERE id=?', (o['owner'],)); self.db.execute("UPDATE outbox SET state='dropped' WHERE owner=? AND state='new'", (o['owner'],))
+                [may_write(self.db, self.c, u, False) for u in self.db.execute('SELECT * FROM users WHERE id=?', (o['owner'],)).fetchall()]; self.db.execute("UPDATE outbox SET state='dropped' WHERE owner=? AND state='new'", (o['owner'],))
             self.tell(f'message refused, status {e.status}'); return
         with self.lock, Write(self.db): self.db.execute("UPDATE outbox SET state='sent', due=? WHERE n=?", (time.time(), o['n']))      # server.py reckons the next one from here
     def untold(self, ids):
@@ -163,9 +156,8 @@ class Bot:
         if chat.get('type') == 'private' and re.match(r'/admin\b', text): return self.show_panel(chat, m.get('from') or {})
         if chat.get('type') == 'private' and text.startswith('/start'):
             self.came(m.get('from') or chat); payload = text[6:].strip(); room = payload[2:] if payload.startswith('r_') and ID.fullmatch(payload[2:]) else None
-            hello = self.message(chat['id'], START, self.button('Xonaga kirish' if room else 'O‘yinni ochish', room))
-            if self.admin(m.get('from') or {}): hello.setdefault('reply_markup', {'inline_keyboard': []})['inline_keyboard'].append([{'text': 'Boshqaruv paneli', 'callback_data': 'a:now'}])
-            self.answer('sendMessage', hello)
+            panel = self.panel_button(m.get('from') or {}); game = self.button('Xonaga kirish' if room else 'O‘yinga kirish' if panel else 'O‘yinni ochish', room)
+            rows = (game or {}).get('inline_keyboard', []) + panel; self.answer('sendMessage', self.message(chat['id'], START_GUEST if room else START, {'inline_keyboard': rows} if rows else None))
         k = u.get('my_chat_member')
         if k and (k.get('chat') or {}).get('type') == 'private': self.allow(k['chat'].get('id'), int((k.get('new_chat_member') or {}).get('status') == 'member'))
     def answer(self, method, params):
@@ -185,32 +177,27 @@ class Bot:
             with self.lock, Write(self.db):
                 his = lambda: self.db.execute('SELECT * FROM users WHERE tg=?', (t['id'],)).fetchone(); u = his()
                 if not u: new_person(self.db, self.c, t); u = his()
-                self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],)); keep_account(self.db, self.c, u, t); visit(self.db, self.c, u['id'])
+                back_again(self.db, u); may_write(self.db, self.c, u, True); keep_account(self.db, self.c, u, t); visit(self.db, self.c, u['id'])
         except sqlite3.OperationalError as e: self.tell(f'start not written down: {e}')
 
-    # -- the owner's panel. Whoever is not in ADMIN_IDS gets no answer at all, as to any other word
-    def admin(self, who): return who.get('id') in self.c.admins
-    def show_panel(self, chat, who, data='a:now', message=None):
-        if not self.admin(who): return
-        with self.lock: page = self.panel.page(data)
-        if not page: return
-        out = {**self.message(chat['id'], page[0], {'inline_keyboard': page[1]}), 'parse_mode': 'HTML'}
-        if message is None: return self.aside('sendMessage', out)
-        try: self.aside('editMessageText', {**out, 'message_id': message})
-        except Failed as e:
-            if 'not modified' not in e.about: raise                             # the same numbers as before: nothing to do
+    # -- the way to the owner's panel, which is a site of its own (panel.py). Whoever is not in ADMIN_IDS gets no answer at all, as to any other word
+    def panel_button(self, who): return [[{'text': 'Admin panel', 'web_app': {'url': self.c.panel_url}}]] if self.c.panel_url and who.get('id') in self.c.admins else []
+    def show_panel(self, chat, who):
+        if who.get('id') not in self.c.admins: return
+        rows = self.panel_button(who); self.aside('sendMessage', self.message(chat['id'], 'Admin panel alohida ochiladi.' if rows else 'Admin panel hali ulanmagan.', {'inline_keyboard': rows} if rows else None))
     def pressed(self, k):
-        m = k.get('message') or {}; chat = m.get('chat') or {}
-        if not self.admin(k.get('from') or {}) or chat.get('type') != 'private': return
-        try: self.show_panel(chat, k['from'], k.get('data'), m.get('message_id'))
+        """The buttons of the panel that used to be in the chat: they lead to the site now."""
+        chat = (k.get('message') or {}).get('chat') or {}
+        if (k.get('from') or {}).get('id') not in self.c.admins or chat.get('type') != 'private': return
+        try: self.show_panel(chat, k['from'])
         finally: self.aside('answerCallbackQuery', {'callback_query_id': k.get('id')})      # or the button keeps turning
     def menu(self):
         """The command /admin in the list of commands, for the owners only. Before an owner has written to the bot Telegram does not know the chat: next time."""
-        for a in self.c.admins:
-            try: self.aside('setMyCommands', {'commands': [{'command': 'admin', 'description': 'Boshqaruv paneli'}], 'scope': {'type': 'chat', 'chat_id': a}})
+        for a in self.c.admins if self.c.panel_url else ():
+            try: self.aside('setMyCommands', {'commands': [{'command': 'admin', 'description': 'Admin panel'}], 'scope': {'type': 'chat', 'chat_id': a}})
             except Failed: pass
     def allow(self, tg, on):
-        with self.lock, Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE tg=?', (on, tg))
+        with self.lock, Write(self.db): [may_write(self.db, self.c, u, on) for u in self.db.execute('SELECT * FROM users WHERE tg=?', (tg,)).fetchall()]
     def listener(self):
         offset = 0; wait = 1; self.menu()
         while not self.stop.is_set():
@@ -245,4 +232,4 @@ if __name__ == '__main__':
     if not c.bot_token: raise SystemExit('BOT_TOKEN is empty: the bot has nothing to do. See server/README.md')
     lock = open_or_stop(lambda: only_one(c.db), c.db); bot = open_or_stop(lambda: Bot(c, lambda *a: print(*a, flush=True)), c.db)      # the lock first: a second copy must not touch what the first is sending
     for s in (signal.SIGINT, signal.SIGTERM): signal.signal(s, lambda *_: bot.stop.set())
-    print('bot runs', flush=True); bot.run()
+    print('bot runs' + (f', but without the panel: {c.panel_fault}' if c.panel_fault else ''), flush=True); bot.run()

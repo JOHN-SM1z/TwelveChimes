@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""The server and the bot in one container (Railway and places like it): starts both, starts one again when it falls, stops both together.
-Settings come from the environment, as in .env.example. Without BOT_TOKEN only the server runs."""
+"""The server, the bot and the owner's panel in one container: starts them, starts one again when it falls, stops them together.
+Settings come from the environment, as in .env.example. Without BOT_TOKEN only the server runs; the panel needs ADMIN_IDS and PANEL_URL too."""
 import os, signal, subprocess, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__)); over = []
 for s in (signal.SIGTERM, signal.SIGINT): signal.signal(s, lambda *_: over.append(1))
-names = ['server.py'] + (['bot.py'] if os.environ.get('BOT_TOKEN', '').strip() else [])          # the server first: it makes the database
+has = lambda *names: all(os.environ.get(n, '').strip() for n in names)
+names = ['server.py'] + ['bot.py'] * has('BOT_TOKEN') + ['panel.py'] * has('BOT_TOKEN', 'ADMIN_IDS', 'PANEL_URL')          # the server first: it makes the database
 runs, due, wait = dict.fromkeys(names), dict.fromkeys(names, 0), dict.fromkeys(names, 1)
 while not over:
     for n in names:

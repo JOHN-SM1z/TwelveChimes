@@ -229,12 +229,18 @@ Xabarlar qanday boradi:
 
 Yangi versiya bazani o‘zi yangi ko‘rinishga o‘tkazadi. **Anonim xatlar qo‘shilgan versiya bir marta ishga tushgach, undan oldingisiga qaytmang**: eski versiya anonimlikni bilmaydi va xatni kim yozganini egasiga ko‘rsatib qo‘yadi, bloklash ham ishlamay qoladi. Xato chiqsa, yangi versiyaning o‘zida tuzating. Faqat `web` papkasining eskisini qo‘yish xavfsiz.
 
-### Boshqaruv paneli
+### Admin panel
 
-`.env` dagi `ADMIN_IDS=` ga o‘zingizning raqamli Telegram ID’ingizni yozing (bir nechta bo‘lsa, vergul bilan) va server bilan botni qayta ishga tushiring. Botga `/admin` yuboring: bugun va so‘nggi 7 kunda necha kishi kirgani, kunlar bo‘yicha jadval, umumiy sonlar va oldingi kunlarda kimlar kirgani chiqadi. ID ro‘yxatda bo‘lmagan odamga bot bu buyruqqa javob bermaydi.
+Panel o‘yindan alohida sayt: sahifasi `panel/` papkasida, dasturi `server/panel.py`, o‘z porti (8001) va o‘z manzili bor. O‘yinning manzilidan unga kirib bo‘lmaydi, bazani faqat o‘qiydi.
+
+1. Panel uchun alohida nom oling (masalan `admin.example.uz`), uning DNS A yozuvini shu serverga qarating va Caddyfile’ga qo‘shing: `admin.example.uz { reverse_proxy 127.0.0.1:8001 }`.
+2. `.env` da `ADMIN_IDS=` ga o‘zingizning raqamli Telegram ID’ingizni (bir nechta bo‘lsa, vergul bilan), `PANEL_URL=` ga `https://admin.example.uz/` ni yozing.
+3. Server bilan botni qayta ishga tushiring. `both.py` panelni ham o‘zi yoqadi, alohida yoqish uchun: `python3 server/panel.py`.
+
+Botga `/start` yozing: ikkita tugma chiqadi, **O‘yinga kirish** va **Admin panel**. ID ro‘yxatda bo‘lmagan odam ikkinchi tugmani ko‘rmaydi, manzilni bilsa ham hech narsa ololmaydi: har bir so‘rovda Telegram imzosi va ID tekshiriladi. Panel oddiy brauzerda ochilmaydi, faqat botdan. Bir ochilgani 12 soat ishlaydi.
 
 - Bir odam bir kunda bir marta sanaladi. Kirgan soati saqlanmaydi.
-- Bugun kirganlarning faqat soni chiqadi, ismlari ertasiga ochiladi. Bot anonim xatni darrov xabar qiladi, shu payt panelda yangi ism chiqsa, xatni kim yozgani bilinib qolardi. Kuniga bir-ikki kishi kirsa, ertasiga ham taxmin qilish mumkin, buni butunlay yopib bo‘lmaydi.
+- Bugun haqida faqat ikki son chiqadi: necha kishi kirgani va nechta xat yozilgani. Qolgan hammasi (ismlar, yangilar, 7 va 30 kunlik sonlar, jami) kecha tugagan holatida turadi, bugun ismini o‘zgartirgan odam ham ertagacha eski ismi bilan ko‘rinadi. Bot anonim xatni darrov xabar qiladi: shu payt panelda biror qator o‘zgarsa, xatni kim yozgani bilinib qolardi. Kuniga bir necha kishi kirsa, ertasiga ham taxmin qilish mumkin, buni butunlay yopib bo‘lmaydi.
 - Hamma kirishlar shu versiya ishga tushgan kundan sanaladi. Undan oldingi kunlarda faqat yangi kelganlar va xat yozganlar ko‘rinadi.
 - Panelda xat matni, anonim xatni kim yozgani va kim kimning xonasiga kirgani yo‘q.
 - `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi va @username’i ham saqlanadi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
@@ -246,7 +252,7 @@ Yangi versiya bazani o‘zi yangi ko‘rinishga o‘tkazadi. **Anonim xatlar qo�
 - Server va bot jurnalga (log) ism, xat, havola va kalitlarni yozmaydi. Caddy ham yozmasligi uchun 2-bo‘lim 5-qadamdagi `log` qismi kerak. Boshqa veb-server (masalan nginx) qo‘ysangiz, uning jurnalini o‘zingiz o‘chiring: u odatda har bir manzilni, ya’ni xona havolalarini ham yozadi.
 - O‘chirilgan xat o‘yindan darhol yo‘qoladi, lekin izi yana bir soatgacha bazaning yordamchi faylida (`rooms.db-wal`) va 7 kungacha kunlik nusxalarda turadi. Odam «hammasini o‘chirish» ni so‘rasa, nusxalar bilan ham shunday.
 - Kimdir bloklangan bo‘lsa va o‘zini o‘chirsa, uning ichki raqami (ismsiz) qoladi, aks holda blok bekor bo‘lib qolardi.
-- Xatsiz qolgan brauzer mehmonlari 14 kundan, xatsiz va avatarsiz brauzer xonalari 30 kundan keyin o‘chiriladi.
+- Ismini aytmagan va xati yo‘q brauzer mehmonlari 14 kundan, xatsiz va avatarsiz brauzer xonalari 30 kundan keyin o‘chiriladi. Ismini yozgan odam bazada qoladi.
 - Kim qaysi kuni kirgani (soatisiz) saqlanadi, kunlik hisob uchun. Hammasini o‘chirgan odamniki ham o‘chadi.
 - Ismi bilan yozilgan xatda xona egasi yozuvchining Telegram akkauntini ham ko‘radi, buni yozuvchiga xat yashirishdan oldin aytamiz. Anonim xatni kim yozganini egasi ham, mehmonlar ham, bot ham aytmaydi, lekin bazaning o‘zida bu bor.
 - Xonada kim xat qoldirganini faqat egasi ko‘radi. Boshqa mehmonlar faqat topilgan «hammaga ochiq» xatlarning egalarini ko‘radi.

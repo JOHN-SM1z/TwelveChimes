@@ -49,7 +49,10 @@ class Config:
         self.trust_proxy = g('TRUST_PROXY') == '1'        # behind nginx/caddy: take the caller's address from X-Forwarded-For
         self.initdata_max_age = int(g('INITDATA_MAX_AGE', '86400'))
         self.log = g('LOG') == '1'
-        self.admins = frozenset(int(x) for x in re.findall(r'\d{3,16}', g('ADMIN_IDS')))      # Telegram ids of those who get the panel in the bot (admin.py)
+        self.admins = frozenset(int(x) for x in re.findall(r'\d{3,16}', g('ADMIN_IDS')))      # Telegram ids of those who get the panel (panel.py)
+        self.panel_url, port = g('PANEL_URL'), g('PANEL_PORT', '8001'); self.panel_port = int(port) if re.fullmatch(r'[1-9][0-9]{0,4}', port) and int(port) < 65536 else 0      # the panel's own web address, for the button in the bot
+        self.panel_fault = 'PANEL_URL looks wrong: https:// and a name, nothing more' if self.panel_url and not re.fullmatch(r'https://[A-Za-z0-9.-]+(:\d+)?/?', self.panel_url) else 'PANEL_PORT looks wrong: a number from 1 to 65535, and not that of the game' if self.panel_port in (0, self.port) else ''
+        if self.panel_fault: self.panel_url = ''                            # the game and the bot go on without the panel; panel.py says what is wrong
         # limits (the numbers of the game's rules)
         self.max_text, self.max_sign, self.max_name, self.max_note, self.max_title = 300, 24, 24, 60, 40
         self.max_letters_room, self.max_letters_guest, self.max_letters_hour = 200, 10, 20
@@ -189,6 +192,7 @@ CREATE TABLE IF NOT EXISTS news(n INTEGER PRIMARY KEY AUTOINCREMENT, user TEXT N
 CREATE INDEX IF NOT EXISTS news_user ON news(user, n);
 CREATE TABLE IF NOT EXISTS visits(day INTEGER NOT NULL, user TEXT NOT NULL, PRIMARY KEY(day, user)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS visits_user ON visits(user, day);
+CREATE TABLE IF NOT EXISTS shown(user TEXT PRIMARY KEY, day INTEGER NOT NULL, name TEXT NOT NULL, tg_name TEXT NOT NULL, tg_username TEXT NOT NULL, can_write INTEGER NOT NULL) WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS outbox(n INTEGER PRIMARY KEY AUTOINCREMENT, room TEXT NOT NULL, owner TEXT NOT NULL, due REAL NOT NULL, tries INTEGER NOT NULL DEFAULT 0, state TEXT NOT NULL DEFAULT 'new', at INTEGER NOT NULL);
 CREATE UNIQUE INDEX IF NOT EXISTS outbox_one ON outbox(room) WHERE state='new';
 CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state, due);
@@ -243,6 +247,15 @@ def day_of(c, t=None): return int((time.time() if t is None else t) + c.utc_offs
 def visit(db, c, user):
     """Somebody was here today. Not at what hour: beside an anonymous letter that would tell whose it is. Call inside Write."""
     db.execute('INSERT OR IGNORE INTO visits(day, user) VALUES(?,?)', (day_of(c), user))
+def before_change(db, c, user):
+    """His name, his account or whether the bot may write to him is about to change: the owner's panel shows him until midnight as he was known before, or the one row that changes right after an anonymous letter would tell whose it is. Call inside Write, before the change."""
+    db.execute('INSERT INTO shown(user, day, name, tg_name, tg_username, can_write) SELECT id, ?, name, tg_name, tg_username, can_write FROM users WHERE id=? ON CONFLICT(user) DO UPDATE SET day=excluded.day, name=excluded.name, tg_name=excluded.tg_name, tg_username=excluded.tg_username, can_write=excluded.can_write WHERE shown.day<excluded.day', (day_of(c), user))
+def may_write(db, c, u, on):
+    """Whether the bot may write to him. Call inside Write."""
+    if u['can_write'] != int(on): before_change(db, c, u['id']); db.execute('UPDATE users SET can_write=? WHERE id=?', (int(on), u['id']))
+def back_again(db, u):
+    """Of somebody blocked who deleted himself an empty line was kept (forget). When he comes back he is new like everybody else. Call inside Write."""
+    if not u['made']: db.execute('UPDATE users SET made=? WHERE id=?', (ms(), u['id']))
 def new_person(db, c, t, name='', can_write=False):
     """The row of somebody whom Telegram has told us. Call inside Write."""
     try: name = name or clean_text(str(t.get('first_name') or '')[:c.max_name], c.max_name, 'name_long', name=True)
@@ -250,7 +263,7 @@ def new_person(db, c, t, name='', can_write=False):
     db.execute('INSERT INTO users(id,tg,name,can_write,made) VALUES(?,?,?,?,?)', ('t' + new_id(12), t['id'], name, int(can_write), ms()))
 def keep_account(db, c, u, t):
     """What is shown with his letters and in the owner's panel stays true. Without a panel nothing is added of whom nothing is kept. Call inside Write."""
-    if (c.admins or u['tg_name'] or u['tg_username']) and (u['tg_name'], u['tg_username']) != official(t): db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(t), u['id']))
+    if (c.admins or u['tg_name'] or u['tg_username']) and (u['tg_name'], u['tg_username']) != official(t): before_change(db, c, u['id']); db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(t), u['id']))
 
 class Store:
     """All rules about who may see and do what. Every method runs in the one database thread."""
@@ -283,7 +296,7 @@ class Store:
     def need(self, auth, name=''):
         """The user's row, made on the first real action (a mere visit in the browser leaves only a number in the count of the day). Call inside Write."""
         u = self.find(auth)
-        if u: return u
+        if u: back_again(self.db, u); return u
         if auth[0] == 'tg': new_person(self.db, self.c, auth[1], name, auth[1].get('allows_write_to_pm') is True)
         else:
             self._slow(self.new_people.take(auth[2]), 'too_fast')              # otherwise one computer fills the disk with people
@@ -292,10 +305,10 @@ class Store:
 
     def me(self, auth):
         u = self.find(auth)
-        if auth[0] == 'tg' and (u is None or (auth[1].get('allows_write_to_pm') is True and not u['can_write'])):
+        if auth[0] == 'tg' and (u is None or not u['made'] or (auth[1].get('allows_write_to_pm') is True and not u['can_write'])):
             with Write(self.db):
                 u = self.need(auth)
-                if auth[1].get('allows_write_to_pm') is True: self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],))
+                if auth[1].get('allows_write_to_pm') is True: may_write(self.db, self.c, u, True)
             u = self.find(auth)
         uid = u['id'] if u else self.guest_id(auth[1])
         if not self.db.execute('SELECT 1 FROM visits WHERE day=? AND user=?', (day_of(self.c), uid)).fetchone() and (auth[0] == 'tg' or not self.visitors.take(auth[2])):      # once a day; one computer with invented secrets does not fill the count
@@ -312,12 +325,13 @@ class Store:
         name = clean_text(body.get('name'), self.c.max_name, 'name_long', name=True); avatar = clean_avatar(body.get('avatar'))
         if not name: raise ApiError(400, 'name_empty')
         with Write(self.db):
-            u = self.need(auth, name); self.db.execute('UPDATE users SET name=?, avatar=COALESCE(?, avatar) WHERE id=?', (name, avatar, u['id']))
+            u = self.need(auth, name); u['name'] != name and before_change(self.db, self.c, u['id']); self.db.execute('UPDATE users SET name=?, avatar=COALESCE(?, avatar) WHERE id=?', (name, avatar, u['id']))
+            if not u['name'] and u['tg'] is None: self.db.execute('UPDATE users SET made=? WHERE id=?', (ms(), u['id']))      # known from now on: his line was made by his first letter, and that day must not show beside his name
         return self.me(auth)
 
     def can_write(self, auth, body):
         if auth[0] != 'tg': raise ApiError(400, 'bad_request')
-        with Write(self.db): self.db.execute('UPDATE users SET can_write=? WHERE id=?', (int(body.get('allowed') is True), self.need(auth)['id']))
+        with Write(self.db): may_write(self.db, self.c, self.need(auth), body.get('allowed') is True)
         return self.me(auth)
 
     def forget(self, auth):
@@ -326,8 +340,8 @@ class Store:
         if u:
             me = {'u': u['id']}; rooms = 'SELECT id FROM rooms WHERE owner=:u'; letters = f'SELECT id FROM letters WHERE writer=:u OR room IN ({rooms})'
             with Write(self.db):
-                for s in (f'DELETE FROM news WHERE user=:u OR who=:u OR letter IN ({letters})', 'DELETE FROM outbox WHERE owner=:u', f'DELETE FROM blocks WHERE room IN ({rooms})', f'DELETE FROM letters WHERE writer=:u OR room IN ({rooms})', 'DELETE FROM rooms WHERE owner=:u', 'DELETE FROM visits WHERE user=:u'): self.db.execute(s, me)
-                if self.db.execute('SELECT 1 FROM blocks WHERE guest=:u', me).fetchone(): self.db.execute("UPDATE users SET name='', avatar=NULL, can_write=0, tg_name='', tg_username='' WHERE id=:u", me)
+                for s in (f'DELETE FROM news WHERE user=:u OR who=:u OR letter IN ({letters})', 'DELETE FROM outbox WHERE owner=:u', f'DELETE FROM blocks WHERE room IN ({rooms})', f'DELETE FROM letters WHERE writer=:u OR room IN ({rooms})', 'DELETE FROM rooms WHERE owner=:u', 'DELETE FROM visits WHERE user=:u', 'DELETE FROM shown WHERE user=:u'): self.db.execute(s, me)
+                if self.db.execute('SELECT 1 FROM blocks WHERE guest=:u', me).fetchone(): self.db.execute("UPDATE users SET name='', avatar=NULL, can_write=0, tg_name='', tg_username='', made=0 WHERE id=:u", me)
                 else: self.db.execute('DELETE FROM users WHERE id=:u', me)
         return {'ok': True}
 
@@ -430,9 +444,10 @@ class Store:
             if browser and not own: self._slow(self.ip_room.take((room, auth[2])) or self.whole_room.take(room), 'room_busy')       # a new secret is a new person, the address stays
             self._slow(self.writer.take(auth[1] if browser else auth[1]['id']), 'too_many_letters')      # also when he takes letters back and writes again
             lid = new_id(12); anon = bool(anon) and not own; account = body.get('anon') is False and not own and not browser and any(official(auth[1]))      # in his own room everybody knows him
-            if account: self.db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(auth[1]), uid))
+            if account and (u['tg_name'], u['tg_username']) != official(auth[1]): before_change(self.db, c, uid); self.db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(auth[1]), uid))
             self.db.execute('INSERT INTO letters(id,room,writer,cid,pos,normal,color,sign,text,open,at,told,anon,account) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                             (lid, room, uid, cid, json.dumps(pos), json.dumps(normal), color, '' if anon else sign or u['name'], text, int(body.get('open') is True), now, int(own), int(anon), int(account)))
+            visit(self.db, c, uid)                                            # he may have opened the page before midnight: he belongs to the day of his letter
             if not own:
                 self.db.execute('INSERT INTO news(user,type,room,letter,who,at,anon) VALUES(?,?,?,?,?,?,?)', (r['owner'], 'letter', room, lid, uid, now, int(anon))); wake.append(r['owner'])
                 if q('SELECT tg FROM users WHERE id=? AND tg IS NOT NULL AND can_write=1', r['owner']):
@@ -509,13 +524,13 @@ class Store:
     def user_id(self, auth):
         u = self.find(auth); return u['id'] if u else (self.guest_id(auth[1]) if auth[0] == 'guest' else None)
     def tidy(self):
-        """Every hour: old news, and what browsers left behind that nobody will miss (guests without a letter after 14 days, rooms without a letter and an avatar after 30)."""
+        """Every hour: old news, and what browsers left behind that nobody will miss (guests without a name and a letter after 14 days, rooms without a letter and an avatar after 30). Whoever has told his name stays: if that hung on his letters, the owner could take an anonymous letter away and see who vanishes from the panel."""
         for b in self.buckets: b.tidy()
         days = lambda n: (ms() - n * 86400000,)
         with Write(self.db):
             self.db.execute('DELETE FROM news WHERE at<?', days(7)); self.db.execute("DELETE FROM outbox WHERE state NOT IN ('new','sending') AND at<?", days(7))
             self.db.execute('DELETE FROM rooms WHERE made<? AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.room=rooms.id) AND EXISTS(SELECT 1 FROM users u WHERE u.id=rooms.owner AND u.tg IS NULL AND u.avatar IS NULL)', days(30))
-            self.db.execute('DELETE FROM users WHERE made<? AND tg IS NULL AND NOT EXISTS(SELECT 1 FROM rooms r WHERE r.owner=users.id) AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.writer=users.id)', days(14))
+            self.db.execute("DELETE FROM users WHERE made<? AND tg IS NULL AND name='' AND NOT EXISTS(SELECT 1 FROM rooms r WHERE r.owner=users.id) AND NOT EXISTS(SELECT 1 FROM letters l WHERE l.writer=users.id)", days(14)); self.db.execute('DELETE FROM shown WHERE day<?', (day_of(self.c),))
             self.db.execute('DELETE FROM blocks WHERE room NOT IN (SELECT id FROM rooms)')
         self.db.execute('PRAGMA wal_checkpoint(TRUNCATE)').fetchall()           # deleted letters leave the side file too
 

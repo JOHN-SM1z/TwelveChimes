@@ -8,7 +8,7 @@ import asyncio, base64, collections, concurrent.futures, contextlib, gzip, hashl
 from urllib.parse import urlencode
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
-import admin, server, bot
+import panel, server, bot
 
 TOKEN = '100200300:made-up-token-for-tests-only'
 def secret(name): return base64.urlsafe_b64encode(hashlib.sha256(b'test ' + name.encode()).digest()).decode().rstrip('=')
@@ -242,7 +242,7 @@ class Themes(unittest.TestCase):
     def test_old_rooms_are_cleaned_one_by_one(self):
         with Running() as s:
             a, b = (self.two(s, w) for w in ('birinchi', 'ikkinchi')); s.leave('dost', a[0]); s.sql('UPDATE users SET avatar=NULL'); s.sql('UPDATE rooms SET made=made-?', 31 * 86400000); s.sql('UPDATE users SET made=made-?', 31 * 86400000); s.app.store.tidy()
-            self.assertEqual({x[0] for x in s.sql('SELECT id FROM rooms')}, {a[0]}); me = s.api('birinchi', 'GET', 'me')[1]; self.assertEqual((me['name'], me['roomId'], [r['id'] for r in me['rooms']]), ('Ega', None, [a[0]])); self.assertEqual(s.sql("SELECT COUNT(*) FROM users WHERE name='Ega'")[0][0], 1)
+            self.assertEqual({x[0] for x in s.sql('SELECT id FROM rooms')}, {a[0]}); me = s.api('birinchi', 'GET', 'me')[1]; self.assertEqual((me['name'], me['roomId'], [r['id'] for r in me['rooms']]), ('Ega', None, [a[0]])); self.assertEqual(s.sql("SELECT COUNT(*) FROM users WHERE name='Ega'")[0][0], 2)       # the rooms go, whoever has told his name stays
 
 class Moving(unittest.TestCase):
     """A database of the version in which everybody had one room."""
@@ -358,7 +358,7 @@ class Nameless(unittest.TestCase):
         text = json.dumps(seen); [self.assertNotIn(x, text) for x in ('Alibek', 'Aliyor', 'Valiyev', 'aliyor_v', self.id, '12ab9f')]
     def test_nobody_learns(self):
         l = self.hide(anon=True, sign='Alibek', open=True); self.assertEqual((l['anon'], l['mine'], l['sign'], l['from']['id']), (True, True, '', self.id))        # he himself sees that it is his
-        self.assertEqual(self.told(), ['Sizga yangi xat yashirildi!\n\nKimdir xonangizga kirib, anonim xat yashirib ketdi. Qani, topa olasizmi?'])
+        self.assertEqual(self.told(), ['Kimdir xat yashirdi. Topasizmi?'])
         seen = self.all_seen(self.owner); self.silent(seen); self.assertEqual(seen[0]['guests'], []); self.assertEqual((seen[0]['nameless']['letters'], seen[0]['nameless']['at']), (1, l['at'])); e = seen[1]['events'][0]; self.assertEqual((e['type'], e['anon'], e['from']), ('letter', True, self.NOBODY))
         o = seen[3]; self.assertEqual((o['anon'], o['from'], o['sign'], o['text'], o['mine'], o['opened']), (True, self.NOBODY, '', 'Salom!', False, True))
         self.s.person('begona', 'Begona'); other = self.all_seen('begona'); self.silent(other); self.assertEqual((other[0]['letters'][0]['from'], other[0]['guests'], other[0]['nameless']), (self.NOBODY, [], {'letters': 1, 'at': None}))
@@ -366,7 +366,7 @@ class Nameless(unittest.TestCase):
     def test_beside_his_named_letter(self):
         """The same person hides one with his name and two without: nothing joins them, not the message, the guest book, the times or the numbers."""
         named = self.hide(anon=False, sign='Alibek'); time.sleep(.005); hidden = [self.hide(anon=True)['id'] for _ in range(2)]
-        text, = self.told(); self.assertIn('3 ta yangi xat', text); self.assertIn('Alibek xonangizga kirib, xatini yashirib ketdi. Yana 2 ta xat anonim.', text)
+        text, = self.told(); self.assertEqual(text, '3 ta xat yashirildi. Topasizmi?')
         room = self.s.api(self.owner, 'GET', self.path)[1]; g, = room['guests']; self.assertEqual((g['id'], g['at'], room['nameless']['letters']), (self.id, named['at'], 2)); self.silent([l for l in room['letters'] if l['anon']]); self.assertEqual({l['id'] for l in room['letters'] if l['anon']}, set(hidden))
         self.silent([e for e in self.s.api(self.owner, 'GET', f'news?since={self.since}&wait=0')[1]['events'] if e['letterId'] in hidden])
     def test_taken_back(self):
@@ -409,7 +409,7 @@ class Nameless(unittest.TestCase):
             s = self.s; s.app.store.db.execute('DELETE FROM letters'); s.app.store.db.execute('DELETE FROM blocks'); s.app.store.db.execute('DELETE FROM outbox'); all = self.others(); a = self.hide(anon=True)['id']; b = bot.Bot(s.config, lambda *a: None); jobs = b.due(); self.assertEqual(len(jobs[0][2]), 4)
             s.api(self.owner, 'POST', self.path + '/block', {'letterId': a, 'removeLetters': True})
             if how == 'refused': b.send(jobs[0]); b.db.execute("UPDATE outbox SET due=0 WHERE state='new'"); b.pause = 0
-            b.pool.shutdown(); b.db.close(); text, = self.told(); [self.assertIn(n, text) for n in ('3 ta yangi xat', 'Alibek, Botir va yana 1 kishi')]; self.assertNotIn('anonim', text)
+            b.pool.shutdown(); b.db.close(); text, = self.told(); self.assertEqual(text, '3 ta xat yashirildi. Topasizmi?')
     def test_cleaning_tells_nothing(self):
         """A single letter without a name stays, whoever wrote it. A flood of them goes."""
         s = self.s; self.hide(anon=True); self.hide('brauzer', anon=True); self.hide('brauzer', anon=False, sign='Lola'); clean = lambda: s.api(self.owner, 'POST', self.path + '/clean')[1]['removed']; self.assertEqual((clean(), clean(), s.api(self.owner, 'GET', self.path)[1]['hidden']), (1, 0, 2))
@@ -420,7 +420,7 @@ class Nameless(unittest.TestCase):
         l = self.hide(anon=True, cid='takroriy2'); self.assertNotIn('again', l); m = self.hide(anon=False, cid='takroriy2', text='Boshqacha'); self.assertEqual((m['id'], m['anon'], m['text'], m['again'], m['sign']), (l['id'], True, 'Salom!', True, '')); self.assertEqual(self.s.api(self.owner, 'GET', self.path)[1]['hidden'], 1)
     def test_account_is_shown(self):
         """With his name: the owner gets the account that Telegram has signed, not what somebody wrote about himself; other guests and the writer's friends do not."""
-        s = self.s; l = self.hide(anon=False, open=True); want = {'name': 'Aliyor Valiyev', 'username': 'aliyor_v'}; self.assertEqual(self.told()[0].split('\n\n')[1].split()[0], 'Alibek')
+        s = self.s; l = self.hide(anon=False, open=True); want = {'name': 'Aliyor Valiyev', 'username': 'aliyor_v'}; self.assertEqual(self.told(), ['Alibek xat yashirdi. Topasizmi?'])
         room = s.api(self.owner, 'GET', self.path)[1]; self.assertEqual((room['letters'][0]['from']['account'], room['guests'][0]['account'], room['letters'][0]['anon']), (want, want, False)); self.assertEqual(s.api(self.owner, 'POST', f"{self.path}/letters/{l['id']}/open")[1]['from']['account'], want)
         s.person('begona', 'Begona'); text = json.dumps(self.all_seen('begona')); self.assertIn('Alibek', text); [self.assertNotIn(x, text) for x in ('Aliyor', 'aliyor_v', self.id, 'account')]
         now = tg(2, 'Aliyor', username='yangi_nom'); s.api(now, 'GET', 'me'); self.assertEqual(s.api(self.owner, 'GET', self.path)[1]['letters'][0]['from']['account'], {'name': 'Aliyor', 'username': 'yangi_nom'})
@@ -502,8 +502,8 @@ class Strangers(unittest.TestCase):
             big = {('k%02d' % i) + 'x' * 21: 'a' * 32 for i in range(24)}; self.assertEqual(s.api('n0', 'POST', 'me', {'name': 'x', 'avatar': big}, '10.0.8.8'), (400, {'error': 'bad_avatar'}))
         with Running() as s:
             for n in ('ketgan', 'yozgan', 'yangi', 'bezatgan'): s.person(n)
-            full, empty, dressed = s.person('xonali', room=True), s.api('bosh', 'POST', 'rooms', {})[1]['id'], s.api('bezatgan', 'POST', 'rooms', {})[1]['id']; s.leave('yozgan', full); s.person(tg(46), 'Tg'); s.sql("UPDATE users SET made=made-? WHERE name<>'yangi'", 15 * 86400000); s.sql('UPDATE rooms SET made=made-?', 31 * 86400000)
-            s.app.store.tidy(); self.assertEqual({x[0] for x in s.sql('SELECT name FROM users')}, {'yozgan', 'yangi', 'bezatgan', 'xonali', 'Tg'}); self.assertEqual({x[0] for x in s.sql('SELECT id FROM rooms')}, {full, dressed})
+            full, empty, dressed = s.person('xonali', room=True), s.api('bosh', 'POST', 'rooms', {})[1]['id'], s.api('bezatgan', 'POST', 'rooms', {})[1]['id']; s.leave('yozgan', full); s.person(tg(46), 'Tg'); self.assertIn('', {x[0] for x in s.sql('SELECT name FROM users')}); s.sql("UPDATE users SET made=made-? WHERE name<>'yangi'", 15 * 86400000); s.sql('UPDATE rooms SET made=made-?', 31 * 86400000)
+            s.app.store.tidy(); self.assertEqual({x[0] for x in s.sql('SELECT name FROM users')}, {'ketgan', 'yozgan', 'yangi', 'bezatgan', 'xonali', 'Tg'}); self.assertEqual({x[0] for x in s.sql('SELECT id FROM rooms')}, {full, dressed})
     def test_deleted_is_gone(self):
         with Running() as s:
             room = s.person('egasi', room=True); l = s.leave('dost', room, 'OCHIRILADIGAN-SIR')[1]; s.api('egasi', 'DELETE', f"rooms/{room}/letters/{l['id']}"); s.app.store.tidy()
@@ -598,86 +598,199 @@ class FakeTelegram(http.server.ThreadingHTTPServer):
         super().__init__(('127.0.0.1', 0), H); self.url = f'http://127.0.0.1:{self.server_address[1]}'; threading.Thread(target=self.serve_forever, daemon=True).start()
 
 class OwnersPanel(unittest.TestCase):
-    """What the bot shows to those in ADMIN_IDS, and that nobody else gets it."""
-    BOSS = 5005
+    """The panel's own site, the two buttons that lead to it, and that nobody but those in ADMIN_IDS gets anything."""
+    BOSS, URL = 5005, 'https://panel.example/'
     def setUp(self):
-        self.tg = FakeTelegram(); self.s = Running(TELEGRAM_API=self.tg.url, ADMIN_IDS=f'{self.BOSS}, 6006'); self.s.__enter__(); self.bot = bot.Bot(self.s.config, lambda *a: None); self.today = server.day_of(self.s.config)
-    def tearDown(self): self.bot.pool.shutdown(); self.bot.db.close(); self.s.__exit__(); self.tg.shutdown(); self.tg.server_close()
+        self.tg = FakeTelegram(); self.s = Running(TELEGRAM_API=self.tg.url, ADMIN_IDS=f'{self.BOSS}, 6006', PANEL_URL=self.URL, TRUST_PROXY='1'); self.s.__enter__(); self.s.config.panel_port = 0; self.bot = bot.Bot(self.s.config, lambda *a: None); self.today = server.day_of(self.s.config)
+        self.site = panel.Site(self.s.config); threading.Thread(target=self.site.serve_forever, args=(.05,), daemon=True).start(); self.n = 0
+    def tearDown(self): self.site.shutdown(); self.site.server_close(); self.bot.pool.shutdown(); self.bot.db.close(); self.s.__exit__(); self.tg.shutdown(); self.tg.server_close()
+    def raw(self, path, headers=None, method='GET', ip=None):
+        self.n += 1; c = http.client.HTTPConnection('127.0.0.1', self.site.server_address[1], timeout=20); c.request(method, path, headers={'X-Forwarded-For': ip or f'10.1.{self.n // 200}.{self.n % 200}', **(headers or {})}); r = c.getresponse(); d = r.read(); c.close(); return r.status, dict((k.lower(), v) for k, v in r.getheaders()), d
+    def ask(self, path, login=None, **more): st, _, d = self.raw('/api/' + path, {'Authorization': 'tma ' + (init_data(self.BOSS, 'Ega', **more) if login is None else login)}); return st, json.loads(d)
+    def get(self, path): st, d = self.ask(path); self.assertEqual(st, 200, d); return d
     def write(self, text, uid=BOSS, kind='private', **more): self.bot.update({'update_id': 1, 'message': {'chat': {'id': uid if kind == 'private' else -7, 'type': kind}, 'from': {'id': uid, 'first_name': 'Ega', **more}, 'text': text}})
-    def press(self, data, uid=BOSS, kind='private'):
-        self.tg.other.clear(); self.bot.update({'update_id': 2, 'callback_query': {'id': 'q1', 'from': {'id': uid, 'first_name': 'X'}, 'data': data, 'message': {'message_id': 77, 'chat': {'id': uid, 'type': kind}}}})
-        return next((b for m, b in self.tg.other if m == 'editMessageText'), None)
+    def press(self, data, uid=BOSS, kind='private'): self.tg.other.clear(); self.bot.update({'update_id': 2, 'callback_query': {'id': 'q1', 'from': {'id': uid, 'first_name': 'X'}, 'data': data, 'message': {'message_id': 77, 'chat': {'id': uid, 'type': kind}}}})
     def come(self, uid, name, day=0, **more):
         who = tg(uid, name, **more); self.assertEqual(self.s.api(who, 'GET', 'me')[0], 200)
         if day: self.bot.db.execute('UPDATE visits SET day=day-? WHERE user=(SELECT id FROM users WHERE tg=?)', (day, uid)); self.bot.db.execute('UPDATE users SET made=made-? WHERE tg=?', (day * 86400000, uid))
         return who
+    def places(self):
+        """Free places, once the last caller's thread has ended."""
+        end = time.time() + 5
+        while self.site.room._value < 24 and time.time() < end: time.sleep(.02)
+        return self.site.room._value
+    def table(self):
+        """The customers' table (outside the public code: without it nothing is compared)."""
+        csv = os.path.join(HERE, '..', '..', 'server-momiq', 'mijozlar.py')
+        if not os.path.exists(csv): return ''
+        p = subprocess.run([sys.executable, '-B', csv], env={**os.environ, 'DB_PATH': self.s.config.db}, capture_output=True); self.assertEqual(p.returncode, 0, p.stderr); return p.stdout.decode()
+    def yesterday(self):
+        """Everything so far happened a day ago."""
+        for q in ('visits SET day=day-1', 'shown SET day=day-1', 'users SET made=made-86400000', 'rooms SET made=made-86400000', 'letters SET at=at-86400000'): self.bot.db.execute('UPDATE ' + q)
 
-    def test_nobody_else(self):
+    def test_two_buttons(self):
+        rows = lambda: [[b['text'] for b in row] for row in self.tg.sent[-1]['reply_markup']['inline_keyboard']]
+        self.write('/start'); self.assertEqual(rows(), [['O‘yinga kirish'], ['Admin panel']]); self.assertEqual(self.tg.sent[-1]['reply_markup']['inline_keyboard'][1][0]['web_app'], {'url': self.URL}); self.assertIn('startapp', json.dumps(self.tg.sent[-1])); self.assertEqual(self.tg.sent[-1]['text'], bot.START)
+        self.write('/start r_AAAAAAAAAAAA'); self.assertEqual(rows(), [['Xonaga kirish'], ['Admin panel']]); self.assertEqual(self.tg.sent[-1]['text'], bot.START_GUEST)
+        self.write('/admin'); self.assertEqual(rows(), [['Admin panel']]); self.press('a:now'); self.assertEqual(rows(), [['Admin panel']]); self.assertEqual(self.tg.other, [('answerCallbackQuery', {'callback_query_id': 'q1'})])      # a button of the old panel in the chat
+        self.write('/start', 999); self.assertEqual(rows(), [['O‘yinni ochish']]); n = len(self.tg.sent)
         for text in ('/admin', '/admin x', '/stat', 'admin'): self.write(text, 999)
-        self.write('/admin', self.BOSS, 'group'); self.assertEqual(self.tg.sent, []); self.assertIsNone(self.press('a:now', 999)); self.assertIsNone(self.press('a:all:0', self.BOSS, 'group')); self.assertEqual(self.tg.other, [])
-        self.write('/start', 999); self.assertNotIn('a:now', json.dumps(self.tg.sent)); self.write('/start'); self.assertIn('a:now', json.dumps(self.tg.sent[1])); self.assertIn('startapp', json.dumps(self.tg.sent[1]))
-        for odd in ('', 'a:', 'a:now:', 'a:who:-1:0', 'a:who:9999999:0', 'b:now', None, "a:all:0' --"): self.assertIsNone(self.press(odd))
-        self.s.config.admins = frozenset(); self.write('/admin'); self.assertEqual(len(self.tg.sent), 2)
+        self.write('/admin', self.BOSS, 'group'); self.press('a:now', 999); self.press('a:now', self.BOSS, 'group'); self.assertEqual((len(self.tg.sent), self.tg.other), (n, []))
+        self.s.config.panel_url = ''; self.write('/start'); self.assertEqual(rows(), [['O‘yinni ochish']]); self.write('/admin'); self.press('a:now'); self.assertEqual([m['text'] for m in self.tg.sent[n + 1:]], ['Admin panel hali ulanmagan.'] * 2); self.assertEqual(len(self.tg.other), 1); self.bot.menu(); self.write('/admin', 999); self.assertEqual((len(self.tg.sent), len(self.tg.other)), (n + 3, 1))      # no address yet: the owner is told, and the old button does not keep turning
+    def test_nobody_else(self):
+        for path in ('summary', 'people', f'people?day={self.today - 1}'):
+            self.assertEqual([self.ask(path, login)[0] for login in ('', 'x', init_data(self.BOSS, token='1:other'), init_data(self.BOSS, age=13 * 3600), init_data(self.BOSS) + '&user=%7B%22id%22%3A5005%7D')], [401] * 5); self.assertEqual(self.ask(path, init_data(999)), (403, {'error': 'not_admin'})); self.assertEqual(self.ask(path)[0], 200)
+        self.assertEqual(self.raw('/api/summary')[0], 401); self.assertEqual(self.raw('/api/summary?tgWebAppData=' + init_data(self.BOSS))[0], 401); self.assertEqual(self.raw('/api/summary', {'X-Guest': secret('x')})[0], 401); self.assertEqual(self.ask('nothing')[0], 404); self.s.config.admins = frozenset(); self.assertEqual(self.ask('summary')[0], 403)
+    def test_only_its_own_files(self):
+        for path in ('/', '/panel.js', '/panel.css'): st, h, d = self.raw(path); self.assertEqual(st, 200); self.assertIn("default-src 'none'", h['content-security-policy']); self.assertEqual((h['cache-control'], h['x-content-type-options'], h['x-robots-tag'].split(',')[0]), ('no-store', 'nosniff', 'noindex'))
+        for path in ('/index.html', '/../server/server.py', '/%2e%2e/server/.env', '//../panel.js', '/server.py', '/data/rooms.db', '/api', '/api/hello'): self.assertIn(self.raw(path)[0], (401, 404), path)
+        self.assertEqual(self.raw('/', method='POST')[0], 501); self.assertEqual(self.raw('/', method='HEAD')[2], b'')
+        for path in ('/admin', '/panel', '/panel.js', '/api/summary', '/api/people'): self.assertEqual(self.s.raw('GET', path, headers={'Authorization': 'tma ' + init_data(self.BOSS)})[0], 404, path)       # the game knows nothing of it
+    def test_flood_of_questions(self): self.assertEqual({self.raw('/api/summary', ip='10.9.9.9')[0] for _ in range(80)}, {401, 429}); self.assertEqual(self.ask('summary')[0], 200)
+    def test_reads_only(self):
+        """Nothing can be changed through it, and somebody else writing does not stop it."""
+        self.come(11, 'Lola'); other = sqlite3.connect(self.s.config.db, isolation_level=None); other.execute('BEGIN IMMEDIATE')
+        try: self.assertEqual(self.get('summary')['day']['came'], 1)
+        finally: other.execute('ROLLBACK'); other.close()
+        seen = {}; one = panel.Panel.summary
+        def spy(p):
+            try: p.db.execute('DELETE FROM users')
+            except sqlite3.OperationalError as e: seen['no'] = str(e)
+            return one(p)
+        panel.Panel.summary = spy
+        try: self.get('summary')
+        finally: panel.Panel.summary = one
+        self.assertIn('readonly', seen['no'])
     def test_setting(self):
-        self.assertEqual(server.Config({}).admins, frozenset()); self.assertEqual(server.Config({'ADMIN_IDS': ' 5645, 77788 '}).admins, {5645, 77788})
+        self.assertEqual(server.Config({}).admins, frozenset()); self.assertEqual(server.Config({'ADMIN_IDS': ' 5645, 77788 '}).admins, {5645, 77788}); self.assertEqual((server.Config({}).panel_url, server.Config({}).panel_port), ('', 8001))
+        for bad in ({'PANEL_URL': 'http://x.example/'}, {'PANEL_URL': 'https://x.example/a?b'}, {'PANEL_URL': 'javascript:x'}, {'PANEL_URL': 'https://x.example/#a'}, {'PANEL_URL': self.URL, 'PANEL_PORT': '80x'}, {'PANEL_URL': self.URL, 'PANEL_PORT': '-1'}, {'PANEL_URL': self.URL, 'PANEL_PORT': '0'}, {'PANEL_URL': self.URL, 'PANEL_PORT': '99999'}, {'PANEL_URL': self.URL, 'PORT': '8001'}): c = server.Config(bad); self.assertEqual(c.panel_url, ''); self.assertIn('looks wrong', c.panel_fault)      # the game goes on without the panel
+        self.assertEqual((server.Config({'PANEL_URL': self.URL}).panel_url, server.Config({'PANEL_URL': self.URL}).panel_fault), (self.URL, ''))
     def test_counting(self):
         """Once a day, however often he comes; from the browser too, though nothing else is kept of a mere visit; Start in the bot counts as well."""
         for _ in range(3): self.come(11, 'Lola', username='lola_11')
         self.s.api('brauzer', 'GET', 'me'); self.write('/start', 12, first_name='Anvar'); self.write('/start', 12, first_name='Anvar'); self.come(12, 'Anvar'); self.come(13, 'Kecha', 1)
         self.assertEqual(sorted(r[0] for r in self.s.sql('SELECT day FROM visits')), [self.today - 1] + [self.today] * 3); self.assertEqual(self.s.sql('SELECT COUNT(*) FROM users')[0][0], 3); self.assertEqual(self.s.sql('SELECT can_write FROM users WHERE tg=12')[0][0], 1)
-        self.write('/admin'); t = self.tg.sent[-1]['text']; self.assertIn('Kirdi: 3 kishi\nShundan yangi: 2', t); self.assertIn('Kirdi: 4 kishi\nShundan yangi: 3', t); self.assertIn('Odamlar: 3 (Telegram: 3, brauzer: 0)', t)
-        self.assertEqual({r[1] for r in self.s.sql("SELECT cid, name FROM pragma_table_info('visits')")}, {'day', 'user'})       # no hour
+        s = self.get('summary'); self.assertEqual((s['day'], s['week'], s['month']), ({'came': 3, 'new': None, 'letters': 0}, *[{'came': 1, 'new': 1, 'letters': 0}] * 2)); self.assertEqual({k: s['all'][k] for k in ('people', 'telegram', 'browser', 'rooms')}, {'people': 1, 'telegram': 1, 'browser': 0, 'rooms': 0})
+        self.assertEqual([d['day'] for d in s['days']], list(range(self.today - 29, self.today + 1))); self.assertEqual([(d['came'], d['new']) for d in s['days'][-3:]], [(None, None), (1, 1), (3, None)]); self.assertEqual({r[1] for r in self.s.sql("SELECT cid, name FROM pragma_table_info('visits')")}, {'day', 'user'})       # no hour
+    def test_the_picture_and_the_sums_agree(self):
+        """The days counted all at once are the same as each day counted alone."""
+        for i in range(40): self.come(200 + i, f'Odam{i}', i % 9)
+        boss = self.come(300, 'Ega'); room = self.s.person(boss, 'Ega', room=True); [self.s.leave(tg(200 + i, f'Odam{i}'), room, anon=i % 2 == 0) for i in range(8)]; [self.s.sql('UPDATE letters SET at=at-? WHERE writer=(SELECT id FROM users WHERE tg=?)', i * 86400000, 200 + i) for i in range(8)]
+        s = self.get('summary'); db = sqlite3.connect(self.s.config.db); db.row_factory = sqlite3.Row; p = panel.Panel(db, self.s.config)
+        try: self.assertEqual([{k: d[k] for k in ('came', 'new', 'letters')} for d in s['days'] if d['day'] >= s['first']], [p.between(d, d) for d in range(s['first'], self.today + 1)]); self.assertEqual(sum(d['letters'] for d in s['days']), 8); self.assertEqual((s['month']['letters'], s['all']['letters'], s['day']['letters']), (7, 7, 1)); self.assertEqual(s['month']['new'], sum(d['new'] or 0 for d in s['days']))
+        finally: db.close()
     def test_letters_and_rooms(self):
         boss = self.come(21, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.s.leave(self.come(22, 'Aziza'), room, 'sirli gap'); self.s.leave(self.come(23, 'Yashirin'), room, 'boshqa sir', anon=True); self.s.leave(boss, room, 'o‘zimga'); self.yesterday(); self.come(21, 'Ega')
-        every = ''.join(self.press(d)['text'] for d in ('a:now', 'a:days:0', 'a:who:0:0', 'a:all:0')); self.assertIn('Yashirilgan xatlar: 2', every); self.assertIn('Xatlar: 2, topilgani: 0', every); self.assertIn('Xonalar: 1', every)
-        for word in ('sir', 'gap', 'anonim', 'o‘zimga', room): self.assertNotIn(word, every.lower().replace('yashirin', '').replace('yashirilgan', ''))
-        line = lambda name: next(l.split('. ', 1)[1].replace(name, '') for l in self.press('a:all:0')['text'].split('\n') if name in l); self.assertEqual(line('Aziza').replace('22', ''), line('Yashirin').replace('23', ''))      # by name or not: nothing in the list tells them apart
-    def yesterday(self):
-        """Everything so far happened a day ago."""
-        self.bot.db.execute('UPDATE visits SET day=day-1'); self.bot.db.execute('UPDATE users SET made=made-86400000')
+        s, a, d = self.get('summary'), self.get('people'), self.get(f'people?day={self.today - 1}'); self.assertEqual({k: s['all'][k] for k in ('letters', 'found', 'rooms')}, {'letters': 2, 'found': 0, 'rooms': 1}); every = json.dumps((s, a, d), ensure_ascii=False).lower().replace('yashirin', '')
+        for word in ('sir', 'gap', 'anon', 'o‘zimga', room.lower(), '"tg"', 'secret', 'avatar'): self.assertNotIn(word, every)
+        A, Y = ({k: v for k, v in next(p for p in a['people'] if p['name'] == n).items() if k not in ('name', 'real')} for n in ('Aziza', 'Yashirin')); self.assertEqual(A, Y)      # by name or not: nothing in the list tells them apart
     def test_people(self):
         self.come(33, 'Kechagi', 1); self.come(31, 'Botir', last_name='Aliyev', username='botir_a'); self.come(32, 'ali <b>x</b> t.me/x @kanal'); self.s.person('mehmon', 'Mehmon', room=True); self.s.api('mehmon', 'GET', 'me'); self.s.api('sayyoh', 'GET', 'me'); self.yesterday(); y = self.today - 1
-        p = self.press(f'a:who:{y}:0'); t = p['text']; self.assertIn(f'kecha, {admin.date(y)}: 4 kishi', t); self.assertIn('Botir (Botir Aliyev, @botir_a), yangi', t); self.assertIn('Mehmon (brauzer)', t); self.assertIn('Yana 1 kishi kirib, ismini yozmagan', t); self.assertNotIn('Kechagi', t); self.assertEqual(self.press('a:who:0:0')['text'], t)
-        self.assertNotIn('<b>x', t); self.assertNotIn('t.me', t); self.assertNotIn('@kanal', t); self.assertIn('tg://user?id=32', t); self.assertLess(t.index('ali '), t.index('Botir')); self.assertIn(f'a:who:{self.today}:0', json.dumps(p['reply_markup']))
-        q = self.press(f'a:who:{y - 1}:0'); self.assertIn('Kechagi', q['text']); self.assertNotIn(f'a:who:{y - 2}:0', json.dumps(q['reply_markup'])); self.assertIn('sanalmagan', self.press(f'a:who:{y - 9}:0')['text']); self.assertIn(f'Kechagi</a>: oxirgi kirgani {admin.date(y - 1)}', self.press('a:all:0')['text'])
-        self.assertEqual((p['parse_mode'], p['message_id'], self.tg.other[-1][0]), ('HTML', 77, 'answerCallbackQuery'))
+        d = self.get(f'people?day={y}'); self.assertEqual((d['came'], d['nameless'], d['found'], d['more'], d['later']), (4, 1, 3, False, False)); self.assertEqual([p['name'][:5] for p in d['people']], ['ali <', 'Botir', 'Mehmo']); self.assertEqual(d['people'][1], {'name': 'Botir', 'real': 'Botir Aliyev', 'username': 'botir_a', 'telegram': True, 'new': True}); self.assertFalse(d['people'][2]['telegram'])
+        self.assertEqual([p['name'] for p in self.get(f'people?day={y - 1}')['people']], ['Kechagi']); a = self.get('people'); self.assertEqual((a['found'], a['today'], a['people'][-1]['name'], a['people'][-1]['last']), (4, self.today, 'Kechagi', y - 1)); self.assertEqual({p['name'][:3]: p['room'] for p in a['people']}, {'ali': False, 'Bot': False, 'Meh': True, 'Kec': False})
+        self.assertEqual([[p['name'] for p in self.get('people?find=' + q)['people']] for q in ('BOTIR', '%40botir_A', 'aliyev', '%25', 'yoq')], [['Botir']] * 3 + [[], []]); self.assertEqual(self.get(f'people?day={y}&find=mehm')['found'], 1)
+        for odd in ('day=-1', 'day=x', 'page=-1', "find=' OR 1=1 --", 'day=9999999', 'page=99999', 'find=' + 'a' * 5000, 'find=%00'): self.assertEqual(self.ask('people?' + odd.replace(' ', '%20'))[0], 200, odd)
+        self.assertEqual(self.get(f'people?day={self.today + 5}')['people'], [])
+    def test_cyrillic_is_found(self): self.come(34, 'Лола'); self.yesterday(); self.assertEqual(self.get('people?find=%D0%BB%D0%9E%D0%9B')['found'], 1)
     def test_today_only_numbers(self):
-        """The bot tells of an anonymous letter at once: a look at the panel before and after it must not show who has come meanwhile."""
-        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.come(71, 'Doimiy', username='doimiy_71'); self.yesterday(); self.come(self.BOSS, 'Ega'); look = lambda: [self.press(d)['text'] for d in ('a:all:0', f'a:who:{self.today - 1}:0', 'a:who:0:0')]; before = look()
-        for uid, name in ((71, 'Doimiy'), (72, 'Yozuvchi')): self.s.leave(self.come(uid, name, username=f'{name.lower()}_{uid}'), room, 'x', anon=True)
-        after = look(); self.assertEqual([x.replace('\n\nBugun yana 1 kishi qo‘shildi, ularning ismi ertaga chiqadi.', '') for x in after], before); every = after + [self.press(d)['text'] for d in ('a:now', 'a:days:0', f'a:who:{self.today}:0')]
-        self.assertNotIn('ozuvchi', ''.join(every)); self.assertNotIn('oimiy', every[-1]); self.assertIn('3 kishi', every[-1]); self.assertIn('ertaga chiqadi', every[-1]); csv = os.path.join(HERE, '..', '..', 'server-momiq', 'mijozlar.py')
-        if os.path.exists(csv): p = subprocess.run([sys.executable, '-B', csv], env={**os.environ, 'DB_PATH': self.s.config.db}, capture_output=True); self.assertEqual(p.returncode, 0, p.stderr); out = p.stdout.decode(); self.assertNotIn('ozuvchi', out); self.assertIn('Doimiy', out); self.assertIn(admin_day(self.today - 1), out); self.assertNotIn(admin_day(self.today), out); self.assertNotIn(",',", out)
+        """The bot tells of an anonymous letter at once: a look at the panel before and after it must not show who has come meanwhile. Only two numbers of today move, whatever he does: new, back after a while, with another name or @username, with his name for the first time, with a room."""
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.come(71, 'Doimiy', username='doimiy_71'); self.come(73, 'Hisobsiz'); self.come(74, 'Ilgari'); [self.come(u, n) for u, n in ((75, 'Ruxsat'), (76, 'Bosgan'))]; mine = self.s.person(self.come(77, 'Topgan'), 'Topgan', room=True); found = self.s.leave(boss, mine, 'top')[1]['id']; self.s.leave(boss, mine, 'ikkinchi'); nameless = self.s.api('nomsiz', 'GET', 'me')[1]['id']; [self.yesterday() for _ in range(12)]; self.bot.db.execute("INSERT INTO visits SELECT ?, id FROM users WHERE tg<>74", (self.today - 1,)); self.bot.db.execute('INSERT INTO visits VALUES(?,?)', (self.today - 1, nameless))
+        self.come(self.BOSS, 'Ega'); ask = ['people', f'people?day={self.today - 1}', f'people?day={self.today - 12}'] + ['people?find=' + q for q in ('doimiy', 'boshqa', 'yangi', 'kelin')]; look = lambda: [self.get(q) for q in ask]; before, sums, table = look(), self.get('summary'), self.table(); self.assertEqual(before[1]['nameless'], 1)
+        for who, name in ((tg(71, 'Doimiy', username='yangi_nom'), 'Boshqa'), (tg(72, 'Yozuvchi', username='yozuvchi_72'), 'Yozuvchi'), (tg(73, 'Hisobsiz', last_name='Kelin', username='kelin_73'), 'Hisobsiz'), (tg(74, 'Ilgari'), 'Ilgari'), ('nomsiz', 'Kelinchak')):
+            self.s.api(who, 'GET', 'me'); self.s.person(who, name, room=True); self.s.leave(who, room, 'x', anon=True); self.assertEqual((look(), self.table()), (before, table), name)
+        for uid, name, do in ((75, 'Ruxsat', lambda w: self.s.api(tg(75, 'Ruxsat', allows_write_to_pm=True), 'GET', 'me')), (76, 'Bosgan', lambda w: self.write('/start', 76, first_name='Bosgan')), (77, 'Topgan', lambda w: self.assertEqual(self.s.api(w, 'POST', f'rooms/{mine}/letters/{found}/open')[0], 200))):
+            who = tg(uid, name); do(who); self.s.leave(who, room, 'x', anon=True); self.s.leave(who, self.s.person('boshqa xona', 'Begona', room=True), 'ismim bilan', anon=False); self.assertEqual((look(), self.table()), (before, table), name)
+        after = self.get('summary'); self.assertEqual((after['day']['came'] - sums['day']['came'], after['day']['letters'] - sums['day']['letters']), (9, 11)); [x.pop('clock') for x in (after, sums)]; [(x.pop('day'), x['days'].pop()) for x in (after, sums)]; self.assertEqual(after.pop('bot')['lost'], sums.pop('bot')['lost']); self.assertEqual(after, sums)
+        t = self.get(f'people?day={self.today}'); self.assertEqual((t['came'], t['later'], t['people'], t['found'], t['nameless']), (10, True, [], 0, 0)); self.assertEqual(self.get(f'people?day={self.today}&find=yozuvchi'), t); self.assertNotIn('ozuvchi', json.dumps([t, self.get('summary'), self.get('people?find=yozuvchi')]))
+        if table: [self.assertNotIn(w, table) for w in ('ozuvchi', 'yangi_nom', 'Boshqa', 'elin', admin_day(self.today), ",',")]; self.assertIn('Doimiy', table); self.assertIn(admin_day(self.today - 1), table); self.yesterday(); new = self.table(); [self.assertIn(w, new) for w in ('Yozuvchi', 'yangi_nom', 'Boshqa')]; rows = new.splitlines()[1:]; self.assertEqual(rows, sorted(rows, key=lambda x: x.split(',')[0].casefold())); self.assertIn(',ha,', next(x for x in rows if x.startswith('Bosgan')))
+    def test_tomorrow_the_new_names(self):
+        """What was held back for the day is there when it is over, and nothing old is left."""
+        self.come(71, 'Doimiy', username='eski_nom'); self.yesterday(); self.come(71, 'Doimiy', username='yangi_nom'); self.s.person(tg(71, 'Doimiy', username='yangi_nom'), 'Boshqa'); self.come(71, 'Doimiy', username='uchinchi'); self.assertEqual([(p['name'], p['username']) for p in self.get('people')['people']], [('Doimiy', 'eski_nom')])
+        self.yesterday(); self.assertEqual([(p['name'], p['username']) for p in self.get('people')['people']], [('Boshqa', 'uchinchi')]); self.s.app.store.tidy(); self.assertEqual(self.s.sql('SELECT COUNT(*) FROM shown')[0][0], 0)
+        self.come(71, 'Doimiy', username='tortinchi'); self.assertEqual(self.get('people')['people'][0]['username'], 'uchinchi'); self.s.api(tg(71, 'Doimiy', username='tortinchi'), 'DELETE', 'me'); self.assertEqual((self.get('people')['people'], self.s.sql('SELECT COUNT(*) FROM shown')[0][0]), ([], 0))
+    def test_taking_a_letter_away_tells_nothing(self):
+        """The owner deletes an anonymous letter of long ago: nobody may vanish from the panel with it."""
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); [self.s.person(n, n) for n in ('Sevara', 'Rustam')]; l = self.s.leave('Sevara', room, 'x', anon=True)[1]; self.s.leave('Rustam', room, 'y'); [self.yesterday() for _ in range(20)]
+        before = self.get('people'); self.assertEqual(before['found'], 3); self.assertEqual(self.s.api(boss, 'DELETE', f"rooms/{room}/letters/{l['id']}")[0], 200); self.s.app.store.tidy(); self.assertEqual(self.get('people'), before)
+    def test_blocked_and_gone(self):
+        """Blocked for an anonymous letter, he deletes himself and comes back: nothing tells him from somebody else who did the same."""
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); B, C = self.come(71, 'Bahor'), self.come(72, 'Charos'); l = self.s.leave(B, room, 'x', anon=True)[1]; self.s.leave(C, room, 'y', anon=True); [self.yesterday() for _ in range(3)]
+        self.assertEqual(self.s.api(boss, 'POST', f'rooms/{room}/block', {'letterId': l['id']})[0], 200); [self.assertEqual(self.s.api(w, 'DELETE', 'me')[0], 200) for w in (B, C)]; self.assertEqual([p['name'] for p in self.get('people')['people']], ['Ega']); t = self.table(); [self.assertNotIn(x, t) for x in ('71', '72', 'Bahor')]
+        for w, n in ((B, 'Bahor'), (C, 'Charos')): self.come(int(n == 'Charos') + 71, n); self.s.person(w, n)
+        self.assertEqual(self.s.leave(B, room, 'yana', anon=True)[0], 403); self.yesterday(); d = self.get(f'people?day={self.today - 1}')['people']; self.assertEqual([(p['name'], p['new']) for p in d], [('Bahor', True), ('Charos', True)]); t = self.table().splitlines(); self.assertTrue(not t[0] or len({','.join(x.split(',')[4:]) for x in t if x[:5] in ('Bahor', 'Charo')}) == 1, t)
+    def test_name_given_later(self):
+        """A line made by an anonymous letter of a nameless browser guest: when he tells his name later, that day does not stand beside it."""
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.s.api('Xurshid', 'GET', 'me'); self.s.leave('Xurshid', room, 'x', anon=True); self.s.api('Yoqub', 'GET', 'me'); [self.yesterday() for _ in range(4)]; [self.s.person(n, n) for n in ('Xurshid', 'Yoqub')]; self.yesterday()
+        self.assertEqual({p['name']: p['new'] for p in self.get(f'people?day={self.today - 5}')['people'] if p['name'] != 'Ega'}, {'Xurshid': False, 'Yoqub': False}); self.assertEqual({p['name']: p['new'] for p in self.get(f'people?day={self.today - 1}')['people']}, {'Xurshid': True, 'Yoqub': True})
+    def test_a_place_is_given_back(self):
+        """When no thread can be started the caller is dropped, not the place."""
+        old = http.server.ThreadingHTTPServer.process_request
+        def no(*_): raise RuntimeError("can't start new thread")
+        http.server.ThreadingHTTPServer.process_request = no
+        try:
+            for _ in range(30):
+                with self.assertRaises((OSError, http.client.HTTPException)): self.raw('/')
+        finally: http.server.ThreadingHTTPServer.process_request = old
+        self.assertEqual((self.raw('/')[0], self.places()), (200, 24))
+    def test_letter_after_midnight(self):
+        """He opened the page before midnight and writes after it: he is counted on the day of the letter."""
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.come(71, 'Zarina'); self.yesterday(); self.assertEqual(self.get('summary')['day']['came'], 0); self.s.leave(tg(71, 'Zarina'), room, 'x', anon=True); s = self.get('summary'); self.assertEqual((s['day']['came'], s['day']['letters']), (1, 1))
+    def test_endless_questions(self):
+        """Neither much nor slowly sent questions hold the panel: at most 32 KB and so many seconds in all."""
+        address = ('127.0.0.1', self.site.server_address[1]); old = panel.Handler.timeout; panel.Handler.timeout = 1.5
+        try:
+            with socket.create_connection(address, timeout=10) as k:
+                with contextlib.suppress(OSError): k.sendall(b'GET / HTTP/1.0\r\n' + b''.join(b'X-%d: %s\r\n' % (i, b'a' * 9000) for i in range(9)) + b'\r\n')
+                got = b''
+                with contextlib.suppress(OSError): got = k.recv(4000)
+                self.assertNotIn(b'200', got[:20])
+            with socket.create_connection(address, timeout=10) as k:
+                t = time.time(); k.sendall(b'GET / HTTP/1.0\r\nX-A: ')
+                with contextlib.suppress(OSError):
+                    while time.time() - t < 8: k.sendall(b'a'); time.sleep(.3)
+                self.assertLess(time.time() - t, 5)
+        finally: panel.Handler.timeout = old
+        self.assertEqual(self.raw('/')[0], 200); self.assertEqual(self.places(), 24)
     def test_old_database_begins_with_what_is_known(self):
         """People and letters from before the counting: they were there on those days."""
         who = self.come(81, 'Eski'); room = self.s.person(who, 'Eski', room=True); l = self.s.leave(self.come(82, 'Dost'), room)[1]; db = self.bot.db; day = 86400000
         db.execute('DELETE FROM visits'); db.execute('PRAGMA user_version=0'); db.execute('UPDATE users SET made=made-?', (5 * day,)); db.execute('UPDATE letters SET at=at-?', (3 * day,)); [server.Store._begin_counting(self.s.app.store) for _ in range(2)]
-        self.assertEqual([tuple(x) for x in db.execute('SELECT day, COUNT(*) FROM visits GROUP BY day ORDER BY day')], [(self.today - 5, 2), (self.today - 3, 1)]); self.assertIn(f'{admin.date(self.today)}dan beri sanaladi', self.press('a:now')['text']); self.assertIn(f'{admin.date(self.today)}gacha faqat yangi', self.press('a:days:0')['text'])
+        self.assertEqual([tuple(x) for x in db.execute('SELECT day, COUNT(*) FROM visits GROUP BY day ORDER BY day')], [(self.today - 5, 2), (self.today - 3, 1)]); s = self.get('summary'); self.assertEqual((s['first'], s['whole']), (self.today - 5, self.today)); self.assertEqual([d['came'] for d in s['days'][-7:]], [None, 2, 0, 1, 0, 0, 0])
     def test_counting_never_shuts_the_door(self):
         """Somebody else holds the database: who is known comes in all the same, and nobody waits long."""
         who = self.come(91, 'Lola'); room = self.s.person(who, 'Lola', room=True); self.s.person('mehmon', 'Mehmon'); self.bot.db.execute('DELETE FROM visits'); self.bot.db.execute('UPDATE rooms SET seen=0'); other = sqlite3.connect(self.s.config.db, isolation_level=None); other.execute('BEGIN IMMEDIATE'); t = time.time()
         try: self.assertEqual([self.s.api(*x)[0] for x in ((who, 'GET', 'me'), ('mehmon', 'GET', 'me'), (who, 'GET', f'rooms/{room}'), ('mehmon', 'GET', f'rooms/{room}'))], [200] * 4); self.assertLess(time.time() - t, 3)
         finally: other.execute('ROLLBACK'); other.close()
     def test_panel_never_stops_the_others(self):
-        self.tg.refuse = {'setMyCommands': (429, {'retry_after': 30}), 'editMessageText': (429, {'retry_after': 30})}; self.bot.menu()
+        self.tg.refuse = {'setMyCommands': (429, {'retry_after': 30})}; self.bot.menu(); self.tg.answers = [(429, {'retry_after': 30})]
         with contextlib.suppress(bot.Failed): self.press('a:now')
         self.assertEqual(self.bot.pause, 0); self.assertEqual(self.tg.other[-1][0], 'answerCallbackQuery')
     def test_long_lists(self):
-        for i in range(37): self.come(100 + i, f'Odam{i:02} ' + '&' * 17, last_name='&' * 60, username=f'odam_{i:02}' + 'x' * 20)
-        self.yesterday(); y = self.today - 1; a, b, c, d = (self.press(f'a:who:{y}:{i}') for i in range(4)); self.assertIn(f'a:who:{y}:1', json.dumps(a)); self.assertIn('31. Odam30', c['text']); self.assertNotIn(f'a:who:{y}:3', json.dumps(c)); self.assertIn('37 kishi', d['text'])
-        for x in (a, b, c, self.press('a:all:0')): self.assertLess(len(re.sub('<[^>]+>', '', x['text']).replace('&amp;', '&')), 4096)
-        self.assertIn('37', self.press('a:days:0')['text']); self.assertEqual(self.press('a:days:3')['message_id'], 77); self.assertEqual(len({admin.date(d, True).split('-')[1] for d in range(20820, 21185)}), 12)
+        for i in range(107): self.come(100 + i, f'Odam{i:03}')
+        self.yesterday(); y = self.today - 1; pages = [self.get(f'people?day={y}&page={i}') for i in range(4)]; self.assertEqual([(len(p['people']), p['more'], p['came']) for p in pages], [(50, True, 107), (50, True, 107), (7, False, 107), (0, False, 107)]); self.assertEqual([p['name'] for q in pages for p in q['people']], [f'Odam{i:03}' for i in range(107)]); self.assertEqual(len({p['name'] for i in range(3) for p in self.get(f'people?page={i}')['people']}), 107)
     def test_account_is_kept_for_the_panel_only(self):
         self.come(41, 'Lola', username='lola'); self.assertEqual(self.s.sql('SELECT tg_username FROM users WHERE tg=41')[0][0], 'lola'); self.come(41, 'Lola', username='yangi_lola'); self.assertEqual(self.s.sql('SELECT tg_username FROM users WHERE tg=41')[0][0], 'yangi_lola')
         self.s.config.admins = frozenset(); self.come(42, 'Anvar', username='anvar'); self.assertEqual(self.s.sql('SELECT tg_username FROM users WHERE tg=42')[0][0], '')
         self.s.config.admins = frozenset({1}); boss = tg(43, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.s.leave(self.come(41, 'Lola', username='lola'), room, 'eski sahifadan'); self.s.leave(self.come(44, 'Sirli', username='sirli_44'), room, 'x', anon=True)
         seen = json.dumps(self.s.api(boss, 'GET', f'rooms/{room}')[1]); self.assertNotIn('lola"', seen.replace('"Lola"', '')); self.assertNotIn('irli', seen)       # the panel's list changes nothing for the owners of rooms
     def test_forget(self):
-        who = self.come(51, 'Lola', username='lola'); self.s.api(who, 'DELETE', 'me'); self.assertEqual(self.s.sql('SELECT COUNT(*) FROM visits')[0][0], 0); self.assertNotIn('ola', self.press('a:all:0')['text'].replace('Hamma odamlar', ''))
+        who = self.come(51, 'Lola', username='lola'); self.yesterday(); self.assertEqual(self.get('people')['found'], 1); self.s.api(who, 'DELETE', 'me'); self.assertEqual(self.s.sql('SELECT COUNT(*) FROM visits')[0][0], 0); self.assertEqual(self.get('people')['people'], [])
     def test_flood(self):
         self.s.app.store.visitors = server.Buckets(3 / 3600, 3); [self.s.api(f'soxta{i}', 'GET', 'me') for i in range(9)]; self.assertEqual(self.s.sql('SELECT COUNT(*) FROM visits')[0][0], 3); self.come(61, 'Haqiqiy'); self.assertEqual(self.s.sql('SELECT COUNT(*) FROM visits')[0][0], 4)
-    def test_menu_and_unchanged(self):
-        self.bot.menu(); self.assertEqual({(m, b['scope']['chat_id']) for m, b in self.tg.other}, {('setMyCommands', 5005), ('setMyCommands', 6006)})
+    def test_menu(self): self.bot.menu(); self.assertEqual({(m, b['scope']['chat_id'], b['commands'][0]['description']) for m, b in self.tg.other}, {('setMyCommands', 5005, 'Admin panel'), ('setMyCommands', 6006, 'Admin panel')})
+    def test_three_programs_together(self):
+        """both.py starts the panel only when somebody may open it, and stops everything."""
+        def run(env):
+            with socket.socket() as x, socket.socket() as y: x.bind(('127.0.0.1', 0)); y.bind(('127.0.0.1', 0)); a, b = x.getsockname()[1], y.getsockname()[1]
+            with tempfile.TemporaryDirectory() as d:
+                p = subprocess.Popen([sys.executable, '-B', os.path.join(HERE, 'both.py')], env={'PATH': os.environ['PATH'], 'PORT': str(a), 'PANEL_PORT': str(b), 'DB_PATH': d + '/x/rooms.db', 'TELEGRAM_API': self.tg.url, 'BOT_TOKEN': TOKEN, **env}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                try:
+                    end = time.time() + (15 if 'PANEL_URL' in env else 3)
+                    while time.time() < end:
+                        try: c = http.client.HTTPConnection('127.0.0.1', b, timeout=5); c.request('GET', '/api/summary', headers={'Authorization': 'tma ' + init_data(self.BOSS)}); return c.getresponse().status
+                        except OSError: time.sleep(.2)
+                finally: p.send_signal(signal.SIGTERM); out = p.communicate(timeout=20)[0].decode(); self.assertNotIn('Traceback', out)
+        self.assertEqual(run({'ADMIN_IDS': str(self.BOSS), 'PANEL_URL': self.URL}), 200); self.assertIsNone(run({'ADMIN_IDS': str(self.BOSS)}))
 
 class Notifications(unittest.TestCase):
     def setUp(self):
@@ -700,9 +813,9 @@ class Notifications(unittest.TestCase):
 
     def test_letters_joined_into_one(self):
         _, room = self.owner(); Lola, Anvar = tg(31), tg(32); self.s.person(Lola, 'Lola'); self.s.person(Anvar, 'A @kanal t.me/x'); self.s.leave(Lola, room, 'sir'); self.assertEqual(self.round(), 1)
-        m = self.tg.sent[0]; self.assertEqual(m['chat_id'], 700); self.assertIn('Lola', m['text']); self.assertIn('Sizga yangi xat yashirildi', m['text']); self.assertNotIn('sir', m['text'].split('Lola')[0]); self.assertEqual(m['reply_markup']['inline_keyboard'][0][0]['url'], f'https://t.me/xona_test_bot?startapp=r_{room}')
+        m = self.tg.sent[0]; self.assertEqual(m['chat_id'], 700); self.assertEqual(m['text'], 'Lola xat yashirdi. Topasizmi?'); self.assertEqual(m['reply_markup']['inline_keyboard'][0][0]['url'], f'https://t.me/xona_test_bot?startapp=r_{room}')
         for who in (Lola, Lola, Anvar): self.s.leave(who, room)
-        self.assertEqual(self.round(), 1); self.assertEqual(len(self.tg.sent), 2); self.assertIn('3 ta yangi xat', self.tg.sent[1]['text']); self.assertIn('Lola va A kanal t me x', self.tg.sent[1]['text']); self.assertNotIn('@', self.tg.sent[1]['text']); self.assertNotIn('t.me', self.tg.sent[1]['text']); self.assertEqual(self.round(), 0)
+        self.assertEqual(self.round(), 1); self.assertEqual(len(self.tg.sent), 2); self.assertEqual(self.tg.sent[1]['text'], '3 ta xat yashirildi. Topasizmi?'); self.assertEqual(self.round(), 0); self.s.leave(Anvar, room); self.round(); self.assertEqual(self.tg.sent[2]['text'], 'A kanal t me x xat yashirdi. Topasizmi?')
     def test_window_of_a_minute(self):
         self.s.config.join_seconds = 60; _, room = self.owner(); self.s.leave('Lola', room); self.assertEqual(self.round(), 0); due = self.bot.db.execute('SELECT due FROM outbox').fetchone()[0]; self.assertAlmostEqual(due - time.time(), 60, delta=2); self.s.leave('Lola', room); self.assertEqual(self.bot.db.execute('SELECT COUNT(*), MAX(due) FROM outbox').fetchone()[:], (1, due))
     def test_only_when_wanted(self):
@@ -713,7 +826,7 @@ class Notifications(unittest.TestCase):
         _, room = self.owner(); self.s.leave('Lola', room); self.tg.answers = [(429, {'retry_after': 7}), (500, {}), (502, {})]
         self.assertEqual(self.round(), 1); o = self.bot.db.execute('SELECT * FROM outbox').fetchone(); self.assertEqual((o['state'], o['tries']), ('new', 0)); self.assertGreater(o['due'] - time.time(), 6); self.assertGreater(self.bot.pause - time.monotonic(), 6); self.assertEqual(self.round(), 0)
         for tries in (1, 2): self.soon(); self.round(); o = self.bot.db.execute('SELECT * FROM outbox').fetchone(); self.assertEqual((o['state'], o['tries']), ('new', tries)); self.assertGreater(o['due'], time.time() + 3)
-        self.s.leave('Lola', room); self.soon(); self.round(); self.assertEqual(len(self.tg.sent), 1); self.assertIn('2 ta yangi xat', self.tg.sent[0]['text']); self.soon(); self.assertEqual(self.round(), 0)
+        self.s.leave('Lola', room); self.soon(); self.round(); self.assertEqual(len(self.tg.sent), 1); self.assertIn('2 ta xat', self.tg.sent[0]['text']); self.soon(); self.assertEqual(self.round(), 0)
     def test_stop_on_403(self):
         who, room = self.owner(); self.s.leave('Lola', room); self.tg.answers = [(403, {})]; self.round(); self.assertEqual(self.bot.db.execute('SELECT state FROM outbox').fetchone()[0], 'refused'); self.s.leave('Lola', room); self.soon(); self.assertEqual(self.round(), 0); self.assertEqual(len(self.tg.times), 1)
         self.assertFalse(self.s.api({'tg': init_data(700)}, 'GET', 'me')[1]['canWrite'])
@@ -721,7 +834,7 @@ class Notifications(unittest.TestCase):
         _, room = self.owner(); self.s.leave('Lola', room); self.tg.answers = [(500, {})] * 20
         for _ in range(20): self.soon(); self.round()
         o = self.bot.db.execute('SELECT * FROM outbox').fetchone(); self.assertEqual((o['state'], o['tries']), ('new', 20)); self.assertLess(o['due'] - time.time(), 721)       # an evening without a line is no reason to give up
-        self.bot.db.execute('UPDATE outbox SET tries=149'); self.tg.answers = [(500, {})]; self.soon(); self.round(); self.assertEqual(self.bot.db.execute('SELECT state FROM outbox').fetchone()[0], 'failed'); self.s.leave('Lola', room); self.soon(); self.round(); self.assertIn('2 ta yangi xat', self.tg.sent[-1]['text'])       # the next message counts what was given up
+        self.bot.db.execute('UPDATE outbox SET tries=149'); self.tg.answers = [(500, {})]; self.soon(); self.round(); self.assertEqual(self.bot.db.execute('SELECT state FROM outbox').fetchone()[0], 'failed'); self.s.leave('Lola', room); self.soon(); self.round(); self.assertIn('2 ta xat', self.tg.sent[-1]['text'])       # the next message counts what was given up
         self.bot.tg.host = '127.0.0.1:9'; self.bot.tg.drop(); self.tg.answers = []; self.s.leave('Lola', room); self.round(); self.assertEqual(self.bot.db.execute("SELECT tries FROM outbox WHERE state='new'").fetchone()[0], 1)
     def test_speed_and_start(self):
         """60 rooms get a message: all once, at most 25 a second; /start is answered in between."""
@@ -729,8 +842,8 @@ class Notifications(unittest.TestCase):
         for i, r in enumerate(rooms): self.assertEqual(self.s.leave(f'g{i % 20}', r)[0], 200)
         self.tg.updates = [{'update_id': 5, 'message': {'chat': {'id': 1000, 'type': 'private'}, 'text': '/start r_' + rooms[0]}}, {'update_id': 6, 'message': {'chat': {'id': -5, 'type': 'group'}, 'text': '/start'}}, {'update_id': 7, 'my_chat_member': {'chat': {'id': 1001, 'type': 'private'}, 'new_chat_member': {'status': 'kicked'}}}, {'update_id': 8, 'message': None}]
         self.start(); self.wait(lambda: len(self.tg.sent) >= 60, 15); time.sleep(.5); t = self.tg.times
-        self.assertGreater(min((b - a for a, b in zip(sorted(t), sorted(t)[25:])), default=9), .9); chats = [m['chat_id'] for m in self.tg.sent if 'yashirildi' in m['text']]; self.assertEqual(len(chats), len(set(chats))); self.assertGreaterEqual(len(chats), 59)
-        hello = [m for m in self.tg.sent if 'Assalomu' in m['text']]; self.assertEqual([m['chat_id'] for m in hello], [1000]); self.assertIn('startapp=r_' + rooms[0], json.dumps(hello)); self.assertEqual(self.bot.db.execute('SELECT can_write FROM users WHERE tg=1001').fetchone()[0], 0)
+        self.assertGreater(min((b - a for a, b in zip(sorted(t), sorted(t)[25:])), default=9), .9); chats = [m['chat_id'] for m in self.tg.sent if 'yashirdi' in m['text']]; self.assertEqual(len(chats), len(set(chats))); self.assertGreaterEqual(len(chats), 59)
+        hello = [m for m in self.tg.sent if m['text'] == bot.START_GUEST]; self.assertEqual([m['chat_id'] for m in hello], [1000]); self.assertIn('startapp=r_' + rooms[0], json.dumps(hello)); self.assertEqual(self.bot.db.execute('SELECT can_write FROM users WHERE tg=1001').fetchone()[0], 0)
     def test_bad_token_and_buttons(self):
         self.bot.tg.token = 'wrong'; self.start(); self.running.join(5); self.assertFalse(self.running.is_alive()); self.assertNotIn('wrong', ' '.join(self.log)); c = self.bot.c
         c.app_url = 'https://xona.example/'; self.assertEqual(self.bot.button('x', 'ROOM12')['inline_keyboard'][0][0]['web_app']['url'], 'https://xona.example/?room=ROOM12'); c.bot_app = 'xona'; self.assertEqual(self.bot.button('x', 'ROOM12')['inline_keyboard'][0][0]['url'], 'https://t.me/xona_test_bot/xona?startapp=r_ROOM12')
@@ -741,8 +854,8 @@ class Notifications(unittest.TestCase):
         """What a browser guest calls himself never comes into Telegram; people known through Telegram are named."""
         _, room = self.owner()
         for i in range(3): self.s.person(f'b{i}', 'Hamma sendan kuladi'); self.s.leave(f'b{i}', room, sign='Hamma sendan kuladi')
-        self.round(); self.s.leave('b0', room, sign='Hamma'); self.round(); T = tg(51, 'Dono'); self.s.person(T, 'Dono'); self.s.leave(T, room); self.s.leave('b1', room); self.round()
-        text = [m['text'].split('\n\n')[1] for m in self.tg.sent]; self.assertNotIn('Hamma sendan', ' '.join(text)); self.assertTrue(text[0].startswith('3 mehmon xonangizga'), text); self.assertTrue(text[1].startswith('Bir mehmon xonangizga'), text); self.assertTrue(text[2].startswith('Dono va yana 1 kishi xonangizga'), text)
+        self.round(); self.s.leave('b0', room, sign='Hamma'); self.round(); T = tg(51, 'Dono'); self.s.person(T, 'Dono'); self.s.leave(T, room); self.round()
+        self.assertEqual([m['text'].split(' xat ')[0] for m in self.tg.sent], ['3 ta', 'Bir mehmon', 'Dono'])
         self.assertEqual([bot.harmless(x) for x in ('हिन्दी.com', 'evil\u200d.com', 'a。com', 'evil.example/x', 'A. Navoiy', 'Ali.')], ['हिन्दी com', 'evil\u200d com', 'a com', 'evil example x', 'A. Navoiy', 'Ali.'])
     def test_pace(self):
         """At once; then a minute between two messages while the owner does not come, from the fifth on ten; at once again when he was there; after thirty in a day every hour."""
@@ -756,8 +869,8 @@ class Notifications(unittest.TestCase):
     def test_several_rooms(self):
         """Every message is about one room, says which, and its button leads there. Who has one room reads what he always read."""
         who, old = self.owner(); self.s.leave('Lola', old); self.round(); self.assertNotIn('Xona:', self.tg.sent[0]['text']); self.s.config.theme = NAVROZ; new = self.s.api(who, 'POST', 'rooms', {'title': 'Bahor', 'note': ''})[1]['id']; self.assertNotEqual(old, new)
-        self.s.leave('Lola', new); [self.s.leave('Vali', old) for _ in range(2)]; self.assertEqual(self.round(), 2); got = {m['reply_markup']['inline_keyboard'][0][0]['url'].split('r_')[1]: m['text'] for m in self.tg.sent[1:]}; self.assertEqual(set(got), {old, new})
-        self.assertIn('Sizga yangi xat', got[new]); self.assertTrue(got[new].endswith('\n\nXona: Bahor (Navroz 2027)')); self.assertIn('2 ta yangi xat', got[old]); self.assertTrue(got[old].endswith('\n\nXona: Yangi yil 2027'), got[old])
+        self.s.leave('Lola', new); [self.s.leave('Vali', old) for _ in range(2)]; self.assertEqual(self.round(), 2); got = {m['reply_markup']['inline_keyboard'][0][0]['url'].split('startapp=r_')[1]: m['text'] for m in self.tg.sent[1:]}; self.assertEqual(set(got), {old, new})
+        self.assertIn('Bir mehmon xat yashirdi', got[new]); self.assertTrue(got[new].endswith('\n\nXona: Bahor (Navroz 2027)')); self.assertIn('2 ta xat', got[old]); self.assertTrue(got[old].endswith('\n\nXona: Yangi yil 2027'), got[old])
     def test_pace_for_several_rooms(self):
         """So many a day is for the owner, not for each of his rooms; a minute and ten are for the room he does not come to."""
         self.s.config.pace_seconds = 60; self.s.config.messages_day = 10; who, old = self.owner(); self.s.config.theme = NAVROZ; new = self.s.api(who, 'POST', 'rooms', {'title': '', 'note': ''})[1]['id']; n = 0
@@ -792,12 +905,12 @@ class Notifications(unittest.TestCase):
         _, room = self.owner(); self.s.leave('Lola', room); self.bot.due(); self.s.leave('Vali', room); more = [bot.Bot(self.s.config, self.log.append)]
         try:
             for b in more: [b.send(j) for j in b.due()]; len(more) < 2 and more.append(bot.Bot(self.s.config, self.log.append))
-            self.assertEqual(len(self.tg.sent), 1); self.assertIn('2 ta yangi xat', self.tg.sent[0]['text']); self.assertEqual(self.rows("SELECT COUNT(*) FROM outbox WHERE state IN ('new','sending')"), [(0,)])
+            self.assertEqual(len(self.tg.sent), 1); self.assertIn('2 ta xat', self.tg.sent[0]['text']); self.assertEqual(self.rows("SELECT COUNT(*) FROM outbox WHERE state IN ('new','sending')"), [(0,)])
         finally: [(b.pool.shutdown(), b.db.close()) for b in more]
     def test_killed_after_joining(self):
         """An earlier letter, waiting because Telegram failed, and a new one: killed while both are on their way, the next start tells of both."""
         _, room = self.owner(); self.s.leave('Lola', room); self.tg.answers = [(500, {})]; self.round(); time.sleep(.005); self.s.leave('Vali', room); self.soon(); self.assertEqual(len(self.bot.due()[0][2]), 2); b = bot.Bot(self.s.config, self.log.append)
-        try: [b.send(j) for j in b.due()]; self.assertEqual(len(self.tg.sent), 1); self.assertIn('2 ta yangi xat', self.tg.sent[0]['text'])
+        try: [b.send(j) for j in b.due()]; self.assertEqual(len(self.tg.sent), 1); self.assertIn('2 ta xat', self.tg.sent[0]['text'])
         finally: b.pool.shutdown(); b.db.close()
     def test_second_copy_touches_nothing(self):
         _, room = self.owner(); self.s.leave('Lola', room); self.bot.due(); lock = bot.only_one(self.s.config.db)
