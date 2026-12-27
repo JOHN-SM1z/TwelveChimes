@@ -89,7 +89,7 @@ export const T = {
   notify: 'Yangi xat haqida xabar', notifyAsk: 'Ruxsat berish', notifyOn: 'Yoqilgan', notifyNo: 'Brauzer ruxsat bermadi',
   editMe: 'Ism va avatarni o‘zgartirish',
   onlyTelegram: 'Faqat Telegramdan mehmonlar', onlyTelegramHint: 'Brauzerdan kirganlar xat yashira olmaydi',
-  seenBy: 'O‘yin egasi kimlar kirganini ko‘radi: ularning ismini, Telegramdagi ismini, @username’ini va Telegram ID’sini. Xatlar matni va anonim xatni kim yozgani unga ko‘rsatilmaydi. Lekin uning o‘z xonasiga anonim xat yozsangiz, kirganlar ro‘yxatiga qarab taxmin qilishi mumkin.',
+  seenBy: 'O‘yin egasi kimlar kirganini ko‘radi: ismi, Telegramdagi ismi, rasmi, @username’i, Telegram ID’si, qaysi kunlari kirgani, xonasi, undagi xatlar soni va nechtasi topilgani. Xatlar matni va anonim xatni kim yozgani unga ko‘rsatilmaydi. Lekin kirganlarga va xatlar soniga qarab, kim kimga yozganini taxmin qilishi mumkin.',
   careful: 'Ehtiyot bo‘lib bosing',
   newLink: 'Yangi havola', newLinkHint: 'Eski havola ishlamay qoladi', newLinkAsk: 'Xonangizga yangi havola beraylikmi? Eski havola bilan hech kim kira olmaydi. Xatlar joyida qoladi.', newLinkYes: 'Ha, yangi havola',
   newLinkDone: 'Yangi havola tayyor. Uni do‘stlaringizga yuboring: eskisi endi ishlamaydi.',

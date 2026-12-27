@@ -174,6 +174,14 @@ def official(t):
     except ApiError: name = ''
     username = t.get('username'); return name, username if isinstance(username, str) and re.fullmatch(r'[A-Za-z0-9_]{3,32}', username) else ''
 
+def photo_of(t):
+    """The address of his profile picture as Telegram has signed it, '' when he shows none."""
+    u = t.get('photo_url'); return u if isinstance(u, str) and re.fullmatch(r'https://t\.me/[!-~]{1,400}', u) else ''
+PICTURE = 300 << 10                                                         # no profile picture is larger
+def picture_kind(data):
+    """By what the file itself begins with, whatever its name or sender say. Nothing else is kept or shown."""
+    return 'jpeg' if data[:3] == b'\xff\xd8\xff' else 'png' if data[:8] == b'\x89PNG\r\n\x1a\n' else 'webp' if data[:4] == b'RIFF' and data[8:12] == b'WEBP' else None
+
 # ---------------------------------------------------------------- database (used by bot.py too)
 
 ROOMS = """(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title TEXT NOT NULL, note TEXT NOT NULL, theme TEXT NOT NULL, made INTEGER NOT NULL,
@@ -181,7 +189,8 @@ ROOMS = """(id TEXT PRIMARY KEY, owner TEXT NOT NULL REFERENCES users(id), title
 BLOCKS = "(room TEXT NOT NULL, guest TEXT NOT NULL, at INTEGER NOT NULL, anon INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(room, guest, anon)) WITHOUT ROWID"      # by name and for a letter without a name are two different things: what is done to the one must not show in the other
 SCHEMA = f"""
 CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, secret BLOB UNIQUE, tg INTEGER UNIQUE, name TEXT NOT NULL DEFAULT '', avatar TEXT,
-  can_write INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
+  can_write INTEGER NOT NULL DEFAULT 0, made INTEGER NOT NULL, tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT '', tg_photo TEXT NOT NULL DEFAULT '') WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS faces(user TEXT PRIMARY KEY, due INTEGER NOT NULL DEFAULT 0, mark TEXT NOT NULL DEFAULT '', data BLOB);
 CREATE TABLE IF NOT EXISTS rooms{ROOMS};
 CREATE TABLE IF NOT EXISTS letters(id TEXT PRIMARY KEY, room TEXT NOT NULL REFERENCES rooms(id), writer TEXT NOT NULL REFERENCES users(id), cid TEXT NOT NULL,
   pos TEXT NOT NULL, normal TEXT NOT NULL, color TEXT NOT NULL, sign TEXT NOT NULL, text TEXT NOT NULL, open INTEGER NOT NULL, at INTEGER NOT NULL, opened INTEGER, told INTEGER NOT NULL DEFAULT 0, anon INTEGER NOT NULL DEFAULT 0, account INTEGER NOT NULL DEFAULT 0,
@@ -213,7 +222,7 @@ def open_db(path):
         for table, names, kind in (('rooms', ('only_tg', 'linked', 'seen'), 'INTEGER NOT NULL DEFAULT 0'),        # guests from Telegram only; when the present link was made; when the owner was last there
                                    ('letters', ('anon', 'account'), 'INTEGER NOT NULL DEFAULT 0'),                 # nobody is told who wrote it; the writer was told that his Telegram account is shown with it
                                    ('blocks', ('anon',), 'INTEGER NOT NULL DEFAULT 0'), ('news', ('anon',), 'INTEGER NOT NULL DEFAULT 0'),      # blocked for a letter without a name: the owner does not know whom
-                                   ('users', ('tg_name', 'tg_username'), "TEXT NOT NULL DEFAULT ''")):             # his account as Telegram itself told it, kept from his first letter with a name on
+                                   ('users', ('tg_name', 'tg_username', 'tg_photo'), "TEXT NOT NULL DEFAULT ''")):             # his account as Telegram itself told it, kept from his first letter with a name on; where his picture is
             have = {c['name'] for c in db.execute(f'PRAGMA table_info({table})')}
             for name in names:
                 if name not in have: db.execute(f'ALTER TABLE {table} ADD COLUMN {name} {kind}')
@@ -222,6 +231,8 @@ def open_db(path):
             db.execute('DROP TABLE rooms'); db.execute('ALTER TABLE rooms_new RENAME TO rooms')
         if not db.execute("SELECT pk FROM pragma_table_info('blocks') WHERE name='anon'").fetchone()[0]:
             db.execute(f'CREATE TABLE blocks_new{BLOCKS}'); db.execute('INSERT INTO blocks_new(room, guest, at, anon) SELECT room, guest, at, anon FROM blocks'); db.execute('DROP TABLE blocks'); db.execute('ALTER TABLE blocks_new RENAME TO blocks')
+        db.execute('CREATE TRIGGER IF NOT EXISTS face_goes AFTER DELETE ON users BEGIN DELETE FROM faces WHERE user=old.id; END')       # his picture goes with him, also under an earlier version that knows nothing of pictures
+        db.execute("CREATE TRIGGER IF NOT EXISTS face_goes_too AFTER UPDATE OF made ON users WHEN new.made=0 BEGIN DELETE FROM faces WHERE user=old.id; UPDATE users SET tg_photo='' WHERE id=old.id; END")
         db.execute('DROP TABLE IF EXISTS shown')                              # for a day it held old names back from the owner's panel
         db.execute("UPDATE OR IGNORE rooms SET theme='yangi-yil-2027' WHERE theme='yangi-yil'")       # before themes had a year. Not THEME: that one will change
     db.execute('PRAGMA foreign_keys=ON'); return db
@@ -255,8 +266,11 @@ def new_person(db, c, t, name='', can_write=False):
     try: name = name or clean_text(str(t.get('first_name') or '')[:c.max_name], c.max_name, 'name_long', name=True)
     except ApiError: pass
     db.execute('INSERT INTO users(id,tg,name,can_write,made) VALUES(?,?,?,?,?)', ('t' + new_id(12), t['id'], name, int(can_write), ms()))
-def keep_account(db, c, u, t):
-    """What is shown with his letters and in the owner's panel stays true. Without a panel nothing is added of whom nothing is kept. Call inside Write."""
+def keep_account(db, c, u, t, photo=None):
+    """What is shown with his letters and in the owner's panel stays true. Without a panel nothing is added of whom nothing is kept. photo: from the game's page only, the bot is not told of it.
+    faces: the pictures themselves, for the panel; bot.py fetches them from the day 'due' on. Call inside Write."""
+    if c.admins and photo is not None and photo != u['tg_photo']:
+        db.execute('UPDATE users SET tg_photo=? WHERE id=?', (photo, u['id'])); db.execute('UPDATE faces SET due=CASE WHEN data IS NULL THEN 0 ELSE MIN(due, ?) END WHERE user=?', (day_of(c) + 1, u['id']))
     if (c.admins or u['tg_name'] or u['tg_username']) and (u['tg_name'], u['tg_username']) != official(t): db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(t), u['id']))
 
 class Store:
@@ -307,8 +321,8 @@ class Store:
         uid = u['id'] if u else self.guest_id(auth[1])
         if not self.db.execute('SELECT 1 FROM visits WHERE day=? AND user=?', (day_of(self.c), uid)).fetchone() and (auth[0] == 'tg' or not self.visitors.take(auth[2])):      # once a day; one computer with invented secrets does not fill the count
             self._aside(lambda: visit(self.db, self.c, uid))
-        if auth[0] == 'tg' and (u['tg_name'], u['tg_username']) != official(auth[1]):
-            self._aside(lambda: keep_account(self.db, self.c, u, auth[1]))
+        if auth[0] == 'tg' and ((u['tg_name'], u['tg_username']) != official(auth[1]) or (self.c.admins and u['tg_photo'] != photo_of(auth[1]))):
+            self._aside(lambda: keep_account(self.db, self.c, u, auth[1], photo_of(auth[1])))
         last = self.db.execute('SELECT seq FROM sqlite_sequence WHERE name=?', ('news',)).fetchone(); news = last[0] if last else 0
         if u is None: return {'id': self.guest_id(auth[1]), 'name': '', 'avatar': None, 'roomId': None, 'rooms': [], 'telegram': False, 'canWrite': False, 'news': news}
         rooms = [dict(r) for r in self.db.execute('SELECT id, theme, title, made, (SELECT COUNT(*) FROM letters l WHERE l.room=rooms.id AND l.opened IS NULL) hidden FROM rooms WHERE owner=? ORDER BY made DESC, id', (u['id'],))]

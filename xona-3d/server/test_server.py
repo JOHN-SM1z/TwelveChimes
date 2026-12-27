@@ -203,8 +203,9 @@ class Modes(unittest.TestCase):
 
 OLD_SCHEMA = server.SCHEMA.replace('PRIMARY KEY(room, guest, anon)', 'PRIMARY KEY(room, guest)').replace(server.ROOMS, """(id TEXT PRIMARY KEY, owner TEXT NOT NULL UNIQUE REFERENCES users(id), title TEXT NOT NULL, note TEXT NOT NULL, theme TEXT NOT NULL, made INTEGER NOT NULL,
   only_tg INTEGER NOT NULL DEFAULT 0, linked INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID""")          # word for word as it was while everybody had one room
-for _new in (", tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT ''", ' anon INTEGER NOT NULL DEFAULT 0, account INTEGER NOT NULL DEFAULT 0,', ' anon INTEGER NOT NULL DEFAULT 0, PRIMARY KEY', ', anon INTEGER NOT NULL DEFAULT 0);'):       # and before letters without a name
+for _new in (", tg_name TEXT NOT NULL DEFAULT '', tg_username TEXT NOT NULL DEFAULT '', tg_photo TEXT NOT NULL DEFAULT ''", ' anon INTEGER NOT NULL DEFAULT 0, account INTEGER NOT NULL DEFAULT 0,', ' anon INTEGER NOT NULL DEFAULT 0, PRIMARY KEY', ', anon INTEGER NOT NULL DEFAULT 0);'):       # and before letters without a name
     assert _new in OLD_SCHEMA; OLD_SCHEMA = OLD_SCHEMA.replace(_new, ' PRIMARY KEY' if 'PRIMARY' in _new else ');' if _new.endswith(');') else '')
+OLD_SCHEMA = re.sub('CREATE TABLE IF NOT EXISTS faces.*\n', '', OLD_SCHEMA); assert 'faces' not in OLD_SCHEMA
 NEW_YEAR, NAVROZ = 'yangi-yil-2027', 'navroz-2027'
 
 class Themes(unittest.TestCase):
@@ -264,7 +265,7 @@ class Moving(unittest.TestCase):
             db.executemany('INSERT INTO letters VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)', [(f'xat{i:05}', r % (i % 30), u % (i % 37), f'cid{i:05}', '[1,2,3]', '[0,1,0]', '"qizil"', 'D.', f'matn {i}', i % 2, t + i, t + i if i % 3 else None, i % 2) for i in range(400)])
             db.executemany('INSERT INTO blocks VALUES(?,?,?)', [(r % i, u % (i + 1), t) for i in range(9)]); db.executemany('INSERT INTO news(user,type,room,letter,who,at) VALUES(?,?,?,?,?,?)', [(u % i, 'letter', r % i, f'xat{i:05}', u % (i + 1), t) for i in range(9)]); db.execute('DELETE FROM news WHERE n=9')
             db.executemany('INSERT INTO outbox(room,owner,due,state,at) VALUES(?,?,?,?,?)', [(r % i, u % i, 4e9, ('new', 'sent', 'sending')[i % 3], t) for i in range(9)]); db.commit()
-        self.old = self.all('old.db'); self.new = {**self.old, 'rooms': [tuple(NEW_YEAR if x == 'yangi-yil' else x for x in r) for r in self.old['rooms']], **{t: [x + more for x in self.old[t]] for t, more in (('users', ('', '')), ('letters', (0, 0)), ('blocks', (0,)), ('news', (0,)))}}; self.assertNotEqual(self.old, self.new)
+        self.old = self.all('old.db'); self.new = {**self.old, 'rooms': [tuple(NEW_YEAR if x == 'yangi-yil' else x for x in r) for r in self.old['rooms']], **{t: [x + more for x in self.old[t]] for t, more in (('users', ('', '', '')), ('letters', (0, 0)), ('blocks', (0,)), ('news', (0,)))}}; self.assertNotEqual(self.old, self.new)
     def all(self, name):
         with contextlib.closing(sqlite3.connect(f'{self.d}/{name}')) as db: return {t: sorted(db.execute(f'SELECT * FROM {t}'), key=repr) for t in self.TABLES}
     def copy(self, name): shutil.copy(self.d + '/old.db', f'{self.d}/{name}'); return f'{self.d}/{name}'
@@ -586,9 +587,16 @@ class Makers(unittest.TestCase):
 class FakeTelegram(http.server.ThreadingHTTPServer):
     daemon_threads = True
     def __init__(self):
-        fake = self; self.sent, self.answers, self.updates, self.times, self.other = [], [], [], [], []; self.refuse, self.chats = {}, {}
+        fake = self; self.sent, self.answers, self.updates, self.times, self.other = [], [], [], [], []; self.refuse, self.chats, self.photos = {}, {}, {}
         class H(http.server.BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
+            def do_GET(self):
+                fake.other.append(('file', self.path)); data = fake.photos.get(self.path.rpartition('/')[2]) if self.path.startswith(f'/file/bot{TOKEN}/photos/') else None; status = 200 if data else 404
+                if 'file' in fake.refuse: status, data = fake.refuse['file'], b'{}'
+                cut = (data or b'').endswith(b'CUT'); self.send_response(status); self.send_header('Content-Length', str(len(data or b'') + 5000 * cut)); self.end_headers(); self.close_connection = cut
+                with contextlib.suppress(OSError):
+                    if (data or b'').endswith(b'DRIP'): [(self.wfile.write(bytes([x])), self.wfile.flush(), time.sleep(.1)) for x in data]
+                    else: self.wfile.write(data or b'')
             def do_POST(self):
                 b = json.loads(self.rfile.read(int(self.headers['Content-Length']))); token, method = self.path.split('/')[1:]; status, out = 200, {'ok': True, 'result': {}}
                 if token != 'bot' + TOKEN: status, out = 401, {'ok': False}
@@ -603,6 +611,10 @@ class FakeTelegram(http.server.ThreadingHTTPServer):
                 elif method == 'getChat':
                     fake.other.append((method, b)); out['result'] = fake.chats.get(b['chat_id'])
                     if not out['result']: status, out = 400, {'ok': False, 'description': 'Bad Request: chat not found'}
+                elif method == 'getUserProfilePhotos':
+                    fake.other.append((method, b)); n = str(b['user_id']); out['result'] = {'total_count': int(n in fake.photos), 'photos': [[{'file_id': f'{w}:{n}', 'width': w, 'height': w} for w in (640, 160, 320)]] if n in fake.photos else []}
+                    if n not in fake.photos and not any(c == b['user_id'] for c in fake.chats): status, out = 400, {'ok': False, 'description': 'Bad Request: user not found'}
+                elif method == 'getFile': fake.other.append((method, b)); out['result'] = {'file_path': 'photos/' + b['file_id'].split(':')[1]}
                 else: fake.other.append((method, b))
                 d = json.dumps(out).encode(); self.send_response(status); self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d)
             def log_message(self, *a): pass
@@ -649,14 +661,14 @@ class OwnersPanel(unittest.TestCase):
         self.write('/admin', self.BOSS, 'group'); self.press('a:now', 999); self.press('a:now', self.BOSS, 'group'); self.assertEqual((len(self.tg.sent), self.tg.other), (n, []))
         self.s.config.panel_url = ''; self.write('/start'); self.assertEqual(rows(), [['O‘yinni ochish']]); self.write('/admin'); self.press('a:now'); self.assertEqual([m['text'] for m in self.tg.sent[n + 1:]], ['Admin panel hali ulanmagan.'] * 2); self.assertEqual(len(self.tg.other), 1); self.bot.menu(); self.write('/admin', 999); self.assertEqual((len(self.tg.sent), len(self.tg.other)), (n + 3, 1))      # no address yet: the owner is told, and the old button does not keep turning
     def test_nobody_else(self):
-        for path in ('summary', 'people', f'people?day={self.today - 1}'):
+        for path in ('summary', 'people', 'rooms', 'faces?of=5005', f'people?day={self.today - 1}'):
             self.assertEqual([self.ask(path, login)[0] for login in ('', 'x', init_data(self.BOSS, token='1:other'), init_data(self.BOSS, age=13 * 3600), init_data(self.BOSS) + '&user=%7B%22id%22%3A5005%7D')], [401] * 5); self.assertEqual(self.ask(path, init_data(999)), (403, {'error': 'not_admin'})); self.assertEqual(self.ask(path)[0], 200)
         self.assertEqual(self.raw('/api/summary')[0], 401); self.assertEqual(self.raw('/api/summary?tgWebAppData=' + init_data(self.BOSS))[0], 401); self.assertEqual(self.raw('/api/summary', {'X-Guest': secret('x')})[0], 401); self.assertEqual(self.ask('nothing')[0], 404); self.s.config.admins = frozenset(); self.assertEqual(self.ask('summary')[0], 403)
     def test_only_its_own_files(self):
         for path in ('/', '/panel.js', '/panel.css'): st, h, d = self.raw(path); self.assertEqual(st, 200); self.assertIn("default-src 'none'", h['content-security-policy']); self.assertEqual((h['cache-control'], h['x-content-type-options'], h['x-robots-tag'].split(',')[0]), ('no-store', 'nosniff', 'noindex'))
         for path in ('/index.html', '/../server/server.py', '/%2e%2e/server/.env', '//../panel.js', '/server.py', '/data/rooms.db', '/api', '/api/hello'): self.assertIn(self.raw(path)[0], (401, 404), path)
         self.assertEqual(self.raw('/', method='POST')[0], 501); self.assertEqual(self.raw('/', method='HEAD')[2], b'')
-        for path in ('/admin', '/panel', '/panel.js', '/api/summary', '/api/people'): self.assertEqual(self.s.raw('GET', path, headers={'Authorization': 'tma ' + init_data(self.BOSS)})[0], 404, path)       # the game knows nothing of it
+        for path in ('/admin', '/panel', '/panel.js', '/api/summary', '/api/people', '/api/faces?of=5005'): self.assertEqual(self.s.raw('GET', path, headers={'Authorization': 'tma ' + init_data(self.BOSS)})[0], 404, path)       # the game knows nothing of it
     def test_flood_of_questions(self): self.assertEqual({self.raw('/api/summary', ip='10.9.9.9')[0] for _ in range(80)}, {401, 429}); self.assertEqual(self.ask('summary')[0], 200)
     def test_reads_only(self):
         """Nothing can be changed through it, and somebody else writing does not stop it."""
@@ -692,24 +704,25 @@ class OwnersPanel(unittest.TestCase):
         finally: db.close()
     def test_letters_and_rooms(self):
         boss = self.come(21, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.s.leave(self.come(22, 'Aziza'), room, 'sirli gap'); self.s.leave(self.come(23, 'Yashirin'), room, 'boshqa sir', anon=True); self.s.leave(boss, room, 'o‘zimga'); self.yesterday(); self.come(21, 'Ega')
-        s, a, d = self.get('summary'), self.get('people'), self.get(f'people?day={self.today - 1}'); self.assertEqual({k: s['all'][k] for k in ('letters', 'found', 'rooms')}, {'letters': 2, 'found': 0, 'rooms': 1}); every = json.dumps((s, a, d), ensure_ascii=False).lower().replace('yashirin', '')
+        s, a, d = self.get('summary'), self.get('people'), (self.get(f'people?day={self.today - 1}'), self.get('rooms')); self.assertEqual({k: s['all'][k] for k in ('letters', 'found', 'rooms')}, {'letters': 2, 'found': 0, 'rooms': 1}); every = json.dumps((s, a, d), ensure_ascii=False).lower().replace('yashirin', '')
         for word in ('sir', 'gap', 'anon', 'o‘zimga', room.lower(), '"tg"', 'secret', 'avatar'): self.assertNotIn(word, every)
         A, Y = ({k: v for k, v in next(p for p in a['people'] if p['name'] == n).items() if k not in ('name', 'real', 'id')} for n in ('Aziza', 'Yashirin')); self.assertEqual(A, Y)      # by name or not: nothing in the list tells them apart
     def test_people(self):
         """Whoever comes stands in the list at once, with everything that is known of him."""
         self.come(33, 'Kechagi', 1); self.write('/start', 31, first_name='Botir', last_name='Aliyev', username='botir_a'); self.come(32, 'ali <b>x</b> t.me/x @kanal'); self.s.person('mehmon', 'Mehmon', room=True); self.s.api('mehmon', 'GET', 'me'); self.s.api('sayyoh', 'GET', 'me'); t = self.today
         d = self.get(f'people?day={t}'); self.assertEqual((d['came'], d['nameless'], d['found'], d['more']), (4, 1, 3, False)); self.assertEqual([p['name'][:5] for p in d['people']], ['ali <', 'Botir', 'Mehmo'])
-        self.assertEqual(d['people'][1], {'name': 'Botir', 'real': 'Botir Aliyev', 'username': 'botir_a', 'id': 31, 'first': t, 'last': t, 'days': 1, 'room': False}); self.assertEqual((d['people'][2]['id'], d['people'][2]['room']), (None, True))
+        self.assertEqual(d['people'][1], {'name': 'Botir', 'real': 'Botir Aliyev', 'username': 'botir_a', 'id': 31, 'admin': False, 'face': None, 'write': True, 'first': t, 'last': t, 'days': 1, 'rooms': []}); self.assertEqual((d['people'][2]['id'], d['people'][2]['rooms']), (None, [{'theme': 'yangi-yil-2027', 'made': t, 'letters': 0, 'found': 0}]))
         self.assertEqual([p['name'] for p in self.get(f'people?day={t - 1}')['people']], ['Kechagi']); a = self.get('people'); self.assertEqual((a['found'], a['today'], a['came'], a['nameless'], a['people'][-1]['name'], a['people'][-1]['last'], a['people'][-1]['first']), (4, t, None, 1, 'Kechagi', t - 1, t - 1)); self.assertIn(d['people'][1], a['people'])
         self.assertEqual([[p['name'] for p in self.get('people?find=' + q)['people']] for q in ('BOTIR', '%40botir_A', 'aliyev', '31', 'ID%2031', 'id:31', '3', '%25', 'yoq')], [['Botir']] * 6 + [[], [], []]); self.assertEqual(self.get(f'people?day={t}&find=mehm')['found'], 1)
         for odd in ('day=-1', 'day=x', 'page=-1', "find=' OR 1=1 --", 'day=9999999', 'page=99999', 'find=' + 'a' * 5000, 'find=%00'): self.assertEqual(self.ask('people?' + odd.replace(' ', '%20'))[0], 200, odd)
         self.assertEqual(self.get(f'people?day={t + 5}')['people'], []); self.write('/start', 35, first_name='', username='ismsiz_35'); self.assertEqual([(p['name'], p['username'], p['id']) for p in self.get('people?find=35')['people']], [('', 'ismsiz_35', 35)])       # whom Telegram gives no name is there too
         if self.table(): self.assertEqual(len(self.table().splitlines()), 6); self.assertIn('Botir,Botir Aliyev,botir_a,31,Telegram,' + admin_day(t), self.table())
+    def test_any_apostrophe(self): self.come(35, 'Ulugʻbek O‘ktamov'); self.assertEqual([self.get('people?find=' + q)['found'] for q in ("ulug'bek", 'O%60ktam', 'g%E2%80%99bek', 'gbek')], [1, 1, 1, 0])
     def test_cyrillic_is_found(self): self.come(34, 'Лола'); self.assertEqual(self.get('people?find=%D0%BB%D0%9E%D0%9B')['found'], 1)
     def test_what_changes_is_seen_at_once(self):
         """Another name, another @username, a room, leave to write, a letter found: the panel and the table tell how it is now."""
-        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.come(71, 'Doimiy', username='eski_nom'); self.yesterday(); one = lambda: next(p for p in self.get('people')['people'] if p['id'] == 71); self.assertEqual((one()['username'], one()['last'], one()['days'], one()['room']), ('eski_nom', self.today - 1, 1, False))
-        who = tg(71, 'Doimiy', username='yangi_nom', allows_write_to_pm=True); self.s.api(who, 'GET', 'me'); mine = self.s.person(who, 'Boshqa', room=True); l = self.s.leave(boss, mine, 'top')[1]['id']; self.s.api(who, 'POST', f'rooms/{mine}/letters/{l}/open'); self.assertEqual((one()['name'], one()['username'], one()['first'], one()['last'], one()['days'], one()['room']), ('Boshqa', 'yangi_nom', self.today - 1, self.today, 2, True))
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.come(71, 'Doimiy', username='eski_nom'); self.yesterday(); one = lambda: next(p for p in self.get('people')['people'] if p['id'] == 71); self.assertEqual((one()['username'], one()['last'], one()['days'], one()['rooms']), ('eski_nom', self.today - 1, 1, []))
+        who = tg(71, 'Doimiy', username='yangi_nom', allows_write_to_pm=True); self.s.api(who, 'GET', 'me'); mine = self.s.person(who, 'Boshqa', room=True); l = self.s.leave(boss, mine, 'top')[1]['id']; self.s.api(who, 'POST', f'rooms/{mine}/letters/{l}/open'); self.assertEqual((one()['name'], one()['username'], one()['first'], one()['last'], one()['days'], one()['rooms'], one()['write']), ('Boshqa', 'yangi_nom', self.today - 1, self.today, 2, [{'theme': 'yangi-yil-2027', 'made': self.today, 'letters': 1, 'found': 1}], True))
         s = self.get('summary'); self.assertEqual({k: s['all'][k] for k in ('people', 'canWrite', 'rooms', 'letters', 'found')}, {'people': 2, 'canWrite': 1, 'rooms': 2, 'letters': 1, 'found': 1}); self.assertEqual(s['day'], {'came': 2, 'new': 0, 'letters': 1}); t = self.table()
         if t: self.assertIn('Boshqa,Doimiy,yangi_nom,71,Telegram,' + admin_day(self.today - 1) + ',' + admin_day(self.today) + ',2,ha,yangi-yil-2027,1,1,0,', t); self.s.leave(who, mine, 'o‘zimga'); self.assertEqual(self.table(), t)
         self.s.api(who, 'DELETE', 'me'); self.assertEqual([p['name'] for p in self.get('people')['people']], ['Ega']); self.assertNotIn('Boshqa', self.table())
@@ -717,7 +730,7 @@ class OwnersPanel(unittest.TestCase):
         """What is left between the owner and whoever writes to him without a name: neither the hour nor the order in which they came, and nothing about the letter."""
         boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True)
         for i, n in enumerate(('Vali', 'Anvar', 'Sevara', 'Botir')): self.s.leave(self.come(80 + i, n), room, 'sirli gap', anon=n == 'Sevara')
-        d = self.get(f'people?day={self.today}'); self.assertEqual([p['name'] for p in d['people']], ['Anvar', 'Botir', 'Ega', 'Sevara', 'Vali']); self.assertEqual([p['name'] for p in self.get('people')['people']], ['Anvar', 'Botir', 'Ega', 'Sevara', 'Vali']); self.assertEqual({len(str(v)) > 9 for p in d['people'] for k, v in p.items() if k in ('first', 'last')}, {False}); self.assertEqual({tuple(sorted(p)) for p in d['people']}, {('days', 'first', 'id', 'last', 'name', 'real', 'room', 'username')}); t = self.table()
+        d = self.get(f'people?day={self.today}'); self.assertEqual([p['name'] for p in d['people']], ['Anvar', 'Botir', 'Ega', 'Sevara', 'Vali']); self.assertEqual([p['name'] for p in self.get('people')['people']], ['Anvar', 'Botir', 'Ega', 'Sevara', 'Vali']); self.assertEqual({len(str(v)) > 9 for p in d['people'] for k, v in p.items() if k in ('first', 'last')}, {False}); self.assertEqual({tuple(sorted(p)) for p in d['people']}, {('admin', 'days', 'face', 'first', 'id', 'last', 'name', 'real', 'rooms', 'username', 'write')}); [self.s.person(tg(80 + i, n), n, room=True) for i, n in enumerate(('Vali', 'Anvar', 'Sevara', 'Botir'))]; self.assertEqual([x['who']['name'] for x in self.get('rooms')['rooms']], ['Anvar', 'Botir', 'Ega', 'Sevara', 'Vali']); t = self.table()
         if t: self.assertEqual([x.split(',')[0].lstrip('\ufeff') for x in t.splitlines()[1:]], ['Anvar', 'Botir', 'Ega', 'Sevara', 'Vali']); self.assertNotIn('sirli', t)
     def test_telegram_is_asked_for_old_accounts(self):
         """People from before names and @usernames were kept: asked once at the start, and nobody's present data is overwritten."""
@@ -729,13 +742,104 @@ class OwnersPanel(unittest.TestCase):
         self.tg.refuse = {'getChat': (429, {'retry_after': 90})}; self.assertEqual((self.bot.accounts(), self.bot.pause), ((0, 90), 0)); self.tg.refuse = {'getChat': (500, {})}; self.assertEqual(self.bot.accounts(), (0, 60)); self.tg.refuse = {'getChat': (403, {})}; self.assertEqual(self.bot.accounts(), (0, None)); self.bot.asked.clear()
         self.tg.refuse = {'getChat': (429, {})}; waits = []; self.bot.stop.wait = lambda s: time.sleep(s) if s < 60 else (waits.append(s), self.tg.refuse.clear() if len(waits) > 2 else None); self.bot.remember(); self.assertEqual(waits, [60, 120, 240]); self.assertEqual(asked(), [91, 92, 93, 94]); self.assertEqual(self.s.sql('SELECT tg_username FROM users WHERE tg=91')[0][0], 'aziza_k')      # again until it has worked
         self.bot.asked.clear(); self.tg.other.clear(); self.s.config.admins = frozenset(); self.assertEqual((self.bot.accounts(), self.tg.other), ((0, None), []))       # without a panel nobody is asked for
+    JPEG = b'\xff\xd8\xff\xe0' + b'rasm' * 300
+    def face(self, uid): return self.get(f'faces?of={uid}')['faces'].get(str(uid))
+    def test_pictures(self):
+        """The bot fetches them, the panel shows them; never the address with the bot's key, nor the hour, and nobody else gets them."""
+        self.tg.photos = {'31': self.JPEG, '32': b'<svg onload=alert(1)>', '34': b'\xff\xd8\xff' + b'x' * server.PICTURE}; self.write('/start', 31, first_name='Botir'); [self.come(u, f'Odam{u}') for u in (32, 33, 34)]; self.s.person('mehmon', 'Mehmon'); self.assertEqual(self.bot.faces(), 0)
+        got = {p['id']: p['face'] for p in self.get('people')['people']}; self.assertEqual({k for k, v in got.items() if v}, {31}); self.assertRegex(got[31], '^[0-9a-f]{12}$'); self.assertEqual(self.face(31), 'data:image/jpeg;base64,' + base64.b64encode(self.JPEG).decode()); self.assertEqual(self.get('faces?of=31,32,33,34,x,,99999999999999999999')['faces'].keys(), {'31'}); self.assertEqual([self.get('faces' + q)['faces'] for q in ('', '?of=', "?of=31'--", '?of=-31')], [{}] * 4)
+        self.assertTrue(all(b['file_id'].startswith('160:') for m, b in self.tg.other if m == 'getFile')); every = json.dumps([self.get(x) for x in ('people', 'rooms', 'summary', 'faces?of=31,32')]); [self.assertNotIn(x, every) for x in (TOKEN, 'photos/', 'file_id', 'due')]
+        self.assertEqual([tuple(x) for x in self.s.sql('SELECT due, data IS NULL FROM faces ORDER BY due')], [(self.today + 1, 1)] * 3 + [(self.today + 7, 0)]); n = len(self.tg.other); self.bot.faces(); self.assertEqual(len(self.tg.other), n)      # once, and only the day is written down
+        self.tg.photos = {'31': self.JPEG + b'2'}; self.s.sql('UPDATE faces SET due=0'); self.bot.faces(); self.assertNotEqual(self.get('people?find=31')['people'][0]['face'], got[31]); self.tg.photos = {}; self.tg.chats = {31: {}}; self.s.sql('UPDATE faces SET due=0'); self.bot.faces(); self.assertIsNone(self.face(31)); self.assertIsNone(self.get('people?find=31')['people'][0]['face'])       # a new one, then he hides it
+        self.tg.photos = {'33': self.JPEG}; self.write('/start', 33, first_name='Odam33'); self.bot.faces(); self.assertTrue(self.face(33))       # has spoken to the bot now: not only tomorrow
+    def test_pictures_from_the_page(self):
+        """Whoever comes by a friend's link has never spoken to the bot: his picture comes by the address that Telegram has signed."""
+        asked = []; old = bot.web_picture; bot.web_picture = lambda url: asked.append(url) or self.JPEG; U = 'https://t.me/i/userpic/320/abc_-1.svg'
+        try:
+            self.come(41, 'Lola', photo_url=U); self.come(42, 'Anvar', photo_url='https://evil.example/x.jpg'); self.come(43, 'Olim'); self.assertEqual(self.bot.faces(), 0); self.assertEqual(asked, [U]); self.assertTrue(self.face(41)); self.assertIsNone(self.face(42))
+            self.come(41, 'Lola', photo_url=U + '2'); due = lambda: self.s.sql('SELECT due FROM faces WHERE user=(SELECT id FROM users WHERE tg=41)')[0][0]; self.assertEqual(due(), self.today + 1); self.come(43, 'Olim', photo_url=U); self.bot.faces(); self.assertEqual(asked, [U, U]); self.assertTrue(self.face(43))      # another picture: looked at tomorrow; the first one ever: at once
+            self.come(41, 'Lola'); self.assertEqual(self.s.sql('SELECT tg_photo FROM users WHERE tg=41')[0][0], ''); self.write('/start', 43, first_name='Olim'); self.assertEqual(self.s.sql('SELECT tg_photo FROM users WHERE tg=43')[0][0], U)       # hidden; the bot's word says nothing about it
+            self.assertNotIn('userpic', json.dumps([self.get('people'), self.get('rooms'), self.s.api(tg(41, 'Lola', photo_url=U), 'GET', 'me')[1]]))
+            self.s.config.admins = frozenset(); self.come(44, 'Yangi', photo_url=U); self.assertEqual(self.s.sql('SELECT tg_photo FROM users WHERE tg=44')[0][0], ''); self.tg.other.clear(); self.bot.faces(); self.assertEqual(self.tg.other, [])       # without a panel nothing is kept
+        finally: bot.web_picture = old
+    def test_only_telegram_is_asked_for_a_picture(self):
+        went = []; plan = {}
+        class Line:
+            def __init__(s, host, timeout=0): s.host = host
+            def request(s, verb, path, headers=None): went.append(s.host + path); s.path = path
+            def getresponse(s):
+                status, there, data = plan[s.host + s.path]
+                class R: pass
+                r = R(); r.status, r.length = status, None; left = io.BytesIO(data); r.getheader = lambda k: there; r.read1 = left.read; r.close = lambda: None; return r
+            def close(s): pass
+        old = bot.http.client.HTTPSConnection; bot.http.client.HTTPSConnection = Line
+        try:
+            plan = {'t.me/a': (302, 'https://cdn4.telesco.pe/file/b?x=1', b''), 'cdn4.telesco.pe/file/b?x=1': (200, None, self.JPEG), 't.me/in': (302, 'http://127.0.0.1:8000/api/hello', b''), 't.me/out': (302, 'https://telesco.pe.evil.example/', b''), 't.me/port': (302, 'https://t.me:8443/a', b''), 't.me/odd': (302, 'https://t.me:x/', b''), 't.me/round': (302, '/round', b''), 't.me/broken': (302, 'https://[oops', b''), 't.me/no': (404, None, b'GIF')}
+            self.assertEqual(bot.web_picture('https://t.me/a'), self.JPEG); self.assertEqual([bot.web_picture('https://t.me/' + x) for x in ('in', 'out', 'port', 'odd', 'round', 'no', 'broken')], [None] * 7); self.assertEqual({w.partition('/')[0] for w in went}, {'t.me', 'cdn4.telesco.pe'}); self.assertEqual(went.count('t.me/round'), 4)
+            plan = {'t.me/busy': (503, None, b'')}
+            with self.assertRaises(bot.Failed): bot.web_picture('https://t.me/busy')
+        finally: bot.http.client.HTTPSConnection = old
+        self.assertEqual([server.photo_of({'photo_url': u}) for u in ('http://t.me/x', 'https://t.me.evil.example/x', 'https://t.me@evil.example/', 'https://t.me/a b', 'https://t.me/' + 'a' * 500, 7, None)], [''] * 7); self.assertEqual([self.bot.tg.file(x) for x in ('../getMe', '/etc/passwd', 'a?b', '', None, 'a/../b')], [None] * 6)
+    def test_trouble_with_one_picture(self):
+        """Neither one person nor a silent Telegram keeps the others waiting for ever; the old picture stays."""
+        [self.come(50 + i, f'Odam{i}') for i in range(5)]; good = {str(50 + i): self.JPEG for i in range(5)}; n = lambda: self.s.sql('SELECT COUNT(*) FROM faces WHERE data IS NOT NULL AND due=?', self.today + 7)[0][0]; every = lambda: {r[0]: r[1] for r in self.s.sql('SELECT u.tg, f.data FROM users u LEFT JOIN faces f ON f.user=u.id')}
+        def again(): self.bot.late = {k: (c, 0, since) for k, (c, _, since) in self.bot.late.items()}      # the wait is over
+        old = self.bot.tg.file; self.bot.tg.file = lambda path: old(path, .6)
+        for bad in (self.JPEG + b'CUT', self.JPEG[:30] + b'DRIP'):
+            self.tg.photos = {**good, '52': bad}; self.bot.late.clear(); self.s.sql('DELETE FROM faces'); t = time.time()
+            for i in range(5): self.s.sql('UPDATE faces SET due=0'); self.assertEqual(self.bot.faces(), 0); self.assertEqual((n(), every()[52]), (4, None)); again()      # half a picture is none, and one that never ends does not hold up the rest
+            self.assertLess(time.time() - t, 15); self.assertEqual(self.s.sql('SELECT due FROM faces WHERE data IS NULL')[0][0], self.today + 1); self.assertEqual(self.bot.late, {})       # five times: tomorrow
+        self.tg.photos = good; self.s.sql('UPDATE faces SET due=0'); self.assertEqual(self.bot.faces(), 0); self.assertEqual(n(), 5)
+        self.s.sql('UPDATE faces SET due=0'); self.tg.refuse = {'file': 500}; self.assertEqual(self.bot.faces(), 60); self.assertEqual((len(self.bot.behind), len(self.bot.late)), (3, 3))
+        for i in range(12): self.bot.faces(); again()
+        self.assertEqual((n(), len(self.bot.behind), None in every().values(), self.s.sql('SELECT MAX(due) FROM faces')[0][0]), (0, 5, False, 0))      # all of Telegram: nobody is put off, and the old pictures stay
+        self.tg.refuse = {'getUserProfilePhotos': (429, {'retry_after': 90})}; self.assertEqual((self.bot.faces(), self.bot.pause), (90, 0)); self.tg.refuse = {}; self.assertEqual(self.bot.faces(), 0); self.assertEqual((n(), self.bot.behind), (5, set()))
+        self.come(70, 'Yangi'); self.tg.photos = {**good, '70': self.JPEG}; self.tg.refuse = {'file': 500}
+        for i in range(8): self.assertEqual(self.bot.faces(), 0); again()
+        self.assertEqual(self.s.sql('SELECT COALESCE(MAX(due), 0) FROM faces f JOIN users u ON u.id=f.user WHERE u.tg=70')[0][0], 0); self.tg.refuse = {}; self.bot.faces(); self.assertTrue(every()[70])      # alone, it may be Telegram as well as him: he is not put off
+        self.s.sql('UPDATE faces SET due=0'); self.tg.photos = {**good, '70': self.JPEG, **{str(i): self.JPEG + b'CUT' for i in (50, 51, 52)}}
+        for i in range(4): self.bot.faces(); again()
+        self.assertEqual(self.s.sql('SELECT COUNT(*) FROM faces f JOIN users u ON u.id=f.user WHERE u.tg IN (53, 54, 70) AND due=?', self.today + 7)[0][0], 3)      # three with whom it never works do not shut out the others
+        self.tg.photos = {**good, '70': self.JPEG}; self.bot.late.clear(); self.s.sql('UPDATE faces SET due=0'); self.tg.refuse = {'getFile': (400, {})}; self.bot.faces(); self.assertEqual([k for k, v in every().items() if v is None], []); self.tg.refuse = {}      # he has a picture and it is not given out just now: the old one stays
+        self.bot.late.clear()
+        def odd(*_): raise KeyError('x')
+        self.s.sql('UPDATE faces SET due=0'); self.bot.picture = odd; log = []; self.bot.log = log.append; self.assertEqual(self.bot.faces(), 60); self.assertEqual(log, ['faces: KeyError'])
+    def test_name_of_one_person_gives_no_answer(self):
+        """Somebody of whom Telegram tells nothing for hours does not keep the names of the others away."""
+        for i in range(8): self.come(40 + i, 'Mehmon'); self.tg.chats[40 + i] = {'id': 40 + i, 'first_name': f'Odam{i}'}
+        self.s.sql("UPDATE users SET tg_name='', tg_username=''"); old = self.bot.aside; dead = {42, 43, 44, 45}
+        def aside(method, body):
+            if body.get('chat_id') in dead: raise bot.Failed(0)
+            return old(method, body)
+        self.bot.aside = aside
+        for i in range(4): self.assertEqual(self.bot.accounts()[1], 60)
+        self.assertEqual(self.s.sql("SELECT COUNT(*) FROM users WHERE tg_name<>''")[0][0], 4); dead.clear(); self.assertEqual(self.bot.accounts(), (4, None))
+    def test_comes_while_pictures_are_fetched(self):
+        """What he brings with him meanwhile (his first picture, another one, Start in the bot) is not overlooked."""
+        U = 'https://t.me/i/x.jpg'; asked = []; self.come(61, 'Lola')
+        def meanwhile(_, url): asked.append(url); self.come(61, 'Lola', photo_url=U); return self.JPEG if url else None
+        self.bot.picture = meanwhile; self.assertEqual(self.bot.faces(), 0); self.assertIsNone(self.face(61)); self.assertEqual(self.bot.faces(), 0); self.assertEqual(asked, ['', U]); self.assertTrue(self.face(61))
+        self.come(62, 'Anvar'); self.bot.picture = lambda *a: self.write('/start', 62, first_name='Anvar'); self.bot.faces(); self.bot.picture = lambda *a: self.JPEG; self.bot.faces(); self.assertTrue(self.face(62))
+    def test_pictures_do_not_tell_who_came_first(self):
+        for i, n in enumerate(('Vali', 'Anvar', 'Sevara', 'Botir', 'Umid', 'Olim')): self.come(80 + i, n)
+        came = [r[0] for r in self.s.sql('SELECT tg FROM users ORDER BY tg')]; order = []; self.bot.picture = lambda t, _: order.append(t); self.bot.faces(); self.assertEqual(sorted(order), came); self.assertEqual(order, [r[0] for r in self.s.sql('SELECT tg FROM users ORDER BY id')])       # by the id, which is drawn by lot
+        self.come(90, 'Kecha', 1); self.come(91, 'Bugun'); order.clear(); self.bot.faces(); self.assertEqual(order, [91, 90])       # today's people first
+    def test_picture_goes_with_him(self):
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); who = self.come(51, 'Lola', photo_url='https://t.me/i/x.jpg'); l = self.s.leave(who, room, 'x', anon=True)[1]; self.come(52, 'Anvar'); self.tg.photos = {'51': self.JPEG, '52': self.JPEG}; self.bot.faces(); self.s.api(boss, 'POST', f'rooms/{room}/block', {'letterId': l['id']})
+        old = self.bot.picture; self.bot.picture = lambda *a: self.s.api(tg(52, 'Anvar'), 'DELETE', 'me') and self.JPEG; self.s.sql("UPDATE faces SET due=0 WHERE user=(SELECT id FROM users WHERE tg=52)"); self.bot.faces(); self.bot.picture = old; self.s.api(who, 'DELETE', 'me')      # 52 goes while his picture is on its way
+        self.assertEqual(self.s.sql('SELECT COUNT(*) FROM faces')[0][0], 1); self.assertEqual([self.face(x) for x in (51, 52)], [None] * 2); self.assertEqual(self.s.sql('SELECT tg_photo FROM users WHERE tg=51')[0][0], ''); [self.come(u, 'Yana', photo_url='https://t.me/i/y.jpg') for u in (53, 54)]; self.tg.photos = {'53': self.JPEG, '54': self.JPEG}; self.bot.faces(); self.assertEqual(self.s.sql('SELECT COUNT(*) FROM faces')[0][0], 3); db = sqlite3.connect(self.s.config.db); self.addCleanup(db.close); db.execute('DELETE FROM users WHERE tg=53'); db.execute('UPDATE users SET made=0 WHERE tg=54'); db.commit(); self.assertEqual(self.s.sql('SELECT COUNT(*) FROM faces')[0][0], 1); self.assertEqual(self.s.sql('SELECT tg_photo FROM users WHERE tg=54')[0][0], '')       # as an earlier version does it, which knows nothing of pictures
+    def test_filters_and_rooms(self):
+        boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); self.yesterday(); self.write('/start', 61, first_name='Botir', username='botir_a'); self.s.person('mehmon', 'Mehmon', room=True); self.s.api('mehmon', 'GET', 'me'); self.s.api('nomsiz', 'POST', 'rooms', {'title': 'Sirli nom', 'note': 'eslatma'}); self.s.leave(tg(61, 'Botir'), room, 'gap')
+        names = lambda q: sorted(p['name'] for p in self.get('people?' + q)['people']); self.assertEqual([names('kind=' + k) for k in ('new', 'room', 'write', 'telegram', 'browser', '', 'x', "1'%20OR%201")], [['Botir', 'Mehmon'], ['Ega', 'Mehmon'], ['Botir'], ['Botir', 'Ega'], ['Mehmon'], *[['Botir', 'Ega', 'Mehmon']] * 3]); self.assertEqual(names('kind=telegram&find=bot'), ['Botir']); self.assertEqual(self.get('people?kind=browser')['found'], 1); self.assertEqual({p['name']: p['admin'] for p in self.get('people')['people']}, {'Ega': True, 'Botir': False, 'Mehmon': False})
+        d = self.get('rooms'); self.assertEqual((d['found'], d['more'], [(r['who']['name'], r['made'], r['letters'], r['found']) for r in d['rooms']]), (3, False, [('', self.today, 0, 0), ('Mehmon', self.today, 0, 0), ('Ega', self.today - 1, 1, 0)])); self.assertEqual([d['rooms'][0]['who'][k] for k in ('first', 'last', 'days')], [None] * 3); self.assertEqual(d['rooms'][2]['who'], self.get('people?find=5005')['people'][0]); self.assertEqual([len(self.get('rooms?find=' + q)['rooms']) for q in ('ega', '5005', 'yoq')], [1, 1, 0]); [self.assertNotIn(x, json.dumps(d)) for x in ('Sirli', 'eslatma', 'gap', room)]
     def test_the_helping_table_goes(self):
         """The version before this one held old names back in a table of its own: it goes, and nothing else."""
         self.come(71, 'Doimiy'); before = self.s.sql('SELECT * FROM users'); self.s.sql('CREATE TABLE shown(user TEXT PRIMARY KEY, day INTEGER NOT NULL)'); server.open_db(self.s.config.db).close(); self.assertEqual(self.s.sql("SELECT name FROM sqlite_master WHERE name='shown'"), []); self.assertEqual([tuple(x) for x in self.s.sql('SELECT * FROM users')], [tuple(x) for x in before])
     def test_taking_a_letter_away_tells_nothing(self):
         """The owner deletes an anonymous letter of long ago: nobody may vanish from the panel with it."""
         boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); [self.s.person(n, n) for n in ('Sevara', 'Rustam')]; l = self.s.leave('Sevara', room, 'x', anon=True)[1]; self.s.leave('Rustam', room, 'y'); [self.yesterday() for _ in range(20)]
-        before = self.get('people'); self.assertEqual(before['found'], 3); self.assertEqual(self.s.api(boss, 'DELETE', f"rooms/{room}/letters/{l['id']}")[0], 200); self.s.app.store.tidy(); self.assertEqual(self.get('people'), before)
+        def everybody(): d = self.get('people'); [x.update(letters=0) for p in d['people'] for x in p['rooms']]; return d
+        before = everybody(); self.assertEqual(before['found'], 3); self.assertEqual(self.s.api(boss, 'DELETE', f"rooms/{room}/letters/{l['id']}")[0], 200); self.s.app.store.tidy(); self.assertEqual(everybody(), before)
     def test_blocked_and_gone(self):
         """Blocked for an anonymous letter, he deletes himself and comes back: nothing tells him from somebody else who did the same."""
         boss = self.come(self.BOSS, 'Ega'); room = self.s.person(boss, 'Ega', room=True); B, C = self.come(71, 'Bahor'), self.come(72, 'Charos'); l = self.s.leave(B, room, 'x', anon=True)[1]; self.s.leave(C, room, 'y', anon=True); [self.yesterday() for _ in range(3)]

@@ -240,11 +240,12 @@ Panel o‘yindan alohida sayt: sahifasi `panel/` papkasida, dasturi `server/pane
 Botga `/start` yozing: ikkita tugma chiqadi, **O‘yinga kirish** va **Admin panel**. ID ro‘yxatda bo‘lmagan odam ikkinchi tugmani ko‘rmaydi, manzilni bilsa ham hech narsa ololmaydi: har bir so‘rovda Telegram imzosi va ID tekshiriladi. Panel oddiy brauzerda ochilmaydi, faqat botdan. Bir ochilgani 12 soat ishlaydi.
 
 - Bir odam bir kunda bir marta sanaladi. Kirgan soati saqlanmaydi.
-- Panel hozirgi holatni ko‘rsatadi: kim `/start` bossa yoki o‘yinga kirsa, darrov ro‘yxatda chiqadi (ismi, Telegramdagi ismi, @username, Telegram ID, necha kun kirgani). Brauzerdan kirib, ismini aytmagan mehmon faqat sanaladi. Telefon raqamini Telegram bermaydi.
-- Panel egasining o‘z xonasiga anonim xat kelsa, u kirganlarga qarab yozuvchini taxmin qilishi mumkin. Shuning uchun kirgan soat saqlanmaydi, kunlik ro‘yxat alifbo bo‘yicha turadi, o‘yin sozlamalarida esa bu ochiq yozilgan.
+- Panel hozirgi holatni ko‘rsatadi: kim `/start` bossa yoki o‘yinga kirsa, darrov ro‘yxatda chiqadi (rasmi, ismi, Telegramdagi ismi, @username, Telegram ID, necha kun kirgani, xonalari va ulardagi xatlar soni). To‘rtta bo‘lim bor: **Umumiy**, **Odamlar**, **Xonalar**, **Kunlar**. Odamning ustiga bossangiz, u haqidagi hamma ma’lumot ochiladi. Brauzerdan kirib, ismini aytmagan mehmon faqat sanaladi (xona ochgan bo‘lsa, xonasi ko‘rinadi). Telefon raqamini Telegram bermaydi.
+- Panel egasi kirganlarga va xonalardagi xatlar soniga qarab, kim kimga (anonim ham) yozganini taxmin qilishi mumkin. Shuning uchun kirgan soat saqlanmaydi, kunlik ro‘yxat alifbo bo‘yicha turadi, o‘yin sozlamalarida esa bu ochiq yozilgan.
+- Profil rasmini bot Telegramdan o‘zi oladi va bazada kichik nusxasini saqlaydi (haftada bir yangilanadi, rasmi yo‘qlar har kuni qayta so‘raladi). Odam rasmini yashirgan bo‘lsa, o‘rnida ismining birinchi harfi turadi. Rasmlarni faqat panel beradi, o‘yin ularni hech kimga ko‘rsatmaydi.
 - Hamma kirishlar shu versiya ishga tushgan kundan sanaladi. Undan oldingi kunlarda faqat yangi kelganlar va xat yozganlar ko‘rinadi.
 - Panelda xat matni, anonim xatni kim yozgani va kim kimning xonasiga kirgani yo‘q.
-- `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi va @username’i ham saqlanadi. Undan oldin kirganlarnikini bot Telegramdan o‘zi so‘rab oladi, Telegram aytmasa, odam qayta kirganda yoziladi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
+- `ADMIN_IDS` to‘ldirilgan bo‘lsa, Telegramdan kirgan har bir odamning Telegramdagi ismi, @username’i va profil rasmi ham saqlanadi. Undan oldin kirganlarnikini bot Telegramdan o‘zi so‘rab oladi, Telegram aytmasa, odam qayta kirganda yoziladi. O‘yin sozlamalarida bu haqda yozilgan. Bo‘sh bo‘lsa, ular faqat ismi bilan xat yozganlarniki saqlanadi.
 
 ## 4. Nimalar saqlanadi
 
@@ -254,7 +255,7 @@ Botga `/start` yozing: ikkita tugma chiqadi, **O‘yinga kirish** va **Admin pan
 - O‘chirilgan xat o‘yindan darhol yo‘qoladi, lekin izi yana bir soatgacha bazaning yordamchi faylida (`rooms.db-wal`) va 7 kungacha kunlik nusxalarda turadi. Odam «hammasini o‘chirish» ni so‘rasa, nusxalar bilan ham shunday.
 - Kimdir bloklangan bo‘lsa va o‘zini o‘chirsa, uning ichki raqami (ismsiz) qoladi, aks holda blok bekor bo‘lib qolardi.
 - Ismini aytmagan va xati yo‘q brauzer mehmonlari 14 kundan, xatsiz va avatarsiz brauzer xonalari 30 kundan keyin o‘chiriladi. Ismini yozgan odam bazada qoladi.
-- Kim qaysi kuni kirgani (soatisiz) saqlanadi, kunlik hisob uchun. Hammasini o‘chirgan odamniki ham o‘chadi.
+- Kim qaysi kuni kirgani (soatisiz) saqlanadi, kunlik hisob uchun. Hammasini o‘chirgan odamniki ham, profil rasmi ham o‘chadi.
 - Ismi bilan yozilgan xatda xona egasi yozuvchining Telegram akkauntini ham ko‘radi, buni yozuvchiga xat yashirishdan oldin aytamiz. Anonim xatni kim yozganini egasi ham, mehmonlar ham, bot ham aytmaydi, lekin bazaning o‘zida bu bor.
 - Xonada kim xat qoldirganini faqat egasi ko‘radi. Boshqa mehmonlar faqat topilgan «hammaga ochiq» xatlarning egalarini ko‘radi.
 - Xat matnini faqat xona egasi (topgandan keyin) va yozgan odamning o‘zi ko‘radi. «Hammaga ochiq» xat topilgach, boshqa mehmonlar ham o‘qiydi.

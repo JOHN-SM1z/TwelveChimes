@@ -2,12 +2,13 @@
 // Whatever people call themselves is written as text only, never as HTML.
 const $ = id => document.getElementById(id), MONTHS = 'yanvar fevral mart aprel may iyun iyul avgust sentabr oktabr noyabr dekabr'.split(' '), SHORT = 'yan fev mar apr may iyn iyl avg sen okt noy dek'.split(' ');
 const signed = new URLSearchParams(location.hash.slice(1)), LOGIN = signed.getAll('tgWebAppData').length === 1 ? signed.get('tgWebAppData') : '';
-const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...kids.filter(k => k != null && k !== '')); return e; };
-const date = (day, short) => { const d = new Date(day * 864e5); return `${d.getUTCDate()}-${(short ? SHORT : MONTHS)[d.getUTCMonth()]}`; };
+const real = kids => kids.flat(9).filter(k => k != null && k !== '' && k !== false), fill = (box, ...kids) => box.replaceChildren(...real(kids));
+const el = (tag, props = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(props)) k in e ? e[k] = v : e.setAttribute(k, v); e.append(...real(kids)); return e; };
+const date = (day, short) => { const d = new Date(day * 864e5); return `${d.getUTCDate()}-${(short ? SHORT : MONTHS)[d.getUTCMonth()]}${S && S.today - day > 300 ? ' ' + d.getUTCFullYear() : ''}`; };
 const num = n => String(n).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
 let S = null, chosen = null;                                                // the numbers, and the day the owner has tapped himself
 
-// ---------------------------------------------------------------- Telegram around us: its colours, and the few words it needs to hear
+// ---------------------------------------------------------------- Telegram around us: the few words it needs to hear, and its Back button
 function say(event, data = {}) {
   try {
     if (window.TelegramWebviewProxy) window.TelegramWebviewProxy.postEvent(event, JSON.stringify(data));
@@ -16,15 +17,9 @@ function say(event, data = {}) {
   } catch { /* an old Telegram */ }
 }
 const inside = !!(window.TelegramWebviewProxy || (window.external && 'notify' in window.external) || window.parent !== window);
-function dress(theme) {
-  const bg = /^#[0-9a-f]{6}$/i.test(theme?.bg_color || '') ? theme.bg_color : null, light = bg && [1, 3, 5].reduce((s, i, n) => s + parseInt(bg.slice(i, i + 2), 16) * [.3, .59, .11][n], 0);
-  const dark = bg ? light < 128 : matchMedia('(prefers-color-scheme: dark)').matches; document.documentElement.classList.toggle('dark', dark);
-  const page = dark ? '#101214' : '#f4f4f2'; say('web_app_set_header_color', { color: page }); say('web_app_set_background_color', { color: page });
-}
-let theme = null; try { theme = JSON.parse(signed.get('tgWebAppThemeParams')); } catch { /* none */ }
-say('web_app_ready'); say('web_app_expand'); dress(theme);
-const heard = (type, data) => { if (type === 'theme_changed') dress(data?.theme_params); };
-addEventListener('message', e => { if (e.origin !== 'https://web.telegram.org') return; try { const m = JSON.parse(e.data); heard(m.eventType, m.eventData); } catch { /* not for us */ } });
+say('web_app_ready'); say('web_app_expand'); say('web_app_setup_swipe_behavior', { allow_vertical_swipe: false }); for (const part of ['header', 'background']) say(`web_app_set_${part}_color`, { color: '#f5f4fb' });
+const heard = type => { if (type === 'back_button_pressed') $('sheet').close(); };
+addEventListener('message', e => { if (e.origin !== 'https://web.telegram.org') return; try { heard(JSON.parse(e.data).eventType); } catch { /* not for us */ } });
 window.Telegram = { WebView: { receiveEvent: heard } }; window.TelegramGameProxy = { receiveEvent: heard }; window.TelegramGameProxy_receiveEvent = heard;      // the names under which its different apps call the page
 
 // ---------------------------------------------------------------- questions to the server
@@ -36,19 +31,53 @@ async function ask(path) {
 }
 const notice = text => { $('notice').textContent = text; };
 
-// ---------------------------------------------------------------- all in all
-const tile = (title, n) => el('div', { className: 'tile' }, el('p', {}, title), el('strong', {}, num(n.came)), el('p', {}, `yangi: ${num(n.new)}`), el('p', {}, `xat: ${num(n.letters)}`));
-const line = (name, value, small) => el('div', {}, el('dt', {}, name), el('dd', {}, num(value), small ? el('small', {}, small) : null));
+// ---------------------------------------------------------------- pictures: asked for only when they come near the screen, a few at a time, each once
+const PAIRS = [['#e2463f', '#f4c653'], ['#2fa77a', '#a6e3c4'], ['#7c5cff', '#e0a3ff'], ['#ff8a3d', '#ffd36b'], ['#3aa0ff', '#9be0ff'], ['#d9467a', '#ffb0c8']];
+const FACES = new Map(), near = new Set(); let painting = false;            // FACES: picture's name -> the picture, '' when there is none after all
+const put = box => { const src = FACES.get(box.dataset.face); if (src && !box.querySelector('img')) box.append(el('img', { src, alt: '', onerror: e => e.target.remove() })); };
+async function paint() {
+  if (painting) return; painting = true; let tries = 0;
+  while (near.size) {
+    await new Promise(r => setTimeout(r, 200));                             // several come near at once: they go in one question, and the owner's own questions are never too many
+    for (const b of near) if (!b.isConnected || FACES.has(b.dataset.face)) { near.delete(b); put(b); }
+    const some = [...new Set([...near].reverse().map(b => b.dataset.face))].slice(0, 16); if (!some.length) break;
+    try { const { faces } = await ask('faces?of=' + some.map(f => f.split('.')[0]).join(',')); tries = 0; for (const f of some) FACES.set(f, faces[f.split('.')[0]] || ''); }
+    catch { if (++tries > 3) break; await new Promise(r => setTimeout(r, 2500 * tries)); }
+  }
+  painting = false;
+}
+const watch = new IntersectionObserver(seen => { for (const e of seen) if (e.isIntersecting) { watch.unobserve(e.target); near.add(e.target); } if (near.size) paint(); }, { rootMargin: '500px' });
+const title = p => p.name || p.real || (p.username ? '@' + p.username : p.id ? 'Ismsiz' : 'Ismini aytmagan mehmon');
+function face(p, size = '') {
+  const name = title(p).replace(/^@/, ''), [a, b] = PAIRS[Math.abs(p.id || [...name].reduce((s, c) => s + c.codePointAt(0), 0)) % PAIRS.length];
+  const box = el('span', { className: 'face ' + size, 'aria-hidden': 'true' }, ([...name.trim()][0] || '?').toUpperCase()); box.style.setProperty('--a', a); box.style.setProperty('--b', b);
+  if (p.face && p.id) { box.dataset.face = `${p.id}.${p.face}`; if (FACES.has(box.dataset.face)) put(box); else watch.observe(box); }
+  return box;
+}
+
+// ---------------------------------------------------------------- the numbers
+const mark = sign => el('i', { 'aria-hidden': 'true' }, sign + ' ');
+const tile = (value, name, to, more) => el(to ? 'button' : 'div', { className: 'tile', ...(to ? { type: 'button', onclick: to } : {}) }, el('b', {}, num(value)), el('span', {}, name), more && el('span', { className: 'small' }, more));
+function summary() {
+  const { all, bot, day, week, month } = S;
+  const also = n => `yangi: ${num(n.new)}, xat: ${num(n.letters)}`;
+  fill($('all'), el('h2', {}, mark('📊'), 'Statistika'), el('div', { className: 'tiles' },
+    tile(all.people, 'Odamlar', () => go()), tile(day.came, 'Bugun kirdi', () => go({ day: S.today })), tile(day.new, 'Bugun yangi', () => go({ kind: 'new' })), tile(day.letters, 'Bugungi xatlar', () => show('days')),
+    tile(week.came, '7 kunda kirdi', () => show('days'), also(week)), tile(month.came, '30 kunda kirdi', () => show('days'), also(month)), tile(all.letters, 'Xatlar', () => show('rooms')), tile(all.found, 'Topilgan xatlar', () => show('rooms')),
+    tile(all.rooms, 'Xonalar', () => show('rooms')), tile(all.canWrite, 'Bot yoza oladi', () => go({ kind: 'write' })), tile(all.telegram, 'Telegramdan', () => go({ kind: 'telegram' })), tile(all.browser, 'Brauzerdan', () => go({ kind: 'browser' })), all.nameless ? tile(all.nameless, 'Ismini aytmagan mehmonlar') : null),
+    el('h2', {}, mark('💬'), 'Bot xabarlari, 7 kun'), el('div', { className: 'tiles' }, tile(bot.sent, 'Yetib bordi'), tile(bot.lost, 'Yetib bormadi'), bot.waiting ? tile(bot.waiting, 'Navbatda') : null),
+    el('p', { className: 'note' }, `Soat ${S.clock} holati. Bir odam bir kunda bir marta sanaladi.`));
+}
 function plot() {
   const days = S.days, top = Math.max(...days.map(d => d.came || 0), 1), step = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000].find(s => top / s <= 3) || top, high = Math.ceil(top / step) * step;
   const box = el('div', { className: 'plot' }); for (let v = 0; v <= high; v += step) { const r = el('div', { className: 'rule' }, el('span', {}, num(v))); r.style.top = `${100 - v / high * 100}%`; box.append(r); }
   const bars = el('div', { className: 'bars', role: 'group', 'aria-label': 'Kunlar bo‘yicha kirganlar' }), said = el('div', { className: 'said' });
-  const text = el('div', { 'aria-live': 'polite' }), who = el('button', { type: 'button', className: 'open' }); let at = 0;
+  const text = el('div', { 'aria-live': 'polite' }), who = el('button', { type: 'button', className: 'more' }); let at = 0;
   const arrow = (sign, name, by) => el('button', { type: 'button', className: 'step', 'aria-label': name, onclick: () => pick(at + by) }, sign), back = arrow('‹', 'Oldingi kun', -1), on = arrow('›', 'Keyingi kun', 1);
   const choose = i => {
     at = i; const d = days[i], today = d.day === S.today; [...bars.children].forEach((b, n) => b.setAttribute('aria-pressed', n === i)); back.disabled = !i; on.disabled = i === days.length - 1;
     text.replaceChildren(el('b', {}, `${date(d.day)}${today ? ', bugun' : ''}: ${d.came == null ? 'sanalmagan' : num(d.came) + ' kishi'}`), el('small', {}, d.new == null ? `xat: ${num(d.letters)}` : `yangi: ${num(d.new)}, xat: ${num(d.letters)}`));
-    who.disabled = !d.came; who.textContent = 'Kimlar kirdi'; who.onclick = () => { $('day').value = d.day; $('find').value = ''; show('people'); people(); };
+    who.disabled = !d.came; who.textContent = 'Kimlar kirdi'; who.onclick = () => go({ day: d.day });
   };
   const pick = i => { if (days[i]) { chosen = days[i].day; choose(i); } }; said.append(back, text, on);
   days.forEach((d, i) => {
@@ -58,61 +87,86 @@ function plot() {
   });
   const mine = days.findIndex(d => d.day === chosen); box.append(bars); choose(mine < 0 ? days.length - 1 : mine); return el('div', { className: 'card' }, box, said, who);
 }
-function table() {
-  const rows = [...S.days].reverse().filter(d => d.came != null || d.letters);
-  return el('details', { open: !!document.querySelector('#all details')?.open }, el('summary', {}, 'Jadval ko‘rinishida'), el('table', {}, el('thead', {}, el('tr', {}, ...['Kun', 'Kirdi', 'Yangi', 'Xat'].map(t => el('th', { scope: 'col' }, t)))),
-    el('tbody', {}, ...rows.map(d => el('tr', {}, el('td', {}, date(d.day)), ...[d.came, d.new, d.letters].map(n => el('td', {}, n == null ? '–' : num(n))))))));
-}
-function summary() {
-  const { all, bot } = S, partly = S.first < S.whole && S.days[0].day < S.whole;
-  $('all').replaceChildren(el('div', { className: 'tiles' }, tile('Bugun kirdi', S.day), tile('7 kunda', S.week), tile('30 kunda', S.month)),
-    el('h2', {}, 'Kunlar bo‘yicha kirganlar'), plot(), table(),
-    el('h2', {}, 'Hammasi'), el('dl', {}, line('Odamlar', all.people, `Telegram: ${num(all.telegram)}, brauzer: ${num(all.browser)}`), all.nameless ? line('Ismini aytmagan mehmonlar', all.nameless, 'brauzerdan') : null, line('Bot yoza oladi', all.canWrite), line('Xonalar', all.rooms), line('Xatlar', all.letters, `topilgani: ${num(all.found)}`)),
-    el('h2', {}, 'Bot xabarlari, 7 kun'), el('dl', {}, line('Yetib bordi', bot.sent), bot.waiting ? line('Navbatda', bot.waiting) : null, line('Yetib bormadi', bot.lost)),
-    el('p', { className: 'note' }, `Bir odam bir kunda bir marta sanaladi. ${partly ? `Hamma kirishlar ${date(S.whole)}dan beri sanaladi, undan oldin faqat yangi kelganlar va xat yozganlar bor. ` : ''}Soat ${S.clock} holati.`));
+function dayPage() {
+  const rows = [...S.days].reverse().filter(d => d.came != null || d.letters), partly = S.first < S.whole && S.days[0].day < S.whole;
+  fill($('days'), el('h2', {}, mark('📅'), 'Kunlar bo‘yicha kirganlar'), plot(),
+    el('h2', {}, mark('🗒️'), 'Jadval'), el('table', {}, el('thead', {}, el('tr', {}, ['Kun', 'Kirdi', 'Yangi', 'Xat'].map(t => el('th', { scope: 'col' }, t)))), el('tbody', {}, rows.map(d => el('tr', {}, el('td', {}, date(d.day)), [d.came, d.new, d.letters].map(n => el('td', {}, n == null ? '–' : num(n))))))),
+    partly ? el('p', { className: 'note' }, `Hamma kirishlar ${date(S.whole)}dan beri sanaladi, undan oldin faqat yangi kelganlar va xat yozganlar bor.`) : null);
 }
 
-// ---------------------------------------------------------------- who
-let turn = 0, page = 0, listed = ''; const MORE = 'Yana ko‘rsatish';               // listed: whom the list on the screen is about
-const when = d => d === S.today ? 'bugun' : d === S.today - 1 ? 'kecha' : d ? date(d, true) : '';
-function person(p, day) {
-  const user = /^[A-Za-z0-9_]{3,32}$/.test(p.username) ? el('a', { href: `https://t.me/${p.username}`, target: '_blank', rel: 'noopener noreferrer', onclick: e => { if (inside) { e.preventDefault(); say('web_app_open_tg_link', { path_full: '/' + p.username }); } } }, '@' + p.username) : null;
-  const under = (...what) => { const some = what.filter(Boolean); return some.length ? el('small', {}, ...some.flatMap((x, i) => i ? [', ', x] : [x])) : null; }, fresh = p.first === (day || S.today);
-  return el('li', {}, el('div', {}, el('b', {}, el('bdi', {}, p.name || p.real || 'Ismsiz')), under(user, p.name && p.real && el('bdi', {}, p.real)), under(p.id ? `ID ${p.id}` : 'brauzerdan', p.room && 'xonasi bor')),
-    el('div', { className: 'when' }, day ? (fresh ? 'yangi' : '') : when(p.last), day ? null : el('small', {}, p.days > 1 ? `${p.days} kun kirgan` : fresh ? 'yangi' : '')));
+// ---------------------------------------------------------------- one person, on a sheet from below
+const when = d => d === S.today ? 'bugun' : d === S.today - 1 ? 'kecha' : d ? date(d, true) : '–';
+const HOLIDAYS = { 'yangi-yil': ['🎄', 'Yangi yil'], navroz: ['🌷', 'Navro‘z'], hayit: ['🌙', 'Hayit'], 'ramazon-hayiti': ['🌙', 'Ramazon hayiti'], 'qurbon-hayiti': ['🌙', 'Qurbon hayiti'], 'tugilgan-kun': ['🎂', 'Tug‘ilgan kun'] };      // a room's own word for it has only a-z
+const known = r => { const [, name, year] = r.theme.match(/^(.*?)(?:-(\d{4}))?$/), words = name.replace(/-/g, ' '), [sign, title] = HOLIDAYS[name] || ['🏠', words.charAt(0).toUpperCase() + words.slice(1)]; return { sign, title: [title, year].filter(Boolean).join(' ') }; };
+const holiday = r => known(r).title;
+const letters = r => [el('span', {}, mark('✉️'), r.letters ? `${num(r.letters)} ta xat` : 'xat yo‘q'), r.letters ? el('span', {}, mark('👀'), `${num(r.found)} tasi topildi`) : null];
+const info = (sign, name, value) => el('div', {}, el('dt', {}, mark(sign), name), el('dd', {}, value));
+const under = p => [p.username && '@' + p.username, p.id ? 'ID ' + p.id : 'brauzerdan kirgan'].filter(Boolean).join(' · ');
+function open(p) {
+  const user = /^[A-Za-z0-9_]{3,32}$/.test(p.username) ? p.username : '', sheet = $('sheet');
+  const id = p.id && el('button', { type: 'button', className: 'copy', title: 'Nusxa olish', onclick: async e => { try { await navigator.clipboard.writeText(p.id); id.textContent = 'Nusxa olindi'; setTimeout(() => { id.textContent = 'ID ' + p.id; }, 1200); } catch { getSelection().selectAllChildren(id); } } }, 'ID ' + p.id);
+  fill(sheet, el('button', { type: 'button', className: 'grab', 'aria-label': 'Yopish', onclick: () => sheet.close() }),
+    el('div', { className: 'head' }, face(p, 'big'), el('div', { className: 'info' }, el('h2', { id: 'who' }, el('bdi', {}, title(p))), el('span', { className: 'sub' }, user && '@' + user, user && id && ' · ', id || (user ? '' : 'Brauzerdan kirgan')))),
+    el('div', { className: 'tags' }, el('span', { className: 'tag' + (p.id ? ' tg' : '') }, p.id ? '✈️ Telegram' : '🌐 Brauzer'), p.admin && el('span', { className: 'tag boss' }, '🛡️ Admin'), p.first === S.today && el('span', { className: 'tag new' }, '✨ Yangi')),
+    el('dl', {}, p.real && p.name ? info('👤', 'Telegramdagi ismi', el('bdi', {}, p.real)) : null, info('📅', 'Birinchi kirgan', when(p.first)), info('👀', 'Oxirgi kirgan', when(p.last)), info('🗓️', 'Necha kun kirgan', p.days == null ? '–' : num(p.days)), p.id ? info('💬', 'Bot yoza oladi', p.write ? 'ha' : 'yo‘q') : null),
+    user ? el('a', { className: 'write', href: 'https://t.me/' + user, target: '_blank', rel: 'noopener noreferrer', onclick: e => { if (inside) { e.preventDefault(); say('web_app_open_tg_link', { path_full: '/' + user }); } } }, mark('💬'), 'Telegramda yozish') : null,
+    el('h3', {}, mark('🏠'), 'Xonalari', el('b', {}, num(p.rooms.length))),
+    p.rooms.length ? el('ul', { className: 'list' }, p.rooms.map(r => el('li', { className: 'row' }, el('span', { className: 'sign', 'aria-hidden': 'true' }, known(r).sign), el('span', { className: 'info' }, el('span', { className: 'name' }, holiday(r)), el('span', { className: 'meta' }, letters(r), el('span', {}, mark('📅'), when(r.made))))))) : el('p', { className: 'note' }, 'Hali xona ochmagan.'));
+  if (!sheet.open) { sheet.showModal(); document.documentElement.classList.add('held'); say('web_app_setup_back_button', { is_visible: true }); } sheet.scrollTop = 0;
 }
-async function people(more, same) {                                          // more: one page further; same: as many as there are now
-  const me = ++turn, day = $('day').value, find = $('find').value.trim(), about = `${day} ${find}`; if (about !== listed) more = same = false; const next = more ? page + 1 : same ? page : 0; $('fault').textContent = ''; $('more').disabled = true; $('more').textContent = more ? 'Yuklanyapti…' : MORE;
-  try {
-    const r = await ask(`people?page=${next}&find=${encodeURIComponent(find)}${day ? '&day=' + day : ''}`); if (me !== turn) return;
-    if (r.today !== S.today) return void load();                              // midnight has passed
-    page = next; listed = about;
-    const rows = r.people.map(p => person(p, r.day)); $('list').replaceChildren(...rows); $('more').hidden = !r.more; notice('');
-    $('count').textContent = find ? (r.found ? `Topildi: ${num(r.found)}` : 'Hech kim topilmadi.') : day ? `${date(+day)}: ${num(r.came)} kishi kirdi${r.nameless ? `, shundan ${num(r.nameless)} mehmon brauzerdan, ismini aytmagan` : ''}`
-      : `${num(r.found)} kishi${r.nameless ? `, yana ${num(r.nameless)} mehmon brauzerdan, ismini aytmagan` : ''}`;
-  } catch (e) { if (me === turn) more ? $('fault').textContent = e.message : notice(e.message); }      // said where he has just tapped
-  finally { if (me === turn) { $('more').disabled = false; $('more').textContent = MORE; } }
-}
-function dayList() {
-  const now = $('day').value; $('day').replaceChildren(el('option', { value: '' }, 'Hamma kunlar'), ...Array.from({ length: S.today - S.first + 1 }, (_, i) => S.today - i).map(d => el('option', { value: d }, d === S.today ? 'Bugun' : d === S.today - 1 ? 'Kecha' : date(d))));
-  $('day').value = now; if ($('day').selectedIndex < 0) $('day').value = '';
-}
+$('sheet').onclose = () => { document.documentElement.classList.remove('held'); say('web_app_setup_back_button', { is_visible: false }); };
+const beside = e => { const r = $('sheet').getBoundingClientRect(); return e.target === $('sheet') && (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right); }; let began = false;
+$('sheet').onpointerdown = e => { began = beside(e); }; $('sheet').onclick = e => { if (began && beside(e)) $('sheet').close(); };      // a tap beside it, not a name marked with the mouse
 
-// ---------------------------------------------------------------- the two pages
-const TABS = ['all', 'people'];
+// ---------------------------------------------------------------- the two lists: people, rooms
+const MORE = 'Yana ko‘rsatish', card = (p, line, meta) => el('li', {}, el('button', { type: 'button', className: 'row', onclick: () => open(p) }, face(p), el('span', { className: 'info' }, el('span', { className: 'name' }, el('bdi', {}, title(p)), p.name && p.real && [' ', el('bdi', { className: 'also' }, p.real)]), line && el('span', { className: 'sub' }, line), el('span', { className: 'meta' }, meta)), el('span', { className: 'open', 'aria-hidden': 'true' }, '›')));
+const person = p => card(p, under(p), [p.first === (kin.day ?? S.today) && el('span', { className: 'tag new' }, '✨ yangi'), p.admin && el('span', { className: 'tag boss' }, '🛡️ admin'), el('span', {}, mark('👀'), when(p.last)), p.days > 1 && el('span', {}, mark('📅'), `${num(p.days)} kun`), p.rooms.length > 0 && el('span', {}, mark('🏠'), num(p.rooms.length))]);
+const room = r => card(r.who, holiday(r), [letters(r), el('span', {}, mark('📅'), when(r.made))]);
+let kin = { day: null, kind: '' };                                          // whom the list of people is about
+const KINDS = [['', 'Hammasi'], ['today', '🔥 Bugun'], ['new', '✨ Yangi'], ['room', '🏠 Xonasi bor'], ['write', '💬 Bot yoza oladi'], ['telegram', '✈️ Telegram'], ['browser', '🌐 Brauzer']];
+function kinds() {
+  const now = kin.day == null ? kin.kind : kin.day === S.today ? 'today' : null, other = now == null;
+  const days = el('select', { className: other ? 'on' : '', 'aria-label': 'Boshqa kun', onchange: e => pick({ day: e.target.value ? +e.target.value : null }) }, el('option', { value: '' }, '📅 Boshqa kun'), Array.from({ length: Math.max(0, S.today - S.first) }, (_, i) => S.today - 1 - i).map(d => el('option', { value: d, selected: d === kin.day }, '📅 ' + (d === S.today - 1 ? 'Kecha' : date(d)))));
+  const box = $('kinds'), held = box.contains(document.activeElement), chips = KINDS.map(([k, name]) => el('button', { type: 'button', 'aria-pressed': String(k === now), onclick: () => pick(k === 'today' ? { day: S.today } : { kind: k }) }, name)); chips.splice(2, 0, days); fill(box, chips);
+  const at = box.querySelector('[aria-pressed=true], .on'); if (at) { box.scrollLeft = at.offsetLeft - box.offsetLeft - 16; if (held) at.focus({ preventScroll: true }); }
+}
+const pick = to => { kin = { day: null, kind: '', ...to }; kinds(); people.load(); };
+const go = (to = {}) => { people.input.value = ''; show('people'); pick(to); };
+function list(name, path, draw, said) {
+  const box = $(name), $1 = q => box.querySelector(q), input = $1('input'), more = $1('.more'), fault = $1('.fault'), count = $1('.count'), wait = (on, text = MORE) => { busy = on; more.setAttribute('aria-disabled', on); more.textContent = text; }; let busy = false, turn = 0, page = 0, wanted = 0, listed = null, typing;
+  async function load(further, same) {                                      // further: one page more; same: as many as there are now
+    const me = ++turn, about = path() + '&find=' + encodeURIComponent(input.value.trim()); if (about !== listed) further = same = false; const next = wanted = further ? page + 1 : same ? wanted : 0; fault.textContent = ''; wait(true, further ? 'Yuklanyapti…' : MORE);
+    if (about !== listed) { count.textContent = 'Yuklanyapti…'; $1('.list').classList.add('old'); }
+    try {
+      const r = await ask(about + '&page=' + next); if (me !== turn) return;
+      if (r.today !== S.today) return void start();                         // midnight has passed
+      page = next; listed = about; $1('.list').replaceChildren(...r[name].map(draw)); more.hidden = !r.more; notice(''); count.textContent = input.value.trim() ? (r.found ? `Topildi: ${num(r.found)}` : 'Hech kim topilmadi.') : said(r);
+    } catch (e) {
+      if (me !== turn) return; wanted = page; if (further) { fault.textContent = e.message; fault.scrollIntoView({ block: 'nearest' }); return; }      // said where he has just tapped
+      count.textContent = e.message; if (about !== listed) { listed = null; $1('.list').replaceChildren(); more.hidden = true; }      // not the old people under a new question
+    } finally { if (me === turn) { wait(false); $1('.list').classList.remove('old'); } }
+  }
+  input.oninput = () => { clearTimeout(typing); typing = setTimeout(load, 250); }; more.onclick = () => { if (!busy) load(true); }; $1('form').onsubmit = e => { e.preventDefault(); clearTimeout(typing); input.blur(); load(); };
+  return { load, input };
+}
+const guests = r => r.nameless ? `yana ${num(r.nameless)} mehmon brauzerdan, ismini aytmagan` : '';
+const people = list('people', () => `people?kind=${kin.kind}${kin.day == null ? '' : '&day=' + kin.day}`, person, r => kin.day != null ? `${date(r.day)}: ${num(r.came)} kishi kirdi${r.nameless ? `, shundan ${num(r.nameless)} mehmon brauzerdan, ismini aytmagan` : ''}` : [`${num(r.found)} kishi`, kin.kind ? '' : guests(r)].filter(Boolean).join(', '));
+const rooms = list('rooms', () => 'rooms?', room, r => r.found ? `${num(r.found)} ta xona` : 'Hali xona yo‘q.');
+
+// ---------------------------------------------------------------- the four pages
+const TABS = ['all', 'people', 'rooms', 'days'];
 function show(name) { for (const t of TABS) { const on = t === name; $(t).hidden = !on; $('tab-' + t).setAttribute('aria-selected', on); $('tab-' + t).tabIndex = on ? 0 : -1; } scrollTo(0, 0); }
-TABS.forEach((t, i) => { $('tab-' + t).onclick = () => show(t); $('tab-' + t).onkeydown = e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const o = TABS[1 - i]; show(o); $('tab-' + o).focus(); } }; });
+TABS.forEach((t, i) => { $('tab-' + t).onclick = () => { show(t); if (t === 'people') kinds(); }; $('tab-' + t).onkeydown = e => { const by = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (by) { const o = TABS[(i + by + TABS.length) % TABS.length]; $('tab-' + o).click(); $('tab-' + o).focus(); } }; });
 let asked = 0;
-async function load(quiet) {
+async function start(quiet) {
   asked = Date.now(); if (!LOGIN) return notice(TROUBLE.telegram_bad);
   $('again').classList.add('busy');
   try {
-    S = await ask('summary'); const first = !document.querySelector('main').classList.contains('shown');
-    if (first) { document.querySelector('main').classList.add('shown'); document.querySelector('nav').hidden = false; show('all'); }
-    summary(); dayList(); notice(''); await people(false, quiet === true);      // back from somebody's chat: a long list is as long as he left it
+    S = await ask('summary'); const main = document.querySelector('main'), first = !main.classList.contains('shown');
+    if (first) { main.classList.add('shown'); document.querySelector('nav').hidden = false; show('all'); }
+    if (kin.day != null && kin.day > S.today) kin.day = S.today; summary(); dayPage(); kinds(); notice(''); await Promise.all([people.load(false, quiet === true), rooms.load(false, quiet === true)]);      // back from somebody's chat: a long list is as long as he left it
   } catch (e) { notice(e.message); } finally { $('again').classList.remove('busy'); }
 }
-let typing; $('find').oninput = () => { clearTimeout(typing); typing = setTimeout(people, 250); }; $('day').onchange = () => people(); $('more').onclick = () => people(true);
-document.querySelector('form').onsubmit = e => { e.preventDefault(); $('find').blur(); people(); }; $('again').onclick = () => load();
-document.addEventListener('visibilitychange', () => { if (!document.hidden && S && Date.now() - asked > 60000) load(true); });      // back after a while: today's numbers
-load();
+$('again').onclick = () => start(true);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S && Date.now() - asked > 60000) start(true); });      // back after a while: today's numbers
+start();

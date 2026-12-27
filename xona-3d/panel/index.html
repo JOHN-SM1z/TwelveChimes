@@ -7,25 +7,40 @@
 <link rel="icon" href="data:,">
 <link rel="stylesheet" href="panel.css">
 <header>
-  <h1>Momiq <span>Admin panel</span></h1>
-  <button id="again" type="button" aria-label="Yangilash" title="Yangilash"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 3v5h-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+  <h1><span aria-hidden="true">🛡️</span> Admin panel</h1>
+  <button id="again" type="button" class="round" aria-label="Yangilash" title="Yangilash"><span aria-hidden="true">↻</span></button>
 </header>
 <nav role="tablist" aria-label="Bo‘limlar" hidden>
-  <button type="button" role="tab" id="tab-all" aria-controls="all" aria-selected="true">Umumiy</button>
-  <button type="button" role="tab" id="tab-people" aria-controls="people" aria-selected="false" tabindex="-1">Odamlar</button>
+  <button type="button" role="tab" id="tab-all" aria-controls="all" aria-selected="true"><i aria-hidden="true">📊</i>Umumiy</button>
+  <button type="button" role="tab" id="tab-people" aria-controls="people" aria-selected="false" tabindex="-1"><i aria-hidden="true">👥</i>Odamlar</button>
+  <button type="button" role="tab" id="tab-rooms" aria-controls="rooms" aria-selected="false" tabindex="-1"><i aria-hidden="true">🏠</i>Xonalar</button>
+  <button type="button" role="tab" id="tab-days" aria-controls="days" aria-selected="false" tabindex="-1"><i aria-hidden="true">📅</i>Kunlar</button>
 </nav>
 <main>
   <p id="notice" role="status">Ochilyapti…</p>
   <section id="all" role="tabpanel" aria-labelledby="tab-all" hidden></section>
   <section id="people" role="tabpanel" aria-labelledby="tab-people" hidden>
     <form role="search">
-      <input id="find" type="search" placeholder="Ism yoki ID" aria-label="Ism, username yoki Telegram ID bo‘yicha qidirish" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="search">
-      <select id="day" aria-label="Kun"></select>
+      <input type="search" placeholder="Ism, @username yoki ID" aria-label="Ism, @username yoki Telegram ID bo‘yicha qidirish" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="search">
+      <button class="go" aria-label="Qidirish"><span aria-hidden="true">🔍</span></button>
     </form>
-    <p id="count" role="status"></p>
-    <ul id="list"></ul>
-    <button id="more" type="button" hidden>Yana ko‘rsatish</button>
-    <p id="fault" role="alert"></p>
+    <div id="kinds" class="chips" role="group" aria-label="Kimlar"></div>
+    <p class="count" role="status"></p>
+    <ul class="list"></ul>
+    <button class="more" type="button" hidden>Yana ko‘rsatish</button>
+    <p class="fault" role="alert"></p>
   </section>
+  <section id="rooms" role="tabpanel" aria-labelledby="tab-rooms" hidden>
+    <form role="search">
+      <input type="search" placeholder="Xona egasi" aria-label="Xona egasining ismi, @username yoki Telegram ID bo‘yicha qidirish" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="64" enterkeyhint="search">
+      <button class="go" aria-label="Qidirish"><span aria-hidden="true">🔍</span></button>
+    </form>
+    <p class="count" role="status"></p>
+    <ul class="list"></ul>
+    <button class="more" type="button" hidden>Yana ko‘rsatish</button>
+    <p class="fault" role="alert"></p>
+  </section>
+  <section id="days" role="tabpanel" aria-labelledby="tab-days" hidden></section>
 </main>
+<dialog id="sheet" aria-labelledby="who"></dialog>
 <script type="module" src="panel.js"></script>

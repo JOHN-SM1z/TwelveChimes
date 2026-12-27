@@ -5,11 +5,11 @@
 
 Needs BOT_TOKEN; BOT_USERNAME, BOT_APP and APP_URL make the buttons, ADMIN_IDS and PANEL_URL the one to the owner's panel (panel.py). The token is never printed: every error is reduced to its kind.
 """
-import concurrent.futures, http.client, json, os, random, re, signal, sqlite3, sys, threading, time
-from urllib.parse import urlsplit
+import concurrent.futures, hashlib, http.client, json, os, random, re, signal, sqlite3, sys, threading, time
+from urllib.parse import urljoin, urlsplit
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from server import Config, Write, open_db, open_or_stop, ID, back_again, keep_account, new_person, visit
+from server import Config, Write, open_db, open_or_stop, ID, PICTURE, back_again, day_of, keep_account, new_person, picture_kind, visit
 
 PER_SECOND = 25        # Telegram allows about 30 messages a second in all
 MAX_WAIT, MAX_TRIES = 600, 150     # Telegram or our own line may be away for hours: again every ten minutes, for about a day
@@ -19,30 +19,66 @@ class Failed(Exception):
     """status: HTTP status (0 = no answer), wait: seconds Telegram asks for"""
     def __init__(self, status, wait=0, about=''): super().__init__(f'status {status}'); self.status, self.wait, self.about = status, wait, about
 
+def whole(r, most, seconds):
+    """What is in an answer: at most so many bytes, within so many seconds however slowly it drips in. Less than was announced is an error, not a picture."""
+    end, want, parts, n = time.monotonic() + seconds, r.length, [], 0; stop = most if want is None else min(most, want)
+    while n < stop:
+        if time.monotonic() > end: raise TimeoutError
+        part = r.read1(min(65536, stop - n))
+        if not part: break
+        parts.append(part); n += len(part)
+    if want is not None and n < stop: raise http.client.IncompleteRead(b'')
+    if want is not None and n == want: r.close()                                # the line itself stays open for the next question
+    return b''.join(parts)
+
 class Telegram:
     """Calls Bot API methods over kept-open connections, one per thread."""
     def __init__(self, base, token): u = urlsplit(base); self.tls, self.host, self.prefix, self.token, self.local = u.scheme == 'https', u.netloc, u.path, token, threading.local()
-    def call(self, method, params, timeout=15):
-        body = json.dumps(params).encode()
+    def _ask(self, verb, path, body, headers, timeout, most):
         for attempt in (0, 1):
             c = getattr(self.local, 'c', None); fresh = c is None
             try:
                 if fresh: c = self.local.c = (http.client.HTTPSConnection if self.tls else http.client.HTTPConnection)(self.host, timeout=timeout)
                 if c.sock: c.sock.settimeout(timeout)
                 else: c.timeout = timeout
-                c.request('POST', f'{self.prefix}/bot{self.token}/{method}', body, {'Content-Type': 'application/json'}); r = c.getresponse(); status, data = r.status, r.read(4 << 20)
-                break
+                c.request(verb, self.prefix + path, body, headers); r = c.getresponse(); status, data = r.status, whole(r, most, timeout)
+                if not r.isclosed(): self.drop()                               # longer than anything we want: the rest is not waited for
+                return status, data
             except (http.client.RemoteDisconnected, BrokenPipeError, ConnectionResetError):
                 self.drop()
                 if fresh or attempt: raise Failed(0) from None                 # an old connection may simply have been closed: once more
             except (OSError, http.client.HTTPException): self.drop(); raise Failed(0) from None
+    def call(self, method, params, timeout=15):
+        status, data = self._ask('POST', f'/bot{self.token}/{method}', json.dumps(params).encode(), {'Content-Type': 'application/json'}, timeout, 4 << 20)
         try: out = json.loads(data)
         except ValueError: out = {}
         if status == 200 and out.get('ok'): return out.get('result')
         raise Failed(status if status != 200 else 500, (out.get('parameters') or {}).get('retry_after', 0), str(out.get('description', ''))[:200])
+    def file(self, path, timeout=10):
+        """The file itself, None when there is none (any more)."""
+        if not re.fullmatch(r'[\w-]+(/[\w-]+)*(\.\w+)?', path or '', re.A): return None
+        status, data = self._ask('GET', f'/file/bot{self.token}/{path}', None, {}, timeout, PICTURE + 1)
+        if status == 429 or status >= 500: raise Failed(status)
+        return data if status == 200 else None
     def drop(self):
         c = getattr(self.local, 'c', None); self.local.c = None
         if c: c.close()
+
+HOSTS = re.compile(r't\.me|([a-z0-9-]+\.)*(telesco\.pe|telegram-cdn\.org|cdn-telegram\.org|telegram\.org)')
+def web_picture(url, timeout=8):
+    """A picture by the address that Telegram has signed; only from Telegram's own hosts, wherever it leads on to. None: there is none."""
+    for _ in range(4):
+        try: u = urlsplit(url); port = u.port
+        except ValueError: return None
+        if u.scheme != 'https' or port not in (None, 443) or not HOSTS.fullmatch(u.hostname or ''): return None
+        c = http.client.HTTPSConnection(u.hostname, timeout=timeout)
+        try: c.request('GET', (u.path or '/') + ('?' + u.query if u.query else ''), headers={'User-Agent': 'Mozilla/5.0'}); r = c.getresponse(); status, there = r.status, r.getheader('Location'); data = whole(r, PICTURE + 1, timeout) if status == 200 else None
+        except (OSError, ValueError, http.client.HTTPException): raise Failed(599) from None
+        finally: c.close()
+        if status == 429 or status >= 500: raise Failed(599)
+        if status not in (301, 302, 303, 307, 308) or not there: return data
+        try: url = urljoin(url, there)
+        except ValueError: return None
 
 # ---------------------------------------------------------------- words
 
@@ -66,7 +102,7 @@ START, START_GUEST = 'O‘yinni oching.\nDo‘stlaringizni xonangizga chaqiring.
 class Bot:
     def __init__(self, config, log=print):
         self.c, self.log = config, log; self.tg = Telegram(config.telegram_api, config.bot_token); self.db = open_db(config.db); self.lock = threading.Lock()       # one connection, used by one thread at a time
-        self.stop = threading.Event(); self.pause = 0; self.gate = 0; self.gate_lock = threading.Lock(); self.pool = concurrent.futures.ThreadPoolExecutor(8, 'send'); self.told = {}; self.asked = set()
+        self.stop = threading.Event(); self.pause = 0; self.gate = 0; self.gate_lock = threading.Lock(); self.pool = concurrent.futures.ThreadPoolExecutor(8, 'send'); self.told = {}; self.asked = set(); self.late, self.behind, self.worked, self.slow = {}, set(), -1., set()
         with self.lock, Write(self.db):                                      # stopped in the middle of sending last time: those letters are told again
             self.db.execute("UPDATE letters SET told=0 WHERE opened IS NULL AND EXISTS(SELECT 1 FROM outbox o WHERE o.state='sending' AND o.room=letters.room AND letters.at>=o.at AND letters.writer<>o.owner) AND NOT EXISTS(SELECT 1 FROM blocks b WHERE b.room=letters.room AND b.guest=letters.writer AND b.anon=letters.anon)")
             self.db.execute("UPDATE OR IGNORE outbox SET state='new' WHERE state='sending'"); self.db.execute("UPDATE outbox SET state='joined' WHERE state='sending'")       # newer letters already wait: those go with them
@@ -178,6 +214,7 @@ class Bot:
                 his = lambda: self.db.execute('SELECT * FROM users WHERE tg=?', (t['id'],)).fetchone(); u = his()
                 if not u: new_person(self.db, self.c, t); u = his()
                 back_again(self.db, u); self.db.execute('UPDATE users SET can_write=1 WHERE id=?', (u['id'],)); keep_account(self.db, self.c, u, t); visit(self.db, self.c, u['id'])
+                self.db.execute('UPDATE faces SET due=0 WHERE user=? AND data IS NULL', (u['id'],))      # now Telegram may show us his picture
         except sqlite3.OperationalError as e: self.tell(f'start not written down: {e}')
 
     # -- the way to the owner's panel, which is a site of its own (panel.py). Whoever is not in ADMIN_IDS gets no answer at all, as to any other word
@@ -202,14 +239,14 @@ class Bot:
         """Of whoever came before names and @usernames were kept, Telegram is asked for them. Of somebody who has never spoken to the bot it tells nothing: his are written down when he comes.
         Gives (how many are known now, seconds until the rest should be asked, None when nobody is left)."""
         if not self.c.admins: return 0, None
-        with self.lock: todo = self.db.execute("SELECT id, tg FROM users WHERE tg IS NOT NULL AND tg_name='' AND tg_username='' AND made>0 ORDER BY made DESC").fetchall()
-        got = bad = 0; todo = [p for p in todo if p['id'] not in self.asked]
+        with self.lock: todo = self.db.execute("SELECT id, tg FROM users WHERE tg IS NOT NULL AND tg_name='' AND tg_username='' AND made>0 ORDER BY id").fetchall()
+        got = bad = 0; todo = sorted((p for p in todo if p['id'] not in self.asked), key=lambda p: p['id'] in self.slow)       # with whom it did not work, last
         for p in todo[:most]:
             try: t = self.aside('getChat', {'chat_id': p['tg']})
             except Failed as e:
                 if e.status in (400, 403): self.asked.add(p['id']); bad = 0; continue      # it does not know him, or does not tell
-                bad += 1
-                if e.status < 500 or bad > 2: return got, max(60, e.wait)       # no line, too much, or trouble at Telegram: later
+                bad += 1; self.slow.add(p['id'])
+                if 0 < e.status < 500 or bad > 2: return got, max(60, e.wait)   # too much, no line, or trouble at Telegram: later
                 continue
             if self.stop.is_set(): return got, None
             self.asked.add(p['id']); bad = 0
@@ -226,6 +263,58 @@ class Bot:
             except Exception as e: self.log(f'accounts: {type(e).__name__}'); again = 60
             if again is None: return
             wait = min(MAX_WAIT, max(again, wait * 2)); self.stop.wait(wait)
+    def picture(self, tg, url):
+        """His present profile picture, small; None when he has none or does not show it. First the way of the bot, which knows only who has spoken to it, then the address from the game's page."""
+        def told(ask):
+            try: return ask()
+            except Failed as e:
+                if e.status not in (400, 403): raise
+        sizes = (((told(lambda: self.aside('getUserProfilePhotos', {'user_id': tg, 'limit': 1})) or {}).get('photos')) or [[]])[0]; data = None
+        if sizes: best = min(sizes, key=lambda s: (s.get('width', 0) < 160, abs(s.get('width', 0) - 160))); f = told(lambda: self.aside('getFile', {'file_id': best.get('file_id')})) or {}; data = self.tg.file(f.get('file_path'))
+        if not data and url: data = web_picture(url)
+        if not data and sizes: raise Failed(500)                                # he has one and it was not given: the old one stays, later again
+        return data if data and len(data) <= PICTURE and picture_kind(data) else None
+    def faces(self, most=200):
+        """For the panel: whoever is new gets his picture at once, everybody's is looked at again after a week, a missing one after a day. Only the day is written down, and within a day
+        it does not go by who came first: the panel shows each picture as soon as it is there. With one person it may not work: the others do not wait for him, he is tried again a little later,
+        after five times tomorrow, if it has worked with somebody else since. Three in a row: it is not them. Gives the seconds to wait then, otherwise 0."""
+        if not self.c.admins: return 0
+        today = day_of(self.c); failed = []
+        def later():
+            for i in failed:
+                n, _, since = self.late.get(i, (0, 0, time.monotonic())); n += 1; self.late[i] = (n, time.monotonic() + 60 * 2 ** min(n, 4), since)
+                if n >= 5 and self.worked > since:
+                    del self.late[i]
+                    with self.lock, Write(self.db): self.keep_face(i, today + 1)
+            failed.clear()
+        with self.lock: todo = self.db.execute('SELECT u.id, u.tg FROM users u LEFT JOIN faces f ON f.user=u.id WHERE u.tg IS NOT NULL AND u.made>0 AND COALESCE(f.due, 0)<=? ORDER BY f.user IS NOT NULL, (u.made / 1000 + ?) / 86400 DESC, u.id LIMIT ?', (today, int(self.c.utc_offset * 3600), most)).fetchall()
+        for p in sorted(todo, key=lambda p: p['id'] in self.behind):
+            if self.late.get(p['id'], (0, 0))[1] > time.monotonic(): continue
+            now = lambda: self.db.execute('SELECT tg_photo, can_write FROM users WHERE id=? AND tg=? AND made>0', (p['id'], p['tg'])).fetchone()
+            with self.lock: him = now()
+            if not him: continue
+            try: data = self.picture(p['tg'], him['tg_photo'])
+            except Exception as e:
+                if isinstance(e, Failed) and e.status in (401, 404, 429): return max(60, e.wait)       # too much, or another key
+                if not isinstance(e, Failed): self.tell(f'faces: {type(e).__name__}')
+                failed.append(p['id'])
+                if len(failed) > 2: self.behind.update(failed); later(); return 60       # next time the others come first
+                continue
+            if self.stop.is_set(): return 0
+            self.worked = time.monotonic(); later(); self.late.pop(p['id'], None); self.behind.discard(p['id'])
+            with self.lock, Write(self.db):
+                if now() == him: self.keep_face(p['id'], today + (7 if data else 1), data, True)       # otherwise he has gone, or come with something new meanwhile: next time
+        later(); return 0
+    def keep_face(self, user, due, data=None, known=False):
+        """known: this is his picture now, or he has none. Otherwise only the day of the next try changes. Call inside Write."""
+        mark = hashlib.sha256(data).hexdigest()[:12] if data else ''
+        if self.db.execute('SELECT 1 FROM users WHERE id=? AND made>0', (user,)).fetchone(): self.db.execute('INSERT INTO faces(user, due, mark, data) VALUES(?,?,?,?) ON CONFLICT(user) DO UPDATE SET due=excluded.due' + ', mark=excluded.mark, data=excluded.data' * known, (user, due, mark, data))
+    def painter(self):
+        wait = 0
+        while not self.stop.is_set():
+            try: again = self.faces()
+            except Exception as e: self.log(f'faces: {type(e).__name__}'); again = 60
+            wait = min(MAX_WAIT, max(again, wait * 2)) if again else 0; self.stop.wait(wait or 15)
     def listener(self):
         offset = 0; wait = 1; self.menu()
         while not self.stop.is_set():
@@ -242,7 +331,7 @@ class Bot:
 
     def run(self):
         """Blocks until stop is set."""
-        threads = [threading.Thread(target=self.listener, name='listen', daemon=True), threading.Thread(target=self.sender, name='send', daemon=True), threading.Thread(target=self.remember, name='accounts', daemon=True)]
+        threads = [threading.Thread(target=self.listener, name='listen', daemon=True), threading.Thread(target=self.sender, name='send', daemon=True), threading.Thread(target=self.remember, name='accounts', daemon=True), threading.Thread(target=self.painter, name='faces', daemon=True)]
         for t in threads: t.start()
         while not self.stop.wait(1): pass
         threads[1].join(20); self.pool.shutdown(); return self
