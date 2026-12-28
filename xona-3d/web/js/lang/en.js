@@ -140,9 +140,9 @@ export default {
   // api.js: what may go wrong, by its code
   // the picture of a letter, for a story or a channel
   show: 'Share', showTitle: 'Show it to your friends', showAlt: 'A picture of the letter',
-  showText: 'The picture goes only where you send it.', showMaking: 'getting ready…', showReady: 'The picture is ready, tap the button once more.',
+  showText: 'Add the “Link” sticker to your story: your link will be copied for you.', showMaking: 'getting ready…', showReady: 'The picture is ready, tap the button once more.',
   showNow: 'tap once more', showLater: m => `Too many pictures in a row. Try again in ${m} min.`,
-  storyHint: 'with a ready picture', toChannel: 'Telegram channel',
+  showSafe: 'The picture goes only where you send it.', storyReady: 'with a ready picture', storyHint: 'choose Instagram, then Story', toChannel: 'Telegram channel',
   channelHint: 'or a group, friends', openBot: 'Open the bot', storyOpened: 'In the browser press “Post on Instagram”. Did not open? Get the picture from the bot.', toBot: 'Get it from the bot', linkCopied: 'The link is copied, add it with the “Link” sticker.', addLink: link => `Add the link to your story too: ${link}`,
   storySaved: 'The picture is saved, post it as a story.', storyInChat: 'The picture and the link are in your chat with the bot. Save the picture and post it as a story.', postSent: 'Sent! The button takes your friends to your room.', postSentBot: 'Sent! The button opens the game for your friends.',
   postInChat: 'The picture is in your chat with the bot. You can forward it to any channel of yours.', cardFound: 'I found a greeting in my room!', cardMine: 'They found my greeting!',

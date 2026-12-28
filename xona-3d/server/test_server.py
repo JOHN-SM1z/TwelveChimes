@@ -177,6 +177,17 @@ class Modes(unittest.TestCase):
                 with open(os.path.join(s.config.web, 'index.html'), 'wb') as f: f.write(page)
                 st, h, d = s.raw('GET', '/?room=abc'); self.assertEqual((st, d), (200, page.replace(b'"icons/share.jpg"', want)), url); self.assertEqual(s.raw('GET', '/', None, {'If-None-Match': h['etag']})[0], 304)
                 self.assertIn(base64.b64encode(hashlib.sha256(b'let a = 1;').digest()).decode(), h['content-security-policy']); self.assertEqual(gzip.decompress(s.raw('GET', '/', None, {'Accept-Encoding': 'gzip'})[2]), d)
+    def test_link_of_a_story(self):
+        """/t/<room> is one page for every room; it knows the bot from the first moment, and says nothing about the room."""
+        page = b'<!doctype html><meta name="bot" content=""><script>let a = 1;</script>' + b'<p>salom</p>' * 100
+        for env, want in (({}, b'"xona_test_bot"'), ({'BOT_APP': 'oyin'}, b'"xona_test_bot/oyin"'), ({'BOT_TOKEN': ''}, b'""')):
+            with Running(**env) as s:
+                with open(os.path.join(s.config.web, 't.html'), 'wb') as f: f.write(page)
+                full = page.replace(b'content=""', b'content=' + want); room = s.person('egasi', room=True)
+                for path in ('/t', '/t/', '/t/' + room, f'/t/{room}/', f'/t/{room}?l=ru&fbclid=x', '/t/yo-q-xona', '/t.html'): st, h, d = s.raw('GET', path); self.assertEqual((st, d, h['content-type']), (200, full, 'text/html; charset=utf-8'), path)
+                self.assertIn(base64.b64encode(hashlib.sha256(b'let a = 1;').digest()).decode(), h['content-security-policy'])
+                for path in ('/t/abc', '/t/a%22b%22c%22d', '/t/../t/' + room + '/x', '/tt/' + room, '/t/' + 'a' * 61): self.assertEqual(s.raw('GET', path)[0], 404, path)
+                self.assertEqual(s.raw('POST', '/t/' + room, b'x')[0], 405)
     def test_without_token(self):
         with Running(BOT_TOKEN='') as s:
             h = json.loads(s.raw('GET', '/api/hello')[2]); self.assertEqual((h['app'], h['bot'], h['telegram']), ('yangi-yil-xonasi', None, False)); self.assertEqual(s.api({'tg': init_data(1)}, 'GET', 'me'), (401, {'error': 'telegram_off'})); room = s.person('a', room=True); self.assertEqual(s.leave('b', room)[0], 200)
@@ -673,7 +684,7 @@ class Pictures(unittest.TestCase):
         for bad in (got['url'][:-5] + 'x.jpg', '/card/', '/card/../server.py', got['url'] + '/'): self.assertEqual(self.s.raw('GET', bad)[0], 404)
         self.assertEqual(self.s.raw('POST', got['url'], b'x')[0], 404); c = self.s.app.cards; c.files = {k: (v[0], time.monotonic() - 1, v[2]) for k, v in c.files.items()}; self.assertEqual(self.s.raw('GET', got['url'])[0], 404); self.assertEqual(self.tg.other, [])
     def test_into_his_own_chat(self):
-        self.find(); self.s.api(self.owner, 'POST', 'me/lang', {'lang': 'en'}); self.assertEqual(self.send(self.owner, 'story'), (200, {'sent': True})); photo, = self.said('sendPhoto'); self.assertEqual(photo['chat_id'], '1'); self.assertIn('startapp=r_' + self.room, photo['caption']); self.assertIn('Instagram', photo['caption']); self.assertNotIn('reply_markup', photo); self.assertEqual(self.said('savePreparedInlineMessage'), [])
+        self.find(); self.s.api(self.owner, 'POST', 'me/lang', {'lang': 'en'}); self.assertEqual(self.send(self.owner, 'story'), (200, {'sent': True})); photo, = self.said('sendPhoto'); self.assertEqual(photo['chat_id'], '1'); self.assertIn('startapp=r_' + self.room, photo['caption']); self.assertIn('Instagram', photo['caption']); self.assertNotIn('reply_markup', photo); c = self.s.app.cards; self.addCleanup(setattr, self.s.config, 'app_url', self.s.config.app_url); self.s.config.app_url = 'https://oyin.example/'; self.assertEqual([c.door('abc123', 'uz'), c.door('abc123', 'ru'), c.door(None, 'en'), c.door('', 'uz')], ['https://oyin.example/t/abc123', 'https://oyin.example/t/abc123?l=ru', 'https://oyin.example/t?l=en', 'https://oyin.example/t']); self.assertEqual(self.said('savePreparedInlineMessage'), [])
     def test_when_telegram_refuses(self):
         self.find(); self.tg.refuse['savePreparedInlineMessage'] = 400, {}; self.assertEqual(self.send(self.owner), (200, {'sent': True, 'id': None})); self.assertIn('not prepared', sys.stderr.getvalue())      # it lies in his chat all the same
         for status, extra, want in ((403, {}, (409, 'no_chat')), (400, {'about': 'Bad Request: chat not found'}, (409, 'no_chat')), (400, {'about': 'Bad Request: IMAGE_PROCESS_FAILED'}, (502, 'telegram')), (429, {'retry_after': 7}, (429, 'too_fast')), (500, {}, (502, 'telegram'))):

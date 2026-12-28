@@ -251,6 +251,8 @@ export const api = {
     if (hello?.bot) return `https://t.me/${hello.bot}/${hello.botApp || ''}?startapp=r_${id}`.replace(/\/\?/, '?');
     return location.origin + location.pathname + '?room=' + id;
   },
+  /** The same for the "Link" sticker of a story: our own page (web/t.html), which opens Telegram out of Instagram's browser. Without a room it leads to the game. */
+  door(id, lang) { return hello?.bot ? location.origin + '/t' + (id ? '/' + id : '') + (lang === 'uz' ? '' : '?l=' + lang) : id ? api.link(id) : location.origin; },
   /** The room in the address this page was opened with: ?room=<id> or Telegram's startapp=r_<id>; null if none. */
   linkedRoom() {
     const id = query.get('room') || (tg.startParam.startsWith('r_') ? tg.startParam.slice(2) : ''); return ID.test(id) ? id : null;

@@ -340,12 +340,12 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   function showCard({ picture, ways, back }) {
     const img = h('img', { alt: T.showAlt }), frame = h('figure.whole', null, img), told = h('div.outcome', { role: 'status' }, h('p', null, T.showText)), since = performance.now(), paint = () => picture().then(src => { img.src = src; img.onload = () => frame.classList.add('in'); }); paint().catch(e => { told.replaceChildren(h('p.err', null, plainly(e))); });
     const home = h('button.btn.quiet.back', { onclick: back }, h('span', null, T.back)), feet = h('div.feet', null, home);
-    const press = async (b, word, text, run) => { // one at a time; what came of it stands below
-      const all = [...el.querySelectorAll('.outs .btn:not(.back)')]; for (const x of all) x.disabled = true; word.textContent = T.showMaking; told.replaceChildren(h('p', null, T.showText)); let out; if (b.parentNode !== feet) feet.replaceChildren(home); try { out = await run(); } catch (x) { out = { text: plainly(x), bad: true }; }
+    const press = async (b, word, text, run, note = T.showText) => { // one at a time; what came of it stands below
+      const all = [...el.querySelectorAll('.outs .btn:not(.back)')]; for (const x of all) x.disabled = true; word.textContent = T.showMaking; told.replaceChildren(h('p', null, note)); let out; if (b.parentNode !== feet) feet.replaceChildren(home); try { out = await run(); } catch (x) { out = { text: plainly(x), bad: true }; }
       for (const x of all) x.disabled = false; if (!img.src) paint().catch(() => {}); word.textContent = out?.again || text; b.classList.toggle('once-more', !!out?.again); if (!out?.text || open?.el !== el) return;
       const more = out.button && quiet(out.button[0], () => press(more, more.lastChild, ...out.button)); told.replaceChildren(h(out.bad ? 'p.err' : 'p', null, out.text)); feet.replaceChildren(...[more, home].filter(Boolean));
     };
-    const buttons = ways.map(w => { const word = h('small', null, w.hint), b = h('button.btn.main.way-out', { onclick: () => { if (performance.now() - since > 500) press(b, word, w.hint, w.run); /* the second half of a double tap on the button that led here chooses nothing */ } }, icon(w.icon), h('span', null, h('b', null, w.text), word)); return b; });
+    const buttons = ways.map(w => { const word = h('small', null, w.hint), b = h('button.btn.main.way-out', { onclick: () => { if (performance.now() - since > 500) press(b, word, w.hint, w.run, w.note); /* the second half of a double tap on the button that led here chooses nothing */ } }, icon(w.icon), h('span', null, h('b', null, w.text), word)); return b; });
     const el = h('div', null, frame, h('div.outs', null, fit(h('h2', null, T.showTitle), T.showTitle), ...buttons, told, feet)); return show('card', el, { back, label: T.showTitle });
   }
   /** The owner answers a letter he has found. d.text: what he writes, kept by app.js until it has gone. While it is on its way everything waits. */

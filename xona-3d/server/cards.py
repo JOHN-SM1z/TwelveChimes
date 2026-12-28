@@ -3,6 +3,7 @@
 The picture is drawn in the page (web/js/card.js). Here it is never looked into and never written to the disk or the database: Telegram gets it for the person who sent it, nobody else;
 and a picture for his phone lies in memory for some minutes under an address that nobody can guess."""
 import concurrent.futures, hashlib, json, secrets, threading, time
+from urllib.parse import urljoin
 from bot import Failed, Telegram, words
 
 # Russian: nothing that would need to know whether it is a man or a woman
@@ -21,6 +22,10 @@ class Cards:
     def link(self, room):
         """The way to his room, as api.js makes it; without one to the game."""
         return f"https://t.me/{self.c.bot_username}{'/' + self.c.bot_app if self.c.bot_app else ''}" + (f'?startapp=r_{room}' if room else '')
+    def door(self, room, lang):
+        """The same way for the "Link" sticker of a story: our own page (web/t.html), which opens Telegram out of Instagram's browser. As api.js makes it."""
+        if not self.c.app_url.startswith('https://'): return self.link(room)
+        return urljoin(self.c.app_url, '/t' + (f'/{room}' if room else '')) + (f'?l={lang}' if lang in ('ru', 'en') else '')
     def send(self, who, data, caption, markup):
         """Into his own chat with the bot, without a sound. -> the picture's name at Telegram"""
         now = time.monotonic(); key = (who, hashlib.sha256(data + json.dumps([caption, markup]).encode()).digest())
@@ -46,7 +51,7 @@ class Cards:
         except (Failed, KeyError, TypeError) as e: return {'sent': True, 'id': None, 'why': getattr(e, 'about', '')}
     def story(self, who, lang, room, data):
         """For a Telegram that cannot save files: into his chat, from where he keeps it himself."""
-        W = WORDS.get(lang) or WORDS['uz']; self.send(who, data, f"{W['story']}\n\n{W['link']}\n{self.link(room)}", None); return {'sent': True}
+        W = WORDS.get(lang) or WORDS['uz']; self.send(who, data, f"{W['story']}\n\n{W['link']}\n{self.door(room, lang)}", None); return {'sent': True}
     def keep(self, who, data):
         """For his phone. -> the address, good for a quarter of an hour and for more than one request: phones ask twice."""
         self.tidy(); now = time.monotonic(); name = secrets.token_urlsafe(24)

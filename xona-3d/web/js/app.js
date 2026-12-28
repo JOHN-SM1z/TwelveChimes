@@ -326,7 +326,7 @@ function cardOf(l) {
 }
 /** The picture, large, and its ways out. Nothing leaves this device before he presses one of them, and then only to himself: where it is shown he decides in Telegram or Instagram. */
 function showLetter(l, back) {
-  const c = cardOf(l), room = S.room.id, own = tg.inside && api.mode === 'server', link = S.me.roomId ? api.link(S.me.roomId) : api.bot ? 'https://t.me/' + api.bot : location.origin, withLink = ok => ok ? T.linkCopied : T.addLink(api.bot ? 't.me/' + api.bot : location.host), chat = [T.openBot, () => tg.chat(api.bot)], inChat = text => ({ text, button: chat });
+  const c = cardOf(l), room = S.room.id, own = tg.inside && api.mode === 'server', link = api.door(S.me.roomId, lang), withLink = ok => ok ? T.linkCopied : T.addLink(api.bot ? 't.me/' + api.bot : location.host), chat = [T.openBot, () => tg.chat(api.bot)], inChat = text => ({ text, button: chat });
   const send = (kind, file) => api.sendCard(room, l.id, kind, file).catch(moved), within = (p, s) => Promise.race([p, sleep(s * 1000).then(() => 'late')]);
   let page = null; const left = () => !page?.isConnected || page.inert; // he has gone back meanwhile: no window opens over another page
   /** Android's Telegram does nothing, and says nothing, when it is asked more than ten seconds after the last touch. After a slow line the picture waits for one more tap. */
@@ -338,13 +338,14 @@ function showLetter(l, back) {
   const intoChat = async () => { if (left()) return null; await allowed(async () => send('story', await c.story()))(); return inChat(T.storyInChat); };
   let copied = null; // whether the link is in his clipboard: a promise, because nobody may wait for it before the picture is handed over
   const save = soon(async () => new URL((await send('file', await c.story())).url, location.origin).href, async url => { const how = await within(tg.save(url, 'momiq.jpg'), 90); return how === true ? { text: T.storySaved + ' ' + withLink(await copied) } : how ? null : intoChat(); });
-  const toBot = [T.toBot, told(intoChat)], leave = soon(async () => (await send('file', await c.story())).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${await copied ? '&k=1' : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
+  const toBot = [T.toBot, told(intoChat)], leave = soon(async () => (await send('file', await c.story())).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${S.me.roomId ? '&r=' + S.me.roomId : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
   const story = async () => {
     copied = tg.copy(link).catch(() => false); const f = await c.story(); if (left()) return null; if (!(own && tg.canLeave) && tg.canPass(f)) { const how = await within(tg.pass(f), 60); if (how) return how === true ? { text: withLink(await copied) } : null; } // the link goes along: he puts it on the story himself. An old iPhone may never answer
     if (own) return tg.canLeave ? leave() : tg.canSave ? save() : intoChat(); const a = document.createElement('a'); a.href = c.url; a.download = 'momiq.jpg'; a.click(); return { text: T.storySaved + ' ' + withLink(await copied) };
   };
   const post = soon(allowed(async () => send('post', await c.post())), async got => { const how = got.id && tg.canSend ? await within(tg.send(got.id), 90) : false; return how === true ? { text: S.me.roomId ? T.postSent : T.postSentBot } : inChat(T.postInChat); });
-  page = ui.showCard({ picture: () => c.story().then(() => c.url), ways: [{ icon: 'insta', text: 'Instagram story', hint: T.storyHint, run: told(story) }, ...(own ? [{ icon: 'plane', text: T.toChannel, hint: T.channelHint, run: told(post) }] : [])], back }); S.mode = 'letter'; tg.back(ui.back); if (own) c.story().then(c.post).catch(() => {});
+  const sheet = own && tg.canLeave || tg.canPass(new File([new Uint8Array(9)], 'momiq.jpg', { type: 'image/jpeg' })); // whether a list with Instagram will come
+  page = ui.showCard({ picture: () => c.story().then(() => c.url), ways: [{ icon: 'insta', text: 'Instagram story', hint: sheet ? T.storyHint : T.storyReady, run: told(story) }, ...(own ? [{ icon: 'plane', text: T.toChannel, hint: T.channelHint, note: T.showSafe, run: told(post) }] : [])], back }); S.mode = 'letter'; tg.back(ui.back); if (own) c.story().then(c.post).catch(() => {});
 }
 const canReply = l => S.owner && !!l.opened && !l.local && !l.mine && !l.reply, answers = new Map(tab.get('answers') || []); // answers: { text } he has begun to write, by letter, until it has gone; it outlives a reload
 function reply(l, next) {

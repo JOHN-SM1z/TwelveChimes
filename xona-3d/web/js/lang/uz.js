@@ -146,10 +146,10 @@ export default {
   // api.js: what may go wrong, by its code
   // the picture of a letter, for a story or a channel
   show: 'Ulashish', showTitle: 'Do‘stlaringizga ko‘rsating', showAlt: 'Xat rasmi',
-  showText: 'Rasm faqat siz tanlagan joyga ketadi.', showMaking: 'tayyorlanmoqda…', showReady: 'Rasm tayyor, tugmani yana bir marta bosing.',
+  showText: 'Story’ga «Ссылка» (Link) stikerini ham qo‘ying: havolangiz o‘zi nusxalanadi.', showMaking: 'tayyorlanmoqda…', showReady: 'Rasm tayyor, tugmani yana bir marta bosing.',
   showNow: 'yana bir marta bosing', showLater: m => `Ko‘p rasm yubordingiz. ${m} daqiqadan keyin yana urinib ko‘ring.`,
-  storyHint: 'tayyor rasm bilan', toChannel: 'Telegram kanali',
-  channelHint: 'yoki guruh, do‘stlar', openBot: 'Botni ochish', storyOpened: 'Brauzerda «Instagram’ga joylash»ni bosing. Ochilmasa, rasmni botdan oling.', toBot: 'Botdan olish', linkCopied: 'Havola nusxalandi, uni «Havola» stikeriga qo‘ying.', addLink: link => `Story’ga havolani ham qo‘shing: ${link}`,
+  showSafe: 'Rasm faqat siz tanlagan joyga ketadi.', storyReady: 'tayyor rasm bilan', storyHint: 'Instagram’ni, keyin Story’ni tanlang', toChannel: 'Telegram kanali',
+  channelHint: 'yoki guruh, do‘stlar', openBot: 'Botni ochish', storyOpened: 'Brauzerda «Instagram’ga joylash»ni bosing. Ochilmasa, rasmni botdan oling.', toBot: 'Botdan olish', linkCopied: 'Havola nusxalandi, uni «Ссылка» (Link) stikeriga qo‘ying.', addLink: link => `Story’ga havolani ham qo‘shing: ${link}`,
   storySaved: 'Rasm saqlandi, Instagram’da story qiling.', storyInChat: 'Rasm va havola botdagi chatingizda. Rasmni saqlab, story qiling.', postSent: 'Yuborildi! Do‘stlaringiz tugma orqali xonangizga kira oladi.', postSentBot: 'Yuborildi! Do‘stlaringiz tugma orqali o‘yinni ochadi.',
   postInChat: 'Rasm botdagi chatingizda turibdi. Uni xohlagan kanalingizga uzatishingiz mumkin.', cardFound: 'Xonamdan tabrik topdim!', cardMine: 'Tabrigimni topishdi!',
   cardCall: 'Siz ham o‘ynab ko‘ring!',

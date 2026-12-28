@@ -613,7 +613,7 @@ PACK = {'.html', '.js', '.mjs', '.css', '.json', '.glb', '.svg', '.txt', '.webma
 KEEP = {'.woff', '.woff2', '.mp3', '.ogg', '.m4a', '.wav'}             # kept for a day. Everything else is always asked again (304 when unchanged): new code never meets old models, colliders or pictures
 
 class Files:
-    def __init__(self, root, dev, address=''): self.root, self.dev, self.cache, self.size, self.address = os.path.realpath(root), dev, {}, 0, address
+    def __init__(self, root, dev, address='', bot=''): self.root, self.dev, self.cache, self.size, self.address, self.bot = os.path.realpath(root), dev, {}, 0, address, bot
     def path(self, target):
         """The real file for a URL path, or None. Only known kinds of files, nothing hidden, nothing outside web/ (links included)."""
         try: p = unquote_to_bytes(target).decode('utf-8')
@@ -639,6 +639,7 @@ class Files:
         ext = os.path.splitext(full)[1].lower(); packed = None
         if ext == '.html' and self.address:                                # chats want the whole address of the picture beside a link
             data = re.sub(rb'(<meta property="og:image" content=")([^"]*)', lambda m: m[1] + html.escape(urljoin(self.address, m[2].decode())).encode(), data)
+        if ext == '.html' and self.bot: data = data.replace(b'<meta name="bot" content="">', b'<meta name="bot" content="%s">' % self.bot.encode())      # t.html must know it at once
         if ext in PACK and len(data) > 400:
             packed = gzip.compress(data, 6 if self.dev else 9, mtime=0)
             if len(packed) > len(data) * .95: packed = None
@@ -678,7 +679,7 @@ CARD = r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/card/(post|story|file)'
 class App:
     def __init__(self, config):
         self.c = config; self.dev = config.host in ('127.0.0.1', 'localhost', '::1') and not config.trust_proxy
-        self.files = Files(config.web, self.dev, config.app_url if config.app_url.startswith('https://') else ''); self.store = None
+        self.files = Files(config.web, self.dev, config.app_url if config.app_url.startswith('https://') else '', config.bot_username and config.bot_token and config.bot_username + ('/' + config.bot_app if config.bot_app else '')); self.store = None
         self.thread = concurrent.futures.ThreadPoolExecutor(1, 'db'); self.disk = concurrent.futures.ThreadPoolExecutor(2, 'files')
         self.by_ip = Buckets(config.ip_rate, config.ip_burst); self.by_user = Buckets(config.user_rate, config.user_burst); self.letters_ip = Buckets(config.ip_letters_hour / 3600, config.ip_letters_hour)
         self.by_file = Buckets(config.ip_rate * 20, config.ip_burst * 20)        # a visit asks for about 70 files, and a refused one breaks the page: far more than many honest phones behind one address need
@@ -844,7 +845,7 @@ class App:
 
     async def static(self, r, writer, keep):
         if r.method not in ('GET', 'HEAD'): await self.send(writer, 405, b'', extra='Allow: GET, HEAD\r\n', keep=keep); return 405
-        f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, r.path)
+        f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, '/t.html' if re.fullmatch(r'/t(/[\w-]{6,60})?/?', r.path) else r.path)      # /t/<room>: the link of a story
         if not f: await self.send(writer, 404, 'Bunday sahifa yo‘q · Такой страницы нет · No such page'.encode(), keep=keep, bodyless=r.method == 'HEAD'); return 404
         kind, ext, tag, date, data, packed, page = f
         cache = 'public, max-age=86400, stale-while-revalidate=604800' if ext in KEEP and not self.dev else 'no-cache'
