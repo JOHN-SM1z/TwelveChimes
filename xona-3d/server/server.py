@@ -415,12 +415,19 @@ class Store:
         if eyes == 'owner' and l['account'] and (w['tg_name'] or w['tg_username']): p['account'] = {'name': w['tg_name'], 'username': w['tg_username']}
         return p
     @staticmethod
-    def _letter(l, person, text, mine, reply=None):
+    def _letter(l, person, text, mine, reply=None, home=None):
         out = {'id': l['id'], 'anon': bool(l['anon']), 'pos': json.loads(l['pos']), 'normal': json.loads(l['normal']), 'color': json.loads(l['color']), 'from': person, 'at': l['at'], 'opened': l['opened'] is not None, 'open': bool(l['open']), 'mine': mine}
         if text: out['sign'] = l['sign']; out['text'] = l['text']
         if reply: out['reply'] = {'text': reply['text'], 'at': reply['at']}
+        if home: out['home'] = home
         return out
     def _reply(self, letter): return self.db.execute('SELECT * FROM replies WHERE letter=?', (letter,)).fetchone()
+    def _homes(self, r, uid, letter=None):
+        """The way back: which letters of this room lead its owner to the present room of whoever wrote them, {letter: room}. Only letters that are found and carry a name; of one without a name nothing is said, also not that there is nothing to say.
+        A letter from before its writer changed the link of a room leads nowhere: the new link is not told to those who may have been the reason (as in new_link). Nor does one of somebody who has blocked him, in whichever of his rooms.
+        A room made after the first of his letters was found shows only from the next day on, with all of them together: a way that appears this very minute, beside an anonymous letter that has just come, would tell whose that is (as in visit)."""
+        if uid != r['owner']: return {}
+        return dict(map(tuple, self.db.execute('SELECT l.id, h.id FROM letters l JOIN rooms h ON h.owner=l.writer AND h.theme=? WHERE l.room=?' + (' AND l.id=?' if letter else '') + ' AND l.anon=0 AND l.opened IS NOT NULL AND l.writer<>? AND (h.made<(SELECT MIN(o.opened) FROM letters o JOIN rooms y ON y.id=o.room WHERE o.writer=l.writer AND o.anon=0 AND y.owner=?) OR h.made<?) AND (h.only_tg=0 OR EXISTS(SELECT 1 FROM users WHERE id=? AND tg IS NOT NULL)) AND NOT EXISTS(SELECT 1 FROM rooms x WHERE x.owner=l.writer AND (x.linked>=l.at OR EXISTS(SELECT 1 FROM blocks b WHERE b.room=x.id AND b.guest=?)))', (self.c.theme, r['id'], *([letter] if letter else []), uid, uid, int((day_of(self.c) * 24 - self.c.utc_offset) * 3600000), uid, uid)).fetchall()))
 
     def room(self, auth, room):
         r = self._room(room); u = self.find(auth); uid = u['id'] if u else None; mine = uid == r['owner']; now = ms()
@@ -430,13 +437,13 @@ class Store:
         owner = self.db.execute('SELECT id, name, avatar FROM users WHERE id=?', (r['owner'],)).fetchone()
         blocked = {b['guest']: b['anon'] for b in self.db.execute('SELECT guest, MIN(anon) anon FROM blocks WHERE room=? GROUP BY guest', (room,))}
         if uid in blocked: raise ApiError(403, 'blocked')
-        letters, hidden, guests, nameless = [], 0, {}, []; answers = {p['letter']: p for p in self.db.execute('SELECT * FROM replies WHERE letter IN (SELECT id FROM letters WHERE room=?)', (room,))}
+        letters, hidden, guests, nameless = [], 0, {}, []; answers = {p['letter']: p for p in self.db.execute('SELECT * FROM replies WHERE letter IN (SELECT id FROM letters WHERE room=?)', (room,))}; homes = self._homes(r, uid)
         for l in self.db.execute('SELECT * FROM letters WHERE room=? ORDER BY at, id', (room,)):
             w = l['writer']; found = l['opened'] is not None; hidden += not found; person = self._writer(l, writers[w], 'writer' if w == uid else 'owner' if mine else 'guest', room)
             if mine or (found and l['open']):                                 # that somebody left a private letter is the owner's business only
                 if l['anon']: nameless.append(l['at'])                         # counted by letters: how many people they are nobody is told
                 elif w != r['owner'] and blocked.get(w, 1): was = guests.get(w); guests[w] = {**(was if was and 'account' in was else person), 'at': l['at'] if mine else None}      # somebody blocked for a letter without a name stays in the book: his leaving it would tell whose it was
-            if mine or w == uid or (found and l['open']): letters.append(self._letter(l, person, not mine or found or w == uid, w == uid, answers.get(l['id']) if mine or w == uid else None))      # the answer is between the two of them, also to a letter that everybody may read
+            if mine or w == uid or (found and l['open']): letters.append(self._letter(l, person, not mine or found or w == uid, w == uid, answers.get(l['id']) if mine or w == uid else None, homes.get(l['id'])))      # the answer is between the two of them, also to a letter that everybody may read
         o = self._person(owner)
         return {'id': r['id'], 'title': r['title'], 'note': r['note'], 'theme': r['theme'], 'owner': {'name': o['name'], 'avatar': o['avatar']}, 'mine': mine, 'hidden': hidden,
                 'canLeave': mine or not (r['only_tg'] and auth[0] == 'guest'), 'onlyTelegram': bool(r['only_tg']),
@@ -505,7 +512,7 @@ class Store:
                 l = self._one(room, letter)
         elif not (l['writer'] == uid or (l['open'] and l['opened'] is not None)): raise ApiError(404, 'no_letter')
         w = self.db.execute('SELECT * FROM users WHERE id=?', (l['writer'],)).fetchone()
-        return self._letter(l, self._writer(l, w, 'writer' if uid == w['id'] else 'owner' if uid == r['owner'] else 'guest', room), True, l['writer'] == uid, self._reply(letter) if uid in (l['writer'], r['owner']) else None), wake
+        return self._letter(l, self._writer(l, w, 'writer' if uid == w['id'] else 'owner' if uid == r['owner'] else 'guest', room), True, l['writer'] == uid, self._reply(letter) if uid in (l['writer'], r['owner']) else None, self._homes(r, uid, letter).get(letter)), wake
 
     def reply(self, auth, room, letter, body):
         """The owner answers a letter he has found, once. Only its writer reads it: in the game, and from the bot when it may write to him (bot.py). Whether it may is not said, to nobody: of a letter without a name it would tell something about its writer."""

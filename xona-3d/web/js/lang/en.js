@@ -74,6 +74,7 @@ export default {
   delUnreadAsk: name => `Delete ${s(name)} letter without reading it? You cannot get it back.`,
   takeBack: 'Take back', takeBackAsk: 'Take your letter back? It will disappear from the room.', takeBackYes: 'Yes, take it back',
   takenBack: 'You took your letter back.', foundFirst: 'Your letter has already been found. You cannot take it back now.', isFound: 'found',
+  visit: 'Hide a letter for them', visiting: 'Entering…', visitShut: 'You cannot enter this room right now.',
   reply: 'Reply', replyTitle: 'Your reply', replyTo: name => `Reply to ${s(name)} letter`, replyToAnon: 'Reply to an anonymous letter', replyPlaceholder: 'Write your reply…', replyMissing: 'Write your reply first', send: 'Send',
   replyAnonTold: 'Your reply goes to the writer. You will not be told who it is.', replyAt: at => `sent: ${at}`, replyOf: name => `${s(name)} reply`, hasReply: 'has a reply',
   newsReply: name => `${name} replied to your letter!`, replyWaits: 'There is a reply to your letter. Allow the bot to message you to get it.',
@@ -116,8 +117,8 @@ export default {
   // letters with a name and without
   byName: 'With my name', anon: 'Anonymous', anonLetter: 'Anonymous letter', anonMark: 'anonymous', letterCount: n => `Letters: ${n}`,
   whoAsk: 'Show who the letter is from?', whoMissing: 'Choose: with your name or anonymous?',
-  nameTold: a => !a ? 'The owner of the room will see your name and character.' : `The owner of the room will see your name, character and Telegram: ${a.username ? '@' + a.username : a.name}`,
-  anonTold: 'The owner of the room and the guests will not see who wrote it.',
+  nameTold: a => !a ? 'The owner of the room will see your name and character, and can hide a letter in your room.' : `The owner of the room will see your name, character and Telegram (${a.username ? '@' + a.username : a.name}), and can hide a letter in your room.`,
+  anonTold: via => 'The owner of the room and the guests will not see who wrote it.' + (via ? ' But the owner may guess: you came here from their letter.' : ''),
   accountOf: username => `Message @${username} on Telegram`, inTelegram: name => `Telegram: ${name}`,
   sentBefore: anon => `Your letter was already sent last time, ${anon ? 'anonymously' : 'with your name'}. Your later changes are not in it. You can take it back in “Letters” and write a new one.`,
   sentAnon: host => `Now ${host} is looking for your letter and will not see who wrote it.`,

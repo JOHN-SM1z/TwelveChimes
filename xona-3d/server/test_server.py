@@ -1003,6 +1003,40 @@ class Answers(unittest.TestCase):
         """An open letter is read by everybody, the answer to it is not."""
         l = self.found(open=True); self.reply(l, 'Faqat senga'); self.s.person('begona', 'Begona')
         for d in (self.s.api('begona', 'GET', self.path), self.s.api('begona', 'POST', f'{self.path}/letters/{l}/open'), self.s.api('begona', 'GET', 'news?since=0&wait=0')): self.assertEqual(d[0], 200); self.assertNotIn('Faqat', json.dumps(d)); self.assertNotIn('reply', json.dumps(d))
+    def test_way_back(self):
+        """A found letter with a name leads the owner to its writer's room, and nobody else, and nobody anywhere else."""
+        s = self.s; seen = lambda who=None: {l['id']: l.get('home') for l in s.api(who or self.boss, 'GET', self.path)[1]['letters']}; op = lambda l, who=None: s.api(who or self.boss, 'POST', f'{self.path}/letters/{l}/open')[1]
+        l = self.found(open=True); self.assertEqual((op(l).get('home'), seen()), (None, {l: None}))      # he has no room yet
+        home = s.api(self.ali, 'POST', 'rooms', {})[1]['id']; old = lambda: self.bot.db.execute('UPDATE rooms SET made=made-86400000 WHERE owner=?', (self.id,))
+        self.assertEqual((op(l).get('home'), seen()), (None, {l: None})); old()      # a room made just now would tell that he is here just now
+        self.assertEqual((op(l)['home'], seen()), (home, {l: home})); s.person('begona', 'Begona')
+        for who in (self.ali, 'begona'): self.assertNotIn(home, json.dumps([seen(who), op(l, who), s.api(who, 'GET', self.path)[1]]))
+        new = s.leave(self.ali, self.room)[1]['id']; self.assertNotIn('home', [x for x in s.api(self.boss, 'GET', self.path)[1]['letters'] if x['id'] == new][0]); self.assertEqual(op(new)['home'], home)      # first he has to find it
+        own = s.api(self.boss, 'POST', f'{self.path}/letters', {'pos': [1, 1, 1], 'normal': [0, 1, 0], 'text': 'o‘zimga'})[1]['id']; self.assertNotIn('home', op(own))
+        self.assertEqual(s.api(self.boss, 'GET', f'rooms/{home}')[0], 200); self.assertEqual(s.leave(self.boss, home, 'Senga ham!')[0], 200)
+        moved = s.api(self.ali, 'POST', f'rooms/{home}/newlink')[1]['id']; self.assertNotIn(moved, json.dumps([seen(), op(l)])); time.sleep(.01); late = self.found(); self.assertEqual(seen(), {l: None, new: None, own: None, late: moved})      # the new link only for a letter from after it
+        for block in ({'guestId': s.api(self.boss, 'GET', 'me')[1]['id']}, {'letterId': s.leave(self.boss, moved, anon=True)[1]['id']}):
+            self.assertEqual(s.api(self.ali, 'POST', f'rooms/{moved}/block', block)[0], 200); self.assertEqual((seen()[late], op(late).get('home')), (None, None)); self.bot.db.execute('DELETE FROM blocks'); self.assertEqual(seen()[late], moved)
+        s.api(self.ali, 'POST', 'rooms', {'onlyTelegram': True}); self.assertEqual(seen()[late], moved); self.bot.db.execute('UPDATE users SET tg=NULL WHERE tg=700'); self.assertEqual(self.s.app.store._homes({'id': self.room, 'owner': s.sql('SELECT owner FROM rooms WHERE id=?', self.room)[0][0]}, s.sql('SELECT owner FROM rooms WHERE id=?', self.room)[0][0]), {}); self.bot.db.execute("UPDATE users SET tg=700 WHERE name='Malika'")      # for guests from Telegram only: no way for somebody without it
+    def test_a_room_made_between_two_letters(self):
+        """His room is younger than the finding of his first letter: today none of his letters shows it, the later one neither. Side by side they would tell when he made it."""
+        s = self.s; seen = lambda: {l['id']: l.get('home') for l in s.api(self.boss, 'GET', self.path)[1]['letters']}; a = self.found(); time.sleep(.01)
+        home = s.api(self.ali, 'POST', 'rooms', {})[1]['id']; time.sleep(.01); b = self.found(); self.assertEqual(seen(), {a: None, b: None}); self.assertNotIn('home', s.api(self.boss, 'POST', f'{self.path}/letters/{b}/open')[1])
+        self.bot.db.execute('UPDATE rooms SET made=made-86400000 WHERE owner=?', (self.id,)); self.assertEqual(seen(), {a: home, b: home})
+    def test_no_way_back_into_the_next_room(self):
+        """Whom he has blocked in one of his rooms, or for whom he changed its link, is not led into his room of the next holiday."""
+        s = self.s; seen = lambda: [l.get('home') for l in s.api(self.boss, 'GET', self.path)[1]['letters']]; me = s.api(self.boss, 'GET', 'me')[1]['id']; home = s.api(self.ali, 'POST', 'rooms', {})[1]['id']; self.found(); self.assertEqual(seen(), [home]); was = s.config.theme
+        for shut in (lambda: s.api(self.ali, 'POST', f'rooms/{home}/block', {'guestId': me}), lambda: self.bot.db.execute('DELETE FROM blocks') and s.api(self.ali, 'POST', f'rooms/{home}/newlink')):
+            shut(); s.config.theme = 'navroz-2027'
+            try: s.api(self.ali, 'POST', 'rooms', {}); self.bot.db.execute("UPDATE rooms SET made=made-86400000 WHERE theme='navroz-2027'"); self.assertEqual(seen(), [None]); self.bot.db.execute("DELETE FROM blocks"); again = seen()
+            finally: s.config.theme = was
+            self.bot.db.execute("DELETE FROM rooms WHERE theme='navroz-2027'")
+            if shut.__code__.co_consts and 'guestId' in str(shut.__code__.co_consts): self.assertNotEqual(again, [None])      # it was the block and nothing else
+    def test_no_way_back_from_nameless(self):
+        """Of a letter without a name nothing says whether its writer has a room, or that there would be a way."""
+        s = self.s; home = s.api(self.ali, 'POST', 'rooms', {})[1]['id']; self.bot.db.execute('UPDATE rooms SET made=made-86400000 WHERE id=?', (home,)); no = tg(703, 'Xonasiz'); s.person(no, 'Xonasiz'); a, b = self.found(anon=True), self.found(no, anon=True); all_ = s.api(self.boss, 'GET', self.path)[1]; self.assertNotIn(home, json.dumps(all_)); keys = [sorted(x) for x in all_['letters']]
+        self.assertEqual(keys[0], keys[1]); self.assertNotIn('home', keys[0]); x, y = (s.api(self.boss, 'POST', f'{self.path}/letters/{i}/open')[1] for i in (a, b)); self.assertEqual(sorted(x), sorted(y)); self.assertNotIn(home, json.dumps(x))
+        c = self.found(); self.assertEqual({l['id']: l.get('home') for l in s.api(self.boss, 'GET', self.path)[1]['letters']}, {a: None, b: None, c: home})      # one with his name says nothing about the one without
     def test_nameless_stays_nameless(self):
         """What the owner is answered and all he can ask for afterwards is the same, whoever wrote: from Telegram with the bot allowed or not, from a browser, blocked since."""
         s = self.s; no = tg(702, 'Botir', allows_write_to_pm=False); s.person(no, 'Botir'); s.person('brauzer', 'Zafar'); out = []
@@ -1010,7 +1044,8 @@ class Answers(unittest.TestCase):
             l = self.found(who, anon=True); last = len(out) == 3
             if last: s.api(self.boss, 'POST', f'{self.path}/block', {'letterId': l})
             n = s.api(self.boss, 'GET', 'me')[1]['news']; st, r = self.reply(l); r['reply'].pop('at'); self.round(); seen = s.api(self.boss, 'GET', self.path)[1]; text = json.dumps([r, seen, s.api(self.boss, 'GET', f'news?since={n}&wait=0')])
-            for x in ('Alibek', 'Aliyor', 'aliyor_v', self.id, 'Botir', 'Zafar', '701', '702'): self.assertNotIn(x, text)
+            for x in ('Alibek', 'Aliyor', 'aliyor_v', self.id, 'Botir', 'Zafar'): self.assertNotIn(x, text)
+            self.assertNotRegex(text, r'\b70[12]\b')      # (a time may contain these digits)
             out.append((st, r, s.api(self.boss, 'GET', 'me')[1]['news'] - n, s.api(self.boss, 'GET', 'me')[1]['replyWaits']))      # the owner's own
         self.assertEqual(out, [(200, {'reply': {'text': 'Rahmat!'}}, 1, 0)] * 4); self.assertEqual([m['chat_id'] for m in self.tg.sent], [701, 701])
     def test_waits_for_leave(self):

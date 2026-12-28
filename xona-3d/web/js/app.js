@@ -46,7 +46,9 @@ function mode(name) {
   keepDraft(); tooNear = false; if (avatar) avatar.group.visible = true; /* read() and guestArrives() hide him */ if (name === 'room') follow();
   if (name !== 'confirm' && name !== 'write') S.stand = null; if (name !== 'sent') S.face = null;
 }
-const keepDraft = () => { if (S.room) tab.set('draft', S.draft?.text.trim() ? { room: S.draft.room ||= S.room.id, text: S.draft.text, sign: S.draft.sign, color: S.draft.color, open: S.draft.open, anon: S.draft.anon, cid: S.draft.cid, first: S.draft.first } : null); const begun = [...answers].filter(([, d]) => d.text.trim()); tab.set('answers', begun.length ? begun : null); };
+const drafts = new Map(tab.get('drafts') || []); // the letter he has begun in each room; a reload does not lose it
+{ const { room, ...d } = tab.get('draft') || {}; if (room) { drafts.set(room, d); tab.set('draft', null); } } // as pages before 28 December kept it
+const keepDraft = () => { if (S.room) { const { text, sign, color, open, anon, cid, first } = S.draft || {}; if (text?.trim()) drafts.set(S.room.id, { text, sign, color, open, anon, cid, first }); else drafts.delete(S.room.id); tab.set('drafts', drafts.size ? [...drafts] : null); } const begun = [...answers].filter(([, d]) => d.text.trim()); tab.set('answers', begun.length ? begun : null); };
 /** Moves the picture up or left without bending it, so that the avatar stands beside the signs. `soft`: it glides there (glide() below). */
 function lens(up, left, soft) { cine.shift = up; cine.shiftX = left; if (soft) return; cine.nowUp = up; cine.nowLeft = left; shift(); }
 function shift() { const c = world.camera, w = screen.width, h = screen.height, up = cine.nowUp, left = cine.nowLeft; if (up || left) c.setViewOffset(w, h, Math.round(left * w), Math.round(up * h), w, h); else if (c.view) c.clearViewOffset(); }
@@ -172,7 +174,7 @@ async function share() {
 
 // ---------------------------------------------------------------- entering a room
 function enter(room, first = false) {
-  S.room = room; S.owner = !!room.mine; S.near = S.act = null; walked = cold = 0; if (!S.draft) { const { room: r, ...d } = tab.get('draft') || {}; if (r === room.id) S.draft = { ...d, pos: [0, 0, 0], normal: [0, 1, 0] }; } const key = 'place.' + room.id, saved = mem.get(key), start = startPlace();
+  S.room = room; S.owner = !!room.mine; S.near = S.act = null; walked = cold = 0; S.draft = drafts.has(room.id) ? { ...drafts.get(room.id), pos: [0, 0, 0], normal: [0, 1, 0] } : null; const key = 'place.' + room.id, saved = mem.get(key), start = startPlace();
   if (S.owner) welcomeLetter(start); showLetters();
   const at = !first && saved?.pos?.length === 3 && !firstLetter() ? saved : start; /* the first letter hangs straight before the start */ player.teleport(v.fromArray(at.pos), at.yaw || 0); camera.behind(player); placeHost(); avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar));
   signsOf(); mem.set('visits', mem.get('visits', 0) + 1);
@@ -183,7 +185,8 @@ const roomName = () => T.roomTitle(S.room.owner.name);
 function signsOf() { ui.hud({ title: roomName(), owner: S.owner, onMenu: menu, onLetters: lettersList, onPlaces: placesList, onAct: act, onHide: () => startHide(), onShare: share }); ui.set('count', hiddenCount()); }
 /** An owner: the letters he has to find. A guest: those he can read here, his own and the open ones; how many others there are is not his to look for. */
 const hiddenCount = () => S.owner ? unopened().length : S.room.letters.filter(l => l.mine || l.opened && l.open && l.text).length;
-function toRoom() { ui.hide(); mode('room'); tg.back(null); document.title = tabName(); }
+const cameByLetter = () => !S.owner && !!S.me.roomId && tab.get('via') === S.room.id;
+function toRoom() { ui.hide(); mode('room'); tg.back(cameByLetter() ? goHome : null); document.title = tabName(); }
 const showLetters = () => letters.setLetters(S.room.letters.filter(l => !(l.local && l.opened)).map( // the first one, once read, is in the list only: open on its old place it would look like a new letter
   l => ({ id: l.id, pos: l.pos, normal: l.normal, color: l.color || COLORS[0], opened: l.opened || (!S.owner && !l.mine) })));
 
@@ -214,7 +217,7 @@ function placeHost() {
 }
 function guestArrives() {
   mode('guest'); v.fromArray(startPlace().pos); player.teleport(v, startPlace().yaw || 0); camera.behind(player);
-  ui.guest({ title: S.room.owner.name, note: noteOf(S.room.note) || T.noteDefault, onHide: () => startHide(guestArrives), onWalk: toRoom }); if (host) { if (avatar) avatar.group.visible = false; portraitOf(host.group.position, host.group.rotation.y, 2.1, 0, .16); } tg.back(null);
+  ui.guest({ title: S.room.owner.name, note: noteOf(S.room.note) || T.noteDefault, onHide: () => startHide(guestArrives), onWalk: toRoom }); if (host) { if (avatar) avatar.group.visible = false; portraitOf(host.group.position, host.group.rotation.y, 2.1, 0, .16); } tg.back(cameByLetter() ? goHome : null);
 }
 
 // ---------------------------------------------------------------- menus
@@ -227,7 +230,7 @@ const menu = paused(() => {
   ui.menu(roomName(), items, toRoom);
 });
 const tryLink = () => api.link(S.me.roomId) + '&as=guest' + (stubs ? '&stub=' + encodeURIComponent(stubs) : '');
-const goHome = () => { ui.hide(); ownRoom().catch(e => (e?.code === 'no_room' ? startAnew() : say(e))); }; // my link was changed on another device
+const goHome = () => { ui.hide(); ownRoom().catch(e => { if (e?.code === 'no_room') return startAnew(); if (S.room && !ui.open) toRoom(); say(e); }); }; // my link was changed on another device
 /** The three pictures once more; and the hand shows the walking again. */
 const howTo = paused(() => ui.how(S.owner ? T.storyOwner : T.storyGuest(S.room.owner.name), () => { can.walk = 0; walked = 0; toRoom(); }));
 const placesList = paused(() => learned('places') || ui.places((world.places || []).map(p => ({ ...p, name: T.placeNames[p.id] || p.name })), p => { toRoom(); jump(p); }, toRoom));
@@ -243,7 +246,7 @@ const settingsList = paused(() => ui.settings({ quality: world.quality || settin
   quality: x => { settings.quality = x; saveSettings(); world.setQuality(x); people?.setQuality?.(x); }, camSpeed: x => { settings.camSpeed = x; saveSettings(); }, lang: l => { if (l === lang) return; speakTo(l); if (inOwn()) welcomeLetter(startPlace()); signsOf(); settingsList(); },
   notify: async () => await Notification.requestPermission() === 'granted', edit: editMe,
   owner: S.owner && { onlyTelegram: api.telegram || S.room.onlyTelegram ? !!S.room.onlyTelegram : null, setOnlyTelegram, newLink, share, clean },
-  known: api.mode !== 'local', hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; startAnew(); await new Promise(() => {}); /* until the page is new */ },
+  known: api.mode !== 'local', hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; drafts.clear(); startAnew(); await new Promise(() => {}); /* until the page is new */ },
 }, menu));
 function jump(p) { ui.veil(() => { player.teleport(v.fromArray(p.pos), p.yaw || 0); camera.behind(player); }); }
 
@@ -291,19 +294,24 @@ async function openLetter(l) {
   if (!S.owner || l.opened) return read(l, toRoom); if (S.mode !== 'room') return;
   mode('letter'); ui.hush(); avatar?.emote('find'); tg.haptic('success');
   try {
-    const [full] = await Promise.all([l.local ? l : api.openLetter(S.room.id, l.id), letters.reveal(l.id)]); Object.assign(l, { sign: full.sign, text: full.text, opened: true, reply: full.reply });
-    const again = S.room.letters.find(x => x.id === l.id); if (again && again !== l) Object.assign(again, { sign: l.sign, text: l.text, opened: true, reply: l.reply }); // news came while it was opening, and the list was read anew
+    const [full] = await Promise.all([l.local ? l : api.openLetter(S.room.id, l.id), letters.reveal(l.id)]); Object.assign(l, { sign: full.sign, text: full.text, opened: true, reply: full.reply, home: full.home });
+    const again = S.room.letters.find(x => x.id === l.id); if (again && again !== l) Object.assign(again, { sign: l.sign, text: l.text, opened: true, reply: l.reply, home: l.home }); // news came while it was opening, and the list was read anew
     if (l.local) mem.set(l.key, { pos: l.pos, normal: l.normal, at: l.at, opened: true }); else S.room.hidden = Math.max(0, (S.room.hidden || 1) - 1);
-    ui.set('count', hiddenCount()); if (l.local && !S.room.letters.some(x => !x.local)) return read(l, () => ready(), T.invite); /* now he has played it himself: now he calls the others */ read(l, gone => { showLetters(); toRoom(); if (gone !== true && !unopened().length) say(T.allFound); });
+    ui.set('count', hiddenCount()); ui.newsLeft(unopened().filter(x => !x.local).length); if (l.local && !S.room.letters.some(x => !x.local)) return read(l, () => ready(), T.invite); /* now he has played it himself: now he calls the others */ read(l, gone => { showLetters(); toRoom(); if (gone !== true && !unopened().length) say(T.allFound); });
   } catch (e) { toRoom(); say(e); refresh(); }
 }
 function read(l, next, nextText = next === lettersList ? T.back : null) {
   const more = S.owner && unopened().length > 0; if (avatar) avatar.group.visible = false; // or his back stands behind the buttons
   ui.letter({ who: person(l), at: l.at, text: l.text || '', sign: l.anon ? '' : l.sign, anon: !!l.anon, answer: l.reply && { ...l.reply, sent: S.owner, by: S.owner ? T.replyTitle : T.replyOf(S.room.owner.name) } }, {
-    onAccount: tg.chat, more, canManage: S.owner && !canTake(l) && nextText !== T.invite, canTake: canTake(l), onNext: next, nextText, onReply: canReply(l) ? () => reply(l, next) : null,
+    onAccount: tg.chat, more, canManage: S.owner && !canTake(l) && nextText !== T.invite, canTake: canTake(l), onNext: next, nextText, onReply: canReply(l) ? () => reply(l, next) : null, onVisit: S.owner && l.home ? still => visitWriter(l, still) : null,
     onDelete: async () => { const said = await removeLetter(l); next(true); say(said); },
     onBlock: canBlock(l) ? async () => { const said = await block(l); next(true); say(said); } : null,
   }); S.mode = 'letter'; tg.back(next);
+}
+/** From a letter with a name to the room of whoever wrote it, there to hide one in return. The address goes along, so that a reload stays there. */
+async function visitWriter(l, still) { // still(): he has not gone on meanwhile, on a slow line he may; then nothing happens
+  try { const room = await api.getRoom(l.home); if (!still()) return; const q = new URLSearchParams(location.search); q.set('room', room.id); tg.haptic('success'); ui.hide(); tab.set('via', room.id); history.replaceState(history.state, '', location.pathname + '?' + q); enter(room); document.title = tabName(); }
+  catch (e) { const shut = e?.code === 'no_room' || e?.code === 'blocked'; return { shut, text: shut ? T.visitShut : plainly(e) }; } // said beside the letter: sentences over the picture wait until it is closed
 }
 const canReply = l => S.owner && !!l.opened && !l.local && !l.mine && !l.reply, answers = new Map(tab.get('answers') || []); // answers: { text } he has begun to write, by letter, until it has gone; it outlives a reload
 function reply(l, next) {
@@ -341,7 +349,7 @@ function aimAt(x, y) { // -> true when there is a surface within reach that neit
 }
 /** What the owner of the room will see of somebody who writes with his name: his Telegram account goes along (as the server takes it from Telegram's own signature). */
 const account = () => api.telegram && tg.inside && tg.user ? { name: tg.user.full, username: tg.user.username } : null;
-function write() { const d = S.draft; mode('write'); if (!d.placed) follow(); ui.write(d, { choose: !S.owner, account: account(), onNext: () => (d.placed ? confirm() : aim()), back: () => { if (d.placed && d.text.trim()) return confirm(); letters.ghost(null); if (!d.text.trim()) S.draft = null; /* what he wrote waits for him */ S.from(); } }); tg.back(ui.back); }
+function write() { const d = S.draft; mode('write'); if (!d.placed) follow(); ui.write(d, { choose: !S.owner, account: account(), via: cameByLetter(), onNext: () => (d.placed ? confirm() : aim()), back: () => { if (d.placed && d.text.trim()) return confirm(); letters.ghost(null); if (!d.text.trim()) S.draft = null; /* what he wrote waits for him */ S.from(); } }); tg.back(ui.back); }
 function confirm() {
   player.toys?.quiet(player); /* (behind the sheet of paper) the picture shows the toy as it hangs at rest */
   const d = S.draft; d.text = d.text.trim(); d.placed = true; mode('confirm'); letters.ghost(d.pos, d.normal, d.color); ui.confirm({ onYes: send, onEdit: write, onPlace: aim, back: aim }); tg.back(ui.back); question();
@@ -383,7 +391,7 @@ function clear(l) { const o = world.camera.position; letters.now(l.pos, v).addSc
 /** "Qidirish": to my own room, where the new letter is. Somebody who is writing a letter here is asked first. */
 function toNews() {
   document.title = tabName(); if (inOwn()) return toRoom(); const back = { write, aim, confirm }[S.mode]; if (!back || !S.draft?.text.trim()) return goHome();
-  mode('menu'); ui.question({ title: T.leaveAsk, text: T.leaveText, no: T.leaveNo, yes: T.leaveYes, onNo: back, onYes: () => { S.draft = null; letters.ghost(null); goHome(); } }); tg.back(ui.back);
+  mode('menu'); ui.question({ title: T.leaveAsk, text: T.leaveText, no: T.leaveNo, yes: T.leaveYes, onNo: back, onYes: () => { S.draft = null; keepDraft(); letters.ghost(null); goHome(); } }); tg.back(ui.back);
 }
 function listen() {
   api.onNews(async e => {

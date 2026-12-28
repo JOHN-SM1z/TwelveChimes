@@ -316,9 +316,13 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     return show('telegram', h('div', null, h('div.panel', null, head(T.telegramTitle), h('div.speech', null, face(host, 50), h('p.text', null, T.telegramText(host.name))), !link && h('p.text', null, T.telegramAsk),
       h('div.pair', null, link && main(T.openTelegram, () => window.open(link, '_blank', 'noopener')), (link ? quiet : main)(T.stay, back)))), { back, label: T.telegramTitle });
   }
-  /** answer: { by, text, at, sent }, what the owner of the room has answered (sent: he himself reads it). onReply: he may answer now. */
-  function letter({ who, at, text, sign, anon, answer }, { more, canManage, canTake, onNext, nextText, onReply, onDelete, onBlock, onAccount }) {
-    const foot = h('div.beside'), plain = () => foot.replaceChildren(...[onReply && main(T.reply, onReply), (onReply ? quiet : main)(nextText || (more ? T.keepSearching : T.backToRoom), onNext), canManage && h('button.round.plate', { onclick: manage, 'aria-label': T.more }, icon('more')), canTake && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, onDelete))].filter(Boolean));
+  /** answer: { by, text, at, sent }, what the owner of the room has answered (sent: he himself reads it). onReply: he may answer now. onVisit: to the room of whoever wrote it. */
+  function letter({ who, at, text, sign, anon, answer }, { more, canManage, canTake, onNext, nextText, onReply, onVisit, onDelete, onBlock, onAccount }) {
+    const foot = h('div.beside'), plain = () => foot.replaceChildren(...[onReply && main(T.reply, onReply), onVisit && quiet(T.visit, visit), (onReply ? quiet : main)(nextText || (more ? T.keepSearching : T.backToRoom), onNext), canManage && h('button.round.plate', { onclick: manage, 'aria-label': T.more }, icon('more')), canTake && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, onDelete))].filter(Boolean));
+    const visit = async e => { // it did not work: that stands in the button's place, and when it is worth another try the button comes back
+      const b = e.currentTarget, still = () => !!open?.el.contains(b), wait = on => { b.disabled = on; b.lastChild.textContent = on ? T.visiting : T.visit; }; wait(true); const no = await onVisit(still); wait(false);
+      if (no && still()) { const p = fit(h('p.ask.err', { role: 'alert' }), no.text); b.replaceWith(p); if (!no.shut) setTimeout(() => p.replaceWith(b), 4000); }
+    };
     const manage = () => { foot.replaceChildren(quiet(T.del, () => ask(answer ? T.delBothAsk : T.delAsk, T.delYes, onDelete)), ...(onBlock ? [quiet(T.block, () => ask(who.anon ? T.blockAnonAsk : T.blockAsk(who.name), T.blockYes, onBlock))] : []), h('button.round.plate', { onclick: plain, 'aria-label': T.close }, icon('close'))); foot.children[0].focus({ preventScroll: true }); };
     const ask = (q, yes, f) => { const since = performance.now(); foot.replaceChildren(fit(h('p.ask.italic', { role: 'alert' }, q), q), quiet(T.no, plain), quiet(yes, async () => { if (performance.now() - since < 400) return; for (const b of foot.querySelectorAll('button')) b.disabled = true; try { await f(); } catch (x) { plain(); foot.prepend(h('p.err', { role: 'alert' }, plainly(x))); } }, { class: 'btn quiet danger' })); foot.querySelector('button').focus(); };
     plain();
@@ -340,13 +344,13 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     COLORS.forEach((c, i) => g.append(h('button.env', { role: 'radio', 'aria-label': T.colors[i], title: T.colors[i], style: { '--c': c }, onclick: () => { paint(c); onPick(c); } }, h('i')))); paint(value); return g;
   };
   /** choose: he says whether the owner shall know who wrote it, and reads beside it what exactly will be seen. Nothing is chosen for him. account: his own in Telegram, or null. */
-  function write(d, { onNext, back, choose, account }) {
+  function write(d, { onNext, back, choose, account, via }) {
     const err = h('p.err', { role: 'alert' }), left = h('small.left'), count = () => { const n = 300 - area.value.length; left.textContent = n <= 80 ? T.left(n) : ''; err.textContent = ''; };
     const area = field({ label: T.writeTitle, value: d.text, max: 300, lines: 6, hint: T.writePlaceholder, look: 'letter', cls: '.area', onText: v => { d.text = v; count(); } });
     const sign = field({ label: T.sign, value: d.sign, max: 24, words: 'words', onText: v => { d.sign = v; whole(); } }), whole = () => sign.el.style.setProperty('--len', Math.max(8, [...d.sign].length + 1)); whole(); // a long name in smaller letters, never cut
     const openBox = h('button.switch', { role: 'switch', 'aria-checked': String(!!d.open), onclick: () => { d.open = !d.open; openBox.setAttribute('aria-checked', String(d.open)); } }, h('span.words', null, h('b', null, T.everybody)), h('i.knob'));
     const signing = h('label.signing', null, h('span', null, T.sign), sign.el), told = h('small.told', { role: 'status' }), ways = choose && h('div.ways', { role: 'radiogroup', 'aria-label': T.whoAsk }), pick = [[false, T.byName], [true, T.anon]];
-    const paintWay = () => { if (!choose) return; [...ways.children].forEach((b, i) => b.setAttribute('aria-checked', String(d.anon === pick[i][0]))); signing.hidden = d.anon !== false; told.textContent = d.anon === undefined ? T.whoAsk : d.anon ? T.anonTold : T.nameTold(account); told.classList.remove('open'); };
+    const paintWay = () => { if (!choose) return; [...ways.children].forEach((b, i) => b.setAttribute('aria-checked', String(d.anon === pick[i][0]))); signing.hidden = d.anon !== false; told.textContent = d.anon === undefined ? T.whoAsk : d.anon ? T.anonTold(via) : T.nameTold(account); told.classList.remove('open'); };
     if (choose) { if (typeof d.anon !== 'boolean') d.anon = undefined; pick.forEach(([v, text]) => ways.append(h('button.way', { role: 'radio', onclick: () => { d.anon = v; err.textContent = ''; paintWay(); } }, h('i.star'), h('span', null, text)))); paintWay(); }
     const el = h('div', null, paper(area.el, h(choose ? 'div.under.asked' : 'div.under', null, ways, signing, choose ? h('div.last', null, told, left) : left)),
       h('div.beside', null, envelopes(d.color, c => { d.color = c; }), openBox, err, main(T.next, () => { if (!area.value.trim()) { err.textContent = T.textMissing; area.ask(T.textMissing); return; } if (choose && d.anon === undefined) { err.textContent = T.whoMissing; told.classList.add('open'); ways.children[0].focus({ preventScroll: true }); return; } onNext(); }), quiet(T.back, back)));
@@ -378,6 +382,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   // The card is shown in the free room only. While a screen is open it waits, and a small envelope with a number shines in the corner; a tap on it goes to the room.
   let fresh = null, asked = null, freshTimer = 0, card = null; const dot = h('button.news-dot.plate', { onclick: () => search() }, icon('letter'), h('b')); dot.hidden = true; root.append(dot);
   function news(from, onSearch) { fresh = { n: (fresh?.n || 0) + 1, from, onSearch }; card?.remove(); card = null; tellNews(); }
+  function newsLeft(n) { if (!fresh) return; fresh.n = Math.min(fresh.n, n); if (fresh.n < 1) fresh = null; tellNews(); } // n: so many letters are hidden at home by now
   function search() { const f = asked = fresh; fresh = null; tellNews(); f?.onSearch(); asked = null; }
   function tellNews() {
     const here = !!fresh && !open && hudEl.classList.contains('on') && !hudEl.classList.contains('away'); root.classList.toggle('has-news', !!fresh);
@@ -399,5 +404,5 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     }
     return { left: left / W, right: right / W, top: s.top / H, bottom: bottom / H };
   }
-  return { room, loading, tongue, spoken, story, loaded, how, turnMe, teach, get told() { return !!load?.go; }, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, reply, write, aim, confirm, question, sent, news, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
+  return { room, loading, tongue, spoken, story, loaded, how, turnMe, teach, get told() { return !!load?.go; }, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, reply, write, aim, confirm, question, sent, news, newsLeft, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
 }

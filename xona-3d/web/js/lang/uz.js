@@ -79,6 +79,7 @@ export default {
   delUnreadAsk: name => `${ning(name)} xati o‘qilmasdan o‘chirilsinmi? Uni qaytarib bo‘lmaydi.`,
   takeBack: 'Qaytarib olish', takeBackAsk: 'Xatingizni qaytarib olasizmi? U xonadan butunlay yo‘qoladi.', takeBackYes: 'Ha, qaytarib olaman',
   takenBack: 'Xatingizni qaytarib oldingiz.', foundFirst: 'Xatingiz allaqachon topilibdi. Endi uni qaytarib bo‘lmaydi.', isFound: 'topildi',
+  visit: 'Unga xat yashirish', visiting: 'Kirilyapti…', visitShut: 'Hozir uning xonasiga kirib bo‘lmaydi.',
   reply: 'Javob yozish', replyTitle: 'Javobingiz', replyTo: name => `${ning(name)} xatiga javob`, replyToAnon: 'Anonim xatga javob', replyPlaceholder: 'Javobingizni yozing…', replyMissing: 'Avval javob yozing', send: 'Yuborish',
   replyAnonTold: 'Javobingiz xatni yozgan odamga boradi. Kimligi sizga ko‘rsatilmaydi.', replyAt: at => `yuborildi: ${at}`, replyOf: name => `${ning(name)} javobi`, hasReply: 'javob keldi',
   newsReply: name => `${name} xatingizga javob yozdi!`, replyWaits: 'Xatingizga javob keldi. Ruxsat bersangiz, bot uni sizga yuboradi.',
@@ -121,8 +122,8 @@ export default {
   // letters with a name and without
   byName: 'Ismim bilan', anon: 'Anonim', anonLetter: 'Anonim xat', anonMark: 'anonim', letterCount: n => `${n} ta xat`,
   whoAsk: 'Xat kimdan ekani ko‘rinsinmi?', whoMissing: 'Tanlang: ismingiz bilanmi yoki anonimmi?',
-  nameTold: a => !a ? 'Xona egasi ismingiz va qahramoningizni ko‘radi.' : `Xona egasi ismingiz, qahramoningiz va Telegramingizni ko‘radi: ${a.username ? '@' + a.username : a.name}`,
-  anonTold: 'Xona egasi ham, mehmonlar ham kim yozganini ko‘rmaydi.',
+  nameTold: a => !a ? 'Xona egasi ismingiz va qahramoningizni ko‘radi, xonangizga xat yashira oladi.' : `Xona egasi ismingiz, qahramoningiz va Telegramingizni (${a.username ? '@' + a.username : a.name}) ko‘radi, xonangizga xat yashira oladi.`,
+  anonTold: via => 'Xona egasi ham, mehmonlar ham kim yozganini ko‘rmaydi.' + (via ? ' Lekin egasi taxmin qilishi mumkin: siz uning xatidan keldingiz.' : ''),
   accountOf: username => `Telegramda yozish: @${username}`, inTelegram: name => `Telegramda: ${name}`,
   sentBefore: anon => `Xat oldingi urinishdayoq yetib borgan ekan, ${anon ? 'anonim holda' : 'ismingiz bilan'}. Keyingi o‘zgarishlar unga kirmadi. Uni «Xatlar» ro‘yxatidan qaytarib olib, yangisini yozishingiz mumkin.`,
   sentAnon: host => `Endi ${host} xatingizni qidiradi. Kim yozganini u ko‘rmaydi.`,
