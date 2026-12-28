@@ -48,8 +48,9 @@ class Telegram:
                 self.drop()
                 if fresh or attempt: raise Failed(0) from None                 # an old connection may simply have been closed: once more
             except (OSError, http.client.HTTPException): self.drop(); raise Failed(0) from None
-    def call(self, method, params, timeout=15):
-        status, data = self._ask('POST', f'/bot{self.token}/{method}', json.dumps(params).encode(), {'Content-Type': 'application/json'}, timeout, 4 << 20)
+    def call(self, method, params, timeout=15): return self.upload(method, json.dumps(params).encode(), 'application/json', timeout)
+    def upload(self, method, body, kind, timeout=15):
+        status, data = self._ask('POST', f'/bot{self.token}/{method}', body, {'Content-Type': kind}, timeout, 4 << 20)
         try: out = json.loads(data)
         except ValueError: out = {}
         if status == 200 and out.get('ok'): return out.get('result')

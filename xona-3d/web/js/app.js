@@ -28,6 +28,7 @@ const v = V(), v2 = V(), chest = V(), ray = new THREE.Raycaster(), ndc = new THR
 // ---------------------------------------------------------------- small things
 const plainly = e => { if (e?.code) return T.errors[e.code] || T.failed; console.error(e); return T.failed; }; // a friendly sentence for everything api.js knows
 const say = (e, s, o) => ui.say(typeof e === 'string' ? e : plainly(e), s, o);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
 const thumbs = new Map();
 function portrait(box, p) {
   if (p?.id === 'momiq') { const i = new Image(); i.alt = ''; i.src = 'icons/app.webp'; box.append(i); return; }
@@ -303,7 +304,7 @@ async function openLetter(l) {
 function read(l, next, nextText = next === lettersList ? T.back : null) {
   const more = S.owner && unopened().length > 0; if (avatar) avatar.group.visible = false; // or his back stands behind the buttons
   ui.letter({ who: person(l), at: l.at, text: l.text || '', sign: l.anon ? '' : l.sign, anon: !!l.anon, answer: l.reply && { ...l.reply, sent: S.owner, by: S.owner ? T.replyTitle : T.replyOf(S.room.owner.name) } }, {
-    onAccount: tg.chat, more, canManage: S.owner && !canTake(l) && nextText !== T.invite, canTake: canTake(l), onNext: next, nextText, onReply: canReply(l) ? () => reply(l, next) : null, onVisit: S.owner && l.home ? still => visitWriter(l, still) : null,
+    onAccount: tg.chat, more, canManage: S.owner && !canTake(l) && nextText !== T.invite, canTake: canTake(l), onNext: next, nextText, onReply: canReply(l) ? () => reply(l, next) : null, onShow: canShow(l) ? () => showLetter(l, () => read(l, next, nextText)) : null, peek: () => sleep(600).then(() => { const c = cardOf(l); return c.story().then(() => c.url); }), /* first the letter unfolds */ onVisit: S.owner && l.home ? still => visitWriter(l, still) : null,
     onDelete: async () => { const said = await removeLetter(l); next(true); say(said); },
     onBlock: canBlock(l) ? async () => { const said = await block(l); next(true); say(said); } : null,
   }); S.mode = 'letter'; tg.back(next);
@@ -312,6 +313,38 @@ function read(l, next, nextText = next === lettersList ? T.back : null) {
 async function visitWriter(l, still) { // still(): he has not gone on meanwhile, on a slow line he may; then nothing happens
   try { const room = await api.getRoom(l.home); if (!still()) return; const q = new URLSearchParams(location.search); q.set('room', room.id); tg.haptic('success'); ui.hide(); tab.set('via', room.id); history.replaceState(history.state, '', location.pathname + '?' + q); enter(room); document.title = tabName(); }
   catch (e) { const shut = e?.code === 'no_room' || e?.code === 'blocked'; return { shut, text: shut ? T.visitShut : plainly(e) }; } // said beside the letter: sentences over the picture wait until it is closed
+}
+/** To show a letter to others: whoever has found it, and whoever wrote it once it is found (earlier he would give away what is hidden), but not without his name: showing it would tell. */
+const canShow = l => !l.local && !!l.text && !!l.opened && (S.owner ? !l.mine : !!l.mine && !l.anon);
+let lastCard = null; // the pictures of the last letter, so that they are not made twice: { key, story, post(), url }
+function cardOf(l) {
+  const key = [l.id, lang, l.anon, JSON.stringify(S.me.avatar)].join(' '); if (lastCard?.key === key) return lastCard; if (lastCard?.url) URL.revokeObjectURL(lastCard.url);
+  const who = l.anon ? { name: T.anon, avatar: null } : person(l), d = new Date(l.at), two = n => String(n).padStart(2, '0'); // of a letter without a name nothing is said
+  const words = { text: l.text, who: who.name, mark: l.anon ? '?' : who.name.trim().slice(0, 1).toUpperCase(), sub: `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`, sign: l.anon || !l.sign || l.sign.trim() === who.name.trim() ? '' : l.sign, title: S.owner ? T.cardFound : T.cardMine, call: T.cardCall, link: api.bot ? 't.me/' + api.bot : location.host };
+  const draw = async kind => { const [{ drawCard }, figure, face] = await Promise.all([import('./card.js'), avatarMod.avatarJoy(S.me.avatar).catch(() => null), who.avatar ? avatarMod.avatarThumb(who.avatar, 128).catch(() => null) : null]); return new File([await drawCard(kind, { ...words, figure, face })], 'momiq.jpg', { type: 'image/jpeg' }); };
+  const c = lastCard = { key, url: '', story: () => c.tall ||= draw('story').then(f => { c.url = URL.createObjectURL(f); if (lastCard !== c) sleep(6e4).then(() => URL.revokeObjectURL(c.url)); return f; }).catch(e => { c.tall = null; throw e; }), post: () => c.wide ||= draw('post').catch(e => { c.wide = null; throw e; }) }; return c; // what could not be drawn is drawn anew when it is asked for again
+}
+/** The picture, large, and its ways out. Nothing leaves this device before he presses one of them, and then only to himself: where it is shown he decides in Telegram or Instagram. */
+function showLetter(l, back) {
+  const c = cardOf(l), room = S.room.id, own = tg.inside && api.mode === 'server', link = S.me.roomId ? api.link(S.me.roomId) : api.bot ? 'https://t.me/' + api.bot : location.origin, withLink = ok => ok ? T.linkCopied : T.addLink(api.bot ? 't.me/' + api.bot : location.host), chat = [T.openBot, () => tg.chat(api.bot)], inChat = text => ({ text, button: chat });
+  const send = (kind, file) => api.sendCard(room, l.id, kind, file).catch(moved), within = (p, s) => Promise.race([p, sleep(s * 1000).then(() => 'late')]);
+  let page = null; const left = () => !page?.isConnected || page.inert; // he has gone back meanwhile: no window opens over another page
+  /** Android's Telegram does nothing, and says nothing, when it is asked more than ten seconds after the last touch. After a slow line the picture waits for one more tap. */
+  const soon = (prepare, hand) => { let kept = null; return async () => {
+    const t = performance.now(), x = kept && t - kept.at < 6e5 ? kept.x : await prepare(); kept = null; if (left()) return null; if (performance.now() - t > 7000) { kept = { x, at: performance.now() }; return { text: T.showReady, again: T.showNow }; } return hand(x); }; };
+  /** The bot may not write to him yet: Telegram asks him, and it goes on. */
+  const allowed = f => async () => { try { return await f(); } catch (e) { if (e?.code !== 'no_chat' || left()) throw e; if (tg.canAsk && await tg.askToWrite()) { S.me.canWrite = true; if (left()) return null; return await f(); } throw e; } };
+  const told = f => async () => { try { return await f(); } catch (e) { if (e?.code === 'too_fast' && e.retry > 20) return { text: T.showLater(Math.ceil(e.retry / 60)), bad: true }; if (e?.code === 'no_chat') return { ...inChat(plainly(e)), bad: true }; throw e; } };
+  const intoChat = async () => { if (left()) return null; await allowed(async () => send('story', await c.story()))(); return inChat(T.storyInChat); };
+  let copied = null; // whether the link is in his clipboard: a promise, because nobody may wait for it before the picture is handed over
+  const save = soon(async () => new URL((await send('file', await c.story())).url, location.origin).href, async url => { const how = await within(tg.save(url, 'momiq.jpg'), 90); return how === true ? { text: T.storySaved + ' ' + withLink(await copied) } : how ? null : intoChat(); });
+  const toBot = [T.toBot, told(intoChat)], leave = soon(async () => (await send('file', await c.story())).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${await copied ? '&k=1' : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
+  const story = async () => {
+    copied = tg.copy(link).catch(() => false); const f = await c.story(); if (left()) return null; if (!(own && tg.canLeave) && tg.canPass(f)) { const how = await within(tg.pass(f), 60); if (how) return how === true ? { text: withLink(await copied) } : null; } // the link goes along: he puts it on the story himself. An old iPhone may never answer
+    if (own) return tg.canLeave ? leave() : tg.canSave ? save() : intoChat(); const a = document.createElement('a'); a.href = c.url; a.download = 'momiq.jpg'; a.click(); return { text: T.storySaved + ' ' + withLink(await copied) };
+  };
+  const post = soon(allowed(async () => send('post', await c.post())), async got => { const how = got.id && tg.canSend ? await within(tg.send(got.id), 90) : false; return how === true ? { text: S.me.roomId ? T.postSent : T.postSentBot } : inChat(T.postInChat); });
+  page = ui.showCard({ picture: () => c.story().then(() => c.url), ways: [{ icon: 'insta', text: 'Instagram story', hint: T.storyHint, run: told(story) }, ...(own ? [{ icon: 'plane', text: T.toChannel, hint: T.channelHint, run: told(post) }] : [])], back }); S.mode = 'letter'; tg.back(ui.back); if (own) c.story().then(c.post).catch(() => {});
 }
 const canReply = l => S.owner && !!l.opened && !l.local && !l.mine && !l.reply, answers = new Map(tab.get('answers') || []); // answers: { text } he has begun to write, by letter, until it has gone; it outlives a reload
 function reply(l, next) {

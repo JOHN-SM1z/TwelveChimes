@@ -1009,11 +1009,16 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
 let studio = null, studioTimer = 0, queue = Promise.resolve(); const portraits = new Map();
 /** A head-and-shoulders picture as a data URL. One small renderer for all; it goes away again when nobody asks for a while. */
 export function avatarThumb(config, size = 128) {
-  const c = cleanAvatar(config); size = max(32, min(512, size | 0)); const key = JSON.stringify(c) + size; if (portraits.has(key)) return portraits.get(key);
+  const c = cleanAvatar(config); size = max(32, min(512, size | 0)); return studied(c, JSON.stringify(c) + size, size, a => { for (let i = 0; i < 4; i++) a.update(.05); }, .32, 1.47, 2.95, 1.43);
+}
+/** The same small studio: he has thrown up his mittens for joy, down to the belt, without a background. For the picture of a letter (card.js). */
+export function avatarJoy(config, size = 640) { const c = cleanAvatar(config); return studied(c, 'joy' + JSON.stringify(c) + size, size, a => { a.emote('cheer'); for (let i = 0; i < 52; i++) a.update(1 / 60); }, .06, 1.42, 4.15, 1.44); }
+function studied(c, key, size, move, turn, eye, far, at) {
+  if (portraits.has(key)) return portraits.get(key);
   const job = queue.then(() => new Promise(r => setTimeout(r, 0))).then(() => {
     if (!studio) { const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true }), scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, 1, .1, 20); renderer.setPixelRatio(1); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
       const k = new THREE.DirectionalLight('#ffe2b8', 3.4), r = new THREE.DirectionalLight('#8fb4ff', 1.5); k.position.set(1.6, 2.6, 2.4); r.position.set(-2.4, 1.4, -1.6); scene.add(k, r, new THREE.HemisphereLight('#fff0dc', '#6a4a3a', 1.5)); studio = { renderer, scene, camera }; }
-    const { renderer, scene, camera } = studio, a = createAvatar(c, { room: false }); renderer.setSize(size, size, false); a.group.rotation.y = .32; a.group.userData.blob.visible = false; scene.add(a.group); for (let i = 0; i < 4; i++) a.update(.05); camera.position.set(0, 1.47, 2.95); camera.lookAt(0, 1.43, 0); renderer.render(scene, camera);
+    const { renderer, scene, camera } = studio, a = createAvatar(c, { room: false }); renderer.setSize(size, size, false); a.group.rotation.y = turn; a.group.userData.blob.visible = false; scene.add(a.group); move(a); camera.position.set(0, eye, far); camera.lookAt(0, at, 0); renderer.render(scene, camera);
     let url = renderer.domElement.toDataURL('image/webp', .9); if (!url.startsWith('data:image/webp')) url = renderer.domElement.toDataURL('image/png'); a.dispose();
     clearTimeout(studioTimer); studioTimer = setTimeout(() => { if (studio) { studio.renderer.dispose(); studio.renderer.forceContextLoss(); studio = null; } }, 4000); return url;
   });

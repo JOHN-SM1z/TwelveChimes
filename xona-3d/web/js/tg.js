@@ -110,6 +110,25 @@ export const tg = {
     return await copy(text ? text + '\n' + url : url) ? 'copied' : 'failed';
   },
   copy,
+  /** Can the phone itself hand a picture to another app (its own sheet with Instagram and the others)? */
+  canPass: file => matchMedia('(pointer: coarse)').matches && !!attempt(() => navigator.canShare({ files: [file] })),
+  /** Resolves to true | 'cancelled' | false (not possible after all). Straight from a tap. */
+  async pass(file) { try { await navigator.share({ files: [file] }); return true; } catch (e) { return e?.name === 'AbortError' ? 'cancelled' : false; } },
+  /** Android's Telegram gives a page no way to hand a picture to another app; Chrome does. false when it cannot be asked. The page may stay here if there is no Chrome, and nobody says so. */
+  get canLeave() { return /^android/.test(L.platform) && has('7.6') && !!W.openLink; },
+  leave: url => attempt(() => { W.openLink(url, { try_browser: 'chrome' }); return true; }) || false,
+  /** Telegram saves a file from our server on the phone, when he agrees. */
+  get canSave() { return has('8.0') && !!W.downloadFile; },
+  save(url, name) { return new Promise(done => { if (!attempt(() => { W.downloadFile({ url, file_name: name }, ok => done(ok ? true : 'cancelled')); return true; })) done(false); }); },
+  /** Telegram lets him choose a chat or a channel for a message the bot has prepared. true | 'cancelled' | false */
+  get canSend() { return has('8.0') && !!W.shareMessage; },
+  send(id) {
+    return new Promise(done => {
+      let why = ''; const failed = e => { why = e?.error || 'UNKNOWN'; }; attempt(() => W.onEvent('shareMessageFailed', failed));
+      const end = ok => setTimeout(() => { attempt(() => W.offEvent('shareMessageFailed', failed)); done(ok ? true : !why || why === 'USER_DECLINED' ? 'cancelled' : false); }, 0); // the reason may come just after the answer
+      if (!attempt(() => { W.shareMessage(id, end); return true; })) { why = 'REFUSED'; end(false); }
+    });
+  },
   /** Opens the chat with somebody: inside Telegram there, from a browser in a new tab. */
   chat(username) { const url = 'https://t.me/' + encodeURIComponent(username); if (!(W && has('6.1') && attempt(() => { W.openTelegramLink(url); return true; }))) window.open(url, '_blank', 'noopener'); },
 

@@ -71,7 +71,7 @@ small, .sub, .tiny { color: var(--faded); font-size: max(14px, .86em) }
 #boot { z-index: 8; gap: 10px; color: var(--faded) } #boot h1 { font-size: 32px; color: var(--head) } #boot button { min-height: 48px; padding: 0 26px; margin-top: 12px; color: var(--gold); border: 1px solid }
 
 /* the story: three pictures in a row, on a phone held upright one under the other; the star of its button fills while the game loads */
-.told { gap: 14px; padding: calc(var(--t) + 14px) calc(var(--r) + 18px) calc(var(--b) + 12px) calc(var(--l) + 18px) } .told > :is(.bigstar, h1, .divider) { display: none }
+.loading.told { gap: 14px; padding: calc(var(--t) + 14px) calc(var(--r) + 18px) calc(var(--b) + 12px) calc(var(--l) + 18px) } .loading.told > :is(.bigstar, h1, .divider) { display: none }
 .strip { flex: 0 1 min(400px, 40cqw); min-height: 0; width: min(100%, 1040px); display: flex; gap: 12px } .strip figure { position: relative; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; background: #1a1114; animation: drop .45s backwards; animation-delay: calc(var(--i) * .55s) }
 .strip figure::after { content: ''; position: absolute; inset: 4px; border: 14px solid transparent; border-image: url(../icons/corners.webp) 48; pointer-events: none }
 .strip img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover } .strip figcaption { position: absolute; left: 0; right: 0; bottom: 0; padding: 30px 12px 11px; background: linear-gradient(transparent, rgba(var(--night), .9) 52%); color: var(--head); font-size: max(17px, 1.12em); line-height: 1.16; text-align: center; text-wrap: balance; overflow-wrap: anywhere; text-shadow: 0 1px 3px #000 }
@@ -247,3 +247,17 @@ h3 { color: var(--gold); font-size: 1em; margin: .3em 0 .1em }
 .says { font-size: 1.3em; line-height: 1.25; margin: .1em 0 .6em; overflow-wrap: anywhere }
 .no { animation: nope .3s } @keyframes nope { 25% { margin-left: -9px } 75% { margin-left: 9px } }
 @container stage (max-width: 700px) { .strip .scale { width: 116px; margin-left: -66px } .strip .scale .star { --to: 78px } }
+
+/* ---- a letter to show to others: the button with the picture on it, and the page of the picture ---- */
+.show { position: relative; display: flex; flex-direction: column; align-items: stretch; color: var(--cream) }
+.show .peek { position: relative; align-self: center; --tall: clamp(44px, calc(100cqh - var(--t) - var(--b) - 262px), 92px); width: calc(var(--tall) * .8); height: var(--tall); margin-bottom: -15px; overflow: hidden; border-radius: 9px; border: 2px solid var(--gold); background: #2b140f url(../icons/logo.webp) center 34% / 44px no-repeat; box-shadow: 0 6px 16px rgba(0, 0, 0, .55); transform: rotate(-4deg); transition: transform .2s }
+.show .peek img { position: absolute; left: 0; top: calc(var(--tall) * -.15); width: 100%; opacity: 0; transition: opacity .35s } .show.in .peek img { opacity: 1 }
+.show .btn { width: 100% } .show:active .peek, .show:focus-visible .peek { transform: rotate(0) scale(1.05) } @media (hover: hover) { .show:hover .peek { transform: rotate(0) scale(1.05) } .show:hover .btn.main::after { opacity: .6 } }
+.show.in .peek { animation: peek .5s cubic-bezier(.3, 1.6, .5, 1) } @keyframes peek { from { transform: rotate(6deg) scale(.8) } }
+.two { display: flex; align-items: center; justify-content: center; gap: 10px } .two .btn { flex: 1; min-width: 0 } .two:not(:has(.btn)) { justify-content: center }
+.s-card { background: rgba(var(--night), .84); display: flex; flex-direction: row; align-items: center; justify-content: center; gap: clamp(20px, 5cqw, 64px) }
+.whole { margin: 0; flex: none; height: 100%; max-height: 720px; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #2b140f url(../icons/logo.webp) center 40% / 40% no-repeat; box-shadow: 0 12px 36px rgba(0, 0, 0, .6), 0 0 0 2px rgba(255, 209, 117, .55) } .whole img { width: 100%; height: 100%; display: block; opacity: 0; transition: opacity .3s } .whole.in img { opacity: 1 }
+.outs { --high: calc(100cqh - var(--t) - var(--b)); /* what Telegram's own buttons leave: on a low phone everything moves closer together */ flex: 0 1 430px; min-width: 0; max-height: 100%; display: flex; flex-direction: column; gap: clamp(3px, calc((var(--high) - 262px) * .16), 9px); padding: clamp(0px, calc((var(--high) - 270px) * .2), 6px) 12px; overflow: hidden auto; scrollbar-width: none } .outs h2 { font-size: min(1.35em, 25px); line-height: 1.15; text-align: center }
+.way-out { justify-content: flex-start; gap: 14px; min-height: clamp(48px, calc((var(--high) - 92px) / 4), 58px); text-align: left } .way-out .ic { width: 30px; height: 30px; color: var(--gold) } .way-out b, .way-out small { display: block } .way-out small { font-weight: 400; color: var(--cream); font-size: max(14px, .82em) } .way-out.once-more::after { opacity: .85 }
+.outcome { flex: none; min-height: clamp(2.5em, calc(var(--high) - 250px), 3.9em); display: flex; align-items: center; justify-content: center; text-align: center; line-height: 1.25 } .outcome .err { margin: 0 }
+.feet { flex: none; display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 6px 22px }

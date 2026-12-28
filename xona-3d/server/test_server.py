@@ -585,10 +585,16 @@ class Makers(unittest.TestCase):
             room = s.person('egasi', room=True); s.sql('PRAGMA max_page_count=%d' % (s.sql('PRAGMA page_count')[0][0] + 2)); got = [s.leave(f'd{i}', room, 'x' * 300) for i in range(40)]
             self.assertEqual(got[-1], (503, {'error': 'busy'})); self.assertIn('database or disk is full', err.getvalue()); self.assertNotIn('rollback', err.getvalue()); s.sql('PRAGMA max_page_count=100000'); self.assertEqual(s.leave('d99', room)[0], 200)       # room again: it goes on by itself
 
+def parts(raw, kind):
+    """What a form with a file says: {field: its words, or the bytes of the file}"""
+    out = {}
+    for x in raw.split(b'--' + kind.split('boundary=')[1].encode())[1:-1]: head, _, body = x[2:-2].partition(b'\r\n\r\n'); out[re.search(rb'name="(\w+)"', head)[1].decode()] = body if b'filename' in head else body.decode()
+    return out
+
 class FakeTelegram(http.server.ThreadingHTTPServer):
     daemon_threads = True
     def __init__(self):
-        fake = self; self.sent, self.answers, self.updates, self.times, self.other = [], [], [], [], []; self.refuse, self.chats, self.photos = {}, {}, {}
+        fake = self; self.sent, self.answers, self.updates, self.times, self.other = [], [], [], [], []; self.refuse, self.chats, self.photos, self.slow = {}, {}, {}, 0
         class H(http.server.BaseHTTPRequestHandler):
             protocol_version = 'HTTP/1.1'
             def do_GET(self):
@@ -599,7 +605,7 @@ class FakeTelegram(http.server.ThreadingHTTPServer):
                     if (data or b'').endswith(b'DRIP'): [(self.wfile.write(bytes([x])), self.wfile.flush(), time.sleep(.1)) for x in data]
                     else: self.wfile.write(data or b'')
             def do_POST(self):
-                b = json.loads(self.rfile.read(int(self.headers['Content-Length']))); token, method = self.path.split('/')[1:]; status, out = 200, {'ok': True, 'result': {}}
+                raw = self.rfile.read(int(self.headers['Content-Length'])); b = json.loads(raw) if 'json' in self.headers['Content-Type'] else parts(raw, self.headers['Content-Type']); token, method = self.path.split('/')[1:]; status, out = 200, {'ok': True, 'result': {}}
                 if token != 'bot' + TOKEN: status, out = 401, {'ok': False}
                 elif method == 'getUpdates':
                     fake.updates = [u for u in fake.updates if u['update_id'] >= b['offset']]; out['result'] = fake.updates
@@ -608,18 +614,85 @@ class FakeTelegram(http.server.ThreadingHTTPServer):
                     fake.times.append(time.monotonic()); status, extra = fake.answers.pop(0) if fake.answers else (200, {})
                     if status == 200: fake.sent.append(b)
                     else: out = {'ok': False, 'error_code': status, 'description': extra.get('about', ''), 'parameters': extra}
-                elif method in fake.refuse: status, extra = fake.refuse[method]; out = {'ok': False, 'error_code': status, 'parameters': extra}
+                elif method in fake.refuse: status, extra = fake.refuse[method]; out = {'ok': False, 'error_code': status, 'description': extra.get('about', ''), 'parameters': extra}
                 elif method == 'getChat':
                     fake.other.append((method, b)); out['result'] = fake.chats.get(b['chat_id'])
                     if not out['result']: status, out = 400, {'ok': False, 'description': 'Bad Request: chat not found'}
                 elif method == 'getUserProfilePhotos':
                     fake.other.append((method, b)); n = str(b['user_id']); out['result'] = {'total_count': int(n in fake.photos), 'photos': [[{'file_id': f'{w}:{n}', 'width': w, 'height': w} for w in (640, 160, 320)]] if n in fake.photos else []}
                     if n not in fake.photos and not any(c == b['user_id'] for c in fake.chats): status, out = 400, {'ok': False, 'description': 'Bad Request: user not found'}
+                elif method == 'sendPhoto': time.sleep(fake.slow); fake.other.append((method, b)); out['result'] = {'message_id': 5, 'photo': [{'file_id': 'small', 'width': 90, 'height': 160}, {'file_id': f'P{len(fake.other)}', 'width': 720, 'height': 1280}, {'file_id': 'middle', 'width': 320, 'height': 569}]}
+                elif method == 'savePreparedInlineMessage': fake.other.append((method, b)); out['result'] = {'id': f'ready{len(fake.other)}', 'expiration_date': 1}
                 elif method == 'getFile': fake.other.append((method, b)); out['result'] = {'file_path': 'photos/' + b['file_id'].split(':')[1]}
                 else: fake.other.append((method, b))
                 d = json.dumps(out).encode(); self.send_response(status); self.send_header('Content-Length', str(len(d))); self.end_headers(); self.wfile.write(d)
             def log_message(self, *a): pass
         super().__init__(('127.0.0.1', 0), H); self.url = f'http://127.0.0.1:{self.server_address[1]}'; threading.Thread(target=self.serve_forever, daemon=True).start()
+
+class Pictures(unittest.TestCase):
+    """The picture of a letter: into a chat or a channel, into his own chat, onto his phone. Only for the two people of the letter, once it is found."""
+    JPEG = b'\xff\xd8\xff\xe0' + bytes(range(256)) * 1200 + b'\xff\xd9'             # about as large as the real ones
+    def setUp(self):
+        self.tg = FakeTelegram(); self.s = s = Running(TELEGRAM_API=self.tg.url); s.__enter__(); self.owner, self.guest, self.other = tg(1, 'Ega'), tg(2, 'Malika', username='malika_uz'), tg(3, 'Begona'); self.room = s.person(self.owner, 'Ega', room=True)
+        for p, name in ((self.guest, 'Malika'), (self.other, 'Begona')): s.person(p, name)
+        self.l = s.leave(self.guest, self.room, 'Sirli gap', anon=False)[1]['id']; self.err, sys.stderr = sys.stderr, io.StringIO()
+    def tearDown(self): sys.stderr = self.err; self.s.__exit__(); self.tg.shutdown(); self.tg.server_close()
+    def find(self, letter=None): self.assertEqual(self.s.api(self.owner, 'POST', f'rooms/{self.room}/letters/{letter or self.l}/open')[0], 200)
+    def send(self, who, kind='post', letter=None, data=None, room=None):
+        st, _, d = self.s.raw('POST', f'/api/rooms/{room or self.room}/letters/{letter or self.l}/card/{kind}', self.JPEG if data is None else data, {'Content-Type': 'image/jpeg', **({'X-Guest': secret(who)} if isinstance(who, str) else {'Authorization': 'tma ' + who['tg']} if who else {})}); return st, json.loads(d)
+    def said(self, method): return [b for m, b in self.tg.other if m == method]
+
+    def test_into_a_channel(self):
+        self.assertEqual(self.send(self.owner), (404, {'error': 'no_letter'})); self.assertEqual(self.send(self.guest)[0], 404); self.assertEqual(self.tg.other, [])      # not found yet: he would give away what is hidden
+        self.find(); st, got = self.send(self.owner); self.assertEqual((st, got['sent'], set(got)), (200, True, {'sent', 'id'})); photo, = self.said('sendPhoto'); ready, = self.said('savePreparedInlineMessage'); self.assertTrue(got['id'].startswith('ready'))
+        self.assertEqual((photo['chat_id'], photo['photo'], photo['disable_notification']), ('1', self.JPEG, 'true')); r = ready['result']; self.assertEqual((ready['user_id'], r['type'], r['photo_file_id'], ready['allow_channel_chats']), (1, 'photo', 'P1', True))        # the largest one
+        button = {'inline_keyboard': [[{'text': 'Tabrik yashirish', 'url': f'https://t.me/xona_test_bot?startapp=r_{self.room}'}]]}; self.assertEqual((json.loads(photo['reply_markup']), r['reply_markup'], r['caption']), (button, button, photo['caption'])); self.assertIn('Xonamdan tabrik topdim', r['caption'])
+        for x in ('Sirli', 'Malika', 'malika_uz', self.l): self.assertNotIn(x, json.dumps(ready) + photo['caption'] + photo['reply_markup'])
+        self.send(self.owner); self.assertEqual((len(self.said('sendPhoto')), len(self.said('savePreparedInlineMessage'))), (1, 2))       # pressed again: his chat does not fill up
+    def test_whoever_wrote_it(self):
+        self.find(); self.s.api(self.guest, 'POST', 'me/lang', {'lang': 'ru'}); st, got = self.send(self.guest); photo, = self.said('sendPhoto'); self.assertEqual((st, photo['chat_id']), (200, '2')); self.assertIn('Моё поздравление нашли', photo['caption'])
+        self.assertNotIn(self.room, json.dumps(got) + photo['caption'] + photo['reply_markup']); self.assertIn('https://t.me/xona_test_bot"', photo['reply_markup'])         # another person's room is not advertised by him, and he has none yet
+        own = self.s.api(self.guest, 'POST', 'rooms', {'title': 'x', 'note': 'y'})[1]['id']; self.send(self.guest, data=self.JPEG[:-2] + b'x\xff\xd9'); self.assertIn('r_' + own, self.said('sendPhoto')[-1]['reply_markup'])
+    def test_nobody_else(self):
+        secret_one = self.s.leave(self.other, self.room, 'Anonim gap', anon=True)[1]['id']; self.find(); self.find(secret_one)
+        for who, letter in ((self.other, None), (self.guest, secret_one)):
+            for kind in ('post', 'story', 'file'): self.assertEqual(self.send(who, kind, letter), (404, {'error': 'no_letter'}))
+        self.assertEqual(self.send('mehmon'), (403, {'error': 'only_telegram'})); self.assertEqual(self.send(None)[0], 401); self.assertEqual(self.send(self.owner, room='A' * 22)[0], 404); self.assertEqual(self.send(self.owner, kind='other')[0], 413); self.assertEqual(self.tg.other, [])
+        self.assertEqual(self.send(self.owner, letter=secret_one)[0], 200); all_ = json.dumps([{k: v for k, v in b.items() if k != 'photo'} for _, b in self.tg.other]); [self.assertNotIn(x, all_) for x in ('Begona', 'Anonim gap', secret_one)]
+        self.assertEqual(self.send(self.other, letter=secret_one), (404, {'error': 'no_letter'}))                # his own, but without a name: showing it would tell whose it was
+        self.s.api(self.owner, 'POST', f'rooms/{self.room}/block', {'letterId': self.l}); self.assertEqual(self.send(self.guest)[0], 404)
+    def test_only_pictures(self):
+        self.find()
+        for data in (b'', b'<html>', b'\x89PNG\r\n\x1a\n' + b'0' * 500, self.JPEG[:-2], b'{"a":1}'): self.assertEqual(self.send(self.owner, data=data), (400, {'error': 'bad_request'}))
+        with contextlib.suppress(OSError): self.assertEqual(self.send(self.owner, data=self.JPEG * 4)[0], 413)
+        self.assertEqual(self.s.raw('POST', '/api/me', self.JPEG, {'Authorization': 'tma ' + self.owner['tg']})[0], 413)      # nowhere else is anything large taken
+        self.assertEqual(self.tg.other, []); got = [self.send(self.owner, 'file')[0] for _ in range(33)]; self.assertEqual((got[:29], got[-1]), ([200] * 29, 429))
+    def test_for_his_phone(self):
+        self.find(); st, got = self.send(self.owner, 'file'); self.assertEqual(st, 200); self.assertRegex(got['url'], r'^/card/[A-Za-z0-9_-]{32}\.jpg$')
+        for verb, body in (('HEAD', b''), ('GET', self.JPEG), ('GET', self.JPEG)): st, h, d = self.s.raw(verb, got['url']); self.assertEqual((st, d, h['content-type'], h['content-length'], h['access-control-allow-origin'], h['x-content-type-options']), (200, body, 'image/jpeg', str(len(self.JPEG)), 'https://web.telegram.org', 'nosniff')); self.assertIn('attachment', h['content-disposition']); self.assertIn('no-store', h['cache-control'])
+        for bad in (got['url'][:-5] + 'x.jpg', '/card/', '/card/../server.py', got['url'] + '/'): self.assertEqual(self.s.raw('GET', bad)[0], 404)
+        self.assertEqual(self.s.raw('POST', got['url'], b'x')[0], 404); c = self.s.app.cards; c.files = {k: (v[0], time.monotonic() - 1, v[2]) for k, v in c.files.items()}; self.assertEqual(self.s.raw('GET', got['url'])[0], 404); self.assertEqual(self.tg.other, [])
+    def test_into_his_own_chat(self):
+        self.find(); self.s.api(self.owner, 'POST', 'me/lang', {'lang': 'en'}); self.assertEqual(self.send(self.owner, 'story'), (200, {'sent': True})); photo, = self.said('sendPhoto'); self.assertEqual(photo['chat_id'], '1'); self.assertIn('startapp=r_' + self.room, photo['caption']); self.assertIn('Instagram', photo['caption']); self.assertNotIn('reply_markup', photo); self.assertEqual(self.said('savePreparedInlineMessage'), [])
+    def test_when_telegram_refuses(self):
+        self.find(); self.tg.refuse['savePreparedInlineMessage'] = 400, {}; self.assertEqual(self.send(self.owner), (200, {'sent': True, 'id': None})); self.assertIn('not prepared', sys.stderr.getvalue())      # it lies in his chat all the same
+        for status, extra, want in ((403, {}, (409, 'no_chat')), (400, {'about': 'Bad Request: chat not found'}, (409, 'no_chat')), (400, {'about': 'Bad Request: IMAGE_PROCESS_FAILED'}, (502, 'telegram')), (429, {'retry_after': 7}, (429, 'too_fast')), (500, {}, (502, 'telegram'))):
+            self.tg.refuse['sendPhoto'] = status, extra; st, got = self.send(self.owner, data=self.JPEG[:-2] + bytes([status % 250]) + b'\xff\xd9'); self.assertEqual((st, got['error']), want)
+        self.assertNotIn(TOKEN, sys.stderr.getvalue()); self.assertIn('IMAGE_PROCESS_FAILED', sys.stderr.getvalue())        # a real fault can be read in the log, and nobody is sent to press Start in vain
+    def test_strangers_take_no_places(self):
+        self.find(); lines = []; head = lambda key, n: f'POST /api/rooms/{self.room}/letters/{self.l}/card/post HTTP/1.1\r\nHost: x\r\n{key}Content-Type: image/jpeg\r\nContent-Length: {n}\r\n\r\n'.encode()
+        try:
+            for key in [''] * 15 + ['X-Guest: ' + secret('mehmon') + '\r\n'] * 5 + ['Authorization: tma ' + self.other['tg'] + '\r\n'] * 15 + ['Authorization: tma ' + self.guest['tg'] + '\r\n'] * 2:
+                c = socket.create_connection(('127.0.0.1', self.s.port), 5); c.sendall(head(key, 1 << 20)); lines.append(c)          # large pictures are announced and never come
+            time.sleep(.3); self.assertEqual(self.s.app.large, {2: 2}); self.assertEqual(self.send(self.owner)[0], 200); self.assertEqual(self.send(self.guest), (503, {'error': 'busy', 'retry': 5}))        # only his own two are in his way
+        finally: [c.close() for c in lines]
+        time.sleep(.2); self.assertEqual(self.s.app.large, {}); self.assertEqual(self.send(self.guest)[0], 200)
+    def test_pressed_twice(self):
+        self.find(); self.tg.slow = .4; got = []; T = [threading.Thread(target=lambda: got.append(self.send(self.owner))) for _ in range(2)]; [t.start() for t in T]; [t.join() for t in T]; self.assertEqual([g[0] for g in got], [200, 200]); self.assertEqual(len(self.said('sendPhoto')), 1)
+        self.tg.slow = 0; self.room = self.s.api(self.owner, 'POST', f'rooms/{self.room}/newlink')[1]['id']; self.assertEqual(self.send(self.owner)[0], 200); photo = self.said('sendPhoto'); self.assertEqual(len(photo), 2); self.assertIn('r_' + self.room, photo[1]['reply_markup'])       # the copy in his chat must not lead to the old link
+    def test_nothing_stays(self):
+        self.find(); a = self.send(self.owner, 'file')[1]['url']; b = self.send(self.guest, 'file')[1]['url']; c = self.s.app.cards; self.send(self.owner); self.assertEqual(self.s.api(self.owner, 'DELETE', 'me')[0], 200)
+        self.assertEqual((self.s.raw('GET', a)[0], self.s.raw('GET', b)[0], len(c.files), len(c.sent)), (404, 200, 1, 0)); c.files = {k: (v[0], time.monotonic() - 1, v[2]) for k, v in c.files.items()}; c.tidy(); self.assertEqual(c.files, {})
 
 class Languages(unittest.TestCase):
     """Everybody in his own language: asked once, by the bot or by the game, and then remembered by both."""

@@ -56,7 +56,7 @@ class Config:
         # limits (the numbers of the game's rules)
         self.max_text, self.max_sign, self.max_name, self.max_note, self.max_title = 300, 24, 24, 60, 40
         self.max_letters_room, self.max_letters_guest, self.max_letters_hour = 200, 10, 20
-        self.max_body, self.max_head = 8192, 32768
+        self.max_body, self.max_head, self.max_card = 8192, 32768, 1 << 20      # max_card: the picture of a letter (cards.py), the only large thing anybody sends
         self.ip_rate = float(g('IP_RATE', '40')); self.ip_burst = self.ip_rate * 10      # many phones share one address behind a mobile operator
         self.user_rate, self.user_burst = 4.0, 60.0
         self.ip_letters_hour = float(g('IP_LETTERS_HOUR', '400'))
@@ -529,6 +529,13 @@ class Store:
             was = self._reply(letter)
         return {'reply': {'text': was['text'], 'at': was['at']}}, wake
 
+    def card(self, auth, room, letter):
+        """May he show the picture of this letter? The owner of the room when he has found it, whoever wrote it when it has been found, but not when he left out his name: showing it would tell. For everybody else it does not exist.
+        -> his number at Telegram, his language, his own room of this holiday (for the button; None when he has none), and whether he wrote it"""
+        r = self._room(room); u = self.find(auth); l = self._one(room, letter)
+        if not u or l['opened'] is None or u['id'] not in (r['owner'], None if l['anon'] else l['writer']) or self._blocked(room, u['id']): raise ApiError(404, 'no_letter')
+        home = self.db.execute('SELECT id FROM rooms WHERE owner=? AND theme=?', (u['id'], self.c.theme)).fetchone(); return {'tg': auth[1]['id'], 'lang': u['lang'], 'room': home['id'] if home else None, 'mine': u['id'] != r['owner']}
+
     def _owner_only(self, auth, room):
         r = self._room(room); u = self.find(auth)
         if not u or u['id'] != r['owner']: raise ApiError(403, 'not_owner')
@@ -666,6 +673,8 @@ class Connection(asyncio.StreamReaderProtocol):
     def eof_received(self): self._gone(); return super().eof_received()
     def connection_lost(self, exc): self._gone(); super().connection_lost(exc)
 
+CARD = r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/card/(post|story|file)'
+
 class App:
     def __init__(self, config):
         self.c = config; self.dev = config.host in ('127.0.0.1', 'localhost', '::1') and not config.trust_proxy
@@ -673,12 +682,13 @@ class App:
         self.thread = concurrent.futures.ThreadPoolExecutor(1, 'db'); self.disk = concurrent.futures.ThreadPoolExecutor(2, 'files')
         self.by_ip = Buckets(config.ip_rate, config.ip_burst); self.by_user = Buckets(config.user_rate, config.user_burst); self.letters_ip = Buckets(config.ip_letters_hour / 3600, config.ip_letters_hour)
         self.by_file = Buckets(config.ip_rate * 20, config.ip_burst * 20)        # a visit asks for about 70 files, and a refused one breaks the page: far more than many honest phones behind one address need
+        self.by_card = Buckets(60 / 3600, 30); self.card_thread = concurrent.futures.ThreadPoolExecutor(10, 'cards'); self.cards = None; self.large = {}      # pictures of letters: see cards.py. large: how many of them each person is sending just now
         self.busy = {}                                                           # requests being answered now, by address
         self.waiting = {}; self.open = 0; self.server = None; self.tasks = set(); self.stopping = False
         self.routes = [(m, re.compile(p), f) for m, p, f in (
             ('GET', r'/api/hello', self.hello), ('GET', r'/api/me', self.me), ('POST', r'/api/me', self.save_me), ('DELETE', r'/api/me', self.forget), ('POST', r'/api/me/write', self.can_write), ('POST', r'/api/me/lang', self.set_lang), ('GET', r'/api/news', self.news),
             ('POST', r'/api/rooms', self.create_room), ('GET', r'/api/rooms/([\w-]{6,60})', self.room), ('POST', r'/api/rooms/([\w-]{6,60})/letters', self.leave),
-            ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/open', self.open_letter), ('DELETE', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})', self.delete_letter), ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/reply', self.reply),
+            ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/open', self.open_letter), ('DELETE', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})', self.delete_letter), ('POST', r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/reply', self.reply), ('POST', CARD, self.card),
             ('POST', r'/api/rooms/([\w-]{6,60})/block', self.block), ('POST', r'/api/rooms/([\w-]{6,60})/unblock', self.unblock),
             ('POST', r'/api/rooms/([\w-]{6,60})/newlink', self.new_link), ('POST', r'/api/rooms/([\w-]{6,60})/clean', self.clean))]
 
@@ -692,7 +702,7 @@ class App:
     async def tidy(self):
         while True:
             await asyncio.sleep(3600)
-            for b in (self.by_ip, self.by_file, self.by_user, self.letters_ip): b.tidy()
+            for b in (self.by_ip, self.by_file, self.by_user, self.letters_ip, self.by_card): b.tidy()
             try: await self.db(self.store.tidy)
             except Exception as e: print('tidy failed:', type(e).__name__, file=sys.stderr)
     async def stop(self):
@@ -703,7 +713,7 @@ class App:
         await asyncio.sleep(.05)
         for t in list(self.tasks): t.cancel()
         await asyncio.gather(*self.tasks, return_exceptions=True)
-        await asyncio.get_running_loop().run_in_executor(self.thread, self.store.db.close); self.thread.shutdown(); self.disk.shutdown()
+        await asyncio.get_running_loop().run_in_executor(self.thread, self.store.db.close); self.thread.shutdown(); self.disk.shutdown(); self.card_thread.shutdown(wait=False)
     def db(self, f, *a): return asyncio.get_running_loop().run_in_executor(self.thread, f, *a)
 
     # -- one connection, many requests
@@ -759,13 +769,36 @@ class App:
 
     async def answer(self, r, n, keep, reader, writer):
         t = time.perf_counter(); route = '-'
+        no = ApiError(413, 'too_big'); hit = r.method == 'POST' and self.c.max_body < n <= self.c.max_card and re.fullmatch(CARD, r.path)
+        if hit:                                                                 # the picture of a letter. Whether he may show it is asked before he takes a place: otherwise a few strangers could hold them all
+            try:
+                who = (await self.db(self.store.card, self.telegram_only(r), hit.group(1), hit.group(2)))['tg']
+                if self.large.get(who, 0) >= 2 or sum(self.large.values()) >= 30: raise ApiError(503, 'busy', retry=5)
+            except ApiError as e: no = e
+            except sqlite3.OperationalError: no = ApiError(503, 'busy')
+            else:
+                self.large[who] = self.large.get(who, 0) + 1
+                try: return await self.answer_whole(r, n, keep, reader, writer, t, route, 60)
+                finally:
+                    self.large[who] -= 1
+                    if not self.large[who]: del self.large[who]
         if n > self.c.max_body:
             left = n if n <= 1 << 20 else 0                                   # swallow it, otherwise the browser sees a broken line instead of the answer
             while left > 0:
                 got = len(await asyncio.wait_for(reader.read(min(left, 65536)), self.c.body_seconds)); left -= got
                 if not got: break
-            await self.send(writer, 413, b'{"error":"too_big"}', 'application/json', keep=False); return False
-        try: r.body = await asyncio.wait_for(reader.readexactly(n), self.c.body_seconds) if n else b''
+            await self.send(writer, no.status, json.dumps({'error': no.code, **no.extra}).encode(), 'application/json', keep=False); return False
+        return await self.answer_whole(r, n, keep, reader, writer, t, route, self.c.body_seconds)
+    async def large_body(self, reader, n, seconds):
+        """However slow his line is he has so many seconds, but not ten of them without a single byte."""
+        end = time.monotonic() + seconds; parts = []
+        while n:
+            part = await asyncio.wait_for(reader.read(min(n, 65536)), max(.1, min(10, end - time.monotonic())))
+            if not part: raise asyncio.IncompleteReadError(b'', n)
+            parts.append(part); n -= len(part)
+        return b''.join(parts)
+    async def answer_whole(self, r, n, keep, reader, writer, t, route, seconds):
+        try: r.body = await (self.large_body(reader, n, seconds) if n > self.c.max_body else asyncio.wait_for(reader.readexactly(n), seconds)) if n else b''
         except asyncio.IncompleteReadError: return False
         if r.path.startswith('/api/'):
             status, out, extra = 200, None, ''
@@ -789,6 +822,7 @@ class App:
             data = json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'replace')
             if len(data) > 1400 and 'gzip' in r.headers.get('accept-encoding', ''): data = gzip.compress(data, 5, mtime=0); extra += 'Content-Encoding: gzip\r\n'
             await self.send(writer, status, data, 'application/json; charset=utf-8', extra + 'Cache-Control: no-store\r\nVary: Accept-Encoding\r\n', keep)
+        elif r.path.startswith('/card/'): status = await self.picture(r, writer, keep); route = 'picture'
         else: status = await self.static(r, writer, keep); route = 'file'
         if self.c.log: print(f'{r.method} {route} {status} {(time.perf_counter() - t) * 1000:.1f} ms', flush=True)
         return keep and not self.stopping
@@ -846,7 +880,10 @@ class App:
     async def hello(self, r, w): return {'app': APP, 'v': VERSION, 'bot': self.c.bot_username if self.c.bot_token and self.c.bot_username else None, 'botApp': self.c.bot_app or None, 'telegram': bool(self.c.bot_token)}
     async def me(self, r, w): return await self.db(self.store.me, self.who(r))
     async def save_me(self, r, w): return await self.db(self.store.save_me, self.who(r), self.body(r))
-    async def forget(self, r, w): return await self.db(self.store.forget, self.who(r))
+    async def forget(self, r, w):
+        auth = self.who(r); out = await self.db(self.store.forget, auth)
+        if self.cards and auth[0] == 'tg': self.cards.forget(auth[1]['id'])
+        return out
     async def set_lang(self, r, w): return await self.db(self.store.set_lang, self.who(r), self.body(r))
     async def can_write(self, r, w): return await self.db(self.store.can_write, self.who(r), self.body(r))
     async def create_room(self, r, w): return await self.db(self.store.create_room, self.who(r), self.body(r))
@@ -862,6 +899,36 @@ class App:
         letter, wake = await self.db(self.store.leave, auth, room, body); self.wake(wake); return letter
     async def open_letter(self, r, w, room, letter): out, wake = await self.db(self.store.open_letter, self.who(r), room, letter); self.wake(wake); return out
     async def reply(self, r, w, room, letter): out, wake = await self.db(self.store.reply, self.who(r), room, letter, self.body(r)); self.wake(wake); return out
+
+    def telegram_only(self, r):
+        auth = self.who(r)
+        if auth[0] != 'tg': raise ApiError(403, 'only_telegram')
+        return auth
+    async def card(self, r, w, room, letter, kind):
+        """The picture of a letter, drawn by the page: post = for a chat or a channel, story = into his own chat, file = for his phone."""
+        auth = self.telegram_only(r)
+        if picture_kind(r.body) != 'jpeg' or r.body[-2:] != b'\xff\xd9': raise ApiError(400, 'bad_request')
+        who = await self.db(self.store.card, auth, room, letter); wait = self.by_card.take(who['tg'])
+        if wait: raise ApiError(429, 'too_fast', retry=wait)
+        from bot import Failed; loop = asyncio.get_running_loop()
+        if not self.cards: import cards; self.cards = cards.Cards(self.c)
+        if kind == 'file': loop.call_later(self.cards.KEEP + 1, self.cards.tidy); return self.cards.keep(who['tg'], r.body)
+        began = time.monotonic()
+        def in_time(f, *a):
+            if time.monotonic() - began > 40: raise Failed(0)                     # the page has given up by now (api.js, sendCard)
+            return f(*a)
+        try: out = await loop.run_in_executor(self.card_thread, in_time, *((self.cards.post, who['tg'], who['lang'], who['room'], who['mine'], r.body) if kind == 'post' else (self.cards.story, who['tg'], who['lang'], who['room'], r.body)))
+        except Failed as e:
+            if e.status == 403 or e.status == 400 and re.search(r'chat not found|(PEER|USER)_ID_INVALID|deactivated|initiate', e.about, re.I): raise ApiError(409, 'no_chat')      # he has never pressed Start, or has blocked the bot
+            print(f'card: Telegram answered {e.status}', e.about[:120], file=sys.stderr); raise ApiError(429, 'too_fast', retry=e.wait) if e.wait else ApiError(502, 'telegram')
+        why = out.pop('why', None)
+        if why is not None: print('card: not prepared:', why, file=sys.stderr)      # Telegram's own words, for instance that something is switched off at BotFather
+        return out
+    async def picture(self, r, writer, keep):
+        """A picture for the phone of whoever has just drawn it. Telegram's app fetches it, not the page: so the address is all it needs."""
+        m = re.fullmatch(r'/card/([\w-]{32})\.jpg', r.path); data = self.cards.get(m.group(1)) if m and self.cards else None; bare = r.method == 'HEAD'
+        if r.method not in ('GET', 'HEAD') or not data: await self.send(writer, 404, b'', keep=keep, bodyless=bare); return 404
+        await self.send(writer, 200, data, 'image/jpeg', 'Content-Disposition: attachment; filename="momiq.jpg"\r\nAccess-Control-Allow-Origin: https://web.telegram.org\r\nCache-Control: private, no-store\r\nX-Robots-Tag: noindex\r\n', keep, bare); return 200
 
     def wake(self, users):
         for u in users:
@@ -911,4 +978,4 @@ async def main():
 
 if __name__ == '__main__':
     if sys.argv[1:2] == ['--backup'] and len(sys.argv) == 3: print(backup(Config(), sys.argv[2]))
-    else: asyncio.run(main())
+    else: asyncio.run(main()); sys.stdout.flush(); sys.stderr.flush(); os._exit(0)                      # everything is closed; a thread that still waits for Telegram must not hold up a restart

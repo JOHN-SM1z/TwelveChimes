@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="uz"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#170b0a"><title>Momiq</title>
+<link rel="icon" href="icons/app.webp">
+<style>
+  /* The picture of a letter on its way to a story. Android's Telegram cannot hand a picture to Instagram, a browser can: so the game opens this page there (js/app.js, showLetter).
+     The picture's name stands behind the #, which no server sees; the picture itself lies on the server for a quarter of an hour (server/cards.py). */
+  @font-face { font-family: Lora; src: url(fonts/Lora-Regular.woff) format('woff') } @font-face { font-family: Lora; font-weight: 700; src: url(fonts/Lora-Bold.woff) format('woff') }
+  * { box-sizing: border-box; margin: 0 } html, body { height: 100% }
+  body { background: #170b0a; color: #fbeed3; font: 18px/1.35 Lora, Georgia, serif; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px 16px max(18px, env(safe-area-inset-bottom)); text-align: center }
+  img { flex: 1 1 0; min-height: 0; max-width: 100%; object-fit: contain; border-radius: 14px } p { max-width: 24em } p:empty { display: none } .empty { justify-content: center; gap: 22px }
+  button, a.go { font: 700 20px/1.2 Lora, Georgia, serif; color: #fff4dc; background: linear-gradient(#c92f2b, #96171d); border: 2px solid #ffd175; border-radius: 40px; padding: 15px 30px; min-width: min(320px, 100%); text-decoration: none; cursor: pointer } [hidden] { display: none !important }
+</style></head>
+<body><img alt="" hidden><p id="say" role="status"></p><button hidden></button><a class="go" download="momiq.jpg" hidden></a>
+<script>
+  const at = new URLSearchParams(location.hash.slice(1)), id = at.get('c') || '', l = ['ru', 'en'].includes(at.get('l')) ? at.get('l') : 'uz', $ = s => document.querySelector(s);
+  const T = {
+    uz: { wait: 'Rasm ochilyapti…', go: 'Instagram’ga joylash', how: 'Instagram’ni, keyin Story’ni tanlang.', link: 'Havola nusxalangan, uni «Havola» stikeriga qo‘ying.', save: 'Rasmni saqlash', saved: 'Rasmni saqlang, keyin Instagram’da story qiling.', gone: 'Rasmning muddati tugagan. O‘yinga qaytib, tugmani yana bosing.', off: 'Rasm ochilmadi. Internetni tekshiring.', again: 'Yana urinish' },
+    ru: { wait: 'Открываем картинку…', go: 'Выложить в Instagram', how: 'Выберите Instagram, затем «История».', link: 'Ссылка скопирована, добавьте её стикером «Ссылка».', save: 'Сохранить картинку', saved: 'Сохраните картинку и выложите её в сторис Instagram.', gone: 'Картинка уже недоступна. Вернитесь в игру и нажмите кнопку ещё раз.', off: 'Картинка не открылась. Проверьте интернет.', again: 'Попробовать ещё раз' },
+    en: { wait: 'Opening the picture…', go: 'Post on Instagram', how: 'Choose Instagram, then Story.', link: 'The link is copied, add it with the “Link” sticker.', save: 'Save the picture', saved: 'Save the picture, then post it as a story on Instagram.', gone: 'This picture is no longer here. Go back to the game and press the button again.', off: 'The picture did not open. Check your internet.', again: 'Try again' },
+  }[l];
+  document.documentElement.lang = l; const say = t => { $('#say').textContent = t; }, img = $('img'), go = $('button'), save = $('a.go'); say(T.wait); go.textContent = T.go; save.textContent = T.save;
+  (async () => {
+    let file, gone = !/^[\w-]{32}$/.test(id); try { if (gone) throw 0; const r = await fetch('/card/' + id + '.jpg', { cache: 'no-store' }); gone = r.status === 404; if (!r.ok) throw 0; file = new File([await r.blob()], 'momiq.jpg', { type: 'image/jpeg' }); }
+    catch { document.body.classList.add('empty'); say(gone ? T.gone : T.off); if (!gone) { go.textContent = T.again; go.hidden = false; go.onclick = () => location.reload(); } return; }
+    img.src = save.href = URL.createObjectURL(file); img.hidden = false; let can = false; try { can = navigator.canShare({ files: [file] }); } catch { /* an old browser */ }
+    const link = at.get('k') ? ' ' + T.link : '', other = () => { go.hidden = true; save.hidden = false; say(T.saved + link); }; if (!can) return other(); go.hidden = false; say(T.how + link);
+    go.onclick = () => navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') other(); });
+  })();
+</script></body></html>

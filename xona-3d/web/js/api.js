@@ -35,13 +35,13 @@ function secret() { const k = 'xona.secret' + as(); let s = store.get(k); if (!/
 // ------------------------------------------------------------ the server
 let hello = null, me = null, since = null;
 
-async function ask(path, { method = 'GET', body, limit = 12000, signal } = {}) {
+async function ask(path, { method = 'GET', body, limit = 12000, signal, file } = {}) {
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), limit), end = () => stop.abort(); signal?.addEventListener('abort', end);
   const headers = hello?.telegram && tg.inside && tg.initData && !as() ?       // a server without the bot's key knows everybody by the browser's secret
     { Authorization: 'tma ' + tg.initData } : { Authorization: 'guest ' + secret() };             // web servers keep this header out of their logs
-  if (body) headers['Content-Type'] = 'application/json';
+  if (body || file) headers['Content-Type'] = file ? file.type : 'application/json';
   try {
-    const r = await fetch('/api/' + path, { method, headers, body: body && JSON.stringify(body), signal: stop.signal, cache: 'no-store', credentials: 'omit' });
+    const r = await fetch('/api/' + path, { method, headers, body: file || body && JSON.stringify(body), signal: stop.signal, cache: 'no-store', credentials: 'omit' });
     const out = await r.json().catch(() => null);
     if (r.ok && out) return out;
     throw new ApiError(out?.error || (r.status === 429 ? 'too_fast' : r.status >= 502 && r.status <= 504 ? 'busy' : 'server'), out?.retry || 0);
@@ -243,6 +243,9 @@ export const api = {
     return () => { callbacks.delete(f); if (!callbacks.size && stopNews) { stopNews(); stopNews = null; } };
   },
 
+  /** The picture of a letter on its way out (server/cards.py). kind: 'post' for a chat or a channel, 'story' into his own chat with the bot, 'file' for his phone. Not twice by itself: it is large, and he sees when it has failed. */
+  sendCard: (room, letter, kind, file) => ask(`rooms/${room}/letters/${letter}/card/${kind}`, { method: 'POST', file, limit: 45000 }),
+  get bot() { return hello?.bot || null; },
   /** The address to share. */
   link(id) {
     if (hello?.bot) return `https://t.me/${hello.bot}/${hello.botApp || ''}?startapp=r_${id}`.replace(/\/\?/, '?');

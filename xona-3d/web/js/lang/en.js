@@ -117,7 +117,7 @@ export default {
   // letters with a name and without
   byName: 'With my name', anon: 'Anonymous', anonLetter: 'Anonymous letter', anonMark: 'anonymous', letterCount: n => `Letters: ${n}`,
   whoAsk: 'Show who the letter is from?', whoMissing: 'Choose: with your name or anonymous?',
-  nameTold: a => !a ? 'The owner of the room will see your name and character, and can hide a letter in your room.' : `The owner of the room will see your name, character and Telegram (${a.username ? '@' + a.username : a.name}), and can hide a letter in your room.`,
+  nameTold: a => !a ? 'The owner of the room will see your name and character, can show the letter to friends and hide one in your room.' : `The owner of the room will see your name, character and Telegram (${a.username ? '@' + a.username : a.name}), can show the letter to friends and hide one in your room.`,
   anonTold: via => 'The owner of the room and the guests will not see who wrote it.' + (via ? ' But the owner may guess: you came here from their letter.' : ''),
   accountOf: username => `Message @${username} on Telegram`, inTelegram: name => `Telegram: ${name}`,
   sentBefore: anon => `Your letter was already sent last time, ${anon ? 'anonymously' : 'with your name'}. Your later changes are not in it. You can take it back in “Letters” and write a new one.`,
@@ -138,7 +138,18 @@ export default {
   // data/places.json, by id
   placeNames: { archa: 'Under the tree', sovga: 'Big present', javon: 'Glass cabinet', stol: 'Festive table', deraza: 'By the window', kreslo: 'Armchair', televizor: 'By the TV', uchi: 'Top of the tree' },
   // api.js: what may go wrong, by its code
+  // the picture of a letter, for a story or a channel
+  show: 'Share', showTitle: 'Show it to your friends', showAlt: 'A picture of the letter',
+  showText: 'The picture goes only where you send it.', showMaking: 'getting ready…', showReady: 'The picture is ready, tap the button once more.',
+  showNow: 'tap once more', showLater: m => `Too many pictures in a row. Try again in ${m} min.`,
+  storyHint: 'with a ready picture', toChannel: 'Telegram channel',
+  channelHint: 'or a group, friends', openBot: 'Open the bot', storyOpened: 'In the browser press “Post on Instagram”. Did not open? Get the picture from the bot.', toBot: 'Get it from the bot', linkCopied: 'The link is copied, add it with the “Link” sticker.', addLink: link => `Add the link to your story too: ${link}`,
+  storySaved: 'The picture is saved, post it as a story.', storyInChat: 'The picture and the link are in your chat with the bot. Save the picture and post it as a story.', postSent: 'Sent! The button takes your friends to your room.', postSentBot: 'Sent! The button opens the game for your friends.',
+  postInChat: 'The picture is in your chat with the bot. You can forward it to any channel of yours.', cardFound: 'I found a greeting in my room!', cardMine: 'They found my greeting!',
+  cardCall: 'Come and play too!',
+
   errors: {
+    no_chat: 'The bot cannot write to you yet. Press “Start” in it and try again.', telegram: 'Telegram did not answer. Try again in a moment.',
     offline: 'You are offline. Please try again.',
     server: 'Something went wrong on our side. Try again a little later.', busy: 'It is very busy right now. Try again a little later.', too_fast: 'Too fast! Try again in a few seconds.',
     who: 'Refresh the page and try again.', telegram_off: 'Signing in with Telegram is not switched on here yet.', telegram_bad: 'Telegram did not recognise you. Close the game and open it again.', telegram_old: 'The game has been open too long. Close it and open it again.',

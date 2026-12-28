@@ -122,7 +122,7 @@ export default {
   // letters with a name and without
   byName: 'Ismim bilan', anon: 'Anonim', anonLetter: 'Anonim xat', anonMark: 'anonim', letterCount: n => `${n} ta xat`,
   whoAsk: 'Xat kimdan ekani ko‘rinsinmi?', whoMissing: 'Tanlang: ismingiz bilanmi yoki anonimmi?',
-  nameTold: a => !a ? 'Xona egasi ismingiz va qahramoningizni ko‘radi, xonangizga xat yashira oladi.' : `Xona egasi ismingiz, qahramoningiz va Telegramingizni (${a.username ? '@' + a.username : a.name}) ko‘radi, xonangizga xat yashira oladi.`,
+  nameTold: a => !a ? 'Xona egasi ismingiz va qahramoningizni ko‘radi, xatni do‘stlariga ko‘rsata oladi, xonangizga xat yashira oladi.' : `Xona egasi ismingiz, qahramoningiz va Telegramingizni (${a.username ? '@' + a.username : a.name}) ko‘radi, xatni do‘stlariga ko‘rsata oladi, xonangizga xat yashira oladi.`,
   anonTold: via => 'Xona egasi ham, mehmonlar ham kim yozganini ko‘rmaydi.' + (via ? ' Lekin egasi taxmin qilishi mumkin: siz uning xatidan keldingiz.' : ''),
   accountOf: username => `Telegramda yozish: @${username}`, inTelegram: name => `Telegramda: ${name}`,
   sentBefore: anon => `Xat oldingi urinishdayoq yetib borgan ekan, ${anon ? 'anonim holda' : 'ismingiz bilan'}. Keyingi o‘zgarishlar unga kirmadi. Uni «Xatlar» ro‘yxatidan qaytarib olib, yangisini yozishingiz mumkin.`,
@@ -144,7 +144,18 @@ export default {
   // data/places.json, by id
   placeNames: { archa: 'Archa tagi', sovga: 'Katta sovg‘a', javon: 'Shisha javon', stol: 'Bayram dasturxoni', deraza: 'Deraza oldi', kreslo: 'Kreslo', televizor: 'Televizor yoni', uchi: 'Archa uchi' },
   // api.js: what may go wrong, by its code
+  // the picture of a letter, for a story or a channel
+  show: 'Ulashish', showTitle: 'Do‘stlaringizga ko‘rsating', showAlt: 'Xat rasmi',
+  showText: 'Rasm faqat siz tanlagan joyga ketadi.', showMaking: 'tayyorlanmoqda…', showReady: 'Rasm tayyor, tugmani yana bir marta bosing.',
+  showNow: 'yana bir marta bosing', showLater: m => `Ko‘p rasm yubordingiz. ${m} daqiqadan keyin yana urinib ko‘ring.`,
+  storyHint: 'tayyor rasm bilan', toChannel: 'Telegram kanali',
+  channelHint: 'yoki guruh, do‘stlar', openBot: 'Botni ochish', storyOpened: 'Brauzerda «Instagram’ga joylash»ni bosing. Ochilmasa, rasmni botdan oling.', toBot: 'Botdan olish', linkCopied: 'Havola nusxalandi, uni «Havola» stikeriga qo‘ying.', addLink: link => `Story’ga havolani ham qo‘shing: ${link}`,
+  storySaved: 'Rasm saqlandi, Instagram’da story qiling.', storyInChat: 'Rasm va havola botdagi chatingizda. Rasmni saqlab, story qiling.', postSent: 'Yuborildi! Do‘stlaringiz tugma orqali xonangizga kira oladi.', postSentBot: 'Yuborildi! Do‘stlaringiz tugma orqali o‘yinni ochadi.',
+  postInChat: 'Rasm botdagi chatingizda turibdi. Uni xohlagan kanalingizga uzatishingiz mumkin.', cardFound: 'Xonamdan tabrik topdim!', cardMine: 'Tabrigimni topishdi!',
+  cardCall: 'Siz ham o‘ynab ko‘ring!',
+
   errors: {
+    no_chat: 'Bot sizga yoza olmayapti. Botda «Start»ni bosing, keyin yana urinib ko‘ring.', telegram: 'Telegram javob bermadi. Birozdan keyin urinib ko‘ring.',
     offline: 'Internet aloqasi uzildi. Yana bir marta urinib ko‘ring.',
     server: 'Serverda nosozlik bor. Birozdan keyin urinib ko‘ring.', busy: 'Hozir juda gavjum. Birozdan keyin urinib ko‘ring.', too_fast: 'Biroz sekinroq: bir necha soniyadan keyin urinib ko‘ring.',
     who: 'Sahifani yangilab, qaytadan kiring.', telegram_off: 'Bu yerda Telegram orqali kirish hali yoqilmagan.', telegram_bad: 'Telegram sizni tanitmadi. O‘yinni yopib, qaytadan oching.', telegram_old: 'O‘yin uzoq ochiq turibdi. Yopib, qaytadan oching.',

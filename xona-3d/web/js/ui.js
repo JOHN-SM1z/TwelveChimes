@@ -317,8 +317,9 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
       h('div.pair', null, link && main(T.openTelegram, () => window.open(link, '_blank', 'noopener')), (link ? quiet : main)(T.stay, back)))), { back, label: T.telegramTitle });
   }
   /** answer: { by, text, at, sent }, what the owner of the room has answered (sent: he himself reads it). onReply: he may answer now. onVisit: to the room of whoever wrote it. */
-  function letter({ who, at, text, sign, anon, answer }, { more, canManage, canTake, onNext, nextText, onReply, onVisit, onDelete, onBlock, onAccount }) {
-    const foot = h('div.beside'), plain = () => foot.replaceChildren(...[onReply && main(T.reply, onReply), onVisit && quiet(T.visit, visit), (onReply ? quiet : main)(nextText || (more ? T.keepSearching : T.backToRoom), onNext), canManage && h('button.round.plate', { onclick: manage, 'aria-label': T.more }, icon('more')), canTake && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, onDelete))].filter(Boolean));
+  function letter({ who, at, text, sign, anon, answer }, { more, canManage, canTake, onNext, nextText, onReply, onVisit, onDelete, onBlock, onAccount, onShow, peek }) {
+    const tile = onShow && showing(onShow, peek); // to show the letter to others: the first and largest button, with the picture itself on it
+    const foot = h('div.beside'), next = () => (onReply || tile ? quiet : main)(nextText || (more ? T.keepSearching : T.backToRoom), onNext), plain = () => foot.replaceChildren(...[tile, onReply && (tile ? quiet : main)(T.reply, onReply), onVisit && quiet(T.visit, visit), canManage ? h('div.two', null, next(), h('button.round.plate', { onclick: manage, 'aria-label': T.more }, icon('more'))) : next(), canTake && quiet(T.takeBack, () => ask(T.takeBackAsk, T.takeBackYes, onDelete))].filter(Boolean));
     const visit = async e => { // it did not work: that stands in the button's place, and when it is worth another try the button comes back
       const b = e.currentTarget, still = () => !!open?.el.contains(b), wait = on => { b.disabled = on; b.lastChild.textContent = on ? T.visiting : T.visit; }; wait(true); const no = await onVisit(still); wait(false);
       if (no && still()) { const p = fit(h('p.ask.err', { role: 'alert' }), no.text); b.replaceWith(p); if (!no.shut) setTimeout(() => p.replaceWith(b), 4000); }
@@ -329,6 +330,23 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     const title = who.anon ? T.anonLetter : T.from(who.name), words = h('div.words', { tabindex: 0 }, text, !anon && h('span.sign', null, sign || who.name), answer && h('span.answer', null, h('span.by', null, h('b', null, answer.by), h('small', null, answer.sent ? T.replyAt(when(answer.at)) : when(answer.at))), answer.text)); // white-space: pre-wrap keeps the lines; the name stands under the last one
     const more_ = () => words.classList.toggle('more', words.scrollHeight - words.clientHeight - words.scrollTop > 8); words.addEventListener('scroll', more_, { passive: true }); new ResizeObserver(more_).observe(words); // the lower edge fades while there is more to read
     return show('letter', h('div', null, paper(h('header', null, face(who, 38), h('p', null, h('b', null, title), who.account && account(who.account, onAccount), h('small', null, when(at) + (anon && !who.anon ? ' · ' + T.anonMark : '')))), words), foot), { back: onNext, label: title });
+  }
+  /** peek: a promise of the picture's address. Until it is there the tile shows only the background of it. */
+  function showing(onclick, peek) {
+    const since = performance.now(), img = h('img', { alt: '' }), b = h('button.show', { onclick: () => { if (performance.now() - since > 400) onclick(); } }, h('span.peek', null, img), h('span.btn.main', null, h('i.star'), h('span', null, T.show)));
+    peek?.().then(src => { img.src = src; img.onload = () => b.classList.add('in'); }, () => {}); return b;
+  }
+  /** The picture of a letter, large, and where it may go. ways: [{ icon, text, hint, run }]; run() says what came of it: { text, button: [text, f], again } or nothing. Nothing goes out by itself. */
+  function showCard({ picture, ways, back }) {
+    const img = h('img', { alt: T.showAlt }), frame = h('figure.whole', null, img), told = h('div.outcome', { role: 'status' }, h('p', null, T.showText)), since = performance.now(), paint = () => picture().then(src => { img.src = src; img.onload = () => frame.classList.add('in'); }); paint().catch(e => { told.replaceChildren(h('p.err', null, plainly(e))); });
+    const home = h('button.btn.quiet.back', { onclick: back }, h('span', null, T.back)), feet = h('div.feet', null, home);
+    const press = async (b, word, text, run) => { // one at a time; what came of it stands below
+      const all = [...el.querySelectorAll('.outs .btn:not(.back)')]; for (const x of all) x.disabled = true; word.textContent = T.showMaking; told.replaceChildren(h('p', null, T.showText)); let out; if (b.parentNode !== feet) feet.replaceChildren(home); try { out = await run(); } catch (x) { out = { text: plainly(x), bad: true }; }
+      for (const x of all) x.disabled = false; if (!img.src) paint().catch(() => {}); word.textContent = out?.again || text; b.classList.toggle('once-more', !!out?.again); if (!out?.text || open?.el !== el) return;
+      const more = out.button && quiet(out.button[0], () => press(more, more.lastChild, ...out.button)); told.replaceChildren(h(out.bad ? 'p.err' : 'p', null, out.text)); feet.replaceChildren(...[more, home].filter(Boolean));
+    };
+    const buttons = ways.map(w => { const word = h('small', null, w.hint), b = h('button.btn.main.way-out', { onclick: () => { if (performance.now() - since > 500) press(b, word, w.hint, w.run); /* the second half of a double tap on the button that led here chooses nothing */ } }, icon(w.icon), h('span', null, h('b', null, w.text), word)); return b; });
+    const el = h('div', null, frame, h('div.outs', null, fit(h('h2', null, T.showTitle), T.showTitle), ...buttons, told, feet)); return show('card', el, { back, label: T.showTitle });
   }
   /** The owner answers a letter he has found. d.text: what he writes, kept by app.js until it has gone. While it is on its way everything waits. */
   function reply({ who, text }, d, { onSend, back }) {
@@ -404,5 +422,5 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     }
     return { left: left / W, right: right / W, top: s.top / H, bottom: bottom / H };
   }
-  return { room, loading, tongue, spoken, story, loaded, how, turnMe, teach, get told() { return !!load?.go; }, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, reply, write, aim, confirm, question, sent, news, newsLeft, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
+  return { room, loading, tongue, spoken, story, loaded, how, turnMe, teach, get told() { return !!load?.go; }, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, showCard, reply, write, aim, confirm, question, sent, news, newsLeft, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
 }
