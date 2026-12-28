@@ -117,7 +117,8 @@ def furniture(scene):
     for x in (-116, -34):
         for z in (-143, -97):
             for q in ((0, 5, 1.45, 1.3), (5, 24, 1.25, 1.97), (24, 30, 1.97, 1.62), (30, 41.5, 2.2, 2.2)): turn(x, z, *q, 'Table')
-    add((-27, 24.2, -133), (-1, 27, -107), 'Chair'); add((-2.8, 34.5, -130.5), (-1.2, 69.5, -109.5), 'Chair')
+    add((-27, 24.2, -133), (-1, 27, -107), 'Chair'); add((-2.8, 34.5, -130.5), (-1.2, 37.5, -109.5), 'Chair'); add((-3, 62.5, -130.5), (-1, 69.5, -109.5), 'Chair')
+    for z in (-126.8, -121.4, -116): add((-2.5, 37, z), (-1.5, 63, z + 2.8), 'Chair')   # its back is three upright slats between two rails: between them he goes through
     for z in (-132.2, -110.2): add((-26.2, 0, z), (-23.8, 24.4, z + 2.4), 'Chair'); add((-3.2, 0, z), (-.8, 70, z + 2.4), 'Chair'); add((-24, 9.2, z + .4), (-3, 10.8, z + 2), 'Chair')
     # armchair and the cat on its arm (its tail flicks: no shape)
     add((-24.4, 0, 129.6), (24.4, 14, 174.5), 'Armchair', 'Cloth'); add((-19, 13, 130.4), (19, 24, 172), 'Armchair', 'Cloth')
