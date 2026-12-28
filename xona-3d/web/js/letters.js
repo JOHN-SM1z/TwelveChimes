@@ -133,9 +133,13 @@ export function createLetters(world) {
     ghostMesh.geometry = kind(color).closed; { const P = pos.toArray ? pos.toArray() : pos, N = normal.toArray ? normal.toArray() : normal; place(ghostMesh, now(P, v4).toArray(P_), nowSide(P, N, v4).toArray(N_), .5); } if (!was) leap.set(0, 0, 0); else if (v3.sub(ghostMesh.position).lengthSq() > 1.4) leap.add(v3); // after a leap to another thing the ring glides there: update()
   }
 
+  // ---- on a curtain: what is drawn there may have been changed since the letter was hidden. So it is laid on the cloth as it is now, once the drawn shapes can be asked; its own numbers stay
+  const sewn = [], curtains = (world.colliders?.boxes ?? []).filter(b => b.tag === 'Curtain');
+  function lay(o) { v.copy(o.rest).addScaledVector(o.side, .6); const h = world.raycast(v, v2.copy(o.side).negate(), 1.4), d = h ? .6 - h.distance + .04 : 0; if (Math.abs(d) < .02) return; o.rest.addScaledVector(o.side, d); if (!o.shine) o.mesh.position.copy(o.rest); /* also under one that is just being opened: its open sheet stays there */ }
+
   const add = l => {
     const m = new THREE.Mesh(l.opened ? kind(l.color).opened : kind(l.color).closed, paper), r = hash(l.id); place(m, l.pos, l.normal, r); m.receiveShadow = true; group.add(m);
-    const o = { id: l.id, color: l.color, opened: !!l.opened, mesh: m, phase: r * 9, normal: V(...l.normal).normalize(), busy: false, rest: m.position.clone(), turn: m.quaternion.clone(), side: V(...l.normal).normalize(), toy: toyAt(...l.pos), swung: true, k: 0, out: 0, off: false }; swing(o); if (hang()?.where) { const w = o.toy ?? tree.where(...l.pos); o.k = w.k; o.out = w.out; tree.rests?.(l.id, o.k, o.out); ride(o); } list.set(l.id, o); return o;
+    const o = { id: l.id, color: l.color, opened: !!l.opened, mesh: m, phase: r * 9, normal: V(...l.normal).normalize(), busy: false, rest: m.position.clone(), turn: m.quaternion.clone(), side: V(...l.normal).normalize(), toy: toyAt(...l.pos), swung: true, k: 0, out: 0, off: false }; swing(o); if (hang()?.where) { const w = o.toy ?? tree.where(...l.pos); o.k = w.k; o.out = w.out; tree.rests?.(l.id, o.k, o.out); ride(o); } if (curtains.some(b => Math.abs(l.pos[0] - b.c[0]) < b.h[0] + .5 && Math.abs(l.pos[1] - b.c[1]) < b.h[1] && Math.abs(l.pos[2] - b.c[2]) < b.h[2] + 1.2) && (Math.abs(l.normal[1]) < .5 || l.pos[1] < 6)) sewn.push(o); list.set(l.id, o); return o;
   };
   function drop(id) { const o = list.get(id); if (o) { tree?.rests?.(id, 0, 0); group.remove(o.mesh); list.delete(id); } }
   function setLetters(all) {
@@ -175,6 +179,7 @@ export function createLetters(world) {
 
   let pointed = null; const point = id => { pointed = id; }; // the ring round one letter he has not opened, seen from afar
   function update(dt, t, playerPos) {
+    if (sewn.length && world.rays?.done) for (const o of sewn.splice(0)) lay(o);
     for (let i = flights.length - 1; i >= 0; i--) { const f = flights[i]; f.t += dt; f.step(f.t); if (f.t >= f.long) { flights.splice(i, 1); f.end(); } }
     if (ghostMesh.visible) { const w = .5 + .5 * Math.sin(t * 4); glass.opacity = .2 + .16 * w; halo.position.copy(ghostMesh.position).add(leap.multiplyScalar(Math.exp(-dt * 17))); const far = halo.position.distanceTo(world.camera.position); halo.scale.setScalar(Math.max(Math.min(1.4, Math.max(1.05, far * .27)), far * .105) * (1 + .08 * w)); halo.material.opacity = 1 - .22 * w; }
     else { const o = pointed ? list.get(pointed) : null, w = .5 + .5 * Math.sin(t * 4); halo.visible = !!o && !o.busy && !o.opened; if (halo.visible) { halo.position.copy(o.mesh.position); halo.scale.setScalar(Math.max(1.5, o.mesh.position.distanceTo(world.camera.position) * .085) * (1 + .1 * w)); halo.material.opacity = 1 - .3 * w; } }

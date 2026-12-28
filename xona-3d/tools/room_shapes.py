@@ -162,12 +162,13 @@ def curtains():
     """Two curtains as clean cloth: folds, a hem turned to the back with its seam, turned sides, rings on the rail"""
     out = []; red = np.array([1., 1, 1])
     for x0, sg, turn, _ in CURTAINS:
-        f = np.linspace(0, 1, 7 * 8 + 3); ys = np.array([.6, 3.5, 3.9, 4.3, 28, 52, 76, 102, 130, 157.6]); P = []
-        for y in ys: dx, z = curtain_z(f, y, turn); P.append(np.c_[x0 + sg * dx, np.full(len(f), y), z])
+        f = np.linspace(0, 1, 7 * 8 + 3); bends = np.linspace(.5, 158, 12); ys = np.array([.6, 3.5, 3.9, 4.3, *bends[1:-1], 157.6]); P = []; at = lambda y: np.stack(curtain_z(f, y, turn))      # bent at the same heights as the hard cloth (room_colliders.py) and straight between them, or its edge would stand before him who hangs there
+        for y in ys: j = min(int((y - bends[0]) / (bends[1] - bends[0]) + 1e-6), len(bends) - 2); k = (y - bends[j]) / (bends[j + 1] - bends[j]); dx, z = at(bends[j]) * (1 - k) + at(bends[j + 1]) * k; P.append(np.c_[x0 + sg * dx, np.full(len(f), y), z])
         P = np.array(P); n = grid(P)[1].reshape(P.shape); n = n * np.sign(n[..., 2].sum() or 1); P[2] -= n[2] * .13      # the seam lies a little deeper
-        # hem: round the lower edge and up again behind the cloth; the sides likewise
-        back = np.array([P[0] - n[0] * .32 - (0, .16, 0), P[0] - n[0] * .64, P[1] - n[1] * .55]); P = np.vstack([back[::-1], P]); g0 = grid(P); n = g0[1].reshape(P.shape); n = n * np.sign(n[5:, :, 2].sum()); a, b = P[:, 0] - n[:, 0] * .5 + (sg * .25, 0, 0), P[:, -1] - n[:, -1] * .5 - (sg * .25, 0, 0); a[:3] = P[:3, 0]; b[:3] = P[:3, -1]
-        P = np.concatenate([a[:, None], P, b[:, None]], 1); C = np.ones(P.shape) * (.72 + .28 * np.clip((P[..., 2:] + 168.4) / 6, 0, 1)); C[3:7] *= np.array([.8, .86, .5, .9])[:, None, None]; C[:3] *= .7; C[-1] *= .8; g = grid(P, col=C); s = np.sign(faces(g[0], g[3])[len(g[3]) // 3:, 2].sum()); out.append(g if s > 0 else (g[0], -g[1], g[2], g[3][:, ::-1], g[4]))
+        # hem: round the lower edge and up again behind the cloth, close to it (he fits behind there); the sides likewise
+        back = np.array([P[0] - n[0] * .06 - (0, .08, 0), P[0] - n[0] * .14, P[1] - n[1] * .12]); P = np.vstack([back[::-1], P]); g0 = grid(P); n = g0[1].reshape(P.shape); n = n * np.sign(n[5:, :, 2].sum()); sides = []
+        for i, j in ((0, 1), (-1, -2)): e = P[:, i] - n[:, i] * .12; w = P[:, j] - P[:, i]; w = w / np.linalg.norm(w, axis=1, keepdims=True); f = e + w * .6 - n[:, i] * .05; e[:3] = f[:3] = P[:3, i]; sides += [f[:, None], e[:, None]]      # the turned side lies flat on the back of the cloth: standing off into the fold, it hid whoever hung there
+        P = np.concatenate([sides[0], sides[1], P, sides[3], sides[2]], 1); C = np.ones(P.shape) * (.72 + .28 * np.clip((P[..., 2:] + 168.4) / 6, 0, 1)); C[3:7] *= np.array([.8, .86, .5, .9])[:, None, None]; C[:3] *= .7; C[-1] *= .8; g = grid(P, col=C); s = np.sign(faces(g[0], g[3])[len(g[3]) // 3:, 2].sum()); out.append(g if s > 0 else (g[0], -g[1], g[2], g[3][:, ::-1], g[4]))
     return join(*out)
 def rail():
     """The curtain rail as in the game (r 1.2, x -88..112, y 159), its knobs, three arms that carry it, and the rings of the curtains"""

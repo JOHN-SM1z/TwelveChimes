@@ -105,6 +105,8 @@ export class Solids {
     if (px < a - .001 || px > b + .001) return -1e9; const u = clamp((px - a) / (b - a), 0, 1) * (n - 1), i = Math.min(n - 2, Math.floor(u)), q = u - i, d = f.d, o = j * n + i;
     return s.hz + (d[o] + (d[o + 1] - d[o]) * q) * (1 - k) + (d[o + n] + (d[o + n + 1] - d[o + n]) * q) * k;
   }
+  /** How far the place px is inside a cloth's two side edges at this height; below 0: beside it. */
+  rim(s, px, py) { const f = s.fold, rows = f.a.length, v = clamp((py + s.hy) / (2 * s.hy), 0, 1) * (rows - 1), j = Math.min(rows - 2, Math.floor(v)), k = v - j; return Math.min(px - f.a[j] - (f.a[j + 1] - f.a[j]) * k, f.b[j] + (f.b[j + 1] - f.b[j]) * k - px); }
   // Against a cloth with folds: looks at it to both sides of him; the way out is the middle of all it presses, so he turns softly from fold to fold.
   folded(s, x, y, z, r, h) {
     const m = s.m, rx = x - s.cx, rz = z - s.cz, px = rx * m[0] + rz * m[2], pz = rx * m[6] + rz * m[8], lo = y + r - s.cy, hi = y + h - r - s.cy; if (Math.abs(px) >= s.hx + r || pz >= s.hz + s.most + r || pz <= -s.hz - r || lo >= s.hy + r || hi <= -s.hy - r) return 0;

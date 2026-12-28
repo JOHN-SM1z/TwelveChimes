@@ -815,7 +815,7 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
       const c = cos(f.lean), n = sin(f.lean), rowY = g.y + 1.3; let r = 0, half = 9; if (on.kind === 1) half = r = on.r; else if (on.kind === 3) half = r = max(.1, on.r0 + on.lean * (min(on.cy + on.hy, max(on.cy - on.hy, rowY)) - on.cy + on.hy)); else if (on.kind === 0) half = abs(cz * on.m[0] - sx * on.m[2]) * on.hx + abs(cz * on.m[6] - sx * on.m[8]) * on.hz;
       me.wide += (min(body.grip >= .23 || !body.grip ? .25 : body.grip, max(.07, half * .8)) - me.wide) * k; me.bend += ((r ? 1 / r : 0) - me.bend) * k; me.soft += ((on.surface === 'Cloth' ? 1 : 0) - me.soft) * k; me.rope += (smooth(.6, .3, half) - me.rope) * k;
       sD.set(sx * c, -n, cz * c);
-      if (look || !around.see) { const d = gap(on, around, 1.12, look); if (d >= 0) f.pushTo = max(-.15, min(1.1, d - WALL_Z)); const low = gap(on, around, .3, look); f.toesTo = low < 0 ? 0 : max(-.12, min(.2, low - WALL_Z - f.pushTo)); }
+      if (look || !around.see) { const d = gap(on, around, 1.12, look); if (d >= 0) f.pushTo = max(-.15, min(1.1, d - WALL_Z)); if (on.thin < 9 && S) f.pushTo = min(f.pushTo, beside(on, S, sx, cz)); const low = gap(on, around, .3, look); f.toesTo = low < 0 ? 0 : max(-.12, min(.2, low - WALL_Z - f.pushTo)); }
     } else { f.pushTo = f.toesTo = 0; if (!me.wall) { me.wide = .235; me.bend = me.soft = me.rope = 0; } }
     f.push += (f.pushTo - f.push) * k; me.toes += (f.toesTo - me.toes) * k;
     const h = state === 'hang' ? body?.hold : null; // on a branch or an edge
@@ -833,6 +833,12 @@ export function createAvatar(config, { room = true } = {}) { // room: false = wi
   /** From his middle, y up along his body, to the wall before him: the drawn one, or else the hard shape. -1: nothing there. */
   function gap(on, { solids, see }, y, look) {
     const g = group.position, c = cos(touch3.lean), n = sin(touch3.lean); sO.set(g.x + sin(yaw) * n * y, g.y + c * y, g.z + cos(yaw) * n * y); const d = solids ? solids.rayOne(on, sO.x, sO.y, sO.z, sD.x, sD.y, sD.z, 2.4, 0) : -1, h = look ? see(sO, sD, 2.4) : null; return h && (d < 0 || h.distance < d + 1.05) ? h.distance : d;
+  }
+  /** Near the side edge of a curtain: how far he may be moved toward it, no further than until his chest touches it. There the look ahead goes past the edge, to a deeper fold or the wall, and he was drawn behind the cloth, hidden. */
+  const sheet = new Map(); // a curtain as it is drawn: thin; the hard one has its thickness behind it
+  function beside(on, S, sx, cz) {
+    const g = group.position, m = on.m, e = S.rim(on, (g.x - on.cx) * m[0] + (g.z - on.cz) * m[2], g.y + .9 - on.cy); if (e > 2.4) return 9; if (!sheet.has(on)) sheet.set(on, Object.assign(Object.create(on), { thin: .05 }));
+    const cloth = sheet.get(on), r = max(.34 + .06 * sat(-e / .3), .06 - e), /* always wide enough to reach the edge he holds from beside it */ at = p => S.contact(cloth, g.x + sx * p, g.y + .3, g.z + cz * p, r, 1.3) > 0; let p = 0; while (p < 1.1 && !at(p + .05)) p += .05; return p + max(0, e - 1.2) * .9;
   }
   const slope = s => (2 * s.hy - s.cup[1]) / max(.01, s.r1 - s.cup[0]); // how steeply the inside of a dish rises from its flat middle to the rim
   /** The one dark spot: on the floor under him, wider and paler the higher he jumps; on a branch along the branch; on a wall behind his chest. */
