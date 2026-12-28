@@ -280,7 +280,7 @@ export class Player {
     this.mode = FREE; this.vx = this.vy = this.vz = 0; this.left = 0; this.time = 0; this.lift = 0; this.ground = null; this.standing = null; this.from = null; this.fromY = 0;
     this.airTime = 0; this.groundTime = 0; this.landing = 0; this.lastGround = -9; this.jumpAt = this.tapAt = -9; this.twice = false; this.ownJump = false; this.noCatch = 0; this.aim.shape = null;
     this.edgeTime = 0; this.edgeOff = -9; this.heldX = this.heldY = this.ix = this.iy = 0; this.stopped = false; this.calm = 0; this.pushX = this.pushZ = this.jx = this.jz = 0; this.wx = this.wz = 0; this.amount = 0; this.asleep = false; this.nx0 = 1e9; this.stuck = 0;
-    this.trapTime = 0; this.trapX = this.trapY = this.trapZ = 1e9; this.wallOn = null; this.pushTime = this.wallSpeed = this.wallTime = this.lowTime = this.slipTime = this.slip = this.slipX = this.slipZ = this.wallDeep = this.hitY = this.sideTime = 0; this.noWall = this.noRescue = -9; this.leapt = this.saving = false; this.leftY = -1e9; this.upX = this.upY = this.hangStill = 0;
+    this.trapTime = 0; this.trapX = this.trapY = this.trapZ = 1e9; this.wallOn = null; this.pushTime = this.wallSpeed = this.wallTime = this.lowTime = this.slipTime = this.slip = this.slipX = this.slipZ = this.wallDeep = this.hitY = this.sideTime = 0; this.noWall = this.noRescue = -9; this.leapt = this.saving = false; this.leftY = -1e9; this.upX = this.upY = this.hangStill = this.restTime = 0; this.restX = this.restY = this.restZ = 1e9;
   }
 
   /** Feet position. Finds a free place right there when it is a little wrong. */
@@ -810,28 +810,51 @@ export class Player {
     this.hitY = ny; return on;
   }
 
+  /** On a cloth with folds: which side of it he hangs on. 1 the front, -1 the back, 0 its edge (or no cloth). */
+  sideOf(g) {
+    if (!g.fold) return 0; const m = g.m, x = this.x - g.cx, z = this.z - g.cz, f = this.solids.front(g, x * m[0] + z * m[2], this.y + H / 2 - g.cy); if (f < -1e8) return 0;
+    return x * m[6] + z * m[8] > f - Math.min(g.thin, f + g.hz) / 2 ? 1 : -1;
+  }
+  /** How far straight in toward the cloth (against ox, oz) he just touches it, an arm's bend away; below 0: he has to come out. 1e9: nothing there. Measured along his whole body, like what stops him: measured at his belt only, the one pulled him in and the other pushed him out for ever. */
+  seat(g, ox, oz) {
+    const s = this.solids; let t = 0, near = false, i = 0; const at = r => s.contact(g, this.x - ox * t, this.y + .4 - r, this.z - oz * t, r, 1 + 2 * r), cos = () => clamp(s.nx * ox + s.nz * oz, .3, 1);
+    for (; i < 12 && !near; i++) { const c = at(R + .5); if (!(c > 0)) { if ((t += .45) > 3) return 1e9; continue; } const gap = .49 - c; if (Math.abs(gap) < .03) near = true; else t += gap / Math.max(.5, cos()); } // roughly
+    for (i = 0; i < 8; i++) { const c = at(R + .07), gap = c > 0 ? .05 - c : .03; if (Math.abs(gap) < .004) break; t += gap > 0 ? gap : gap / cos(); } // and closely, as finely as what stops him is measured
+    return t;
+  }
+
   scaling(h) {
-    const s = this.solids, nx = this.wnx, nz = this.wnz, tx = -nz, tz = nx, g0 = this.wallOn, x = this.x, y = this.y, z = this.z; let up = 0, side = 0; this.wallTime += h; this.look();
-    this.yaw = turnTo(this.yaw, Math.atan2(-nx, -nz), F.turn * h); if (this.frozen) { this.wallSpeed = 0; return; }
+    const s = this.solids, nx = this.wnx, nz = this.wnz, g0 = this.wallOn, f0 = this.sideOf(g0), ox = g0.m ? g0.m[6] * f0 : 0, oz = g0.m ? g0.m[8] * f0 : 0, tx = f0 ? -oz : -nz, tz = f0 ? ox : nx, x = this.x, y = this.y, z = this.z; let up = 0, side = 0; this.wallTime += h; this.look();
+    this.yaw = turnTo(this.yaw, Math.atan2(-nx - ox * 1.5, -nz - oz * 1.5), F.turn * h); if (this.frozen) { this.wallSpeed = 0; return; }
+    if (!this.amount && x === this.restX && y === this.restY && z === this.restZ && this.time - this.jumpAt > F.buffer) return; // hangs still on a cloth: nothing pulls or pushes him any more
     if (!this.amount) this.heldX = this.heldY = 0;
     else if (this.ix * this.heldX + this.iy * this.heldY > .9) up = this.amount; // the thumb still pushes as when he took hold: up, wherever the camera has gone meanwhile
-    else { this.heldX = this.heldY = 0; const facing = g0.tag !== 'Trunk' && -(Math.sin(this.camYaw) * nx + Math.cos(this.camYaw) * nz) > .25, to = facing ? this.iy : -(this.wx * nx + this.wz * nz), a = facing ? -this.ix : this.wx * tx + this.wz * tz; if (to > .9) { this.heldX = this.ix; this.heldY = this.iy; } if (Math.abs(to) > .3) up = clamp(to * 1.3, -1, 1) * this.amount; if (Math.abs(a) > .4) side = a * this.amount; }
+    else { this.heldX = this.heldY = 0; const qx = f0 ? ox : nx, qz = f0 ? oz : nz, facing = g0.tag !== 'Trunk' && -(Math.sin(this.camYaw) * qx + Math.cos(this.camYaw) * qz) > .25, to = facing ? this.iy : -(this.wx * qx + this.wz * qz), a = facing ? -this.ix : this.wx * tx + this.wz * tz; if (to > .9) { this.heldX = this.ix; this.heldY = this.iy; } if (Math.abs(to) > .3) up = clamp(to * 1.3, -1, 1) * this.amount; if (Math.abs(a) > .4) side = a * this.amount; }
     if (up > .5 && !side && this.trapped(h, 0) && this.squeeze()) return;
     const trunk = up > 0 && g0.tag === 'Trunk'; this.upX = trunk ? this.heldX : 0; this.upY = trunk ? this.heldY : 0;
     if (this.time - this.jumpAt <= F.buffer) return this.leap(up, side);
     if ((this.slipTime -= h) > 0 && up) { side = this.slip; up = Math.abs(up) * .3; }
 
-    this.wallSpeed += (up * g0.scale * (up < 0 ? (F.scaleDown[g0.tag] ?? F.quickDown) : 1) - this.wallSpeed) * Math.min(1, h * 12); this.y += this.wallSpeed * h; const v = side * g0.scale * F.sideways * h; this.x += tx * v; this.z += tz * v;
-    let g = this.wallAhead(.5, .3, nx, nz); if (!g && side) { this.y = y; this.wallSpeed = 0; g = this.wallAhead(.5, .3, nx, nz); } // at its end he still goes sideways
+    this.wallSpeed += (up * g0.scale * (up < 0 ? (F.scaleDown[g0.tag] ?? F.quickDown) : 1) - this.wallSpeed) * Math.min(1, h * 12); this.y += this.wallSpeed * h; const v = side * g0.scale * F.sideways * h; let vx = tx * v, vz = tz * v, t = 1e9, round = false;
+    if (v && up <= 0 && !f0 && g0.fold && s.contact(g0, x, this.y + .05, z, R + .5, H - .05) > 0) { // past the edge of a cloth: back to it round the edge, not against it
+      const l = Math.hypot(s.nx, s.nz) || 1, ax = s.nx / l, az = s.nz / l; if (vx * ax + vz * az < 0) { const w = vz * ax - vx * az >= 0 ? Math.abs(v) : -Math.abs(v); vx = -az * w; vz = ax * w; round = true; }
+    }
+    this.x += vx; this.z += vz;
+    if (f0) { // a cloth: only straight in and out of it, however its folds lie. (Along their sides he would slide away and tremble.) Round a steep fold he goes slower
+      const most = h * 9; t = this.seat(g0, ox, oz); for (let i = 0, q = v; i < 3 && v && Math.abs(t) > most; i++) { const w = q * Math.max(.2, most / Math.abs(t)); this.x += tx * (w - q); this.z += tz * (w - q); q = w; t = this.seat(g0, ox, oz); }
+      if (t < 1e8) { t = clamp(t, -most * 2, most); this.x -= ox * t; this.z -= oz * t; }
+    }
+    let g = this.wallAhead(.5, .3, nx, nz) || (f0 ? this.wallAhead(.5, 0, ox, oz) : null); /* the nearest bit of a cloth may suddenly face another way: then the cloth as a whole counts */ if (!g && v && t < 1e8 && s.contact(g0, this.x, this.y - .07, this.z, R + .07, 1.94) > 0 && Math.abs(s.ny) < .5) { g = g0; this.wnx = nx; this.wnz = nz; } /* he touches it, if only with its steep edge */ if (!g && side) { this.y = y; this.wallSpeed = 0; g = this.wallAhead(.5, .3, nx, nz); } // at its end he still goes sideways
     if (!g) { // past its end: he stays there; pulling down a moment longer lets go
-      this.x = x; this.y = y; this.z = z; this.wnx = nx; this.wnz = nz; this.wallSpeed = 0; if (!(g = this.wallAhead(.5, .3, nx, nz)) || (up < 0 && (this.lowTime += h) > .3)) { this.letGo(); return; }
+      this.x = x; this.y = y; this.z = z; this.wnx = nx; this.wnz = nz; this.wallSpeed = 0; if (!this.amount && g0.fold && this.wallAhead(.5, -1, nx, nz) === g0) { this.restX = x; this.restY = y; this.restZ = z; return; } /* at the edge of a cloth, the stick let go: he keeps what he holds */ if (!(g = this.wallAhead(.5, .3, nx, nz)) || (up < 0 && (this.lowTime += h) > .3)) { this.letGo(); return; }
       if (up > 0 && !this.pullUp() && !this.over()) { this.y += .5; const on = this.inTheWay(); this.y = y; if (!on || !this.around(on)) this.sidestep(); } return; // (something lies on top of it, the cat on the arm of the chair: out and over that)
     }
     this.wallOn = g; this.surface = g.surface; this.groundTag = g.tag; if (up >= 0) this.lowTime = 0;
-    const d = clamp(this.wallDeep - .49, -6 * h, 6 * h); this.x += this.wnx * d; this.z += this.wnz * d; // his chest stays an arm's bend away from it
-    if ((!g.upright || g.lean || g.fold) && s.contact(g, this.x, this.y, this.z) > 0 && s.ny < .6) { const f = Math.max(.3, Math.hypot(s.nx, s.nz)), k = Math.min(s.depth / f, .1) / f; this.x += s.nx * k; this.z += s.nz * k; }
+    const flat = f0 && g === g0, d = flat || round ? 0 : clamp(this.wallDeep - .49, -6 * h, 6 * h); this.x += this.wnx * d; this.z += this.wnz * d; // his chest stays an arm's bend away from it
+    const near = round && s.contact(g0, this.x, this.y + .02, this.z, R + .03, H - .04) > 0; if (round && s.contact(g0, this.x, this.y + .05, this.z, R + .5, H - .05) > 0) { const l = Math.hypot(s.nx, s.nz) || 1, k = clamp(s.depth - .49, near ? 0 : -6 * h, 6 * h) / l; this.x += s.nx * k; this.z += s.nz * k; }
+    if (!flat && (!g.upright || g.lean || g.fold) && s.contact(g, this.x, this.y, this.z) > 0 && s.ny < .6) { const f = Math.max(.3, Math.hypot(s.nx, s.nz)), k = Math.min(s.depth / f, .1) / f; this.x += s.nx * k; this.z += s.nz * k; }
 
-    let on = this.inTheWay(); if (on && !on.round && (on.kind !== BOX || on.fold) && Math.abs(this.hitY) < .85) { s.contact(on, this.x, this.y + .02, this.z, R - .03, H - .04); const f = Math.max(.3, Math.hypot(s.nx, s.nz)), k = Math.min(s.depth / f + .01, .12) / f; this.x += s.nx * k; this.z += s.nz * k; on = this.inTheWay(); }
+    let on = this.inTheWay(); if (on && !(flat && on === g) && !on.round && (on.kind !== BOX || on.fold) && Math.abs(this.hitY) < .85) { s.contact(on, this.x, this.y + .02, this.z, R - .03, H - .04); const f = Math.max(.3, Math.hypot(s.nx, s.nz)), k = Math.min(s.depth / f + .01, .12) / f; this.x += s.nx * k; this.z += s.nz * k; on = this.inTheWay(); }
     if (on) {
       if (this.hitY > .55 && this.wallSpeed <= 0) { this.mode = FREE; this.wallOn = null; this.vy = 0; this.grounded = true; this.ground = this.standing = on; this.groundTime = this.pushTime = 0; this.lastGround = this.time; this.nx0 = 1e9; return; } // down again
       if (on.round && (up > 0 || side) && this.onto(on)) return;
@@ -840,6 +863,7 @@ export class Player {
       if (this.y === y && qy !== y) { this.wallSpeed = 0; if (up > 0 ? !this.around(on) : up < 0 && g.kind !== BOX) this.sidestep(up < 0); return; }
     }
     if (up > 0) { if (g.tag === 'Table' && g.surface === 'Wood' && this.under(y)) return; this.pullUp(); }
+    else if (g.fold && !this.amount && Math.abs(this.wallSpeed) < .15) { if (!on && (flat || Math.abs(this.wallDeep - .49) < .03) || (this.restTime += h) > .3) { this.wallSpeed = 0; this.restX = this.x; this.restY = this.y; this.restZ = this.z; } } else this.restTime = 0; // the stick is let go: the first place where he hangs free, close to it, is his
   }
 
   /** Pushes on for a while and gets nowhere: held in a gap between presents (flat 0: only height counts). */
