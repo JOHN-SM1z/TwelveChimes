@@ -98,14 +98,16 @@ def furniture(scene):
     add((-154, 164, -194), (276, 168, 184), 'Wall'); add((152, 0, -194), (156, 164, -180), 'Wall'); add((150, 159, -190), (156, 164, 180), 'Wall')   # the ceiling; beside the door the shell has a hole into the night, and over the wall between the rooms a slit
     # window: only the panes are bare glass
     add((-48, 42.5, -190), (72, 133.5, -183.5), 'Glass')
-    for x in (-46.5, -9.2, 28.2, 67): add((x, 42.5, -185.5), (x + (5 if x in (-9.2, 28.2) else 3.5), 133.5, -178.5), 'Window')
-    add((-46.5, 128.5, -185.5), (70.5, 133.5, -178.5), 'Window'); add((-44, 106.6, -185), (-6.7, 110.6, -180), 'Window')
+    for x in (-46.5, -9.2, 28.2, 65.5): add((x, 42.5, -185.5), (x + 5, 133.5, -178.5), 'Window')
+    for y in (42.5, 128.5): add((-46.5, y, -185.5), (70.5, y + 5, -178.5), 'Window')   # the lower one too: it is almost three times as high as he, and he walked into it and was gone
+    add((-44, 106.6, -185), (-6.7, 110.6, -180), 'Window')
     add((-53, 39.5, -185), (77, 42.5, -170), 'Sill'); add((-36.7, 39.5, -171), (60.7, 42.5, -161), 'Sill')   # its front is cut away beside the curtains
     add((-30, 7.5, -176), (54, 34.5, -168), 'Radiator', 'Metal'); turn(57, -172, 0, 39.5, .9, .9, 'Radiator', 'Metal')
     for y in (9.5, 32.5): bar((54, y, -172), (57, y, -172), .6, 'Radiator')
     # curtains with their folds; their rail
     for c in rs.CURTAINS: b.append(cloth(curtain(*c), (0, 0, 1), .5, 158, -162.5, 6.8, 'Curtain', 'Cloth', 12, 65, thin=.6))
     bar((-88, 159, -165), (112, 159, -165), 1.25, 'Rail')
+    for x in (-89.6, 113.6): balls.append(dict(c=[x, 159, -165], r=2.05, tag='Rail', surface='Metal'))   # its knobs
     # skirting boards, door frame
     for lo, hi in (((-150, 0, -181), (150, 6, -179)), ((-151, 0, -181), (-149, 6, -29)), ((-150, 0, -31), (-86.4, 6, -29)), ((-88, 0, 50), (-86, 6, 181)), ((-88, 0, 179), (151, 6, 181)), ((149, 0, -63.6), (151, 6, 181)), ((149, 0, -181), (151, 6, -136.4)), ((155, 0, -70), (157, 6, -30)), ((156, 0, -31), (272, 6, -29)), ((271, 0, -191), (273, 6, -29)), ((156, 0, -191), (272, 6, -189)), ((155, 0, -191), (157, 6, -130))): add(lo, hi, 'Skirting')   # mouldings() of room_shapes.py
     add((148, 0, -137), (151, 126, -130), 'Frame'); add((148, 0, -70), (151, 126, -63), 'Frame'); add((148, 125.5, -137), (151, 132.5, -63), 'Frame')

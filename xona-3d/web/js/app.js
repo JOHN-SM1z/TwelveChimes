@@ -176,7 +176,7 @@ async function share() {
 function enter(room, first = false) {
   S.room = room; S.owner = !!room.mine; S.near = S.act = null; walked = cold = 0; S.draft = drafts.has(room.id) ? { ...drafts.get(room.id), pos: [0, 0, 0], normal: [0, 1, 0] } : null; const key = 'place.' + room.id, saved = mem.get(key), start = startPlace();
   if (S.owner) welcomeLetter(start); showLetters();
-  const at = !first && saved?.pos?.length === 3 && !firstLetter() ? saved : start; /* the first letter hangs straight before the start */ player.teleport(v.fromArray(at.pos), at.yaw || 0); camera.behind(player); placeHost(); avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar));
+  const again = !first && saved?.pos?.length === 3 && !firstLetter(); /* the first letter hangs straight before the start */ if (!again || !player.resume(v.fromArray(saved.pos), saved.yaw || 0)) player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player); placeHost(); avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar));
   signsOf(); mem.set('visits', mem.get('visits', 0) + 1);
   if (!S.owner) return guestArrives();
   toRoom();

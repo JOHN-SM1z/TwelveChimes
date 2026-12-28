@@ -294,6 +294,14 @@ export class Player {
     if (this.grounded) { this.lastSafe.copy(this.pos); this.lastSafeYaw = yaw; }
   }
 
+  /** Back to where he was when the page was closed. The room may have been repaired since then: when something solid is there now, the nearest free place beside or just over it (teleport alone would lift him up to the ceiling). false: there is none. */
+  resume(pos, yaw) {
+    const s = this.solids, { x, y, z } = pos; let best = 1e9, to = null; if (!(y < 163)) return false; // (nobody belongs on the ceiling)
+    for (let u = 0; u < .95 && !to; u += .1) if (s.free(x, y + u, z)) to = pos;
+    if (!to) for (const u of [0, .3, .6, 1, 1.5, 2, 2.6, 3.5, 5.1]) for (let r = 0; r < 2.6; r += .2) for (let k = 0; k < 16; k++) { const X = x + Math.sin(k * Math.PI / 8) * r, Z = z + Math.cos(k * Math.PI / 8) * r; if (u + r < best && s.free(X, y + u, Z)) { best = u + r; to = { x: X, y: y + u, z: Z }; } }
+    if (to) this.teleport(to, yaw); return !!to;
+  }
+
   /** For the figure: lean = how far what he climbs tilts away from him upward (radians), grip = half the distance of his hands (thin poles: close together). Both come softly. */
   posture(dt) {
     const w = this.mode === WALL ? this.wallOn : null, r = !w ? 9 : w.kind === CONE ? Math.max(.1, w.r0 + w.lean * clamp(this.y + 1.5 - w.cy + w.hy, 0, 2 * w.hy)) : w.kind === CAPSULE ? w.r : 9, k = Math.min(1, dt * 9);
