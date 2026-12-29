@@ -58,7 +58,7 @@ export default {
   tryGuest: 'Try it as a guest',
   allFound: 'You found all the letters!',
 
-  menuItems: { letters: 'Letters', guests: 'Guest book', share: 'Share the link', places: 'Places', settings: 'Settings', resume: 'Continue', home: 'Go to my room', make: 'Create your own room', hide: 'Hide a letter', how: 'How to play' },
+  menuItems: { letters: 'Letters', guests: 'Guest book', share: 'Share the link', places: 'Places', settings: 'Settings', resume: 'Continue', home: 'Go to my room', make: 'Create your own room', hide: 'Hide a letter', how: 'How to play', full: 'Full screen', window: 'Exit full screen' },
   back: 'Back', close: 'Close',
   lettersTitle: 'Letters', found: 'Found', notFound: 'Not found yet', hiddenSomewhere: 'hidden somewhere in the room',
   lettersEmpty: 'No letters yet. Share the link and your friends will hide some.',

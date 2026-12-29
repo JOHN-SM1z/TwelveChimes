@@ -221,7 +221,7 @@ h3 { color: var(--gold); font-size: 1em; margin: .3em 0 .1em }
 .mark { position: absolute; left: 50%; top: 40%; width: 46px; height: 46px; margin: -23px; background: var(--faded); -webkit-mask: radial-gradient(closest-side, transparent 88%, #000 91% 98%, transparent), radial-gradient(circle, #000 2.5px, transparent 3.5px); mask: radial-gradient(closest-side, transparent 88%, #000 91% 98%, transparent), radial-gradient(circle, #000 2.5px, transparent 3.5px); opacity: .7; filter: drop-shadow(0 0 2px #000) } .ok .mark { display: none } /* the ring round the place itself takes over */
 
 /* outside the picture: a mouse and a window taller than wide (screen.js, data-lie=small) */
-.widen { display: none; position: fixed; left: 16px; right: 16px; top: calc(50% + 37.5vw + 16px); text-align: center; font-size: 15px; font-style: italic; color: var(--faded) } [data-lie=small] ~ .widen { display: block }
+.widen { display: none; position: fixed; left: 16px; right: 16px; top: calc(50% + 37.5vw + 16px); text-align: center; font-size: 15px; color: var(--faded) } .widen p { margin: 0; font-style: italic } [data-lie=small] ~ .widen { display: block }
 
 /* a low picture (small phones) */
 @container stage (max-height: 345px) {

@@ -67,13 +67,13 @@ async function boot() {
   ui = createUI(document.getElementById('ui'), { portrait, plainly, haptic: k => tg?.haptic(k === 'tap' ? 'light' : k) }); window.__game = game;
   let p = 0, over = false; const step = x => { if (over) return; p = Math.max(p, x); ui.loading(p); }; step(.02);
   try {
-    [{ tg }, { api }] = await Promise.all([load('tg'), load('api')]); tg.ready(); if (!speaks(kept) && tg.user?.lang) { speak(guess([tg.user.lang, ...own])); ui.spoken(); step(p); }
+    [{ tg }, { api }] = await Promise.all([load('tg'), load('api')]); tg.ready(); screen.fullOnTap(); if (!speaks(kept) && tg.user?.lang) { speak(guess([tg.user.lang, ...own])); ui.spoken(); step(p); }
     const spoke = api.init().then(me => { S.me = me; return language(); }).then(() => { step(p); if (!S.me.avatar || !S.me.name) visit().then(r => { if (!over) ui.story(r && !r.mine ? T.storyGuest(r.owner.name) : T.storyOwner); }, () => {}); /* a link that leads nowhere: the error page says it */ }); spoke.catch(() => {}); // one is asked while the room is loading
     const got = await Promise.all([
       api.init(), load('world').then(m => m.createWorld(document.getElementById('view'), { quality: settings.quality, onProgress: x => step(.05 + x * .8) })),
       load('player'), load('controls').catch(warn), load('camera'), load('avatar').catch(warn), load('letters'),
     ]);
-    world = got[1]; const [, , { Player }, control, { FollowCamera }] = got; avatarMod = got[5]; world.resize(); if (!tg.inside) screen.fullOnTap();
+    world = got[1]; const [, , { Player }, control, { FollowCamera }] = got; avatarMod = got[5]; world.resize();
     letters = got[6].createLetters(world); world.scene.add(letters.group);
     const hangs = world.tree?.group?.userData.toys, hard = hangs ? withoutToys(world.colliders, hangs.rows) : world.colliders; // the toys swing (toys.js): nothing hard stands in their place any more
     player = new Player(hard); around.solids = still.solids = player.solids; player.limbs = world.tree?.group?.userData.hang?.give?.(player.solids) ?? null; /* the branches give way under him (limbs.js) */ if (hangs) { world.toys = player.toys = new Toys(hangs.rows, player.solids, { limbs: player.limbs || undefined, calm: matchMedia('(prefers-reduced-motion: reduce)').matches, there: hangs.there }); player.toys.onClink = (strong, t) => { if (t === player.toy) tg.haptic(strong > .5 ? 'medium' : 'light'); }; }
@@ -227,7 +227,7 @@ const menu = paused(() => {
   const m = T.menuItems, items = [[m.resume, toRoom]];
   if (S.owner) items.push([m.letters, lettersList, hiddenCount() || null], [m.guests, guestsList, S.room.guests.length || null], [m.share, share]);
   else items.push([m.hide, () => { toRoom(); startHide(); }], [m.letters, lettersList], [m.guests, guestsList, S.room.guests.length || null], [S.me.roomId ? m.home : m.make, goHome]);
-  items.push([m.how, howTo], [m.settings, settingsList]); if (S.owner && api.mode === 'local') items.push([T.tryGuest, () => window.open(tryLink(), '_blank', 'noopener')]);
+  items.push([m.how, howTo], [m.settings, settingsList]); if (screen.full.can && (!screen.full.on || !screen.touch)) items.push([screen.full.on ? m.window : m.full, () => { screen.toggleFull(); toRoom(); }]); if (S.owner && api.mode === 'local') items.push([T.tryGuest, () => window.open(tryLink(), '_blank', 'noopener')]);
   ui.menu(roomName(), items, toRoom);
 });
 const tryLink = () => api.link(S.me.roomId) + '&as=guest' + (stubs ? '&stub=' + encodeURIComponent(stubs) : '');
@@ -440,6 +440,7 @@ function listen() {
   const leave = () => { if (S.room && player && ['room', 'menu', 'letter'].includes(S.mode)) mem.set('place.' + S.room.id, { pos: (player.grounded ? player.pos : player.lastSafe).toArray().map(x => +x.toFixed(2)), yaw: +player.yaw.toFixed(2) }); };
   addEventListener('pagehide', () => { keepDraft(); leave(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { keepDraft(); leave(); } else last = performance.now(); }); setInterval(leave, 15000);
   addEventListener('keydown', e => { if (S.mode === 'aim' && e.code === 'Enter' && !e.repeat && !e.target.closest?.('button, input, textarea')) return tapped(screen.width / 2, screen.height * .4); if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && free() && S.act && e.target === document.body) act(); });
+  addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && ['room', 'menu'].includes(S.mode) && !e.target.closest?.('input, textarea')) screen.toggleFull(); }); // never where somebody writes, also when the cursor is not in the field
   const c = document.getElementById('view'); let lost = 0; c.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = setTimeout(() => ui.error(T.errorNet, [[T.retry, () => location.reload()]]), 4000); }); c.addEventListener('webglcontextrestored', () => clearTimeout(lost));
   let x = null; const across = e => screen.toGame(e.clientX, e.clientY, v2d).x; c.addEventListener('pointerdown', e => { if (S.mode === 'maker' || S.mode === 'ready') { x = across(e); stage.spin = false; stage.back = 0; c.setPointerCapture(e.pointerId); } }); c.addEventListener('pointermove', e => { if (x !== null) { const now = across(e); stage.turn += (now - x) * .011; x = now; } }); for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { x = null; }); // turn the avatar with a finger
 }

@@ -14,7 +14,10 @@ function launch() {
   // sign somebody in as its maker, who would then read every letter hidden in "her" room. So: a real Telegram around us, the login behind the #, exactly once.
   const bridge = !!(window.TelegramWebviewProxy || (window.external && 'notify' in window.external) || window.parent !== window);
   try { Object.assign(kept, JSON.parse(sessionStorage.getItem('__telegram__initParams') || '{}')); } catch { /* no storage */ }     // Telegram's script keeps it for a reload
-  const get = k => (bridge && hash.getAll('tgWebAppData').length < 2 ? hash.get(k) ?? kept[k] : null) ?? '';
+  const whole = bridge && hash.getAll('tgWebAppData').length < 2;
+  // Its script reads the address too, but may come after the game has tidied it: so its own note is written now, just as it would.
+  if (whole && hash.has('tgWebAppVersion')) try { sessionStorage.setItem('__telegram__initParams', JSON.stringify({ ...kept, ...Object.fromEntries(hash) })); } catch { /* no storage */ }
+  const get = k => (whole ? hash.get(k) ?? kept[k] : null) ?? '';
   const data = get('tgWebAppData'), version = get('tgWebAppVersion'), platform = get('tgWebAppPlatform'), init = new URLSearchParams(data);
   let user = null;
   try { const u = JSON.parse(init.get('user') || 'null'); if (u && u.id) user = { id: u.id, name: String(u.first_name || '').slice(0, 24), full: [u.first_name, u.last_name].filter(Boolean).join(' ').slice(0, 64), username: u.username || '', lang: u.language_code || '' }; } catch { /* broken data: the server would refuse it too */ }
@@ -23,7 +26,7 @@ function launch() {
 const L = launch();
 const inside = L.bridge && !!(L.data || (L.version && L.platform)) && L.platform !== 'unknown';
 
-let W = null, loading = null, backTo = null;
+let W = null, loading = null, backTo = null, backAt = 0;
 const has = v => !!W && W.isVersionAtLeast?.(v);
 const attempt = f => { try { return f(); } catch (e) { return undefined; } };         // an old Telegram without some method must never stop the game
 
@@ -35,11 +38,13 @@ function say(event, data = {}) {
     else if (window.parent !== window) window.parent.postMessage(JSON.stringify({ eventType: event, eventData: data }), 'https://web.telegram.org');
   });
 }
-function load() {
+/** late(): it came after all, but later than anybody waits. */
+function load(late) {
   if (window.Telegram?.WebApp) return Promise.resolve(true);
+  attempt(() => sessionStorage.removeItem('__telegram__isFullscreen'));      // its script believes what the last visit in this tab left there
   return new Promise(done => {
-    const s = document.createElement('script'), t = setTimeout(() => done(false), LIMIT);
-    s.src = SCRIPT; s.async = true; s.onload = () => { clearTimeout(t); done(!!window.Telegram?.WebApp); }; s.onerror = () => { clearTimeout(t); done(false); };
+    let over = false; const s = document.createElement('script'), t = setTimeout(() => { over = true; done(false); }, LIMIT);
+    s.src = SCRIPT; s.async = true; s.onload = () => { clearTimeout(t); const came = !!window.Telegram?.WebApp; if (over && came) late(); done(came); }; s.onerror = () => { clearTimeout(t); done(false); };
     document.head.append(s);
   });
 }
@@ -56,6 +61,32 @@ function hold() {
   if (screen.lie === 'wide') { if (screen.phoneWide() && !W.isOrientationLocked) attempt(() => W.lockOrientation()); } else if (W.isOrientationLocked) attempt(() => W.unlockOrientation()); // held upright by mistake: let it turn
 }
 
+/** The whole screen inside Telegram (8.0+): phones, tablets, computers and the web version. Older ones only open the page as high as they can. */
+let refused = false;
+const full = {
+  get can() { return has('8.0') && !refused; }, get on() { return !!W?.isFullscreen; },
+  enter() { attempt(() => W.requestFullscreen()); }, leave() { attempt(() => W.exitFullscreen()); },
+};
+if (inside) screen.useFull(full);      // never the browser's own way in here: an old Telegram opens that like a video
+/** Telegram's script is here: takes the whole screen, stays wide once the phone is turned, no closing by a swipe down. */
+function take() {
+  W = window.Telegram.WebApp;
+  attempt(() => W.ready()); attempt(() => W.expand());
+  if (has('6.1')) { attempt(() => W.setHeaderColor('#0b080e')); attempt(() => W.setBackgroundColor('#0b080e')); }
+  if (has('7.7')) attempt(() => W.disableVerticalSwipes());
+  if (has('8.0')) {
+    for (const e of ['safeAreaChanged', 'contentSafeAreaChanged']) attempt(() => W.onEvent(e, measure));
+    attempt(() => W.onEvent('fullscreenChanged', () => { measure(); screen.fullChanged(); }));
+    attempt(() => W.onEvent('fullscreenFailed', e => { if (e?.error === 'UNSUPPORTED') refused = true; measure(); screen.fullChanged(); }));
+    if (PHONE()) attempt(() => W.onEvent('activated', () => { if (full.can && !full.on) full.enter(); }));     // opened again from Telegram's own strip
+  }
+  if (full.can && !screen.wantsWindow && !/^web/.test(W.platform)) full.enter();      // the web version is a browser: it waits for a tap (screen.fullOnTap)
+  screen.fullChanged();
+  attempt(() => W.onEvent('viewportChanged', measure)); measure(); hold();
+  if (backTo) tg.back(backTo);
+  return true;
+}
+
 // ------------------------------------------------------------ small helpers
 const BUZZ = { light: 8, soft: 8, medium: 14, rigid: 14, heavy: 24, select: 5, success: [12, 60, 18], warning: [20, 60, 20], error: [30, 50, 30] };
 async function copy(text) {
@@ -67,6 +98,9 @@ const goBack = () => { const f = backTo; if (f) f(); };
 let step = !inside && history.state?.xona === 1, page = location.href;
 if (!inside) addEventListener('popstate', () => { if (!step) return; step = false; if (location.href !== page) history.replaceState(null, '', page); if (!backTo) return history.back(); goBack(); if (backTo) tg.back(backTo); }); // nothing to go back to in the room: then he leaves, as everywhere
 
+// In full screen a browser keeps the first back gesture (phones) and the first Esc (computers) for itself and only leaves full screen. If a page of the game is open, he meant that one.
+if (!inside) screen.onLost = () => { if (performance.now() - backAt < 600) return true; /* this browser gave the Esc to the page too: the step is done */ if (!backTo || screen.writing) return false; goBack(); return true; };
+
 export const tg = {
   inside,
   startParam: /^[\w-]{1,64}$/.test(L.start) ? L.start : '',
@@ -75,22 +109,12 @@ export const tg = {
   lang: L.user?.lang || '',
   insets: screen.insets,
 
-  /** Call once at the start. Inside Telegram: loads its script (3 s at most), takes the whole screen, stays wide once the phone is turned, no closing by a swipe down. Never fails. */
+  /** Call once at the start. Inside Telegram: loads its script (3 s at most; if it comes later, the rest is done then) and takes the whole screen. Never fails. */
   ready() {
     return loading ||= (async () => {
       if (!inside) return false;
-      if (!await load()) { say('web_app_ready'); say('web_app_expand'); return false; }
-      W = window.Telegram.WebApp;
-      attempt(() => W.ready()); attempt(() => W.expand());
-      if (has('6.1')) { attempt(() => W.setHeaderColor('#0b080e')); attempt(() => W.setBackgroundColor('#0b080e')); }
-      if (has('7.7')) attempt(() => W.disableVerticalSwipes());
-      if (has('8.0')) {
-        for (const e of ['safeAreaChanged', 'contentSafeAreaChanged', 'fullscreenChanged', 'fullscreenFailed']) attempt(() => W.onEvent(e, measure));
-        if (PHONE()) attempt(() => W.requestFullscreen());
-      }
-      attempt(() => W.onEvent('viewportChanged', measure)); measure(); hold();
-      if (backTo) tg.back(backTo);
-      return true;
+      if (await load(take)) return take();
+      say('web_app_ready'); say('web_app_expand'); return false;
     })();
   },
 
@@ -134,7 +158,7 @@ export const tg = {
 
   /** Telegram's back button: shown while there is a callback. In a browser its own one (or the phone's gesture) does the same: one step of history lies ready for it. */
   back(callback) {
-    backTo = callback || null; if (!inside) { page = location.href; if (backTo && !step) attempt(() => { history.pushState({ xona: 1 }, ''); step = true; }); }
+    backTo = callback || null; backAt = performance.now(); if (!inside) { page = location.href; if (backTo && !step) attempt(() => { history.pushState({ xona: 1 }, ''); step = true; }); }
     const b = W && has('6.1') && W.BackButton; if (!b) return;
     attempt(() => { b.offClick(goBack); if (backTo) { b.onClick(goBack); b.show(); } else b.hide(); });
   },

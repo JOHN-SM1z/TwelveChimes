@@ -40,7 +40,9 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   const hudEl = h('div.hud'), subs = h('div.subs', { role: 'status', 'aria-live': 'polite' }), newsBox = h('div.news-box'), stage = h('div.screens');
   root.append(hudEl, stage, subs, newsBox); root.classList.toggle('mouse', !screen.touch);
   let open = null, onBack = null, before = null, pen = null; document.getElementById('boot')?.remove();
-  const widen = h('p.widen', null, T.widen); let turnWords = null; document.getElementById('stage')?.after(widen); // in the dark under the picture, only while the window is taller than wide (app.css)
+  const widen = h('div.widen'); let turnWords = null; document.getElementById('stage')?.after(widen); // in the dark under the picture, only while the window is taller than wide (app.css)
+  const wider = () => { const { can, on } = screen.full; widen.replaceChildren(...on ? [] : !can ? [h('p', null, T.widen)] : screen.begun ? [main(T.menuItems.full, () => screen.toggleFull())] : []); }; // before the game its first pages have their own button, and that one opens the whole screen too
+  wider(); screen.onChange(wider);
 
   /** A phone held upright: "turn me", until he turns it or touches something. It lies upright in the turned picture and takes no touches. */
   function turnMe() {
@@ -114,7 +116,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     load.el.classList.add('asks'); load.el.append(box); box.querySelector(`[lang=${lang}]`).focus({ preventScroll: true });
   });
   /** Another language: what is written once and stays. Everything else is written anew whenever it is shown. */
-  function spoken() { widen.textContent = T.widen; if (turnWords) turnWords.textContent = T.turnPhone; if (load) { load.name.textContent = T.game; load.bar.setAttribute('aria-label', T.loadingLabel); } }
+  function spoken() { wider(); if (turnWords) turnWords.textContent = T.turnPhone; if (load) { load.name.textContent = T.game; load.bar.setAttribute('aria-label', T.loadingLabel); } }
   /** What this is and what he will do here, in three pictures: once, in the time he waits anyway (and again from the menu). */
   const strip = words => h('div.strip', null, words.map((t, i) => h('figure', { style: { '--i': i } }, h('img', { src: `icons/story-${i + 1}.webp`, alt: '', fetchpriority: 'high' }), i === 1 && h('div.scale', { 'aria-hidden': 'true' }, h('i.star'), icon('letter')), h('figcaption', null, t))));
   function story(words) {

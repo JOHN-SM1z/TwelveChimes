@@ -63,7 +63,7 @@ export default {
   tryGuest: 'Mehmon bo‘lib sinash',
   allFound: 'Hamma xatlar topildi!',
 
-  menuItems: { letters: 'Xatlar', guests: 'Mehmonlar daftari', share: 'Havolani ulashish', places: 'Joylar', settings: 'Sozlamalar', resume: 'Davom etish', home: 'O‘z xonamga o‘tish', make: 'O‘z xonangizni yarating', hide: 'Xat yashirish', how: 'Qanday o‘ynaladi?' },
+  menuItems: { letters: 'Xatlar', guests: 'Mehmonlar daftari', share: 'Havolani ulashish', places: 'Joylar', settings: 'Sozlamalar', resume: 'Davom etish', home: 'O‘z xonamga o‘tish', make: 'O‘z xonangizni yarating', hide: 'Xat yashirish', how: 'Qanday o‘ynaladi?', full: 'To‘liq ekran', window: 'To‘liq ekrandan chiqish' },
   back: 'Orqaga', close: 'Yopish',
   lettersTitle: 'Xatlar', found: 'Topilgan', notFound: 'Hali topilmagan', hiddenSomewhere: 'xonada yashirinib turibdi',
   lettersEmpty: 'Hozircha xat yo‘q. Havolani ulashing: do‘stlaringiz xat yashiradi.',

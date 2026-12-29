@@ -12,6 +12,15 @@ const LEAST = 560, SMALL = 3 / 4;                      // narrower pictures are 
 const LIES = { top: 'right', right: 'bottom', bottom: 'left', left: 'top' }; // turned: the game's top is the phone's right side ...
 const isField = e => !!e && !e.readOnly && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range)$/.test(e.type)));
 
+const PRESS = 'button, a, label, input, textarea, [role=button]', LEFT = 'xona.window'; // who left the whole screen on purpose with a mouse is not asked again, also after a reload; but when the game is opened anew
+try { if (performance.getEntriesByType('navigation')[0]?.type !== 'reload') sessionStorage.removeItem(LEFT); } catch { /* no storage */ } // Telegram on the web closes the game while it is full: that is no wish
+/** The whole screen in a browser. tg.js puts Telegram's own way in its place (screen.useFull). Everything may be refused: then nothing happens. iPhones let no page do it. */
+const browserFull = {
+  get can() { return !!(html.requestFullscreen || html.webkitRequestFullscreen) && (document.fullscreenEnabled ?? document.webkitFullscreenEnabled) !== false; },
+  get on() { return !!(document.fullscreenElement || document.webkitFullscreenElement); },
+  enter() { try { const p = html.requestFullscreen ? html.requestFullscreen({ navigationUI: 'hide' }) : html.webkitRequestFullscreen(); p?.then?.(lock, () => {}); } catch { /* not allowed here */ } },
+  leave() { try { (document.exitFullscreen ? document.exitFullscreen() : document.webkitExitFullscreen())?.catch?.(() => {}); } catch { /* it was not on */ } },
+};
 let standing = !!document.getElementById('boot'), stage = null, probe = null, tall = false, lastW = 0, fullH = 0, hold = 0, writing = false, ox = 0, oy = 0, was = '', timers = [];
 const listeners = new Set(), telegram = { device: null, content: null }, edges = { top: 0, right: 0, bottom: 0, left: 0 };
 
@@ -34,24 +43,46 @@ export const screen = {
   upright(on) { on = !!on; if (on === writing) return; writing = on; if (!on && isField(document.activeElement)) document.activeElement.blur(); measure(); },
   get writing() { return writing; },
   /** Until the game begins the page stands upright on a phone held upright: the first thing one sees is to be read, not to be turned. */
-  begin() { if (!standing) return; standing = false; measure(); },
+  begin() { if (!standing) return; standing = false; was = ''; measure(); },
+  get begun() { return !standing; },
   /** Telegram's own numbers for the free edges (window pixels): the phone's and those of its buttons. */
   setEdges(device, content) { telegram.device = device || null; telegram.content = content || null; measure(); },
-  /** A phone's browser: the first tap makes the page full screen and turns it wide. Both may be refused, then nothing happens. */
+  /** The whole screen: { can, on, enter(), leave() }. A browser wants enter() straight from a tap or a key. */
+  full: browserFull,
+  useFull(way) { screen.full = way; screen.fullChanged(); },
+  /** Somebody else (Telegram) says that it is on, off or impossible: everybody looks again. */
+  fullChanged() { was = ''; soon(); noteFull(); },
+  toggleFull() { calm = performance.now() + 1500; screen.full.on ? screen.full.leave() : screen.full.can && screen.full.enter(); }, // the same tap must not turn it back
+  /** Left on purpose with a mouse, in this tab: it is not taken again without a word from him. */
+  get wantsWindow() { try { return !touch && !!sessionStorage.getItem(LEFT); } catch { return false; } },
+  /**
+   * Asks for the whole screen with a tap, because no browser gives it sooner. A phone asks again when it was lost: its own back gesture and
+   * its sheets take it away. The button's own work comes first: a phone allows one thing for each tap, and sharing must not lose it. So a
+   * button is heard after its click, and the pages that share a picture a little later (.s-card) or ask for permissions (.s-settings) never ask; nor do the first pages except by "Start", because they are read upright.
+   */
   fullOnTap() {
-    if (!touch || !html.requestFullscreen) return;
-    const go = e => {
-      if (writing || isField(e.target) || e.target.closest?.('[data-field]')) return; // not while the keyboard opens
-      removeEventListener('pointerup', go, true); if (document.fullscreenElement) return void lock();
-      try { html.requestFullscreen({ navigationUI: 'hide' })?.then(lock, () => {}); } catch { /* not allowed here */ }
-    };
-    addEventListener('pointerup', go, true);
+    const down = new Set(), never = '[data-field], .tongues, .s-card, .s-settings';
+    const ask = () => { const f = screen.full; if (f.on || !f.can || down.size || performance.now() < Math.max(calm, unsure) || writing || isField(document.activeElement) || screen.wantsWindow || navigator.userActivation?.isActive === false) return; f.enter(); }; // the picture is laid out anew then: not under a finger that still holds the stick
+    addEventListener('pointerdown', e => { if (e.isPrimary) down.clear(); down.add(e.pointerId); }, true); addEventListener('pointercancel', e => down.delete(e.pointerId), true);
+    addEventListener('pointerup', e => { down.delete(e.pointerId); if (!standing && e.button <= 0 && (e.target.closest?.('#controls') || !e.target.closest?.(PRESS + ', ' + never))) ask(); }, true);
+    addEventListener('click', e => { if (e.target.closest?.(PRESS) && !isField(e.target) && !e.target.closest(never)) setTimeout(ask, 0); }, true);
   },
+  /** A browser took the whole screen away, not the game: -> true if that was a step back in the game (set by tg.js). */
+  onLost: null,
   measure,
   /** Does the phone itself lie on its side? The window alone does not tell: Telegram may open the page in a low one. */
   phoneWide() { const o = window.screen.orientation?.type; return o ? o.startsWith('landscape') : 'orientation' in window ? Math.abs(window.orientation) === 90 : window.screen.width > window.screen.height; },
 };
-function lock() { try { window.screen.orientation.lock('landscape').catch(() => {}); } catch { /* iPhones cannot */ } }
+let wasFull = false, calm = 0, unsure = 0; // unsure: a mouse, just lost: no click takes it back before it is known why
+const remember = window_ => { if (!touch) try { window_ ? sessionStorage.setItem(LEFT, '1') : sessionStorage.removeItem(LEFT); } catch { /* no storage */ } };
+/** On: forget. Off by the game's own menu or key: he wants a window. Off otherwise: a step back, another page in front of this one, the end of the game, or his wish, if he is still here a moment later. */
+function noteFull() {
+  const on = screen.full.on; if (on === wasFull) return; wasFull = on; if (on) return remember(false); if (performance.now() < calm) return remember(true);
+  if (!touch) unsure = performance.now() + 700;
+  const own = screen.full === browserFull, gone = () => screen.full.on || document.hidden || (own && !document.hasFocus());
+  setTimeout(() => { if (gone() || (own && screen.onLost?.())) return; setTimeout(() => { if (!gone()) remember(true); }, 450); }, 150);
+}
+function lock() { if (touch) try { window.screen.orientation.lock('landscape').catch(() => {}); } catch { /* iPhones cannot */ } }
 
 function readEdges() { // the phone's own edges (notch, home bar) and what Telegram says
   if (!document.body) return;
@@ -83,6 +114,6 @@ function soon() { measure(); for (const t of timers) clearTimeout(t); timers = [
 
 for (const k of ['resize', 'orientationchange', 'pageshow']) addEventListener(k, soon);
 for (const k of ['resize', 'scroll']) window.visualViewport?.addEventListener(k, measure);
-document.addEventListener('fullscreenchange', soon); document.addEventListener('focusin', soon);
+for (const k of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(k, () => screen.fullChanged()); document.addEventListener('focusin', soon);
 document.addEventListener('focusout', e => { if (touch && isField(e.target)) hold = performance.now() + 1200; soon(); });
 measure();
