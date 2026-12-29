@@ -26,7 +26,7 @@ function launch() {
 const L = launch();
 const inside = L.bridge && !!(L.data || (L.version && L.platform)) && L.platform !== 'unknown';
 
-let W = null, loading = null, backTo = null, backAt = 0;
+let W = null, loading = null, backTo = null, backAt = 0, lists = 0, listAt = -1e9; // lists: the phone's own lists of apps that lie over the page, and when the last one went
 const has = v => !!W && W.isVersionAtLeast?.(v);
 const attempt = f => { try { return f(); } catch (e) { return undefined; } };         // an old Telegram without some method must never stop the game
 
@@ -99,7 +99,10 @@ let step = !inside && history.state?.xona === 1, page = location.href;
 if (!inside) addEventListener('popstate', () => { if (!step) return; step = false; if (location.href !== page) history.replaceState(null, '', page); if (!backTo) return history.back(); goBack(); if (backTo) tg.back(backTo); }); // nothing to go back to in the room: then he leaves, as everywhere
 
 // In full screen a browser keeps the first back gesture (phones) and the first Esc (computers) for itself and only leaves full screen. If a page of the game is open, he meant that one.
-if (!inside) screen.onLost = () => { if (performance.now() - backAt < 600) return true; /* this browser gave the Esc to the page too: the step is done */ if (!backTo || screen.writing) return false; goBack(); return true; };
+if (!inside) screen.onLost = () => { if (lists || performance.now() - listAt < 1000) return true; /* the phone's list took it, not he: the page under it stays */ if (performance.now() - backAt < 600) return true; /* this browser gave the Esc to the page too: the step is done */ if (!backTo || screen.writing) return false; goBack(); return true; };
+
+/** navigator.share, and the page knows that the list is open. (A second tap is refused at once while the first list still stands: so they are counted.) */
+async function handOver(what) { lists++; try { return await navigator.share(what); } finally { lists--; listAt = performance.now(); } }
 
 export const tg = {
   inside,
@@ -129,7 +132,7 @@ export const tg = {
     const chat = 'https://t.me/share/url?url=' + encodeURIComponent(url) + (text ? '&text=' + encodeURIComponent(text) : '');
     if (W && has('6.1') && attempt(() => { W.openTelegramLink(chat); return true; })) return 'telegram';
     if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      try { await navigator.share({ title: document.title, text, url }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
+      try { await handOver({ title: document.title, text, url }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
     }
     return await copy(text ? text + '\n' + url : url) ? 'copied' : 'failed';
   },
@@ -137,7 +140,7 @@ export const tg = {
   /** Can the phone itself hand a picture to another app (its own sheet with Instagram and the others)? */
   canPass: file => matchMedia('(pointer: coarse)').matches && !!attempt(() => navigator.canShare({ files: [file] })),
   /** Resolves to true | 'cancelled' | false (not possible after all). Straight from a tap. */
-  async pass(file) { try { await navigator.share({ files: [file] }); return true; } catch (e) { return e?.name === 'AbortError' ? 'cancelled' : false; } },
+  async pass(file) { try { await handOver({ files: [file] }); return true; } catch (e) { return e?.name === 'AbortError' ? 'cancelled' : false; } },
   /** Android's Telegram gives a page no way to hand a picture to another app; Chrome does. false when it cannot be asked. The page may stay here if there is no Chrome, and nobody says so. */
   get canLeave() { return /^android/.test(L.platform) && has('7.6') && !!W.openLink; },
   leave: url => attempt(() => { W.openLink(url, { try_browser: 'chrome' }); return true; }) || false,

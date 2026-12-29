@@ -73,14 +73,16 @@ export const screen = {
   /** Does the phone itself lie on its side? The window alone does not tell: Telegram may open the page in a low one. */
   phoneWide() { const o = window.screen.orientation?.type; return o ? o.startsWith('landscape') : 'orientation' in window ? Math.abs(window.orientation) === 90 : window.screen.width > window.screen.height; },
 };
-let wasFull = false, calm = 0, unsure = 0; // unsure: a mouse, just lost: no click takes it back before it is known why
+let wasFull = false, calm = 0, awayAt = -1e9, unsure = 0; // unsure: a mouse, just lost: no click takes it back before it is known why
+let gone = false; const went = () => { gone = true; awayAt = performance.now(); }, came = () => { if (gone) awayAt = performance.now(); gone = false; }; // another app or window came or went; the page's own first focus is neither
+document.addEventListener('visibilitychange', () => document.hidden ? went() : came()); addEventListener('blur', went); addEventListener('focus', came);
 const remember = window_ => { if (!touch) try { window_ ? sessionStorage.setItem(LEFT, '1') : sessionStorage.removeItem(LEFT); } catch { /* no storage */ } };
 /** On: forget. Off by the game's own menu or key: he wants a window. Off otherwise: a step back, another page in front of this one, the end of the game, or his wish, if he is still here a moment later. */
 function noteFull() {
   const on = screen.full.on; if (on === wasFull) return; wasFull = on; if (on) return remember(false); if (performance.now() < calm) return remember(true);
   if (!touch) unsure = performance.now() + 700;
-  const own = screen.full === browserFull, gone = () => screen.full.on || document.hidden || (own && !document.hasFocus());
-  setTimeout(() => { if (gone() || (own && screen.onLost?.())) return; setTimeout(() => { if (!gone()) remember(true); }, 450); }, 150);
+  const at = performance.now(), own = screen.full === browserFull, over = () => screen.full.on || document.hidden || (own && (!document.hasFocus() || awayAt > at - 1500)); // a phone may tell of it only when he is back from the other app
+  setTimeout(() => { if (over() || (own && screen.onLost?.())) return; setTimeout(() => { if (!over()) remember(true); }, 450); }, 150);
 }
 function lock() { if (touch) try { window.screen.orientation.lock('landscape').catch(() => {}); } catch { /* iPhones cannot */ } }
 

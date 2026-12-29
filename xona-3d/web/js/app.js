@@ -330,8 +330,8 @@ function showLetter(l, back) {
   const send = (kind, file) => api.sendCard(room, l.id, kind, file).catch(moved), within = (p, s) => Promise.race([p, sleep(s * 1000).then(() => 'late')]);
   let page = null; const left = () => !page?.isConnected || page.inert; // he has gone back meanwhile: no window opens over another page
   /** Android's Telegram does nothing, and says nothing, when it is asked more than ten seconds after the last touch. After a slow line the picture waits for one more tap. */
-  const soon = (prepare, hand) => { let kept = null; return async () => {
-    const t = performance.now(), x = kept && t - kept.at < 6e5 ? kept.x : await prepare(); kept = null; if (left()) return null; if (performance.now() - t > 7000) { kept = { x, at: performance.now() }; return { text: T.showReady, again: T.showNow }; } return hand(x); }; };
+  const soon = (prepare, hand) => { let kept = null; return async since => { // since: the tap, when something else was waited for before
+    const t = since || performance.now(), x = kept && t - kept.at < 6e5 ? kept.x : await prepare(); kept = null; if (left()) return null; if (performance.now() - t > 7000) { kept = { x, at: performance.now() }; return { text: T.showReady, again: T.showNow }; } return hand(x); }; };
   /** The bot may not write to him yet: Telegram asks him, and it goes on. */
   const allowed = f => async () => { try { return await f(); } catch (e) { if (e?.code !== 'no_chat' || left()) throw e; if (tg.canAsk && await tg.askToWrite()) { S.me.canWrite = true; if (left()) return null; return await f(); } throw e; } };
   const told = f => async () => { try { return await f(); } catch (e) { if (e?.code === 'too_fast' && e.retry > 20) return { text: T.showLater(Math.ceil(e.retry / 60)), bad: true }; if (e?.code === 'no_chat') return { ...inChat(plainly(e)), bad: true }; throw e; } };
@@ -340,8 +340,8 @@ function showLetter(l, back) {
   const save = soon(async () => new URL((await send('file', await c.story())).url, location.origin).href, async url => { const how = await within(tg.save(url, 'momiq.jpg'), 90); return how === true ? { text: T.storySaved + ' ' + withLink(await copied) } : how ? null : intoChat(); });
   const toBot = [T.toBot, told(intoChat)], leave = soon(async () => (await send('file', await c.story())).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${S.me.roomId ? '&r=' + S.me.roomId : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
   const story = async () => {
-    copied = tg.copy(link).catch(() => false); const f = await c.story(); if (left()) return null; if (!(own && tg.canLeave) && tg.canPass(f)) { const how = await within(tg.pass(f), 60); if (how) return how === true ? { text: withLink(await copied) } : null; } // the link goes along: he puts it on the story himself. An old iPhone may never answer
-    if (own) return tg.canLeave ? leave() : tg.canSave ? save() : intoChat(); const a = document.createElement('a'); a.href = c.url; a.download = 'momiq.jpg'; a.click(); return { text: T.storySaved + ' ' + withLink(await copied) };
+    const at = performance.now(); copied = tg.copy(link).catch(() => false); const f = await c.story(), waited = performance.now() - at; if (left()) return null; if (!(own && tg.canLeave) && tg.canPass(f)) { const how = await within(tg.pass(f), 60); if (how) return how === true ? { text: withLink(await copied) } : null; if (waited > 1000) return { text: T.showReady, again: T.showNow }; /* the tap was too old by then: the next one hands it over at once */ } // the link goes along: he puts it on the story himself. An old iPhone may never answer
+    if (own) return tg.canLeave ? leave(at) : tg.canSave ? save() : intoChat(); const a = document.createElement('a'); a.href = c.url; a.download = 'momiq.jpg'; a.click(); return { text: T.storySaved + ' ' + withLink(await copied) };
   };
   const post = soon(allowed(async () => send('post', await c.post())), async got => { const how = got.id && tg.canSend ? await within(tg.send(got.id), 90) : false; return how === true ? { text: S.me.roomId ? T.postSent : T.postSentBot } : inChat(T.postInChat); });
   const sheet = own && tg.canLeave || tg.canPass(new File([new Uint8Array(9)], 'momiq.jpg', { type: 'image/jpeg' })); // whether a list with Instagram will come
