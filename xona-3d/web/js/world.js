@@ -60,9 +60,9 @@ const files = new Map(); let report = null, best = 0;
 function progress() { let have = 0, all = 0; for (const f of files.values()) { have += f.have; all += Math.max(f.all, f.have); } best = Math.max(best, all ? have / all * .92 : 0); report?.(best); }
 const full = url => new URL(String(url).replace(/^(\.{0,2}\/)+/, ''), ROOT).href;
 
-/** A phone's line drops for a moment now and then: a file that did not come is asked for twice more before giving up. */
+/** A phone's line drops for a moment now and then: a file that did not come is asked for three times more, over six seconds, before giving up. */
 async function fetchBytes(url, guess = 40000) {
-  for (let i = 0; ; i++) try { return await fetchOnce(url, guess); } catch (e) { if (i >= 2 || /: 4(?!29|08)\d\d$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 500 * 3 ** i)); }
+  for (let i = 0; ; i++) try { return await fetchOnce(url, guess); } catch (e) { if (i >= 3 || /: 4(?!29|08)\d\d$/.test(e.message)) throw e; await new Promise(r => setTimeout(r, 500 * 3 ** i)); }
 }
 async function fetchOnce(url, guess) {
   const f = { have: 0, all: guess }; files.set(url, f);
@@ -308,7 +308,7 @@ export async function createWorld(canvas, { quality = 'mid', onProgress, mood = 
 
   const failed = what => e => { console.warn(`world: ${what} is missing:`, e?.message ?? e); return null; };
   const [mats, room, colliders, places, tree, bulbs, gifts] = await Promise.all([
-    makeMaterials('data/materials.json').catch(failed('materials.json')), loadGltf('data/room.glb').catch(failed('room.glb')), readJson('data/colliders.json', 60000).catch(failed('colliders.json')), readJson('data/places.json', 1000).catch(failed('places.json')),
+    makeMaterials('data/materials.json'), loadGltf('data/room.glb'), readJson('data/colliders.json', 60000), /* without these three there is no room: the page says so and offers to try again */ readJson('data/places.json', 1000).catch(failed('places.json')),
     import('./tree.js').then(m => m.createTree({ loadGltf, makeMaterials, quality: state.quality })).catch(e => { failed('tree.js')(e); return plainTree().catch(failed('tree.glb')); }), readJson('data/bulbs.json', 6000).catch(failed('bulbs.json')),
     import('./gifts.js').then(m => m.createGifts({ makeMaterials, patchMaterial, quality: state.quality })).catch(failed('gifts.js'))]);
   took.load = performance.now() - clock;

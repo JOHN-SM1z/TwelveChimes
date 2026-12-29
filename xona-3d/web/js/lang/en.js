@@ -32,7 +32,7 @@ export default {
   turn: 'Swipe to turn',
 
   roomTitle: name => `${s(name)} room`,
-  noteDefault: 'Welcome! Write what you never dared to tell me and hide it.', noteOld: 'Welcome! Hide a letter for me.', // the usual one until December 29: rooms that still have it say the new one
+  noteDefault: 'Welcome! Write what you never dared to tell me and hide it.', noteBrief: 'Welcome! Write what you never dared to tell me.', noteOld: 'Welcome! Hide a letter for me.', // the usual one until December 29: rooms that still have it say the new one
   readyTitle: 'Now invite your friends', invite: 'Invite friends',
   readyText: 'Your friends hide the things they never dared to say. You go and find them.',
   waitTitle: 'Now we wait!', wait: bot => bot ? 'When someone hides a letter, the bot will tell you.' : 'When someone hides a letter, you will see it here.',
@@ -116,15 +116,15 @@ export default {
   // the short way of a guest (app.js, writeHere): write, send, his own room
   sendAnon: 'Send anonymously', sendAnonHint: host => `${host} will not see who wrote it`, sendNamed: 'Send with my name', sendNamedHint: me => `They will see: ${me}`, sendNamedAsk: 'You will type your name',
   briefHow: host => `We hide the letter in the room for you. ${host} will look for it and can show it to friends.`, guessTold: 'They may also guess who you are: you came here from their letter.', hideSelf: 'Choose the place myself',
-  waitsTitle: 'Your letter is not found yet', ownWhy: 'Now it is your turn: let your friends write to you too.', openOwn: 'Open my own room', opening: 'Opening…', anotherLetter: 'Write another letter',
-  mineTitle: 'Your room is ready!', enterOwn: 'Enter my room', yours: 'This is your own room.',
+  waitsTitle: 'Your letter has not been found yet', ownWhy: 'Now it is your turn: let your friends write to you too.', openOwn: 'Open my own room', opening: 'Opening…', anotherLetter: 'Write another letter',
+  mineTitle: 'Your room is ready!', enterOwn: 'Enter my room', mineText: 'Send the link to your friends: they hide letters, you go and find them.', whoText: 'Your friends will see it in your room. It is not added to the letter you sent.', yours: 'This is your own room.',
   // letters with a name and without
   byName: 'With my name', anon: 'Anonymous', anonLetter: 'Anonymous letter', anonMark: 'anonymous', letterCount: n => `Letters: ${n}`,
   whoAsk: 'Show who the letter is from?', whoMissing: 'Choose: with your name or anonymous?',
   nameTold: a => !a ? 'The owner of the room will see your name and character, can show the letter to friends and hide one in your room.' : `The owner of the room will see your name, character and Telegram (${a.username ? '@' + a.username : a.name}), can show the letter to friends and hide one in your room.`,
   anonTold: via => 'The owner of the room and the guests will not see who wrote it. But the owner can show the letter itself to friends.' + (via ? ' But the owner may guess: you came here from their letter.' : ''),
   accountOf: username => `Message @${username} on Telegram`, inTelegram: name => `Telegram: ${name}`,
-  sentBefore: anon => `Your letter was already sent last time, ${anon ? 'anonymously' : 'with your name'}. Your later changes are not in it. You can take it back in “Letters” and write a new one.`,
+  sentBefore: (anon, page) => `Your letter was already sent last time, ${anon ? 'anonymously' : 'with your name'}. Your later changes are not in it. ${page ? 'To take it back, press “Walk around”, then open the menu and “Letters”.' : 'You can take it back in “Letters” and write a new one.'}`,
   sentAnon: (host, bot) => `Now ${host} is looking for your letter and will not see who wrote it.` + (bot ? ' If you get a reply, the bot will bring it.' : ''),
   delAnonAsk: 'Delete the anonymous letter without reading it? You cannot get it back.',
   blockAnonAsk: 'Block the writer of this letter? Their anonymous letters will be deleted, and they will not be able to enter your room again. You will not be told who it is.', blockedAnon: 'The writer of the letter is blocked.',

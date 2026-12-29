@@ -3,12 +3,9 @@
 //                          \-> guest (somebody's room) -> room -> aim -> write -> confirm -> sent
 // Every module is loaded by itself; the room and the server are needed, everything else may be missing.
 import * as THREE from 'three';
-import { T, lang, speak, speaks, guess, noteOf, tabName } from './texts.js';
+import { T, lang, speak, speaks, guess, isName, noteOf, tabName } from './texts.js';
 import { createUI, COLORS } from './ui.js';
 import { screen, touch } from './screen.js';
-import { Toys, withoutToys } from './toys.js';
-import { picture, facing, cling, inTheWay, behindBow } from './hiding.js';
-import { lies } from './hiding.js';
 
 const query = new URLSearchParams(location.search), stubs = query.get('stub');
 const load = name => stubs === '1' || stubs?.split(',').includes(name) ? import(`../test/stubs/${name}.js`) : import(`./${name}.js`);
@@ -21,6 +18,7 @@ const V = () => new THREE.Vector3();
 
 const S = { mode: 'loading', me: null, room: null, owner: false, t: 0, draft: null, near: null, act: null, welcome: null, stand: null, held: null, reach: null, face: null }; // stand: where the figure is shown in the question "here?" (the player himself stays); held: colour of the letter in his hand; reach: the point he stretches to; face: he turns to this yaw
 let ui, api, tg, world, letters, player, camera, controls, people = null, avatarMod = null, avatar = null, host = null, tellAim = null;
+let Toys, withoutToys, picture, facing, cling, inTheWay, behindBow, lies; // toys.js and hiding.js: they come with the room, the first page does not wait for them
 let last = 0, drawn = 0, tick = 0, tooNear = false; const around = { solids: null, see: null, body: null }, still = { solids: null, see: null, body: null }; // what the figures touch (avatar.js, feel()): he himself; anybody who only stands there
 const cine = { on: false, pos: V(), at: V(), from: V(), fromAt: V(), t: 1, long: .9, shift: 0, shiftX: 0, nowUp: 0, nowLeft: 0, fov: 0, fromFov: 0 }, stage = { pos: V(), yaw: 0, turn: 0, spin: true };
 const v = V(), v2 = V(), chest = V(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), v2d = { x: 0, y: 0 };
@@ -62,24 +60,30 @@ function look(pos, at, { long = .9, up = 0, left = 0, fov = 0 } = {}) {
   cine.from.copy(world.camera.position); world.camera.getWorldDirection(cine.fromAt).multiplyScalar(at.distanceTo(pos)).add(cine.from); cine.pos.copy(pos); cine.at.copy(at); cine.long = long; cine.t = cine.on || long ? 0 : 1; cine.on = true; lens(up, left); }
 
 // ---------------------------------------------------------------- start
+/** What index.html only names (rel="x-..."): what his figure needs, or everything for the room. Asked for all at once, but after the first page, which would otherwise wait behind it on a slow line. */
+function fetchAhead(...what) { for (const e of document.querySelectorAll('link[rel^=x-]')) if (what.includes(e.dataset.for)) { const l = e.cloneNode(); l.rel = e.rel.slice(2); e.remove(); document.head.append(l); } }
 async function boot() {
   const kept = mem.get('lang'), own = [query.get('l'), ...navigator.languages || [navigator.language]]; speak(speaks(kept) ? kept : guess(own));
   ui = createUI(document.getElementById('ui'), { portrait, plainly, haptic: k => tg?.haptic(k === 'tap' ? 'light' : k) }); window.__game = game;
-  let p = 0, over = false, quiet = false, wish = null, loads = null; const step = x => { p = Math.max(p, x); if (!over && !quiet) ui.loading(p); }; step(.02);
+  let p = 0, over = false, quiet = false, straight = true /* nobody is asked to turn his phone before it is known that the room comes next: a guest's first page is an upright one */, wish = null, loads = null; const step = x => { p = Math.max(p, x); if (!over && !quiet) ui.loading(p, straight); }; step(.02);
   try {
     [{ tg }, { api }] = await Promise.all([load('tg'), load('api')]); tg.ready(); screen.fullOnTap(); if (!speaks(kept) && tg.user?.lang) { speak(guess([query.get('l'), tg.user.lang, ...own])); ui.spoken(); step(p); }
-    const knows = api.init().then(me => { S.me = me; }), things = () => loads ||= Promise.all([
+    fetchAhead('him'); if (!linked()) { fetchAhead('room'); straight = false; step(p); }
+    const knows = api.init().then(me => { S.me = me; }), things = () => fetchAhead('room') || (loads ||= Promise.all([
       knows, load('world').then(m => m.createWorld(document.getElementById('view'), { quality: settings.quality, onProgress: x => step(.05 + x * .8) })),
-      load('player'), load('controls').catch(warn), load('camera'), load('avatar').catch(warn), load('letters'),
-    ]);
+      load('player'), load('controls').catch(warn), load('camera'), load('avatar').catch(warn), load('letters'), import('./toys.js'), import('./hiding.js'),
+    ]));
     // Somebody who follows a link has come to write: that is his first page, before the room is loaded (it would make a slow phone stumble while he types), and nothing is asked before it.
-    const guest = linked() ? await knows.then(visit).then(r => r && !r.mine ? r : null).catch(() => null) /* a link that leads nowhere: arrive() says it */ : null;
+    let dead = null; const guest = linked() ? await knows.then(visit).then(r => r && !r.mine ? r : null).catch(e => { dead = e; return null; }) : null;
+    if (dead) { if (S.me) await language(false); throw dead; } // a link that leads nowhere, or no line: said at once, before anything is loaded or asked
+    if (!guest || api.mode !== 'server') { straight = false; step(p); }
     if (guest) {
       come(guest); await language(false); step(p);
-      if (api.mode === 'server') { quiet = true; ui.bare(); load('avatar').then(m => { avatarMod = m; }).catch(warn); wish = await new Promise(done => { ways = { ready: () => { things().catch(() => {}); }, walk: () => done(() => enter(guest, false, toRoom)), self: () => done(() => enter(guest, false, () => startHide())), mine: (room, first) => done(() => enter(room, first)) }; mode('guest'); short() ? writeHere() : notHere(); }); ways = inside; ui.hide(); quiet = false; step(p); }
+      if (api.mode === 'server') { quiet = true; ui.bare(); load('avatar').then(m => { avatarMod = m; }).catch(warn).then(() => { if (short() && !navigator.connection?.saveData) setTimeout(fetchAhead, 1500, 'room'); }); /* while he writes */ wish = await new Promise(done => { ways = { ready: () => { things().catch(() => {}); }, walk: () => done(() => enter(guest, false, toRoom)), self: () => done(() => enter(guest, false, () => startHide())), mine: (room, first) => done(() => enter(room, first)) }; mode('guest'); short() ? writeHere() : notHere(); }); ways = inside; ui.hide(); quiet = straight = false; step(p); }
     }
     const spoke = guest ? null : knows.then(() => language()).then(() => { step(p); if (!S.me.avatar || !S.me.name) ui.story(T.storyOwner); }); spoke?.catch(() => {}); // one is asked while the room is loading
     const got = await things();
+    ({ Toys, withoutToys } = got[7]); ({ picture, facing, cling, inTheWay, behindBow, lies } = got[8]);
     world = got[1]; const [, , { Player }, control, { FollowCamera }] = got; avatarMod = got[5]; world.resize();
     letters = got[6].createLetters(world); world.scene.add(letters.group);
     const hangs = world.tree?.group?.userData.toys, hard = hangs ? withoutToys(world.colliders, hangs.rows) : world.colliders; // the toys swing (toys.js): nothing hard stands in their place any more
@@ -157,7 +161,7 @@ function makeAvatar({ done, edit }) {
   ui.maker({
     parts: (avatarMod?.AVATAR_PARTS || []).map(p => { const [name, of] = T.parts[p.key] || [p.key, {}]; return { ...p, name, options: p.options.map(o => ({ ...o, name: of[o.id] || o.id })) }; }), name: S.me.name || begun.name || tg.user?.name || '', avatar: config, title: edit ? T.makerEdit : T.makerTitle, doneText: edit ? T.save : T.done,
     onChange: set, onName: name => note({ name }), onRandom: () => { tg.haptic('select'); avatar?.emote('wave'); /* a jump would take his hat out of the picture */ return set(avatarMod ? avatarMod.randomAvatar() : config); }, back: edit ? () => { avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar)); done(false); } : null,
-    onDone: async (name, a) => { S.me = { ...S.me, ...await api.saveAvatar(name, a, lang) }; tab.set('maker', null); tg.haptic('success'); avatar?.emote('wave'); await done(true); },
+    onDone: async (name, a) => { itIsMe(await api.saveAvatar(name, a, lang)); tab.set('maker', null); tg.haptic('success'); avatar?.emote('wave'); await done(true); },
   });
   portraitOf(stage.pos, stage.yaw, 2.05, edit ? .9 : 0); tg.back(ui.hasBack ? ui.back : null);
 }
@@ -176,9 +180,9 @@ function ready(sent = false) {
 }
 /** The way into his room, for everybody he wants to call: an invitation for a story, a chat in Telegram, or the bare link for any other place. back: where he came from; done: called once it has gone somewhere. */
 function share(back = toRoom, done, first = false) {
-  const room = S.me.roomId, door = api.door(room, lang), o = waysOut(inviteCard, { send: (kind, file) => api.sendCard(room, null, kind, file).catch(moved), link: door, shown: door.replace(/^https?:\/\//, '') });
+  const room = S.me.roomId, door = api.door(room, lang), o = waysOut(inviteCard, { send: (kind, file, signal) => api.sendCard(room, null, kind, file, signal).catch(moved), link: door, shown: door.replace(/^https?:\/\//, '') });
   const went = () => { done?.(); if (!refused) setTimeout(mayWrite, 1600); /* first he reads why */ }, gone = f => async () => { const out = await f(); if (out && !out.bad && !out.again) went(); return out; };
-  o.show({ title: first ? T.mineTitle : T.invite, alt: T.inviteAlt, say: T.readyText, back, home: first && T.enterOwn, tall: first, turn: () => { const was = hook(); turned = was + 1; mem.set('hook', hook()); return () => { turned = was; mem.set('hook', was); }; }, ways: [{ ...o.story, note: T.showText, run: gone(o.story.run) },
+  o.show({ early: true, title: first ? T.mineTitle : T.invite, alt: T.inviteAlt, high: first, say: first ? T.mineText : T.readyText, back, home: first && T.enterOwn, tall: first, turn: () => { const was = hook(); turned = was + 1; mem.set('hook', hook()); return () => { turned = was; mem.set('hook', was); }; }, ways: [{ ...o.story, note: T.showText, run: gone(o.story.run) },
     { icon: 'plane', text: 'Telegram', hint: T.friendsHint, run: gone(async () => { tg.tell(api.link(room), T.hooks[hook()] + ' ' + T.inviteTell); return { text: T.wait(willWrite()) }; }) },
     { icon: 'link', text: T.copyLink, hint: T.copyHint, run: gone(async () => { if (await tg.copy(door)) return { text: T.copied }; ui.link(door, () => share(back, done, first), async x => { const ok = await tg.copy(x); if (ok) went(); return ok; }); tg.back(ui.back); }) }] });
 }
@@ -214,8 +218,10 @@ function welcomeLetter(start) {
   if (!m?.pos || !m.opened && m.v !== 2) { m = { opened: false, v: 2, at: m?.at || Date.now(), ...nearSpot(start) }; mem.set(key, m); }
   S.welcome = { id: 'momiq', local: true, key, color: '#c8963a', from: { id: 'momiq', name: T.momiq }, sign: T.momiq, text: T.welcome(S.me.name), open: false, ...m }; S.room.letters = [S.welcome, ...S.room.letters.filter(l => !l.local)];
 }
-/** A side of something 9..24 u from the start, straight before him if there is one. */
+/** A side of something 9..24 u from the start, straight before him if there is one. KNOWN: the answer for the place where every room begins; asking anew costs a slow phone a third of a second, because the first ray sorts the whole room. */
+const KNOWN = { pos: [20, 0, 15], yaw: -2.214, is: () => ({ pos: [1.6251, 1.5, 1.2274], normal: [.74957, .19745, .63178] }) }; // measured with nearSpot itself, the same at every quality
 function nearSpot(start) {
+  if (start.yaw === KNOWN.yaw && start.pos.every((x, i) => x === KNOWN.pos[i])) return KNOWN.is();
   const from = v.fromArray(start.pos).add(v2.set(0, 1.5, 0)).clone(), d = V(); let best = null;
   for (const a of [0, 15, -15, 25, -25, 35, -35, 55, -55, 75, -75, 95, -95, 120, -120, 150, 180]) for (const y of [0, .06, -.05]) {
     const yaw = (start.yaw || 0) + a * Math.PI / 180, h = world.raycast(from, d.set(Math.sin(yaw), y, Math.cos(yaw)).normalize(), 24); if (!h || h.distance < 9) continue;
@@ -255,8 +261,8 @@ const goHome = () => { if (!named() && !S.me.roomId) return whoAreYou(goHome); h
   const off = ui.wait(T.opening), first = !S.me.roomId;
   try {
     if (first) await settle(); const room = first ? await api.createRoom({ title: T.roomTitle(S.me.name), note: T.noteDefault }) : await api.getRoom(S.me.roomId); if (first && !S.me.lang) speakTo(lang); S.me.roomId = room.id; history.replaceState(history.state, '', address());
-    if (!first) return ways.mine(room, false); come(room); mode('guest'); tg.haptic('success'); share(() => ways.mine(S.room, true), null, true); tg.back(ui.back);
-  } catch (e) { if (e?.code === 'no_room') return startAnew(); /* my link was changed on another device */ if (S.room && !ui.open) toRoom(); say(e); } finally { off(); homing = null; }
+    if (!first) return ways.mine(room, false); come(room); ui.hush(); ui.teach('', ''); /* nothing of the other room stays over this page */ mode('guest'); tg.haptic('success'); share(() => ways.mine(S.room, true), null, true); tg.back(ui.back);
+  } catch (e) { if (e?.code === 'no_room') return startAnew(); /* my link was changed on another device */ if (S.room && !ui.open) toRoom(); if (e?.code === 'name_empty') { S.me.name = ''; homing = null; whoAreYou(goHome); } /* the server sees no name in it */ say(e); } finally { off(); homing = null; }
 })(); };
 
 // ---------------------------------------------------------------- somebody from a link: write, send, done
@@ -264,31 +270,39 @@ const goHome = () => { if (!named() && !S.me.roomId) return whoAreYou(goHome); h
 const short = () => api.mode === 'server' && S.room.canLeave !== false;
 /** Where these pages lead: into the room that is there already. While it is not, boot() has its own: they end its waiting. */
 const inside = { ready() {}, walk: () => toRoom(), self: () => { toRoom(); startHide(); }, mine: (room, first) => { ui.hide(); enter(room, first); } }; let ways = inside;
-const named = () => S.me.name || tg.user?.name || '';
+const named = () => [S.me.name, tg.user?.name].find(isName) || '';
 /** Nobody asks a guest to dress a hero: he gets one, always the same, until he dresses one himself. */
 function given() { let a = mem.get('hero'); if (!a && avatarMod) mem.set('hero', a = { ...avatarMod.randomAvatar(), kind: 'bobo' }); return a; }
 /** Others are going to see him: from now on the server knows his name and his hero. */
-async function settle() { if (S.me.avatar && S.me.name) return; avatarMod ||= await load('avatar').catch(warn); S.me = { ...S.me, ...await api.saveAvatar(named(), S.me.avatar || given(), lang) }; }
+async function settle() { if (S.me.avatar && S.me.name && api.me?.name === S.me.name) return; /* a corrected name goes too */ avatarMod ||= await load('avatar').catch(warn); itIsMe(await api.saveAvatar(named(), S.me.avatar || given(), lang)); }
+/** What the server says about me. On a bad line it may come late, after I have got a room or allowed the bot to write: those two stay. */
+const itIsMe = me => { S.me = { ...S.me, ...me, roomId: me.roomId || S.me.roomId, canWrite: me.canWrite || S.me.canWrite }; };
 const figureOf = async a => { avatarMod ||= await load('avatar'); return avatarMod.avatarHush(a || avatarMod.defaultAvatar(), 480); };
 function writeHere(more = false) {
   const host = S.room.owner; if (!more && wrote() && !S.draft?.text?.trim()) return written();
   S.draft ||= { text: '', sign: named(), color: COLORS[Math.random() * COLORS.length | 0], open: false, pos: [0, 0, 0], normal: [0, 1, 0] };
-  ui.brief(S.draft, { host, note: noteOf(S.room.note) || T.noteDefault, name: named(), account: account(), via: cameByLetter(), figure: figureOf(host.avatar), onText: keepDraft, onSend: post, onLang: l => { speakTo(l); writeHere(more); }, onSelf: () => { if (S.draft.text.trim()) return ways.self(); S.draft = null; ways.walk(); } }); tg.back(cameByLetter() ? goHome : null);
+  const back = more || wrote() ? () => written() : null, note = noteOf(S.room.note); // from one more letter he can go back to his way home
+  ui.brief(S.draft, { host, note: !note || note === T.noteDefault ? T.noteBrief : note, onBack: back, name: named(), account: account(), via: cameByLetter(), figure: figureOf(host.avatar), onText: keepDraft, onSend: post, onStep: f => (wayBack = () => tg.back(f || back || homeward()))(), onLang: l => { speakTo(l); writeHere(more); }, onSelf: () => { if (S.draft.text.trim()) return ways.self(); S.draft = null; ways.walk(); } });
 }
+let wayBack = () => {}; // Telegram's back button on that page: out of the name field, to the page before, or home
+/** Telegram's own back button on these pages: home, for him who came by a letter in his room. */
+const homeward = () => cameByLetter() ? goHome : null;
 /** The room is for Telegram's guests only, and he is in a browser: his first page is the way there. */
-function notHere() { ui.telegram({ host: S.room.owner, link: inTelegram(), first: true }, () => ways.walk()); tg.back(ui.back); }
+function notHere() { ui.telegram({ host: S.room.owner, link: inTelegram(), first: true }, () => ways.walk()); tg.back(world ? ui.back : homeward()); /* before the room is loaded, back leaves the page */ }
 async function post(anon, name) {
-  const d = S.draft; d.anon = anon; d.sign = anon ? '' : name; d.open = false; d.text = d.text.trim(); if (!anon) S.me.name ||= name;
-  const { l, changed } = await deliver(d).catch(e => { if (e?.code !== 'only_telegram') throw e; S.room.canLeave = false; notHere(); return {}; }); if (!l) return; if (!S.me.lang) speakTo(lang); mine(l); keepDraft(); if (!anon) settle().catch(() => {}); tg.haptic('success'); written(l, changed); ways.ready(); if (!askedOnce) setTimeout(mayWrite, 1600); // the owner may answer him
+  const d = S.draft, room = S.room.id; tg.back(null); /* while the letter is on its way nobody is taken elsewhere */ d.anon = anon; d.sign = anon ? '' : name; d.open = false; d.text = d.text.trim();
+  const { l, changed } = await deliver(d).catch(e => { if (S.room.id !== room) return {}; if (e?.code !== 'only_telegram') { wayBack(); throw e; } S.room.canLeave = false; notHere(); return {}; }); if (!l) return;
+  if (S.room.id !== room) { drafts.delete(room); keepDraft(); return say(T.sentTitle); } // by the envelope at the top he has gone home meanwhile: it is no letter of this room
+  if (!anon) S.me.name = name; /* not before it has gone: he may correct it, or send without it after all */ if (!S.me.lang) speakTo(lang); mine(l); keepDraft(); if (!anon) settle().catch(() => {}); tg.haptic('success'); written(l, changed); ways.ready(); if (!askedOnce) setTimeout(mayWrite, 1600); // the owner may answer him
 }
 /** How his letter in this room stands (just: he has sent it this moment), and the way to his own. */
 function written(just = null, changed = false) {
   const l = just || S.room.letters.filter(x => x.mine).sort((a, b) => (b.reply?.at || 0) - (a.reply?.at || 0) || b.at - a.at)[0], host = S.room.owner.name;
-  ui.written({ title: just ? T.sentTitle : l.reply ? T.newsReply(host) : l.opened ? T.newsOpened(host) : T.waitsTitle, text: changed ? T.sentBefore(!!l.anon) : l.opened ? '' : (l.anon ? T.sentAnon : T.sentText)(host, willWrite()), answer: l.reply?.text || '', figure: figureOf(S.room.owner.avatar),
-    why: S.me.roomId ? '' : T.ownWhy, ownText: S.me.roomId ? T.menuItems.home : T.openOwn, onOwn: goHome, onAgain: () => writeHere(true), onWalk: () => ways.walk() }); tg.back(cameByLetter() ? goHome : null);
+  ui.written({ title: just ? T.sentTitle : l.reply ? T.newsReply(host) : l.opened ? T.newsOpened(host) : T.waitsTitle, text: changed ? T.sentBefore(!!l.anon, true) : l.opened ? '' : (l.anon ? T.sentAnon : T.sentText)(host, willWrite()), answer: l.reply?.text || '', figure: figureOf(S.room.owner.avatar),
+    why: S.me.roomId ? '' : T.ownWhy, ownText: S.me.roomId ? T.menuItems.home : T.openOwn, onOwn: goHome, onAgain: () => writeHere(true), onWalk: () => ways.walk() }); tg.back(homeward());
 }
 /** A browser knows no name, and his friends will see it over his room. */
-function whoAreYou(next) { const was = ui.open; ui.who({ doneText: T.openOwn, onDone: name => { S.me.name = name; next(); }, back: () => (was === 'written' ? written() : toRoom()) }); tg.back(ui.back); }
+function whoAreYou(next) { const was = ui.open; ui.who({ doneText: T.openOwn, onDone: name => { S.me.name = name; next(); }, back: () => (was === 'written' || ways !== inside /* no room to go to yet */ ? written() : toRoom()) }); tg.back(ui.back); }
 /** The three pictures once more; and the hand shows the walking again. */
 const howTo = paused(() => ui.how(S.owner ? T.storyOwner : T.storyGuest(S.room.owner.name), () => { can.walk = 0; walked = 0; toRoom(); }));
 const placesList = paused(() => learned('places') || ui.places((world.places || []).map(p => ({ ...p, name: T.placeNames[p.id] || p.name })), p => { toRoom(); jump(p); }, toRoom));
@@ -395,21 +409,22 @@ function waysOut(card, { send, link, shown }) {
   const own = tg.inside && api.mode === 'server', withLink = ok => ok ? T.linkCopied : T.addLink(shown), chat = [T.openBot, () => tg.chat(api.bot)], inChat = text => ({ text, button: chat }), within = (p, s) => Promise.race([p, sleep(s * 1000).then(() => 'late')]);
   let page = null; const left = () => !page?.isConnected || page.inert; // he has gone back meanwhile: no window opens over another page
   /** Android's Telegram does nothing, and says nothing, when it is asked more than ten seconds after the last touch. After a slow line the picture waits for one more tap. */
-  const soon = (prepare, hand) => { let kept = null; return async since => { // since: the tap, when something else was waited for before
-    const t = since || performance.now(), c = card(), x = kept && kept.c === c && t - kept.at < 6e5 ? kept.x : await prepare(); kept = null; if (left()) return null; if (performance.now() - t > 7000) { kept = { x, c, at: performance.now() }; return { text: T.showReady, again: T.showNow }; } return hand(x); }; };
+  const soon = (prepare, hand) => { let kept = null; const go = async since => { // since: the tap, when something else was waited for before
+    const t = since || performance.now(), c = card(), x = kept && kept.c === c && t - kept.at < 6e5 ? await Promise.resolve(kept.x).catch(() => prepare()) : (kept?.stop?.abort(), await prepare()); kept = null; if (left()) return null; if (performance.now() - t > 7000) { kept = { x, c, at: performance.now() }; return { text: T.showReady, again: T.showNow }; } return hand(x); };
+    go.ahead = () => { if (kept) { if (kept.c === card()) return; kept.stop?.abort(); /* another question: nobody wants the former picture any more, and it holds up the line */ kept = null; } const stop = new AbortController(), k = kept = { c: card(), at: performance.now(), x: null, stop }; k.x = prepare(stop.signal); k.x.catch(() => { if (kept === k) kept = null; }); }; return go; };
   /** The bot may not write to him yet: Telegram asks him, and it goes on. */
   const allowed = f => async () => { try { return await f(); } catch (e) { if (e?.code !== 'no_chat' || left()) throw e; if (tg.canAsk && await tg.askToWrite()) { S.me.canWrite = true; if (left()) return null; return await f(); } throw e; } };
   const told = f => async () => { try { return await f(); } catch (e) { if (e?.code === 'too_fast' && e.retry > 20) return { text: T.showLater(Math.ceil(e.retry / 60)), bad: true }; if (e?.code === 'no_chat') return { ...inChat(plainly(e)), bad: true }; throw e; } };
   const intoChat = async () => { if (left()) return null; await allowed(async () => send('story', await card().story()))(); return inChat(T.storyInChat); };
   let copied = null; // whether the link is in his clipboard: a promise, because nobody may wait for it before the picture is handed over
   const save = soon(async () => new URL((await send('file', await card().story())).url, location.origin).href, async url => { const how = await within(tg.save(url, 'momiq.jpg'), 90); return how === true ? { text: T.storySaved + ' ' + withLink(await copied) } : how ? null : intoChat(); });
-  const toBot = [T.toBot, told(intoChat)], leave = soon(async () => (await send('file', await card().story())).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${S.me.roomId ? '&r=' + S.me.roomId : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
+  const toBot = [T.toBot, told(intoChat)], leave = soon(async signal => (await send('file', await card().story(), signal)).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${S.me.roomId ? '&r=' + S.me.roomId : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
   const story = async () => {
     const at = performance.now(); copied = tg.copy(link).catch(() => false); const c = card(), f = await c.story(), waited = performance.now() - at; if (left()) return null; if (!(own && tg.canLeave) && tg.canPass(f)) { const how = await within(tg.pass(f), 60); if (how) return how === true ? { text: withLink(await copied) } : null; if (waited > 1000) return { text: T.showReady, again: T.showNow }; /* the tap was too old by then: the next one hands it over at once */ } // the link goes along: he puts it on the story himself. An old iPhone may never answer
     if (own) return tg.canLeave ? leave(at) : tg.canSave ? save() : intoChat(); const a = document.createElement('a'); a.href = c.url; a.download = 'momiq.jpg'; a.click(); return { text: T.storySaved + ' ' + withLink(await copied) };
   };
   const sheet = own && tg.canLeave || tg.canPass(new File([new Uint8Array(9)], 'momiq.jpg', { type: 'image/jpeg' })); // whether a list with Instagram will come
-  return { own, soon, allowed, told, within, inChat, story: { icon: 'insta', text: 'Instagram story', hint: sheet ? T.storyHint : T.storyReady, run: told(story) }, show: o => { page = ui.showCard({ picture: () => { const c = card(); return c.story().then(() => c.url); }, ...o }); } };
+  return { own, soon, allowed, told, within, inChat, story: { icon: 'insta', text: 'Instagram story', hint: sheet ? T.storyHint : T.storyReady, run: told(story) }, show: ({ early, ...o }) => { page = ui.showCard({ picture: () => { const c = card(); return c.story().then(() => { if (early && own && tg.canLeave) setTimeout(() => { if (c === card() && !left() && !document.hidden) leave.ahead(); }, 400); return c.url; }); }, ...o }); } }; // early: his own invitation, which says nothing of anybody else, lies ready on our server before he presses: Instagram's page then opens at the tap, not after the upload
 }
 /** The picture of a letter, large, and its ways out. */
 function showLetter(l, back) {

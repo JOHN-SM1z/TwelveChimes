@@ -37,7 +37,7 @@ export default {
   turn: 'Aylantirib ko‘rish uchun suring',
 
   roomTitle: name => `${ning(name)} xonasi`,
-  noteDefault: 'Xush kelibsiz! Aytolmagan gapingizni shu yerga yashiring.', noteOld: 'Xush kelibsiz! Menga xat yashirib keting.', // the usual one until December 29: rooms that still have it say the new one
+  noteDefault: 'Xush kelibsiz! Aytolmagan gapingizni shu yerga yashiring.', noteBrief: 'Xush kelibsiz! Aytolmagan gapingizni shu yerga yozing.', noteOld: 'Xush kelibsiz! Menga xat yashirib keting.', // the usual one until December 29: rooms that still have it say the new one
   readyTitle: 'Endi do‘stlaringizni chaqiring', invite: 'Do‘stlarni chaqirish',
   readyText: 'Do‘stlaringiz yuzingizga aytolmagan gapini yashiradi, siz qidirib topasiz.',
   waitTitle: 'Endi kutamiz!', wait: bot => bot ? 'Kimdir xat yashirsa, bot sizga yozadi.' : 'Kimdir xat yashirsa, shu yerda aytamiz.',
@@ -122,14 +122,14 @@ export default {
   sendAnon: 'Anonim yuborish', sendAnonHint: host => `${host} kim yozganini ko‘rmaydi`, sendNamed: 'Ismim bilan yuborish', sendNamedHint: me => `Ko‘rinadi: ${me}`, sendNamedAsk: 'Ismingizni yozasiz',
   briefHow: host => `Xatni xonaga o‘zimiz yashiramiz. ${host} uni qidirib topadi va do‘stlariga ko‘rsatishi mumkin.`, guessTold: 'Kimligingizni taxmin qilishi ham mumkin: siz uning xatidan keldingiz.', hideSelf: 'Joyini o‘zim tanlayman',
   waitsTitle: 'Xatingiz hali topilmadi', ownWhy: 'Endi navbat sizniki: do‘stlaringiz sizga ham yozsin.', openOwn: 'O‘z xonamni ochish', opening: 'Ochilyapti…', anotherLetter: 'Yana xat yozish',
-  mineTitle: 'Xonangiz tayyor!', enterOwn: 'Xonamga kirish', yours: 'Bu sizning xonangiz.',
+  mineTitle: 'Xonangiz tayyor!', enterOwn: 'Xonamga kirish', mineText: 'Havolani do‘stlaringizga yuboring: ular xat yashiradi, siz qidirib topasiz.', whoText: 'Uni xonangizga kirgan do‘stlaringiz ko‘radi. Yuborgan xatingizga qo‘shilmaydi.', yours: 'Bu sizning xonangiz.',
   // letters with a name and without
   byName: 'Ismim bilan', anon: 'Anonim', anonLetter: 'Anonim xat', anonMark: 'anonim', letterCount: n => `${n} ta xat`,
   whoAsk: 'Xat kimdan ekani ko‘rinsinmi?', whoMissing: 'Tanlang: ismingiz bilanmi yoki anonimmi?',
   nameTold: a => !a ? 'Xona egasi ismingiz va qahramoningizni ko‘radi, xatni do‘stlariga ko‘rsata oladi, xonangizga xat yashira oladi.' : `Xona egasi ismingiz, qahramoningiz va Telegramingizni (${a.username ? '@' + a.username : a.name}) ko‘radi, xatni do‘stlariga ko‘rsata oladi, xonangizga xat yashira oladi.`,
   anonTold: via => 'Xona egasi ham, mehmonlar ham kim yozganini ko‘rmaydi. Xatning o‘zini esa egasi do‘stlariga ko‘rsata oladi.' + (via ? ' Lekin egasi taxmin qilishi mumkin: siz uning xatidan keldingiz.' : ''),
   accountOf: username => `Telegramda yozish: @${username}`, inTelegram: name => `Telegramda: ${name}`,
-  sentBefore: anon => `Xat oldingi urinishdayoq yetib borgan ekan, ${anon ? 'anonim holda' : 'ismingiz bilan'}. Keyingi o‘zgarishlar unga kirmadi. Uni «Xatlar» ro‘yxatidan qaytarib olib, yangisini yozishingiz mumkin.`,
+  sentBefore: (anon, page) => `Xat oldingi urinishdayoq yetib borgan ekan, ${anon ? 'anonim holda' : 'ismingiz bilan'}. Keyingi o‘zgarishlar unga kirmadi. ${page ? 'Uni qaytarib olish uchun «Xonani aylanish»ni bosing, keyin menyudan «Xatlar»ni oching.' : 'Uni «Xatlar» ro‘yxatidan qaytarib olib, yangisini yozishingiz mumkin.'}`,
   sentAnon: (host, bot) => `Endi ${host} xatingizni qidiradi. Kim yozganini u ko‘rmaydi.` + (bot ? ' Javob yozsa, bot sizga yetkazadi.' : ''),
   delAnonAsk: 'Anonim xat o‘qilmasdan o‘chirilsinmi? Uni qaytarib bo‘lmaydi.',
   blockAnonAsk: 'Bu xatni yozgan odam bloklansinmi? Uning anonim xatlari o‘chadi va u xonangizga boshqa kira olmaydi. Kimligi ko‘rsatilmaydi.', blockedAnon: 'Xatni yozgan odam bloklandi.',

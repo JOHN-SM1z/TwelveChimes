@@ -1,6 +1,6 @@
 // Everything the player reads and taps. Knows nothing about 3D or the server: app.js passes data and callbacks.
 // Safety: words of other people reach the page only through h(), which uses textContent. No innerHTML anywhere.
-import { T, when, LANGS, ASK, lang } from './texts.js';
+import { T, when, LANGS, ASK, lang, isName } from './texts.js';
 import { screen } from './screen.js';
 
 export const COLORS = ['#a3262a', '#2e6b45', '#2f4f8a', '#c8963a', '#c4707f', '#e9dcc2']; // same order as T.colors
@@ -105,12 +105,12 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
 
   // ---- loading and errors ----
   let load = null;
-  function loading(p) {
+  function loading(p, straight) {
     if (!load) {
       load = { name: h('h1', null, T.game), bar: h('div.bigstar', { role: 'progressbar', 'aria-label': T.loadingLabel, 'aria-valuemin': 0, 'aria-valuemax': 100 }, h('i.empty'), h('i.fill')), go: null };
       load.el = h('div.loading', null, load.bar, load.name, divider(), screen.touch && h('div.tilt', null, h('i.phone'), turnWords = h('span', null, T.turnPhone))); root.append(load.el);
     }
-    load.el.style.setProperty('--p', p); load.bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
+    load.el.classList.toggle('straight', !!straight); load.el.style.setProperty('--p', p); load.bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
   }
   /** The first pages of a guest need no room: the picture of loading goes away until loading() is called again. */
   function bare() { load?.el.remove(); load = null; stage.inert = false; }
@@ -346,7 +346,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     peek?.().then(src => { img.src = src; img.onload = () => b.classList.add('in'); }, () => {}); return b;
   }
   /** A picture, large, and where it may go: of a letter, or the invitation into his room. ways: [{ icon, text, hint, run }]; run() says what came of it: { text, button: [text, f], again } or nothing. Nothing goes out by itself. */
-  function showCard({ picture, ways, back, turn, title = T.showTitle, alt = T.showAlt, say: words = T.showText, home: homeText = T.back, tall = false }) { // turn(): another picture, please; words: what stands below at first
+  function showCard({ picture, ways, back, turn, high, title = T.showTitle, alt = T.showAlt, say: words = T.showText, home: homeText = T.back, tall = false }) { // turn(): another picture, please; words: what stands below at first (high: under the title, he reads it before he chooses)
     const img = h('img', { alt }), frame = h('figure.whole', null, img), told = h('div.outcome', { role: 'status' }, h('p', null, words)), paint = () => { const me = ++painted; return picture().then(src => { if (me !== painted) return; img.src = src; img.onload = () => frame.classList.add('in'); }); }, first = () => paint().catch(e => { told.replaceChildren(h('p.err', null, plainly(e))); }); let painted = 0; first();
     if (turn) frame.append(h('button.btn.quiet.turn', { onclick: () => { const now = performance.now(); if (now - last < (pressed ? 300 : 600)) return; pressed ||= frame; last = now; plain(); const undo = turn(); paint().catch(e => { undo?.(); told.replaceChildren(h('p.err', null, plainly(e))); }); } }, icon('dice'), h('span', null, T.otherHook)));
     const home = h('button.btn.quiet.back', { onclick: back }, h('span', null, homeText || T.back)), feet = h('div.feet', null, home);
@@ -358,7 +358,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     };
     const plain = () => { told.replaceChildren(h('p', null, words)); feet.replaceChildren(home); buttons.forEach((b, i) => { b.classList.remove('once-more'); b.querySelector('small').textContent = ways[i].hint; }); }; // another picture: nothing is ready yet
     const buttons = ways.map(w => { const word = h('small', null, w.hint), b = h('button.btn.main.way-out', { onclick: () => press(b, word, w.hint, w.run, w.note) }, icon(w.icon), h('span', null, h('b', null, w.text), word)); return b; });
-    const el = h('div', null, frame, h(ways.length > 2 ? 'div.outs.many' : 'div.outs', null, fit(h('h2', null, title), title), ...buttons, told, feet)); return show('card', el, { back, label: title, tall });
+    const el = h('div', null, frame, h(ways.length > 2 ? 'div.outs.many' : 'div.outs', null, fit(h('h2', null, title), title), high && told, ...buttons, !high && told, feet)); return show('card', el, { back, label: title, tall });
   }
   /** The owner answers a letter he has found. d.text: what he writes, kept by app.js until it has gone. While it is on its way everything waits. */
   function reply({ who, text }, d, { onSend, back }) {
@@ -391,32 +391,33 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   const choice2 = (id, title, sub, onclick) => h('button.btn.main.way-out', { onclick }, icon(id), h('span', null, h('b', null, title), h('small', null, sub)));
   /** The whole of it on one page: the question, the paper, and two ways to send. Which of them he presses says whether his name goes along; what the owner will see stands on the button.
       d.text: kept by app.js. name: '' in a browser, then he is asked for it when he wants to sign. figure: a promise of the owner's picture. */
-  function brief(d, { host, note, name, account, via, figure, onText, onSend, onSelf, onLang }) {
-    let busy = false; const err = h('p.err', { role: 'alert' }), left = h('small.left'), area = h('textarea', { maxlength: 300, rows: 4, placeholder: T.writeHook, 'aria-label': T.writeTitle, autocomplete: 'off', spellcheck: 'false' });
+  function brief(d, { host, note, name, account, via, figure, onText, onSend, onSelf, onLang, onBack, onStep }) {
+    let busy = false, since = 0; /* the second half of a double tap on the button that was here before is no answer */ const err = h('p.err', { role: 'alert' }), left = h('small.left'), area = h('textarea', { maxlength: 300, rows: 4, placeholder: T.writeHook, 'aria-label': T.writeTitle, autocomplete: 'off', spellcheck: 'false' });
     const count = () => { const n = 300 - area.value.length; left.textContent = n <= 80 ? T.left(n) : ''; }; area.value = d.text; count(); area.addEventListener('input', () => { d.text = area.value; count(); err.textContent = ''; onText(); });
     const send = async (b, anon, who = name) => {
-      if (busy) return; if (!area.value.trim()) { err.textContent = T.textMissing; area.focus({ preventScroll: true }); return; } if (!anon && !who) return sign();
+      if (busy || performance.now() - since < 350) return; if (!area.value.trim()) { err.textContent = T.textMissing; area.focus({ preventScroll: true }); return; } if (!anon && !who) return sign();
       busy = true; const all = [...el.querySelectorAll('button, textarea, input')], word = b.querySelector('small') || b.lastChild, was = word.textContent; for (const x of all) x.disabled = true; err.textContent = ''; word.textContent = T.sending; b.classList.add('once-more');
-      try { await onSend(anon, who); } catch (x) { for (const y of all) y.disabled = false; word.textContent = was; b.classList.remove('once-more'); err.textContent = plainly(x); } busy = false;
+      try { await onSend(anon, who); } catch (x) { for (const y of all) y.disabled = false; word.textContent = was; b.classList.remove('once-more'); err.textContent = plainly(x); if (b.isConnected) b.focus({ preventScroll: true }); /* it was lost with the button */ } busy = false;
     };
-    const both = () => ways.replaceChildren(choice2('mask', T.sendAnon, T.sendAnonHint(host.name), e => send(e.currentTarget, true)), choice2('user', T.sendNamed, name ? T.sendNamedHint(account?.username ? `${name}, @${account.username}` : account?.name || name) : T.sendNamedAsk, e => send(e.currentTarget, false)));
-    const sign = () => { const i = h('input', { type: 'text', maxlength: 24, placeholder: T.namePlaceholder, 'aria-label': T.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'send' }), go = main(T.send, () => { const who = i.value.trim(); if (!who) { err.textContent = T.nameMissing; i.focus({ preventScroll: true }); return; } send(go, false, who); });
-      i.addEventListener('input', () => { err.textContent = ''; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); }); ways.replaceChildren(h('label.sign-here', null, h('span', null, T.name), i), h('div.pair', null, quiet(T.back, both), go)); i.focus({ preventScroll: true }); };
+    const both = () => { since = performance.now(); onStep(null); ways.replaceChildren(choice2('mask', T.sendAnon, T.sendAnonHint(host.name), e => send(e.currentTarget, true)), choice2('user', T.sendNamed, name ? T.sendNamedHint(account?.username ? `${name}, @${account.username}` : account?.name || name) : T.sendNamedAsk, e => send(e.currentTarget, false))); };
+    const sign = () => { since = performance.now(); onStep(() => { delete d.typed; both(); }); const i = h('input', { type: 'text', maxlength: 24, placeholder: T.namePlaceholder, 'aria-label': T.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'send' }), go = main(T.send, () => { if (performance.now() - since < 350) return; const who = i.value.trim(); if (!isName(who)) { err.textContent = T.nameMissing; i.focus({ preventScroll: true }); return; } send(go, false, who); });
+      i.value = d.typed || ''; d.typed = i.value; i.addEventListener('input', () => { err.textContent = ''; d.typed = i.value; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); }); ways.replaceChildren(h('label.sign-here', null, h('span', null, T.name), i), h('div.pair', null, quiet(T.back, () => { if (performance.now() - since > 350) { delete d.typed; both(); } }), go)); i.focus({ preventScroll: true }); };
     const ways = h('div.ways2'), el = h('div', null, h('div.lang', { role: 'group', 'aria-label': ASK.join(' · ') }, LANGS.map(([l, words]) => h('button', { lang: l, 'aria-label': words, 'aria-pressed': String(l === lang), onclick: () => { if (l !== lang) onLang(l); } }, l.toUpperCase()))),
-      h('div.asker', null, shape(figure), h('div.bubble', null, named(host.name), h('p', null, note))), h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), area, left), h('div.send', null, err, ways, h('p.tiny', null, T.briefHow(host.name) + (via ? ' ' + T.guessTold : ''))), quiet(T.hideSelf, onSelf));
-    both(); return show('brief', el, { label: T.writeTitle, tall: true, focus: screen.touch ? null : area });
+      h('div.asker', null, shape(figure), h('div.bubble', null, named(host.name), h('p', null, note))), h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), area, left), h('div.send', null, err, ways, h('p.tiny', null, T.briefHow(host.name) + (via ? ' ' + T.guessTold : ''))), onBack ? h('div.pair', null, quiet(T.back, onBack), quiet(T.hideSelf, onSelf)) : quiet(T.hideSelf, onSelf));
+    if (d.typed === undefined) both(); else sign(); /* the language was changed while he wrote his name */ return show('brief', el, { back: onBack || null, label: T.writeTitle, tall: true, focus: screen.touch ? null : area });
   }
   /** It is hidden. One large button leads on: to his own room. */
   function written({ title, text, answer, figure, why, ownText, onOwn, onAgain, onWalk }) {
+    const words = h('p.words', null, answer), more = () => words.classList.toggle('more', words.scrollHeight - words.clientHeight - words.scrollTop > 8); if (answer) { words.addEventListener('scroll', more, { passive: true }); new ResizeObserver(more).observe(words); }
     const since = performance.now(), calm = f => () => { if (performance.now() - since > 500) f(); }; // the second half of a double tap on "send" chooses nothing here
-    return show('written', h('div', null, shape(figure), fit(h('h2', null, title), title), text && h('p.text', null, text), answer && h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), h('p.words', null, answer)),
+    return show('written', h('div', null, shape(figure), fit(h('h2', null, title), title), text && h('p.text', null, text), answer && h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), words),
       why && h('p.own', null, why), h('button.btn.main.go-own', { onclick: calm(onOwn) }, icon('home'), h('span', null, ownText)), h('div.pair', null, quiet(T.anotherLetter, calm(onAgain)), quiet(T.walk, calm(onWalk)))), { label: title, tall: true });
   }
   /** Only in a browser: over his room his friends will read his name. */
   function who({ doneText, onDone, back }) {
-    const err = h('p.err', { role: 'alert' }), i = h('input', { type: 'text', maxlength: 24, placeholder: T.namePlaceholder, 'aria-label': T.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' }), go = main(doneText, () => { const v = i.value.trim(); if (v) return onDone(v); err.textContent = T.nameMissing; i.focus({ preventScroll: true }); });
+    const err = h('p.err', { role: 'alert' }), i = h('input', { type: 'text', maxlength: 24, placeholder: T.namePlaceholder, 'aria-label': T.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' }), go = main(doneText, () => { const v = i.value.trim(); if (isName(v)) return onDone(v); err.textContent = T.nameMissing; i.focus({ preventScroll: true }); });
     i.addEventListener('input', () => { err.textContent = ''; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
-    return show('who', h('div', null, h('h2', null, T.name), h('label.sign-here', null, i), err, go, quiet(T.back, back)), { back, label: T.name, tall: true, focus: i });
+    return show('who', h('div', null, h('h2', null, T.name), h('p.text', null, T.whoText), h('label.sign-here', null, i), err, go, quiet(T.back, back)), { back, label: T.name, tall: true, focus: i });
   }
   /** Small signs at the bottom while the room stays visible and walkable (aiming, last question). */
   function bar(name, title, text, buttons, back) { return show(name, h('div', null, title && h('h2.plate', null, title), text && h('p.italic.plate.tip', null, text), h('div.pair', null, buttons)), { back, label: title || text }); }

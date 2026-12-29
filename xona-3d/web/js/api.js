@@ -33,15 +33,18 @@ const token = n => { const a = crypto.getRandomValues(new Uint8Array(n)); return
 function secret() { const k = 'xona.secret' + as(); let s = store.get(k); if (!/^[\w-]{43}$/.test(s || '')) store.set(k, s = token(32)); return s; }       // 256 random bits: who has it is this guest
 
 // ------------------------------------------------------------ the server
-let hello = null, me = null, since = null;
+const written = () => { try { const h = JSON.parse(document.querySelector('meta[name=hello]')?.content || 'null'); return h?.app === 'yangi-yil-xonasi' ? h : null; } catch { return null; } };       // our server has already said hello inside the page itself
+let hello = null, me = null, since = null, ahead = null, aheadRoom = null, floor = Infinity; // floor: the news number of the room that was asked for ahead
 
+/** credentials: there are no cookies here; but with 'omit' a browser opens a second connection for these questions, almost a second from Tashkent. */
 async function ask(path, { method = 'GET', body, limit = 12000, signal, file } = {}) {
+  if (method !== 'GET' && path.startsWith('rooms')) ahead = null; // what was asked for before is no longer true
   const stop = new AbortController(), t = setTimeout(() => stop.abort(), limit), end = () => stop.abort(); signal?.addEventListener('abort', end);
   const headers = hello?.telegram && tg.inside && tg.initData && !as() ?       // a server without the bot's key knows everybody by the browser's secret
     { Authorization: 'tma ' + tg.initData } : { Authorization: 'guest ' + secret() };             // web servers keep this header out of their logs
   if (body || file) headers['Content-Type'] = file ? file.type : 'application/json';
   try {
-    const r = await fetch('/api/' + path, { method, headers, body: file || body && JSON.stringify(body), signal: stop.signal, cache: 'no-store', credentials: 'omit' });
+    const r = await fetch('/api/' + path, { method, headers, body: file || body && JSON.stringify(body), signal: stop.signal, cache: 'no-store', credentials: 'same-origin' });
     const out = await r.json().catch(() => null);
     if (r.ok && out) return out;
     throw new ApiError(out?.error || (r.status === 429 ? 'too_fast' : r.status >= 502 && r.status <= 504 ? 'busy' : 'server'), out?.retry || 0);
@@ -54,13 +57,13 @@ async function sure(path, options) {
 
 /** true: our server; false: certainly none; throws 'offline' when nobody answers although there should be one. */
 async function find() {
-  if (!/^https?:$/.test(location.protocol)) return false;
+  if (!/^https?:$/.test(location.protocol)) return false; if (hello = written()) { store.set('xona.server', '1'); return true; }
   const linked = api.linkedRoom(), known = store.get('xona.server') === '1' || !!linked && !load().rooms[linked];       // somebody's link means there is a server: never tell a guest that the room does not exist only because the line was bad
   let busy = 0;
   for (const limit of [1500, 6000]) {
     const stop = new AbortController(); let late = false; const t = setTimeout(() => { late = true; stop.abort(); }, limit);
     try {
-      const r = await fetch('/api/hello', { signal: stop.signal, cache: 'no-store', credentials: 'omit' }), h = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
+      const r = await fetch('/api/hello', { signal: stop.signal, cache: 'no-store', credentials: 'same-origin' }), h = r.ok && /json/.test(r.headers.get('content-type') || '') ? await r.json() : null;
       if (h?.app === 'yangi-yil-xonasi') { hello = h; store.set('xona.server', '1'); return true; }
       if (r.status === 429) { busy = Math.min(5, +r.headers.get('retry-after') || 2); await sleep(busy * 1000); continue; }
       if (r.ok || r.status === 404 || r.status === 501) return store.get('xona.server') === '1' ? fail('server') : false;        // somebody answered and it is not our server
@@ -70,10 +73,10 @@ async function find() {
   }
   return fail(busy ? 'busy' : 'offline', busy);
 }
-const keep = m => { if (since === null) since = m.news; const { news, ...rest } = m; return me = rest; };
+const keep = m => { if (since === null) since = Math.min(m.news, floor); const { news, ...rest } = m; rest.roomId ||= me?.roomId ?? null; /* a late answer does not take back a room made meanwhile */ store.set('xona.room', rest.roomId || ''); return me = rest; };
 /** What is remembered of my rooms goes along when one is made, renamed or gets a new number; its theme stays. */
 function noted(r) {
-  if (!me) return r; const { id, theme, title, hidden } = r, all = me.rooms ||= [], x = all.find(x => x.theme === theme); if (!x || x.id === me.roomId) me.roomId = id;       // a new one is always of the present theme
+  if (!me) return r; const { id, theme, title, hidden } = r, all = me.rooms ||= [], x = all.find(x => x.theme === theme); if (!x || x.id === me.roomId) store.set('xona.room', me.roomId = id);       // a new one is always of the present theme
   if (x) Object.assign(x, { id, title, hidden }); else all.unshift({ id, theme, title, made: Date.now(), hidden }); return r;
 }
 
@@ -87,7 +90,8 @@ const remote = {
   async newLink(room) { return noted(await ask(`rooms/${room}/newlink`, { method: 'POST' })); },
   cleanRoom: room => sure(`rooms/${room}/clean`, { method: 'POST' }),
   async forgetMe() { await sure('me', { method: 'DELETE' }); return forgotten(); },
-  getRoom: id => ID.test(id) ? sure('rooms/' + id) : fail('no_room'),
+  /** The first time it has perhaps been asked for already, beside "who am I". It may be a moment older than that answer: news count from the older of the two (since). */
+  async getRoom(id) { const a = ahead; if (a?.id === id && performance.now() - a.at < 15000) { ahead = null; const r = await a.room; if (!(r instanceof ApiError)) return r; if (/^(no_room|blocked)$/.test(r.code)) throw r; } return ID.test(id) ? sure('rooms/' + id) : fail('no_room'); },
   /** cid: the letter's own number. Sent twice with the same one it is one letter, as it arrived first (then with again: true). */
   /** Without a place (pos) the server hides it. */
   leaveLetter: (room, l) => sure(`rooms/${room}/letters`, { method: 'POST', body: { ...l, pos: plain(l.pos), normal: plain(l.normal), cid: l.cid || token(12) } }),
@@ -104,6 +108,7 @@ const remote = {
     document.addEventListener('visibilitychange', seen); addEventListener('online', seen);
     const pause = ms => new Promise(r => { const t = setTimeout(r, ms); wakeUp = () => { clearTimeout(t); r(); }; });
     (async () => {
+      await aheadRoom; // since is known only then
       while (on) {
         if (asleep()) { await pause(3600000); continue; }
         const long = cut < 3, began = performance.now(); stop = new AbortController();
@@ -163,7 +168,7 @@ const local = {
     if (blocked(who) || blocked(who + ' anon')) fail('blocked');
     for (const l of all) if (mine || (l.opened && l.open)) { if (l.anon) nameless.push(l.at); else if (l.by !== r.owner && !blocked(l.by)) guests[l.by] = mine ? l.at : null; }
     const { name, avatar } = person(d, r.owner);
-    return { id, title: r.title, note: r.note, theme: r.theme, owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, canLeave: true, onlyTelegram: false,
+    return { id, title: r.title, note: r.note, theme: r.theme, owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, canLeave: true, onlyTelegram: false, news: 0,
       guests: Object.entries(guests).sort((a, b) => b[1] - a[1]).map(([g, at]) => ({ ...person(d, g), at })), nameless: nameless.length ? { letters: nameless.length, at: mine ? Math.max(...nameless) : null } : null,
       letters: all.filter(l => mine || l.by === who || (l.opened && l.open)).map(l => ({ ...view(d, l, !mine || l.opened || l.by === who, l.by === who), home: homeOf(d, l, r.owner) })) };
   },
@@ -227,6 +232,8 @@ export const api = {
     return started ||= (async () => {
       const server = await find(); how = server ? remote : local; api.mode = server ? 'server' : 'local';
       tg.onWrite = ok => { if (server && me?.telegram) ask('me/write', { method: 'POST', body: { allowed: ok } }).then(keep).catch(() => {}); };
+      // The server is far away and every question takes a third of a second: the room he will want, of the link or his own of last time, is asked for together with who he is. Reading a room changes nothing.
+      const id = server && (api.linkedRoom() || store.get('xona.room')); if (ID.test(id || '')) { ahead = { id, at: performance.now(), room: ask('rooms/' + id).then(r => { floor = r.news; if (since !== null && floor < since) since = floor; return r; }).catch(e => e) }; aheadRoom = ahead.room; }
       return how.init();
     })().catch(e => { started = null; throw e; });
   },
@@ -245,7 +252,7 @@ export const api = {
   },
 
   /** The picture of a letter on its way out (server/cards.py). kind: 'post' for a chat or a channel, 'story' into his own chat with the bot, 'file' for his phone. Without a letter: the invitation into his own room (only 'story' and 'file'). Not twice by itself: it is large, and he sees when it has failed. */
-  sendCard: (room, letter, kind, file) => ask(`rooms/${room}${letter ? '/letters/' + letter : ''}/card/${kind}`, { method: 'POST', file, limit: 45000 }),
+  sendCard: (room, letter, kind, file, signal) => ask(`rooms/${room}${letter ? '/letters/' + letter : ''}/card/${kind}`, { method: 'POST', file, signal, limit: 45000 }),
   get bot() { return hello?.bot || null; },
   /** The address to share. */
   link(id) {

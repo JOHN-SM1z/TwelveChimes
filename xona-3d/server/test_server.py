@@ -126,6 +126,23 @@ class Rules(unittest.TestCase):
         self.assertGreater(min(math.dist(x, y) for i, x in enumerate(places) for y in places[:i]), 1); self.assertEqual(len({tuple(x) for x in places}), 11)
         seen = s.api('egasi7', 'GET', f'rooms/{room}')[1]['letters']; own = s.leave('m79', room)[1]['id']; other = [l for l in s.api('egasi7', 'GET', f'rooms/{room}')[1]['letters'] if l['id'] == own][0]; self.assertEqual({frozenset(l) for l in seen}, {frozenset(other)})
         self.assertEqual(put('m70', text='')[1]['error'], 'text_empty')
+    def test_a_name_after_a_letter_without_one(self):
+        """A browser that first wrote without a name and then with it: the owner reads the name at once, as of anybody new, and nothing about the first letter."""
+        s = self.s; room = s.person('egasi21', room=True); before = s.api('egasi21', 'GET', 'me')[1]['news']
+        one = s.leave('mehmon21', room, 'birinchi', anon=True, sign='')[1]; made = s.sql("SELECT made FROM users WHERE id=(SELECT writer FROM letters WHERE id=?)", one['id'])[0][0]; time.sleep(.02)
+        self.assertEqual(s.api('mehmon21', 'GET', 'me')[1]['name'], ''); two = s.leave('mehmon21', room, 'ikkinchi', anon=False, sign='Aziz')[1]; self.assertEqual(s.api('mehmon21', 'GET', 'me')[1]['name'], 'Aziz')
+        news = s.api('egasi21', 'GET', f'news?since={before}&wait=0')[1]['events']; self.assertEqual([(x['letterId'], x['from'].get('name')) for x in news if x['type'] == 'letter'], [(one['id'], ''), (two['id'], 'Aziz')])
+        self.assertGreater(s.sql("SELECT made FROM users WHERE name='Aziz'")[0][0], made)      # the day of the letter without a name stands nowhere
+        r = s.api('egasi21', 'GET', f'rooms/{room}')[1]; self.assertEqual([g['name'] for g in r['guests']], ['Aziz']); s.api('egasi21', 'POST', f"rooms/{room}/letters/{one['id']}/open"); r = s.api('egasi21', 'GET', f'rooms/{room}')[1]; self.assertNotIn('Aziz', json.dumps([l for l in r['letters'] if l['id'] == one['id']], ensure_ascii=False))
+    def test_a_place_of_its_own(self):
+        """No two letters in one place while another is free, however full the room is."""
+        s = self.s; spots = server.SPOTS['yangi-yil-2027']; room = s.person('egasi22', room=True); r = s.app.store.db.execute('SELECT * FROM rooms WHERE id=?', (room,)).fetchone(); taken = []
+        class Full:
+            def execute(self, *a): return [{'pos': json.dumps(p)} for p in taken]
+        class Store: db = Full()
+        for _ in range(len(spots)): taken.append(server.Store._place(Store(), r)[0])
+        self.assertEqual(len({tuple(p) for p in taken}), len(spots)); self.assertIn(server.Store._place(Store(), r)[0], [x[:3] for x in spots])      # and then it goes on
+
     def test_no_places_in_an_unknown_room(self):
         with Running() as s:
             s.config.theme = NAVROZ; room = s.person('egasi8', room=True); self.assertEqual(s.api('m8', 'POST', f'rooms/{room}/letters', {'text': 'Salom'})[1]['error'], 'bad_place'); self.assertEqual(s.leave('m8', room)[0], 200)
@@ -184,6 +201,39 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(rooms), 1)
 
 class Modes(unittest.TestCase):
+    def test_files_that_stay_on_the_phone(self):
+        """The real server names the page's files by the version of the whole folder; under that name a file may be kept for ever, under any other name it is asked for again."""
+        page = b'<!doctype html><meta name="hello" content=""><meta property="og:image" content="icons/share.jpg"><link rel="x-preload" href="data/a.glb"><link rel="icon" href="/icons/app.webp"><a href="https://t.me/js/x">x</a><script>let a = 1;</script><script type="module" src="js/app.js"></script>' + b'<p>salom</p>' * 100
+        seen = set()
+        for word in (b'1', b'2'):
+            with Running() as s:
+                web = s.config.web; os.makedirs(os.path.join(web, 'js'), exist_ok=True)
+                with open(os.path.join(web, 'index.html'), 'wb') as f: f.write(page)
+                with open(os.path.join(web, 'js', 'app.js'), 'wb') as f: f.write(b'export const word = ' + word + b';' * 900)
+                files = server.Files(web, False, 'https://oyin.example/', '', {'app': 'x', 'bot': 'a"b'}); v = files.version; seen.add(v); self.assertRegex(v, '^[0-9a-f]{10}$'); self.assertEqual(server.Files(web, False).version, v); self.assertEqual(server.Files(web, True).version, '')
+                d = files.get('/')[4]
+                for part in (b'<link rel="x-preload" href="/v/%s/data/a.glb">', b'<link rel="icon" href="/v/%s/icons/app.webp">', b'src="/v/%s/js/app.js"'): self.assertIn(part % v.encode(), d)
+                self.assertIn(b'<a href="https://t.me/js/x">', d); self.assertIn(b'"https://oyin.example/icons/share.jpg"', d); self.assertIn(b'<meta name="hello" content="{&quot;app&quot;: &quot;x&quot;, &quot;bot&quot;: &quot;a\\&quot;b&quot;}">', d); self.assertIn(b'<script>let a = 1;</script>', d)
+        self.assertEqual(len(seen), 2)                                           # one byte of one file is another version
+        with Running(TRUST_PROXY='1') as s:
+            v = s.app.files.version; st, h, d = s.raw('GET', f'/v/{v}/a.js'); self.assertEqual((st, h['cache-control']), (200, 'public, max-age=31536000, immutable')); self.assertEqual(d, s.raw('GET', '/a.js')[2])
+            for path in ('/a.js', '/v/0123456789/a.js'): st, h, x = s.raw('GET', path); self.assertEqual((st, h['cache-control'], x), (200, 'no-cache', d), path)      # a page opened before this version
+            self.assertEqual(s.raw('GET', '/')[1]['cache-control'], 'no-cache')
+            with open(os.path.join(s.config.web, 'a.js'), 'ab') as f: f.write(b'\n// changed while the server runs')
+            st, h, x = s.raw('GET', f'/v/{v}/a.js'); self.assertEqual((st, h['cache-control'], x), (200, 'no-cache', d + b'\n// changed while the server runs'))      # it is not what this version's name promises
+            for path in (f'/v/{v}/', f'/v/{v}/index.html', f'/v/{v}/../server.py', f'/v/{v}/%2e%2e/outside.json', f'/v/{v}/test/t.html', f'/v/{v}/none.js', f'/v/{v}', '/v/x/a.js', f'/v/{v}/v/{v}/a.js', f'/v/{v}/t/abcdef'): self.assertEqual(s.raw('GET', path)[0], 404, path)
+    def test_smaller_packing(self):
+        """A brotli packing is taken only when it is of exactly these bytes and the browser can open it."""
+        old = server.SMALL
+        with tempfile.TemporaryDirectory() as box, Running() as s:
+            try:
+                server.SMALL = box; plain = s.raw('GET', '/a.js')[2]; name = os.path.join(box, hashlib.sha256(plain).hexdigest()[:20] + '.br'); s.app.files.cache.clear()
+                with open(name, 'wb') as f: f.write(b'packed')
+                for takes, want in (('gzip, deflate, br, zstd', 'br'), ('br;q=1.0, gzip', 'br'), ('gzip, br;q=0', 'gzip'), ('gzip', 'gzip'), ('brx', None), ('', None)):
+                    st, h, d = s.raw('GET', '/a.js', None, {'Accept-Encoding': takes}); self.assertEqual((st, h.get('content-encoding'), h['vary']), (200, want, 'Accept-Encoding'), takes); self.assertEqual(d if want == 'br' else gzip.decompress(d) if want else d, b'packed' if want == 'br' else plain)
+                with open(os.path.join(s.config.web, 'a.js'), 'wb') as f: f.write(plain + b'\n//')      # the file has changed: the old packing is not of these bytes
+                st, h, d = s.raw('GET', '/a.js', None, {'Accept-Encoding': 'gzip, br'}); self.assertEqual((h['content-encoding'], gzip.decompress(d)), ('gzip', plain + b'\n//'))
+            finally: server.SMALL = old
     def test_picture_beside_a_link(self):
         """A chat gets the whole address of the picture; the page and its fingerprinted scripts stay as they are otherwise."""
         page = b'<!doctype html><meta property="og:image" content="icons/share.jpg"><script>let a = 1;</script>' + b'<p>salom</p>' * 100

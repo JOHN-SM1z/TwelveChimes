@@ -12,7 +12,7 @@ WORDS = {
     'ru': {'found': '🎄 Для меня спрятали поздравление!', 'mine': '🎄 Моё поздравление нашли!', 'too': 'Спрячьте и вы для меня поздравление.', 'play': 'Сыграйте и вы.', 'hide': 'Спрятать поздравление', 'story': 'Картинка для сторис. Сохраните её в галерею и выложите в Instagram.', 'link': 'Ссылка для сторис:'},
     'en': {'found': '🎄 I found a greeting in my room!', 'mine': '🎄 They found my greeting!', 'too': 'Hide one for me too.', 'play': 'Come and play too.', 'hide': 'Hide a greeting', 'story': 'A picture for your story. Save it to your gallery and post it on Instagram.', 'link': 'A link for your story:'},
 }
-MOST, BYTES = 200, 60 << 20                  # how many pictures for phones lie here at most, and how much in all
+MOST, BYTES, EACH = 400, 160 << 20, 3                  # how many pictures for phones lie here at most, and how much in all; of one person only the newest (every new room on Android sends its invitation ahead)
 AGAIN = 600                                 # so long the same picture is not sent into his chat a second time
 
 class Cards:
@@ -56,6 +56,7 @@ class Cards:
         """For his phone. -> the address, good for a quarter of an hour and for more than one request: phones ask twice."""
         self.tidy(); now = time.monotonic(); name = secrets.token_urlsafe(24)
         with self.lock:
+            for old in [k for k, v in self.files.items() if v[2] == who][:-(EACH - 1)]: del self.files[old]
             while self.files and (len(self.files) >= MOST or sum(len(v[0]) for v in self.files.values()) + len(data) > BYTES): del self.files[next(iter(self.files))]
             self.files[name] = data, now + self.KEEP, who
         return {'url': f'/card/{name}.jpg'}

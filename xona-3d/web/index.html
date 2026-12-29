@@ -7,6 +7,7 @@
 <meta name="description" content="O‘z yangi yil xonangizni oching, do‘stlaringiz unga xat yashirsin.">
 <meta name="theme-color" content="#0b080e">
 <meta name="referrer" content="no-referrer">
+<meta name="hello" content="">
 <link rel="icon" href="icons/app-32.png" type="image/png" sizes="32x32">
 <link rel="icon" href="icons/app.webp" type="image/webp" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/app-180.png">
@@ -19,76 +20,78 @@
 <meta property="og:image:width" content="1280">
 <meta property="og:image:height" content="640">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="preload" href="fonts/Lora-Regular.woff" as="font" type="font/woff" crossorigin>
 <link rel="modulepreload" href="js/screen.js">
 <link rel="stylesheet" href="css/app.css">
 <link rel="stylesheet" href="css/controls.css">
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script>
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.min.js">
-<!-- everything asked for at once (bir yo‘la): otherwise each file is found only after the one before it, a dozen trips to a far server -->
+<!-- the first page, asked for at once (otherwise each file is found only after the one before it, a dozen trips to a far server) -->
+<link rel="modulepreload" href="js/early.js">
+<link rel="modulepreload" href="js/tg.js">
+<link rel="modulepreload" href="js/api.js">
 <link rel="modulepreload" href="js/app.js">
 <link rel="modulepreload" href="js/texts.js">
 <link rel="modulepreload" href="js/lang/uz.js">
 <link rel="modulepreload" href="js/lang/ru.js">
 <link rel="modulepreload" href="js/lang/en.js">
 <link rel="modulepreload" href="js/ui.js">
-<link rel="modulepreload" href="js/toys.js">
-<link rel="modulepreload" href="js/hiding.js">
-<link rel="modulepreload" href="js/player.js">
-<link rel="modulepreload" href="js/limbs.js">
-<link rel="modulepreload" href="js/tg.js">
-<link rel="modulepreload" href="js/api.js">
-<link rel="modulepreload" href="js/world.js">
-<link rel="modulepreload" href="js/controls.js">
-<link rel="modulepreload" href="js/camera.js">
-<link rel="modulepreload" href="js/letters.js">
-<link rel="modulepreload" href="js/avatar.js">
-<link rel="modulepreload" href="js/garland.js">
-<link rel="modulepreload" href="js/snow.js">
-<link rel="modulepreload" href="js/surfaces.js">
-<link rel="modulepreload" href="js/tree.js">
-<link rel="modulepreload" href="js/gifts.js">
-<link rel="modulepreload" href="js/trim.js">
-<link rel="modulepreload" href="js/people.js">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.core.min.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js">
-<link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/utils/BufferGeometryUtils.js">
-<link rel="preload" href="data/materials.json" as="fetch" crossorigin>
-<link rel="preload" href="data/places.json" as="fetch" crossorigin>
-<link rel="preload" href="data/colliders.json" as="fetch" crossorigin>
-<link rel="preload" href="data/bulbs.json" as="fetch" crossorigin>
-<link rel="preload" href="data/gifts.json" as="fetch" crossorigin>
-<link rel="preload" href="data/materials.tree.json" as="fetch" crossorigin>
-<link rel="preload" href="data/materials.people.json" as="fetch" crossorigin>
-<link rel="preload" href="data/room.glb" as="fetch" crossorigin>
-<link rel="preload" href="data/tree.glb" as="fetch" crossorigin>
-<link rel="preload" href="data/people.glb" as="fetch" crossorigin>
-<link rel="preload" href="tex/bread.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/cord.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/cord_n.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/lace.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/linen_n.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/pages.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/pakhta.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/paper_blue.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/paper_gold.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/paper_red.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/parquet.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/people_eyes.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/people_fur.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/people_fur_n.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/registan.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/rug.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/tablecloth.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/tree_atlas.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/tree_bark.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/tree_bark_n.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/upholstery.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/wallcarpet.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/wallpaper.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/wood.webp" as="fetch" crossorigin>
-<link rel="preload" href="tex/tree_wool.webp" as="image" crossorigin>
-<link rel="preload" href="tex/gifts_shade.webp" as="image" crossorigin>
+<!-- and these a moment later: js/app.js makes real requests of them (fetchAhead). him: what his figure needs; room: the rest. They would take the line from the first page -->
+<link rel="x-preload" href="fonts/Lora-Regular.woff" as="font" type="font/woff" crossorigin data-for="him">
+<link rel="x-modulepreload" data-for="him" href="js/world.js">
+<link rel="x-modulepreload" data-for="him" href="js/avatar.js">
+<link rel="x-modulepreload" data-for="him" href="js/garland.js">
+<link rel="x-modulepreload" data-for="him" href="js/snow.js">
+<link rel="x-modulepreload" data-for="him" href="js/surfaces.js">
+<link rel="x-modulepreload" data-for="him" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/loaders/GLTFLoader.js">
+<link rel="x-modulepreload" data-for="him" href="https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/utils/BufferGeometryUtils.js">
+<link rel="x-modulepreload" href="js/player.js" data-for="room">
+<link rel="x-modulepreload" href="js/toys.js" data-for="room">
+<link rel="x-modulepreload" href="js/limbs.js" data-for="room">
+<link rel="x-modulepreload" href="js/hiding.js" data-for="room">
+<link rel="x-modulepreload" data-for="room" href="js/controls.js">
+<link rel="x-modulepreload" data-for="room" href="js/camera.js">
+<link rel="x-modulepreload" data-for="room" href="js/letters.js">
+<link rel="x-modulepreload" data-for="room" href="js/tree.js">
+<link rel="x-modulepreload" data-for="room" href="js/gifts.js">
+<link rel="x-modulepreload" data-for="room" href="js/trim.js">
+<link rel="x-modulepreload" data-for="room" href="js/people.js">
+<link rel="x-preload" data-for="room" href="data/materials.json" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/places.json" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/colliders.json" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/bulbs.json" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/gifts.json" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/materials.tree.json" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/materials.people.json" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/room.glb" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/tree.glb" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="data/people.glb" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/bread.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/cord.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/cord_n.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/lace.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/linen_n.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/pages.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/pakhta.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/paper_blue.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/paper_gold.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/paper_red.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/parquet.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/people_eyes.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/people_fur.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/people_fur_n.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/registan.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/rug.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/tablecloth.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/tree_atlas.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/tree_bark.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/tree_bark_n.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/upholstery.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/wallcarpet.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/wallpaper.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/wood.webp" as="fetch" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/tree_wool.webp" as="image" crossorigin>
+<link rel="x-preload" data-for="room" href="tex/gifts_shade.webp" as="image" crossorigin>
 </head>
 <body>
 <div id="stage"><!-- always a wide picture; js/screen.js lays it into the window -->
@@ -98,6 +101,7 @@
 <div id="boot"><h1>Momiq</h1><p>…</p></div>
 </div>
 <script type="module" src="js/screen.js"></script>
+<script type="module" src="js/early.js"></script>
 <noscript>Xona JavaScript bilan ishlaydi. · Для игры нужен JavaScript. · This game needs JavaScript.</noscript>
 <script>/* the page itself could not be loaded: say so instead of staying dark (app.js removes #boot when it starts) */
 (function () {

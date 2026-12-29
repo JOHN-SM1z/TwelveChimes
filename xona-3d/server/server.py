@@ -431,7 +431,7 @@ class Store:
         return dict(map(tuple, self.db.execute('SELECT l.id, h.id FROM letters l JOIN rooms h ON h.owner=l.writer AND h.theme=? WHERE l.room=?' + (' AND l.id=?' if letter else '') + ' AND l.anon=0 AND l.opened IS NOT NULL AND l.writer<>? AND (h.made<(SELECT MIN(o.opened) FROM letters o JOIN rooms y ON y.id=o.room WHERE o.writer=l.writer AND o.anon=0 AND y.owner=?) OR h.made<?) AND (h.only_tg=0 OR EXISTS(SELECT 1 FROM users WHERE id=? AND tg IS NOT NULL)) AND NOT EXISTS(SELECT 1 FROM rooms x WHERE x.owner=l.writer AND (x.linked>=l.at OR EXISTS(SELECT 1 FROM blocks b WHERE b.room=x.id AND b.guest=?)))', (self.c.theme, r['id'], *([letter] if letter else []), uid, uid, int((day_of(self.c) * 24 - self.c.utc_offset) * 3600000), uid, uid)).fetchall()))
 
     def room(self, auth, room):
-        r = self._room(room); u = self.find(auth); uid = u['id'] if u else None; mine = uid == r['owner']; now = ms()
+        r = self._room(room); u = self.find(auth); uid = u['id'] if u else None; mine = uid == r['owner']; now = ms(); last = self.db.execute('SELECT seq FROM sqlite_sequence WHERE name=?', ('news',)).fetchone()      # read before the letters: what comes later is news
         if mine and now - r['seen'] > 60000:
             self._aside(lambda: self.db.execute('UPDATE rooms SET seen=? WHERE id=?', (now, room)))       # the bot's next message comes quickly again
         writers = {w['id']: w for w in self.db.execute('SELECT * FROM users WHERE id IN (SELECT writer FROM letters WHERE room=?)', (room,))}
@@ -448,7 +448,7 @@ class Store:
         o = self._person(owner)
         return {'id': r['id'], 'title': r['title'], 'note': r['note'], 'theme': r['theme'], 'owner': {'name': o['name'], 'avatar': o['avatar']}, 'mine': mine, 'hidden': hidden,
                 'canLeave': mine or not (r['only_tg'] and auth[0] == 'guest'), 'onlyTelegram': bool(r['only_tg']),
-                'guests': sorted(guests.values(), key=lambda g: -(g['at'] or 0))[:60], 'nameless': {'letters': len(nameless), 'at': max(nameless) if mine else None} if nameless else None, 'letters': letters}
+                'guests': sorted(guests.values(), key=lambda g: -(g['at'] or 0))[:60], 'nameless': {'letters': len(nameless), 'at': max(nameless) if mine else None} if nameless else None, 'letters': letters, 'news': last[0] if last else 0}
 
     # -- letters
     def leave(self, auth, room, body):
@@ -478,6 +478,9 @@ class Store:
             if browser and not own: self._slow(self.ip_room.take((room, auth[2])) or self.whole_room.take(room), 'room_busy')       # a new secret is a new person, the address stays
             self._slow(self.writer.take(auth[1] if browser else auth[1]['id']), 'too_many_letters')      # also when he takes letters back and writes again
             if any_place: pos, normal = self._place(r)
+            if not anon and not u['name'] and not own:                        # his line was made by a letter without a name: the first one that bears it tells it at once, as of anybody else, or its owner would see that he had been here before. (made: as in save_me)
+                name = clean_text(sign, c.max_sign, 'sign_long', name=True)
+                if name: self.db.execute("UPDATE users SET name=?, made=CASE WHEN tg IS NULL THEN ? ELSE made END WHERE id=? AND name=''", (name, now, uid)); u = self.find(auth)
             lid = new_id(12); anon = bool(anon) and not own; account = body.get('anon') is False and not own and not browser and any(official(auth[1]))      # in his own room everybody knows him
             if account and (u['tg_name'], u['tg_username']) != official(auth[1]): self.db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(auth[1]), uid))
             self.db.execute('INSERT INTO letters(id,room,writer,cid,pos,normal,color,sign,text,open,at,told,anon,account) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -495,6 +498,7 @@ class Store:
         spots = SPOTS.get(r['theme'])
         if not spots: raise ApiError(400, 'bad_place')
         taken = [json.loads(l['pos']) for l in self.db.execute('SELECT pos FROM letters WHERE room=?', (r['id'],))]
+        spots = [s for s in spots if all(math.dist(s[:3], t) > 1 for t in taken)] or spots       # never two in one place while others are free
         free = sorted(random.sample(spots, len(spots)), key=lambda s: -min((math.dist(s[:3], t) for t in taken), default=0))
         s = random.choice(free[:max(1, len(free) // 3)] if taken else free); return s[:3], s[3:]
 
@@ -625,9 +629,27 @@ TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=u
          '.mp3': 'audio/mpeg', '.ogg': 'audio/ogg', '.m4a': 'audio/mp4', '.wav': 'audio/wav', '.txt': 'text/plain; charset=utf-8', '.webmanifest': 'application/manifest+json'}
 PACK = {'.html', '.js', '.mjs', '.css', '.json', '.glb', '.svg', '.txt', '.webmanifest', '.wav'}
 KEEP = {'.woff', '.woff2', '.mp3', '.ogg', '.m4a', '.wav'}             # kept for a day. Everything else is always asked again (304 when unchanged): new code never meets old models, colliders or pictures
+# The server is far from the players (a question takes a third of a second), so on the real one the pages name their files as /v/<version>/js/app.js: the version is the
+# fingerprint of the whole web folder, a file under it never changes, and a phone keeps it and never asks again. Modules, models and pictures are named beside each other, so all of them follow.
+OWN = re.compile(rb'(\b(?:href|src)=")/?(?=(?:js|css|fonts|tex|data|icons)/)')
+SMALL = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'br')          # <fingerprint>.br: the same bytes packed better than gzip can, made before a version is sent out (tools/pack.mjs). Without them everything works
 
 class Files:
-    def __init__(self, root, dev, address='', bot=''): self.root, self.dev, self.cache, self.size, self.address, self.bot = os.path.realpath(root), dev, {}, 0, address, bot
+    def __init__(self, root, dev, address='', bot='', hello=None):
+        self.root, self.dev, self.cache, self.size, self.address, self.bot, self.hello = os.path.realpath(root), dev, {}, 0, address, bot, hello; self.prints = set(); self.version = '' if dev else self.fingerprint()
+    def fingerprint(self):
+        """Of everything a page can ask for, names and bytes. Read once: the files of a running version do not change. If one does all the same, it is not in prints, and nobody keeps it under this version's name."""
+        h = hashlib.sha256()
+        for folder, inner, names in os.walk(self.root):
+            inner[:] = sorted(x for x in inner if not x.startswith('.') and not (folder == self.root and x.lower() == 'test'))
+            for name in sorted(names):
+                if name.startswith('.') or os.path.splitext(name)[1].lower() not in TYPES: continue
+                full = os.path.join(folder, name)
+                try:
+                    with open(full, 'rb') as f: data = f.read()
+                except OSError: continue
+                h.update(b'%s\0%d\0' % (os.path.relpath(full, self.root).encode('utf-8', 'surrogateescape'), len(data))); h.update(data); self.prints.add(hashlib.sha256(data).hexdigest()[:20])
+        return h.hexdigest()[:10]
     def path(self, target):
         """The real file for a URL path, or None. Only known kinds of files, nothing hidden, nothing outside web/ (links included)."""
         try: p = unquote_to_bytes(target).decode('utf-8')
@@ -641,7 +663,7 @@ class Files:
         if not full.startswith(self.root + os.sep) or os.path.splitext(full)[1].lower() not in TYPES: return None
         return full
     def get(self, target):
-        """(type, extension, etag, date, plain bytes, gzip bytes or None, headers of a page); runs in a worker thread, cached until the file changes."""
+        """(type, extension, etag, date, plain bytes, gzip bytes or None, brotli bytes or None, headers of a page); runs in a worker thread, cached until the file changes."""
         full = self.path(target)
         if not full: return None
         try: s = os.stat(full)
@@ -650,14 +672,21 @@ class Files:
         hit = self.cache.get(full); mark = (s.st_mtime_ns, s.st_size)
         if hit and hit[0] == mark: return hit[1]
         with open(full, 'rb') as f: data = f.read()
-        ext = os.path.splitext(full)[1].lower(); packed = None
+        ext = os.path.splitext(full)[1].lower(); packed = small = None
         if ext == '.html' and self.address:                                # chats want the whole address of the picture beside a link
             data = re.sub(rb'(<meta property="og:image" content=")([^"]*)', lambda m: m[1] + html.escape(urljoin(self.address, m[2].decode())).encode(), data)
         if ext == '.html' and self.bot: data = data.replace(b'<meta name="bot" content="">', b'<meta name="bot" content="%s">' % self.bot.encode())      # t.html must know it at once
+        if ext == '.html' and self.hello: data = data.replace(b'<meta name="hello" content="">', b'<meta name="hello" content="%s">' % html.escape(json.dumps(self.hello)).encode())      # the answer of /api/hello: one question less
+        if ext == '.html' and self.version: data = OWN.sub(lambda m: m[1] + b'/v/%s/' % self.version.encode(), data)
         if ext in PACK and len(data) > 400:
             packed = gzip.compress(data, 6 if self.dev else 9, mtime=0)
             if len(packed) > len(data) * .95: packed = None
-        out = (TYPES[ext], ext, '"' + hashlib.sha256(data).hexdigest()[:20] + '"', formatdate(s.st_mtime, usegmt=True), data, packed, page_headers(data) if ext == '.html' else '')
+        tag = hashlib.sha256(data).hexdigest()[:20]
+        if packed:
+            try:
+                with open(os.path.join(SMALL, tag + '.br'), 'rb') as f: small = f.read()
+            except OSError: pass
+        out = (TYPES[ext], ext, '"' + tag + '"', formatdate(s.st_mtime, usegmt=True), data, packed, small, page_headers(data) if ext == '.html' else '')
         if len(data) < 16 << 20:
             if len(self.cache) > 600: self.cache.clear()
             self.cache[full] = (mark, out)
@@ -693,7 +722,7 @@ CARD = r'/api/rooms/([\w-]{6,60})(?:/letters/([\w-]{6,60})/card/(post|story|file
 class App:
     def __init__(self, config):
         self.c = config; self.dev = config.host in ('127.0.0.1', 'localhost', '::1') and not config.trust_proxy
-        self.files = Files(config.web, self.dev, config.app_url if config.app_url.startswith('https://') else '', config.bot_username and config.bot_token and config.bot_username + ('/' + config.bot_app if config.bot_app else '')); self.store = None
+        self.files = Files(config.web, self.dev, config.app_url if config.app_url.startswith('https://') else '', config.bot_username and config.bot_token and config.bot_username + ('/' + config.bot_app if config.bot_app else ''), self.greeting()); self.store = None
         self.thread = concurrent.futures.ThreadPoolExecutor(1, 'db'); self.disk = concurrent.futures.ThreadPoolExecutor(2, 'files')
         self.by_ip = Buckets(config.ip_rate, config.ip_burst); self.by_user = Buckets(config.user_rate, config.user_burst); self.letters_ip = Buckets(config.ip_letters_hour / 3600, config.ip_letters_hour)
         self.by_file = Buckets(config.ip_rate * 20, config.ip_burst * 20)        # a visit asks for about 70 files, and a refused one breaks the page: far more than many honest phones behind one address need
@@ -859,10 +888,12 @@ class App:
 
     async def static(self, r, writer, keep):
         if r.method not in ('GET', 'HEAD'): await self.send(writer, 405, b'', extra='Allow: GET, HEAD\r\n', keep=keep); return 405
-        f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, '/t.html' if re.fullmatch(r'/t(/[\w-]{6,60})?/?', r.path) else r.path)      # /t/<room>: the link of a story
+        m = re.fullmatch(r'/v/([0-9a-f]{10})(/.+)', r.path); path, fresh = (m[2], m[1] == self.files.version) if m else (r.path, False)      # a page opened before the present version gets the present file, but must not keep it under the old name
+        f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, '/t.html' if re.fullmatch(r'/t(/[\w-]{6,60})?/?', path) else path)      # /t/<room>: the link of a story
+        if m and f and f[1] == '.html': f = None                                 # a page has one address
         if not f: await self.send(writer, 404, 'Bunday sahifa yo‘q · Такой страницы нет · No such page'.encode(), keep=keep, bodyless=r.method == 'HEAD'); return 404
-        kind, ext, tag, date, data, packed, page = f
-        cache = 'public, max-age=86400, stale-while-revalidate=604800' if ext in KEEP and not self.dev else 'no-cache'
+        kind, ext, tag, date, data, packed, small, page = f
+        cache = 'public, max-age=31536000, immutable' if fresh and tag.strip('"') in self.files.prints else 'public, max-age=86400, stale-while-revalidate=604800' if ext in KEEP and not self.dev else 'no-cache'
         extra = f'Cache-Control: {cache}\r\nETag: {tag}\r\nLast-Modified: {date}\r\n' + ('Vary: Accept-Encoding\r\n' if packed else '') + page
         if tag in r.headers.get('if-none-match', ''): await self.send(writer, 304, b'', extra=extra, keep=keep, bodyless=True); return 304
         status = 200; m = re.fullmatch(r'bytes=(\d{0,12})-(\d{0,12})', r.headers.get('range', ''))
@@ -870,7 +901,10 @@ class App:
             n = len(data); a = int(m.group(1)) if m.group(1) else max(0, n - int(m.group(2))); b = min(n - 1, int(m.group(2)) if m.group(1) and m.group(2) else n - 1)
             if a > b: await self.send(writer, 416, b'', extra=f'Content-Range: bytes */{n}\r\n', keep=keep); return 416
             data = data[a:b + 1]; status = 206; extra += f'Content-Range: bytes {a}-{b}/{n}\r\n'
-        elif packed and 'gzip' in r.headers.get('accept-encoding', ''): data = packed; extra += 'Content-Encoding: gzip\r\n'
+        else:
+            takes = {x.split(';')[0].strip() for x in r.headers.get('accept-encoding', '').lower().split(',') if not re.search(r';\s*q=0(\.0*)?\s*$', x)}
+            if small and 'br' in takes: data = small; extra += 'Content-Encoding: br\r\n'
+            elif packed and 'gzip' in takes: data = packed; extra += 'Content-Encoding: gzip\r\n'
         if ext in ('.mp3', '.ogg', '.m4a', '.wav'): extra += 'Accept-Ranges: bytes\r\n'
         await self.send(writer, status, data, kind, extra, keep, r.method == 'HEAD'); return status
 
@@ -892,7 +926,8 @@ class App:
         if not isinstance(b, dict): raise ApiError(400, 'bad_json')
         return b
 
-    async def hello(self, r, w): return {'app': APP, 'v': VERSION, 'bot': self.c.bot_username if self.c.bot_token and self.c.bot_username else None, 'botApp': self.c.bot_app or None, 'telegram': bool(self.c.bot_token)}
+    async def hello(self, r, w): return self.greeting()
+    def greeting(self): return {'app': APP, 'v': VERSION, 'bot': self.c.bot_username if self.c.bot_token and self.c.bot_username else None, 'botApp': self.c.bot_app or None, 'telegram': bool(self.c.bot_token)}
     async def me(self, r, w): return await self.db(self.store.me, self.who(r))
     async def save_me(self, r, w): return await self.db(self.store.save_me, self.who(r), self.body(r))
     async def forget(self, r, w):
