@@ -151,7 +151,7 @@ export default {
   // the picture of a letter, for a story or a channel
   show: 'Ulashish', showTitle: 'Do‘stlaringizga ko‘rsating', showAlt: 'Xat rasmi',
   // the way into his room: a picture for a story, a chat in Telegram, the bare link
-  inviteAlt: 'Taklif rasmi', inviteText: 'Xatga yozib, xonamga yashiring. Ismsiz ham mayli.', inviteTell: 'Xatga yozib, Yangi yil xonamga yashiring, qidirib topaman. Ismsiz ham mayli.', inviteCall: 'Xatni shu yerga yashiring', otherHook: 'Boshqa savol',
+  inviteAlt: 'Taklif rasmi', inviteText: 'Xatga yozib, xonamga yashiring. Ismsiz ham mayli.', inviteTell: 'Xatga yozib, Yangi yil xonamga yashiring, qidirib topaman. Ismsiz ham mayli.', ourChannel: name => `Momiq kanali: @${name}`, inviteCall: 'Xatni shu yerga yashiring', otherHook: 'Boshqa savol',
   hooks: ['Yuzimga aytolmagan gapingiz bormi?', 'Menga bitta sir aytib keting…', 'Menga aytolmagan rahmat yoki uzringiz bormi?', 'Men qanaqaman? Rostini ayting!'], // the first is the idea itself; the dice on the picture turns to the others
  
   friendsHint: 'do‘st, guruh yoki kanal', copyLink: 'Havolani nusxalash', copyHint: 'boshqa ilovalar uchun',

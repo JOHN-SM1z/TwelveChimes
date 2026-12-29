@@ -254,6 +254,8 @@ export const api = {
   /** The picture of a letter on its way out (server/cards.py). kind: 'post' for a chat or a channel, 'story' into his own chat with the bot, 'file' for his phone. Without a letter: the invitation into his own room (only 'story' and 'file'). Not twice by itself: it is large, and he sees when it has failed. */
   sendCard: (room, letter, kind, file, signal) => ask(`rooms/${room}${letter ? '/letters/' + letter : ''}/card/${kind}`, { method: 'POST', file, signal, limit: 45000 }),
   get bot() { return hello?.bot || null; },
+  /** The game's own channel in Telegram, without @; null when it has none. */
+  get channel() { return hello?.channel || null; },
   /** The address to share. */
   link(id) {
     if (hello?.bot) return `https://t.me/${hello.bot}/${hello.botApp || ''}?startapp=r_${id}`.replace(/\/\?/, '?');

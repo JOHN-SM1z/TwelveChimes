@@ -725,6 +725,19 @@ class Pictures(unittest.TestCase):
         button = {'inline_keyboard': [[{'text': 'Tabrik yashirish', 'url': f'https://t.me/xona_test_bot?startapp=r_{self.room}'}]]}; self.assertEqual((json.loads(photo['reply_markup']), r['reply_markup'], r['caption']), (button, button, photo['caption'])); self.assertIn('Xonamdan tabrik topdim', r['caption'])
         for x in ('Sirli', 'Malika', 'malika_uz', self.l): self.assertNotIn(x, json.dumps(ready) + photo['caption'] + photo['reply_markup'])
         self.send(self.owner); self.assertEqual((len(self.said('sendPhoto')), len(self.said('savePreparedInlineMessage'))), (1, 2))       # pressed again: his chat does not fill up
+    def test_the_channel_goes_along(self):
+        """The game's own channel stands under every picture that goes into a chat, whoever sends it; without one nothing changes (test_into_a_channel)."""
+        c = self.s.app.c; self.addCleanup(setattr, c, 'channel', c.channel); self.find(); c.channel = 'momiq_games'; hello = self.s.api(None, 'GET', 'hello')[1]; self.assertEqual(hello['channel'], 'momiq_games')
+        for n, (who, lang, first, second) in enumerate(((self.owner, 'uz', 'Tabrik yashirish', 'Momiq kanali'), (self.owner, 'ru', 'Спрятать поздравление', 'Канал Momiq'), (self.guest, 'en', None, 'Momiq channel'))):
+            self.s.api(who, 'POST', 'me/lang', {'lang': lang}); self.assertEqual(self.send(who)[0], 200); r = self.said('savePreparedInlineMessage')[n]['result']; rows = r['reply_markup']['inline_keyboard']
+            self.assertEqual(rows[1:], [[{'text': second, 'url': 'https://t.me/momiq_games'}]]); self.assertEqual(json.loads(self.said('sendPhoto')[n]['reply_markup']), r['reply_markup']); self.assertIn('t.me/xona_test_bot', rows[0][0]['url'])
+            if first: self.assertEqual(rows[0][0]['text'], first)
+        self.send(self.owner, 'story'); self.assertNotIn('momiq_games', self.said('sendPhoto')[-1]['caption'])          # the one for Instagram: a second link there would only be in the way
+    def test_how_the_channel_is_written(self):
+        for raw, name in (('', ''), ('momiq_games', 'momiq_games'), ('@momiq_games', 'momiq_games'), (' https://t.me/momiq_games/ ', 'momiq_games'), ('t.me/momiq_games', 'momiq_games')): self.assertEqual(server.Config({'CHANNEL': raw}).channel, name)
+        self.assertIsNone(self.s.api(None, 'GET', 'hello')[1]['channel'])
+        for bad in ('https://t.me/+AbCdEfGh', 'momiq games', 'https://example.com/x', '1abc', 'abc', '<b>momiq'):
+            with self.assertRaisesRegex(SystemExit, 'CHANNEL looks wrong'): server.Config({'CHANNEL': bad})
     def test_whoever_wrote_it(self):
         self.find(); self.s.api(self.guest, 'POST', 'me/lang', {'lang': 'ru'}); st, got = self.send(self.guest); photo, = self.said('sendPhoto'); self.assertEqual((st, photo['chat_id']), (200, '2')); self.assertIn('Моё поздравление нашли', photo['caption'])
         self.assertNotIn(self.room, json.dumps(got) + photo['caption'] + photo['reply_markup']); self.assertIn('https://t.me/xona_test_bot"', photo['reply_markup'])         # another person's room is not advertised by him, and he has none yet

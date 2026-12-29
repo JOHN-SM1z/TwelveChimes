@@ -183,7 +183,7 @@ function share(back = toRoom, done, first = false) {
   const room = S.me.roomId, door = api.door(room, lang), o = waysOut(inviteCard, { send: (kind, file, signal) => api.sendCard(room, null, kind, file, signal).catch(moved), link: door, shown: door.replace(/^https?:\/\//, '') });
   const went = () => { done?.(); if (!refused) setTimeout(mayWrite, 1600); /* first he reads why */ }, gone = f => async () => { const out = await f(); if (out && !out.bad && !out.again) went(); return out; };
   o.show({ early: true, title: first ? T.mineTitle : T.invite, alt: T.inviteAlt, high: first, say: first ? T.mineText : T.readyText, back, home: first && T.enterOwn, tall: first, turn: () => { const was = hook(); turned = was + 1; mem.set('hook', hook()); return () => { turned = was; mem.set('hook', was); }; }, ways: [{ ...o.story, note: T.showText, run: gone(o.story.run) },
-    { icon: 'plane', text: 'Telegram', hint: T.friendsHint, run: gone(async () => { tg.tell(api.link(room), T.hooks[hook()] + ' ' + T.inviteTell); return { text: T.wait(willWrite()) }; }) },
+    { icon: 'plane', text: 'Telegram', hint: T.friendsHint, run: gone(async () => { tg.tell(api.link(room), T.hooks[hook()] + ' ' + T.inviteTell + (api.channel ? '\n\n' + T.ourChannel(api.channel) : '')); return { text: T.wait(willWrite()) }; }) },
     { icon: 'link', text: T.copyLink, hint: T.copyHint, run: gone(async () => { if (await tg.copy(door)) return { text: T.copied }; ui.link(door, () => share(back, done, first), async x => { const ok = await tg.copy(x); if (ok) went(); return ok; }); tg.back(ui.back); }) }] });
 }
 /** From a menu or the room: he steps aside. From the page of the new room (ready) everything stays as it is behind the picture. */

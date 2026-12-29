@@ -8,9 +8,9 @@ from bot import Failed, Telegram, words
 
 # Russian: nothing that would need to know whether it is a man or a woman
 WORDS = {
-    'uz': {'found': '🎄 Xonamdan tabrik topdim!', 'mine': '🎄 Yashirgan tabrigimni topishdi!', 'too': 'Siz ham menga tabrik yashiring.', 'play': 'Siz ham o‘ynab ko‘ring.', 'hide': 'Tabrik yashirish', 'story': 'Story uchun rasm. Uni galereyaga saqlab, Instagram’da story qiling.', 'link': 'Story’ga qo‘yish uchun havola:'},
-    'ru': {'found': '🎄 Для меня спрятали поздравление!', 'mine': '🎄 Моё поздравление нашли!', 'too': 'Спрячьте и вы для меня поздравление.', 'play': 'Сыграйте и вы.', 'hide': 'Спрятать поздравление', 'story': 'Картинка для сторис. Сохраните её в галерею и выложите в Instagram.', 'link': 'Ссылка для сторис:'},
-    'en': {'found': '🎄 I found a greeting in my room!', 'mine': '🎄 They found my greeting!', 'too': 'Hide one for me too.', 'play': 'Come and play too.', 'hide': 'Hide a greeting', 'story': 'A picture for your story. Save it to your gallery and post it on Instagram.', 'link': 'A link for your story:'},
+    'uz': {'found': '🎄 Xonamdan tabrik topdim!', 'mine': '🎄 Yashirgan tabrigimni topishdi!', 'too': 'Siz ham menga tabrik yashiring.', 'play': 'Siz ham o‘ynab ko‘ring.', 'hide': 'Tabrik yashirish', 'channel': 'Momiq kanali', 'story': 'Story uchun rasm. Uni galereyaga saqlab, Instagram’da story qiling.', 'link': 'Story’ga qo‘yish uchun havola:'},
+    'ru': {'found': '🎄 Для меня спрятали поздравление!', 'mine': '🎄 Моё поздравление нашли!', 'too': 'Спрячьте и вы для меня поздравление.', 'play': 'Сыграйте и вы.', 'hide': 'Спрятать поздравление', 'channel': 'Канал Momiq', 'story': 'Картинка для сторис. Сохраните её в галерею и выложите в Instagram.', 'link': 'Ссылка для сторис:'},
+    'en': {'found': '🎄 I found a greeting in my room!', 'mine': '🎄 They found my greeting!', 'too': 'Hide one for me too.', 'play': 'Come and play too.', 'hide': 'Hide a greeting', 'channel': 'Momiq channel', 'story': 'A picture for your story. Save it to your gallery and post it on Instagram.', 'link': 'A link for your story:'},
 }
 MOST, BYTES, EACH = 400, 160 << 20, 3                  # how many pictures for phones lie here at most, and how much in all; of one person only the newest (every new room on Android sends its invitation ahead)
 AGAIN = 600                                 # so long the same picture is not sent into his chat a second time
@@ -45,7 +45,7 @@ class Cards:
         out = self.tg.upload('sendPhoto', body, f'multipart/form-data; boundary={edge}'); return max(out['photo'], key=lambda p: p.get('width', 0) * p.get('height', 0))['file_id']
     def post(self, who, lang, room, mine, data):
         """For a chat or a channel. sent: it lies in his chat with the bot, from where he can pass it on in any Telegram. id: Telegram will let him choose where (WebApp.shareMessage); None when it will not."""
-        W = WORDS.get(lang) or WORDS['uz']; caption = W['mine' if mine else 'found'] + '\n' + W['too' if room else 'play']; markup = {'inline_keyboard': [[{'text': W['hide'] if room else words(lang)['open'], 'url': self.link(room)}]]}      # only links: any other button would be lost when he passes it on
+        W = WORDS.get(lang) or WORDS['uz']; caption = W['mine' if mine else 'found'] + '\n' + W['too' if room else 'play']; markup = {'inline_keyboard': [[{'text': W['hide'] if room else words(lang)['open'], 'url': self.link(room)}], *([[{'text': W['channel'], 'url': 'https://t.me/' + self.c.channel}]] if self.c.channel else [])]}      # only links: any other button would be lost when he passes it on
         name = self.send(who, data, caption, markup)
         try: got = self.tg.call('savePreparedInlineMessage', {'user_id': who, 'result': {'type': 'photo', 'id': secrets.token_hex(8), 'photo_file_id': name, 'caption': caption, 'reply_markup': markup}, 'allow_user_chats': True, 'allow_group_chats': True, 'allow_channel_chats': True}); return {'sent': True, 'id': got['id']}
         except (Failed, KeyError, TypeError) as e: return {'sent': True, 'id': None, 'why': getattr(e, 'about', '')}

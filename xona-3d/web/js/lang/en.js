@@ -145,7 +145,7 @@ export default {
   // the picture of a letter, for a story or a channel
   show: 'Share', showTitle: 'Show it to your friends', showAlt: 'A picture of the letter',
   // the way into his room: a picture for a story, a chat in Telegram, the bare link
-  inviteAlt: 'A picture with an invitation', inviteText: 'Write it in a letter and hide it here. No name needed.', inviteTell: 'Put it in a letter, hide it in my New Year room and I will find it. No name needed.', inviteCall: 'Hide your letter here', otherHook: 'Another question',
+  inviteAlt: 'A picture with an invitation', inviteText: 'Write it in a letter and hide it here. No name needed.', inviteTell: 'Put it in a letter, hide it in my New Year room and I will find it. No name needed.', ourChannel: name => `Momiq channel: @${name}`, inviteCall: 'Hide your letter here', otherHook: 'Another question',
   hooks: ['What could you never say to my face?', 'Trust me with one secret…', 'Never got to say thank you or sorry?', 'What am I really like? Be honest!'], // the first is the idea itself; the dice on the picture turns to the others
  
   friendsHint: 'a friend, a group or a channel', copyLink: 'Copy the link', copyHint: 'for any other app',

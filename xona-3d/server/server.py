@@ -43,6 +43,7 @@ class Config:
         self.bot_token = g('BOT_TOKEN')
         self.bot_username = g('BOT_USERNAME').lstrip('@')
         self.bot_app = g('BOT_APP')                       # short name of the Mini App from /newapp; empty = the bot's main app
+        self.channel = re.sub(r'^(https?://)?t\.me/|^@', '', g('CHANNEL')).rstrip('/')      # the game's own channel: its name goes along with everything that is shared in Telegram; empty = nothing is added
         self.app_url = g('APP_URL')
         self.theme = g('THEME', THEME)                    # "my room" is my room of this theme; the rooms of the others stay and are found by their links
         self.telegram_api = g('TELEGRAM_API', 'https://api.telegram.org').rstrip('/')
@@ -71,6 +72,7 @@ class Config:
         self.utc_offset = float(g('UTC_OFFSET', '5')); q = re.fullmatch(r'(\d{1,2})-(\d{1,2})', g('QUIET_HOURS', '2-8')); self.quiet = (int(q.group(1)) % 24, int(q.group(2)) % 24) if q else (0, 0)       # then the bot writes without a sound
         if self.bot_username and not re.fullmatch(r'[A-Za-z0-9_]{3,40}', self.bot_username): raise SystemExit('BOT_USERNAME looks wrong')
         if self.bot_app and not re.fullmatch(r'[A-Za-z0-9_]{1,40}', self.bot_app): raise SystemExit('BOT_APP looks wrong')
+        if self.channel and not re.fullmatch(r'[A-Za-z][A-Za-z0-9_]{3,31}', self.channel): raise SystemExit('CHANNEL looks wrong: the name of a public channel, like momiq_games')
         if not re.fullmatch(r'(?!.{33})([a-z0-9]+-)+20[0-9]{2}', self.theme): raise SystemExit(f'THEME looks wrong: small letters and the year, like {THEME}')
 
 # The room with its hall behind the east wall, web coordinates, a little margin (window niche, tops of things)
@@ -927,7 +929,7 @@ class App:
         return b
 
     async def hello(self, r, w): return self.greeting()
-    def greeting(self): return {'app': APP, 'v': VERSION, 'bot': self.c.bot_username if self.c.bot_token and self.c.bot_username else None, 'botApp': self.c.bot_app or None, 'telegram': bool(self.c.bot_token)}
+    def greeting(self): return {'app': APP, 'v': VERSION, 'bot': self.c.bot_username if self.c.bot_token and self.c.bot_username else None, 'botApp': self.c.bot_app or None, 'channel': self.c.channel or None, 'telegram': bool(self.c.bot_token)}
     async def me(self, r, w): return await self.db(self.store.me, self.who(r))
     async def save_me(self, r, w): return await self.db(self.store.save_me, self.who(r), self.body(r))
     async def forget(self, r, w):

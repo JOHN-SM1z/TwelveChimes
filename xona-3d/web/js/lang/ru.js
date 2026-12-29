@@ -145,7 +145,7 @@ export default {
   // the picture of a letter, for a story or a channel
   show: 'Поделиться', showTitle: 'Покажите друзьям', showAlt: 'Картинка с письмом',
   // the way into his room: a picture for a story, a chat in Telegram, the bare link
-  inviteAlt: 'Картинка с приглашением', inviteText: 'Напишите письмо и спрячьте у меня. Можно без имени.', inviteTell: 'Спрячьте письмо в моей новогодней комнате, а я его найду. Можно без имени.', inviteCall: 'Спрячьте письмо здесь', otherHook: 'Другой вопрос',
+  inviteAlt: 'Картинка с приглашением', inviteText: 'Напишите письмо и спрячьте у меня. Можно без имени.', inviteTell: 'Спрячьте письмо в моей новогодней комнате, а я его найду. Можно без имени.', ourChannel: name => `Канал Momiq: @${name}`, inviteCall: 'Спрячьте письмо здесь', otherHook: 'Другой вопрос',
   hooks: ['Что вы не решались сказать мне лично?', 'Доверите мне один секрет?', 'Не успели сказать «спасибо» или «прости»?', 'Какой я человек? Только честно!'], // the first is the idea itself; the dice on the picture turns to the others
  
   friendsHint: 'друг, группа или канал', copyLink: 'Скопировать ссылку', copyHint: 'для других приложений',

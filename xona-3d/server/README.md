@@ -209,8 +209,9 @@ Buni bot egasi o‘zi qiladi:
 4. Ilovani ulang. Ikki yo‘ldan biri yetarli:
    - `/newapp`: botni tanlang, manzilga `https://xona.example.uz/` ni bering. Oxirida so‘ralgan qisqa nomni `BOT_APP=` ga yozing;
    - yoki Bot Settings → Configure Mini App orqali asosiy ilovani yoqing. Unda `BOT_APP=` bo‘sh qoladi.
-5. Xohlasangiz: Bot Settings → Menu Button ga ham shu manzilni bering.
-6. `sudo systemctl restart xona && sudo systemctl enable --now xona-bot`
+5. O‘yinning Telegram kanali bo‘lsa, nomini `CHANNEL=` ga yozing, `@` belgisisiz. U o‘yindan Telegram’ga ulashilgan har bir xabarga qo‘shiladi.
+6. Xohlasangiz: Bot Settings → Menu Button ga ham shu manzilni bering.
+7. `sudo systemctl restart xona && sudo systemctl enable --now xona-bot`
 
 Tekshirish: botga `/start` yuboring, tugma chiqishi va o‘yin ochilishi kerak.
 
@@ -281,6 +282,7 @@ Mobil operatorlar yuzlab telefonni bitta manzil orqali chiqaradi, shuning uchun 
 |---|---|
 | `cannot open the database ...: unable to open database file` yoki `readonly database` | Fayl `xona` foydalanuvchisiniki emas. `sudo chown -R xona:xona /srv/xona/server/data`, keyin `sudo systemctl restart xona xona-bot` |
 | `THEME looks wrong` | `.env` dagi `THEME` noto‘g‘ri yozilgan. 2-bo‘limdagi «Keyingi bayram» ga qarang yoki uni bo‘sh qoldiring |
+| `CHANNEL looks wrong` | `.env` dagi `CHANNEL` noto‘g‘ri yozilgan. Faqat ochiq kanal nomini yozing, masalan `momiq_games`, yoki bo‘sh qoldiring. Keyin `sudo systemctl restart xona xona-bot` |
 | `database: database or disk is full` | Diskda joy tugagan. `df -h` bilan ko‘ring, joy bo‘shating. Server o‘zi davom etadi |
 | `database: database is locked` yoki `cannot open the database ...: database is locked` | Bazani boshqa dastur band qilgan (masalan, `sqlite3` oynasi ochiq qolgan). Uni yoping |
 | `cannot listen on 127.0.0.1:8124` | Server allaqachon ishlab turibdi yoki port band. Boshqa port: `PORT=8125 python3 server/server.py` |
