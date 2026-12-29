@@ -47,7 +47,7 @@ function mode(name) {
 }
 const drafts = new Map(tab.get('drafts') || []); // the letter he has begun in each room; a reload does not lose it
 { const { room, ...d } = tab.get('draft') || {}; if (room) { drafts.set(room, d); tab.set('draft', null); } } // as pages before 28 December kept it
-const keepDraft = () => { if (S.room) { const { text, sign, color, open, anon, cid, first } = S.draft || {}; if (text?.trim()) drafts.set(S.room.id, { text, sign, color, open, anon, cid, first }); else drafts.delete(S.room.id); tab.set('drafts', drafts.size ? [...drafts] : null); } const begun = [...answers].filter(([, d]) => d.text.trim()); tab.set('answers', begun.length ? begun : null); };
+const keepDraft = () => { if (S.room) { const { text, sign, color, open, anon, cid, first } = S.draft || {}; if (text?.trim()) drafts.set(S.room.id, { text, sign, color, open, anon, cid, first }); else { drafts.delete(S.room.id); if (mem.get('kept')?.room === S.room.id) mem.set('kept', null); } tab.set('drafts', drafts.size ? [...drafts] : null); } const begun = [...answers].filter(([, d]) => d.text.trim()); tab.set('answers', begun.length ? begun : null); };
 /** Moves the picture up or left without bending it, so that the avatar stands beside the signs. `soft`: it glides there (glide() below). */
 function lens(up, left, soft) { cine.shift = up; cine.shiftX = left; if (soft) return; cine.nowUp = up; cine.nowLeft = left; shift(); }
 function shift() { const c = world.camera, w = screen.width, h = screen.height, up = cine.nowUp, left = cine.nowLeft; if (up || left) c.setViewOffset(w, h, Math.round(left * w), Math.round(up * h), w, h); else if (c.view) c.clearViewOffset(); }
@@ -117,7 +117,7 @@ const warn = e => { console.warn('missing module:', e?.message || e); return nul
 function failed(e) {
   const room = e?.code === 'no_room' || e?.code === 'blocked', buttons = [[T.retry, () => location.reload()]];
   if (room) buttons.unshift([T.ownRoomInstead, () => { forgetLink(); location.href = address(); }]);
-  ui.error(e?.code ? plainly(e) : /webgl|context/i.test(e?.message || '') ? T.error3d : T.errorNet, buttons);
+  ui.error(e?.code === 'no_room' && (S.me || api?.me)?.roomId ? T.linkGone : e?.code ? plainly(e) : /webgl|context/i.test(e?.message || '') ? T.error3d : T.errorNet, buttons);
 }
 /** This page without the other room in its address. */
 const address = () => { const q = new URLSearchParams(location.search); q.delete('room'); const s = q.toString(); return location.pathname + (s ? '?' + s : ''); };
@@ -191,7 +191,7 @@ const shareFrom = (back, done) => paused(() => share(back, done))();
 
 // ---------------------------------------------------------------- entering a room
 /** This is the room now. */
-function come(room) { S.room = room; S.owner = !!room.mine; S.near = S.act = null; walked = cold = 0; S.draft = drafts.has(room.id) ? { ...drafts.get(room.id), pos: [0, 0, 0], normal: [0, 1, 0] } : null; }
+function come(room) { S.room = room; S.owner = !!room.mine; S.near = S.act = null; walked = cold = 0; const kept = mem.get('kept'), begun = drafts.get(room.id) || (kept?.room === room.id ? kept.draft : null); /* kept: the room was full, he was told to come back */ S.draft = begun ? { ...begun, pos: [0, 0, 0], normal: [0, 1, 0] } : null; }
 /** first: a new room of his own. then: what comes at once, instead of the page for guests. */
 function enter(room, first = false, then = null) {
   come(room); const key = 'place.' + room.id, saved = mem.get(key), start = startPlace();
@@ -199,7 +199,7 @@ function enter(room, first = false, then = null) {
   const again = !first && saved?.pos?.length === 3 && !firstLetter(); /* the first letter hangs straight before the start */ if (!again || !player.resume(v.fromArray(saved.pos), saved.yaw || 0)) player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player); placeHost(); avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar || given()));
   signsOf(); mem.set('visits', mem.get('visits', 0) + 1);
   if (then) return then(); if (!S.owner) return guestArrives();
-  toRoom(); if (first) ui.say(T.yours, 4, { next: true });
+  toRoom(); if (first) ui.say(T.yours, 4, { next: true }); if (S.room.full) setTimeout(() => { if (S.owner && S.mode === 'room') ui.say(T.myRoomFull, 9); }, 2500);
 }
 const roomName = () => T.roomTitle(S.room.owner.name);
 function signsOf() { ui.hud({ title: roomName(), owner: S.owner, onMenu: menu, onLetters: lettersList, onPlaces: placesList, onAct: act, onHide: () => (wrote() ? goHome() : startHide()), onShare: () => shareFrom(toRoom) }); ui.set('count', hiddenCount()); }
@@ -279,7 +279,7 @@ async function settle() { if (S.me.avatar && S.me.name && api.me?.name === S.me.
 const itIsMe = me => { S.me = { ...S.me, ...me, roomId: me.roomId || S.me.roomId, canWrite: me.canWrite || S.me.canWrite }; };
 const figureOf = async a => { avatarMod ||= await load('avatar'); return avatarMod.avatarHush(a || avatarMod.defaultAvatar(), 480); };
 function writeHere(more = false) {
-  const host = S.room.owner; if (!more && wrote() && !S.draft?.text?.trim()) return written();
+  const host = S.room.owner; if (!more && wrote() && !S.draft?.text?.trim()) return written(); if (noMore()) return noPlace();
   S.draft ||= { text: '', sign: named(), color: COLORS[Math.random() * COLORS.length | 0], open: false, pos: [0, 0, 0], normal: [0, 1, 0] };
   const back = more || wrote() ? () => written() : null, note = noteOf(S.room.note); // from one more letter he can go back to his way home
   ui.brief(S.draft, { host, note: !note || note === T.noteDefault ? T.noteBrief : note, onBack: back, name: named(), account: account(), via: cameByLetter(), figure: figureOf(host.avatar), onText: keepDraft, onSend: post, onStep: f => (wayBack = () => tg.back(f || back || homeward()))(), onLang: l => { speakTo(l); writeHere(more); }, onSelf: () => { if (S.draft.text.trim()) return ways.self(); S.draft = null; ways.walk(); } });
@@ -291,18 +291,25 @@ const homeward = () => cameByLetter() ? goHome : null;
 function notHere() { ui.telegram({ host: S.room.owner, link: inTelegram(), first: true }, () => ways.walk()); tg.back(world ? ui.back : homeward()); /* before the room is loaded, back leaves the page */ }
 async function post(anon, name) {
   const d = S.draft, room = S.room.id; tg.back(null); /* while the letter is on its way nobody is taken elsewhere */ d.anon = anon; d.sign = anon ? '' : name; d.open = false; d.text = d.text.trim();
-  const { l, changed } = await deliver(d).catch(e => { if (S.room.id !== room) return {}; if (e?.code !== 'only_telegram') { wayBack(); throw e; } S.room.canLeave = false; notHere(); return {}; }); if (!l) return;
+  const { l, changed } = await deliver(d).catch(e => { if (S.room.id !== room) return {}; if (isFull(e)) { noPlace(); return {}; } if (e?.code !== 'only_telegram') { wayBack(); throw e; } S.room.canLeave = false; notHere(); return {}; }); if (!l) return;
   if (S.room.id !== room) { drafts.delete(room); keepDraft(); return say(T.sentTitle); } // by the envelope at the top he has gone home meanwhile: it is no letter of this room
   if (!anon) S.me.name = name; /* not before it has gone: he may correct it, or send without it after all */ if (!S.me.lang) speakTo(lang); mine(l); keepDraft(); if (!anon) settle().catch(() => {}); tg.haptic('success'); written(l, changed); ways.ready(); if (!askedOnce) setTimeout(mayWrite, 1600); // the owner may answer him
+}
+/** No place for one more letter, in the room or of his: said before he writes, and the way to his own room stands under it. */
+const noMore = () => !S.owner && (S.room.full || S.room.letters.filter(l => l.mine).length >= 10);
+const isFull = e => !S.owner && (e?.code === 'room_full' || e?.code === 'guest_full') && (S.room.full = e.code === 'room_full', true);
+function noPlace() {
+  const text = S.draft?.text?.trim() || ''; if (text && S.room.full) { keepDraft(); mem.set('kept', { room: S.room.id, draft: drafts.get(S.room.id) }); } // what he has written stays on this device until there is place
+  ui.hush(); mode('guest'); ui.written({ title: S.room.full ? T.roomFull : T.guestFull, text: S.room.full ? text ? T.fullKept : T.fullText : '', answer: text, figure: figureOf(S.room.owner.avatar), why: S.me.roomId ? '' : T.ownWhy, ownText: S.me.roomId ? T.menuItems.home : T.openOwn, onOwn: goHome, onWalk: () => ways.walk() }); tg.back(homeward());
 }
 /** How his letter in this room stands (just: he has sent it this moment), and the way to his own. */
 function written(just = null, changed = false) {
   const l = just || S.room.letters.filter(x => x.mine).sort((a, b) => (b.reply?.at || 0) - (a.reply?.at || 0) || b.at - a.at)[0], host = S.room.owner.name;
   ui.written({ title: just ? T.sentTitle : l.reply ? T.newsReply(host) : l.opened ? T.newsOpened(host) : T.waitsTitle, text: changed ? T.sentBefore(!!l.anon, true) : l.opened ? '' : (l.anon ? T.sentAnon : T.sentText)(host, willWrite()), answer: l.reply?.text || '', figure: figureOf(S.room.owner.avatar),
-    why: S.me.roomId ? '' : T.ownWhy, ownText: S.me.roomId ? T.menuItems.home : T.openOwn, onOwn: goHome, onAgain: () => writeHere(true), onWalk: () => ways.walk() }); tg.back(homeward());
+    why: S.me.roomId ? '' : T.ownWhy, ownText: S.me.roomId ? T.menuItems.home : T.openOwn, onOwn: goHome, onAgain: noMore() ? null : () => writeHere(true), onWalk: () => ways.walk() }); tg.back(homeward());
 }
 /** A browser knows no name, and his friends will see it over his room. */
-function whoAreYou(next) { const was = ui.open; ui.who({ doneText: T.openOwn, onDone: name => { S.me.name = name; next(); }, back: () => (was === 'written' || ways !== inside /* no room to go to yet */ ? written() : toRoom()) }); tg.back(ui.back); }
+function whoAreYou(next) { const was = ui.open; ui.who({ text: T.whoText + (wrote() ? ' ' + T.whoNotSent : ''), doneText: T.openOwn, onDone: name => { S.me.name = name; next(); }, back: () => (was === 'written' || ways !== inside /* no room to go to yet */ ? wrote() ? written() : noPlace() : toRoom()) }); tg.back(ui.back); }
 /** The three pictures once more; and the hand shows the walking again. */
 const howTo = paused(() => ui.how(S.owner ? T.storyOwner : T.storyGuest(S.room.owner.name), () => { can.walk = 0; walked = 0; toRoom(); }));
 const placesList = paused(() => learned('places') || ui.places((world.places || []).map(p => ({ ...p, name: T.placeNames[p.id] || p.name })), p => { toRoom(); jump(p); }, toRoom));
@@ -318,7 +325,7 @@ const settingsList = paused(() => ui.settings({ quality: world.quality || settin
   quality: x => { settings.quality = x; saveSettings(); world.setQuality(x); people?.setQuality?.(x); }, camSpeed: x => { settings.camSpeed = x; saveSettings(); }, lang: l => { if (l === lang) return; speakTo(l); if (inOwn()) welcomeLetter(startPlace()); signsOf(); settingsList(); },
   notify: async () => await Notification.requestPermission() === 'granted', edit: editMe,
   owner: S.owner && { onlyTelegram: api.telegram || S.room.onlyTelegram ? !!S.room.onlyTelegram : null, setOnlyTelegram, newLink, share: () => shareFrom(() => settingsList()), clean },
-  known: api.mode !== 'local', hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; drafts.clear(); startAnew(); await new Promise(() => {}); /* until the page is new */ },
+  known: api.mode !== 'local', hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; drafts.clear(); mem.set('kept', null); startAnew(); await new Promise(() => {}); /* until the page is new */ },
 }, menu));
 function jump(p) { ui.veil(() => { player.teleport(v.fromArray(p.pos), p.yaw || 0); camera.behind(player); }); }
 
@@ -451,7 +458,7 @@ function take(r) { for (const l of r.letters) l.reply ||= S.room.letters.find(x 
 // ---------------------------------------------------------------- hiding a letter
 /** First the words, then the place: as in life, and as in the pictures at the beginning. from: where "back" leads. */
 function startHide(from = toRoom) {
-  if (S.room.canLeave === false) return telegramOnly(); S.from = from;
+  if (S.room.canLeave === false) return telegramOnly(); if (noMore()) { noPlace(); if (S.room.full) refresh().then(() => { if (!noMore() && ui.open === 'written') startHide(from); }); /* place again? */ return; } S.from = from;
   S.draft ||= { text: '', sign: S.me.name, color: COLORS[0], open: false, pos: [0, 0, 0], normal: [0, 1, 0] }; write();
 }
 function aim() { S.aimSince = performance.now(); S.draft.placed = false; S.reach = null; if (S.held) S.held = 'again'; letters.ghost(null); ui.hush(); mode('aim'); follow(); if (avatar) avatar.group.visible = true; tellAim = ui.aim({ onBack: () => write() }); tg.back(ui.back); }
@@ -487,8 +494,8 @@ async function deliver(d, place) {
 /** It is in the room now, and his. */
 function mine(l) { S.draft = null; const i = S.room.letters.findIndex(x => x.id === l.id), x = { from: { id: S.me.id, name: S.me.name, avatar: S.me.avatar }, ...l, mine: true }; if (i < 0) { S.room.letters.push(x); S.room.hidden = (S.room.hidden || 0) + 1; } else { S.room.letters[i] = x; letters?.remove(l.id); } /* it had arrived before */ }
 async function send() {
-  const d = S.draft, { l, changed } = await deliver(d, { pos: d.pos, normal: d.normal }).catch(e => { if (e?.code !== 'only_telegram') throw e; return {}; }); // the owner has just closed the room for browsers
-  if (!l) { S.room.canLeave = false; letters.ghost(null); follow(); return telegramOnly(); }
+  const d = S.draft, { l, changed, full } = await deliver(d, { pos: d.pos, normal: d.normal }).catch(e => { if (isFull(e)) return { full: true }; if (e?.code !== 'only_telegram') throw e; return {}; }); // the owner has just closed the room for browsers
+  if (full) { letters.ghost(null); follow(); return noPlace(); } if (!l) { S.room.canLeave = false; letters.ghost(null); follow(); return telegramOnly(); }
   if (!l.anon && !S.owner) settle().catch(() => {}); if (l.again) Object.assign(d, { pos: l.pos, normal: l.normal, color: l.color });
   const thing = avatar?.holding, stand = S.stand, place = letters.now(d.pos, V()); mine(l); ui.set('count', hiddenCount()); letters.ghost(null); ui.hide(); S.mode = 'plant'; tg.back(null); lens(0, 0, true); tg.haptic('success'); // the camera stays: one sees how the letter leaves his hand, how he pats the place, and then his face with a mitten at his lips
   if (stand) { if (stand.state) cling(player, stand); else player.teleport(stand.pos, stand.yaw); S.stand = null; } const home = player.yaw, flight = letters.plant({ id: l.id, pos: d.pos, normal: d.normal, color: d.color, opened: false }, thing || chest.copy(player.pos).setY(player.pos.y + 1.1)); avatar?.hold?.(null, { reach: place }); await flight;
@@ -531,7 +538,7 @@ function listen() {
   addEventListener('pagehide', () => { keepDraft(); leave(); }); document.addEventListener('visibilitychange', () => { if (document.hidden) { keepDraft(); leave(); } else last = performance.now(); }); setInterval(leave, 15000);
   addEventListener('keydown', e => { if (S.mode === 'aim' && e.code === 'Enter' && !e.repeat && !e.target.closest?.('button, input, textarea')) return tapped(screen.width / 2, screen.height * .4); if ((e.code === 'KeyE' || e.code === 'Enter') && !e.repeat && free() && S.act && e.target === document.body) act(); });
   addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.metaKey && !e.ctrlKey && !e.altKey && ['room', 'menu'].includes(S.mode) && !e.target.closest?.('input, textarea')) screen.toggleFull(); }); // never where somebody writes, also when the cursor is not in the field
-  const c = document.getElementById('view'); let lost = 0; c.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = setTimeout(() => ui.error(T.errorNet, [[T.retry, () => location.reload()]]), 4000); }); c.addEventListener('webglcontextrestored', () => clearTimeout(lost));
+  const c = document.getElementById('view'); let lost = 0; c.addEventListener('webglcontextlost', e => { e.preventDefault(); lost = setTimeout(() => ui.error(T.error3dLost, [[T.retry, () => location.reload()]], T.goneTitle), 4000); }); c.addEventListener('webglcontextrestored', () => clearTimeout(lost));
   let x = null; const across = e => screen.toGame(e.clientX, e.clientY, v2d).x; c.addEventListener('pointerdown', e => { if (S.mode === 'maker' || S.mode === 'ready') { x = across(e); stage.spin = false; stage.back = 0; c.setPointerCapture(e.pointerId); } }); c.addEventListener('pointermove', e => { if (x !== null) { const now = across(e); stage.turn += (now - x) * .011; x = now; } }); for (const k of ['pointerup', 'pointercancel']) c.addEventListener(k, () => { x = null; }); // turn the avatar with a finger
 }
 

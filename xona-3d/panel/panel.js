@@ -133,20 +133,21 @@ function kinds() {
 const pick = to => { kin = { day: null, kind: '', ...to }; kinds(); people.load(); };
 const go = (to = {}) => { people.input.value = ''; show('people'); pick(to); };
 function list(name, path, draw, said) {
-  const box = $(name), $1 = q => box.querySelector(q), input = $1('input'), more = $1('.more'), fault = $1('.fault'), count = $1('.count'), wait = (on, text = MORE) => { busy = on; more.setAttribute('aria-disabled', on); more.textContent = text; }; let busy = false, turn = 0, page = 0, wanted = 0, listed = null, typing;
+  const box = $(name), $1 = q => box.querySelector(q), input = $1('input'), more = $1('.more'), fault = $1('.fault'), count = $1('.count'), wait = (on, text = MORE) => { busy = on; more.setAttribute('aria-disabled', on); more.textContent = text; }; let busy = false, turn = 0, page = 0, wanted = 0, listed = null, typing, tapped = false;
+  const end = new IntersectionObserver(seen => { if (seen.some(e => e.isIntersecting) && !busy) load(true); }, { rootMargin: '900px' });      // the next people come before he reaches the end; the button is for a lost line
   async function load(further, same) {                                      // further: one page more; same: as many as there are now
-    const me = ++turn, about = path() + '&find=' + encodeURIComponent(input.value.trim()); if (about !== listed) further = same = false; const next = wanted = further ? page + 1 : same ? wanted : 0; fault.textContent = ''; wait(true, further ? 'Yuklanyapti…' : MORE);
+    end.disconnect(); const asked = tapped, me = ++turn; tapped = false; const about = path() + '&find=' + encodeURIComponent(input.value.trim()); if (about !== listed) further = same = false; const next = wanted = further ? page + 1 : same ? wanted : 0; fault.textContent = ''; wait(true, further ? 'Yuklanyapti…' : MORE);
     if (about !== listed) { count.textContent = 'Yuklanyapti…'; $1('.list').classList.add('old'); }
     try {
       const r = await ask(about + '&page=' + next); if (me !== turn) return;
       if (r.today !== S.today) return void start();                         // midnight has passed
-      page = next; listed = about; $1('.list').replaceChildren(...r[name].map(draw)); more.hidden = !r.more; notice(''); count.textContent = input.value.trim() ? (r.found ? `Topildi: ${num(r.found)}` : 'Hech kim topilmadi.') : said(r);
+      page = next; listed = about; $1('.list').replaceChildren(...r[name].map(draw)); more.hidden = !r.more; if (r.more) end.observe(more); notice(''); count.textContent = input.value.trim() ? (r.found ? `Topildi: ${num(r.found)}` : 'Hech kim topilmadi.') : said(r);
     } catch (e) {
-      if (me !== turn) return; wanted = page; if (further) { fault.textContent = e.message; fault.scrollIntoView({ block: 'nearest' }); return; }      // said where he has just tapped
+      if (me !== turn) return; wanted = page; if (further) { fault.textContent = e.message; if (asked) fault.scrollIntoView({ block: 'nearest' }); return; }      // said where he has just tapped; while he reads, the page stays where it is
       count.textContent = e.message; if (about !== listed) { listed = null; $1('.list').replaceChildren(); more.hidden = true; }      // not the old people under a new question
     } finally { if (me === turn) { wait(false); $1('.list').classList.remove('old'); } }
   }
-  input.oninput = () => { clearTimeout(typing); typing = setTimeout(load, 250); }; more.onclick = () => { if (!busy) load(true); }; $1('form').onsubmit = e => { e.preventDefault(); clearTimeout(typing); input.blur(); load(); };
+  input.oninput = () => { clearTimeout(typing); typing = setTimeout(load, 250); }; more.onclick = () => { if (!busy) { tapped = true; load(true); } }; addEventListener('online', () => { if (fault.textContent && !more.hidden) end.observe(more); }); $1('form').onsubmit = e => { e.preventDefault(); clearTimeout(typing); input.blur(); load(); };
   return { load, input };
 }
 const guests = r => r.nameless ? `yana ${num(r.nameless)} mehmon brauzerdan, ismini aytmagan` : '';

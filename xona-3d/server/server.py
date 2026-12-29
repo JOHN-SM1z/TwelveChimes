@@ -56,14 +56,15 @@ class Config:
         if self.panel_fault: self.panel_url = ''                            # the game and the bot go on without the panel; panel.py says what is wrong
         # limits (the numbers of the game's rules)
         self.max_text, self.max_sign, self.max_name, self.max_note, self.max_title = 300, 24, 24, 60, 40
-        self.max_letters_room, self.max_letters_guest, self.max_letters_hour = 200, 10, 20
+        self.max_letters_room, self.max_letters_all, self.max_letters_guest, self.max_letters_hour = 200, 400, 10, 20      # room: still to be found; all: with those found already (each of them is drawn)
         self.max_body, self.max_head, self.max_card = 8192, 32768, 1 << 20      # max_card: the picture of a letter (cards.py), the only large thing anybody sends
         self.ip_rate = float(g('IP_RATE', '40')); self.ip_burst = self.ip_rate * 10      # many phones share one address behind a mobile operator
         self.user_rate, self.user_burst = 4.0, 60.0
         self.ip_letters_hour = float(g('IP_LETTERS_HOUR', '400'))
         # a browser's secret is free to invent, so guests who are not known through Telegram are also counted by address and by room (0 = no limit)
         self.ip_room_hour, self.room_hour, self.ip_people_hour = float(g('IP_ROOM_LETTERS_HOUR', '30')), float(g('ROOM_LETTERS_HOUR', '60')), float(g('IP_PEOPLE_HOUR', '300'))
-        self.max_connections, self.max_open_ip = int(g('MAX_CONNECTIONS', '5000')), int(g('MAX_OPEN_IP', '500'))       # one address may never fill the whole server
+        self.max_connections, self.max_open_ip = int(g('MAX_CONNECTIONS', '5000')), int(g('MAX_OPEN_IP', '1200'))       # one address may never fill the whole server
+        self.max_api_ip = int(g('MAX_API_IP', '100'))       # of these, questions that are being answered; one who only waits for news costs nothing, a full room read slowly holds half a megabyte
         self.body_seconds = 8.
         self.poll_seconds = float(g('POLL_SECONDS', '25'))
         self.join_seconds = float(g('JOIN_SECONDS', '3'))   # the owner hears of a letter after so long: at once, but two letters hidden together are one message
@@ -447,10 +448,12 @@ class Store:
                 if l['anon']: nameless.append(l['at'])                         # counted by letters: how many people they are nobody is told
                 elif w != r['owner'] and blocked.get(w, 1): was = guests.get(w); guests[w] = {**(was if was and 'account' in was else person), 'at': l['at'] if mine else None}      # somebody blocked for a letter without a name stays in the book: his leaving it would tell whose it was
             if mine or w == uid or (found and l['open']): letters.append(self._letter(l, person, not mine or found or w == uid, w == uid, answers.get(l['id']) if mine or w == uid else None, homes.get(l['id'])))      # the answer is between the two of them, also to a letter that everybody may read
-        o = self._person(owner)
-        return {'id': r['id'], 'title': r['title'], 'note': r['note'], 'theme': r['theme'], 'owner': {'name': o['name'], 'avatar': o['avatar']}, 'mine': mine, 'hidden': hidden,
+        o = self._person(owner); total = self.db.execute('SELECT COUNT(*) FROM letters WHERE room=?', (room,)).fetchone()[0]
+        return {'id': r['id'], 'title': r['title'], 'note': r['note'], 'theme': r['theme'], 'owner': {'name': o['name'], 'avatar': o['avatar']}, 'mine': mine, 'hidden': hidden, 'full': self._full(hidden, total),
                 'canLeave': mine or not (r['only_tg'] and auth[0] == 'guest'), 'onlyTelegram': bool(r['only_tg']),
                 'guests': sorted(guests.values(), key=lambda g: -(g['at'] or 0))[:60], 'nameless': {'letters': len(nameless), 'at': max(nameless) if mine else None} if nameless else None, 'letters': letters, 'news': last[0] if last else 0}
+
+    def _full(self, hidden, all_): return hidden >= self.c.max_letters_room or all_ >= self.c.max_letters_all
 
     # -- letters
     def leave(self, auth, room, body):
@@ -473,7 +476,7 @@ class Store:
             if self._blocked(room, uid): raise ApiError(403, 'blocked')
             again = q('SELECT * FROM letters WHERE room=? AND writer=? AND cid=?', room, uid, cid)      # the same letter sent twice over a bad line
             if again: return {**self._letter(again, self._writer(again, u, 'writer'), True, True), 'again': True}, wake      # as it arrived the first time, even if he has changed it since: the page tells him
-            if q('SELECT COUNT(*) FROM letters WHERE room=?', room)[0] >= c.max_letters_room: raise ApiError(409, 'room_full')
+            if self._full(*q('SELECT COUNT(*) - COUNT(opened), COUNT(*) FROM letters WHERE room=?', room)): raise ApiError(409, 'room_full')
             if uid != r['owner'] and q('SELECT COUNT(*) FROM letters WHERE room=? AND writer=?', room, uid)[0] >= c.max_letters_guest: raise ApiError(409, 'guest_full')
             if q('SELECT COUNT(*) FROM letters WHERE writer=? AND at>?', uid, now - 3600000)[0] >= c.max_letters_hour: raise ApiError(429, 'too_many_letters', retry=600)
             own = uid == r['owner']
@@ -664,17 +667,24 @@ class Files:
         full = os.path.realpath(os.path.join(self.root, *parts))
         if not full.startswith(self.root + os.sep) or os.path.splitext(full)[1].lower() not in TYPES: return None
         return full
-    def get(self, target):
+    def said(self, data, lang):
+        """The link's page (t.html) in the language its link asks for: a chat shows the words beside a link without running the page's script. They are taken from that script."""
+        words = {m[1]: (m[2], html.escape(m[3].decode()).encode()) for m in re.finditer(rb"\n\s*(uz|ru|en): \{ page: '([^']*)', title: '[^']*', say: '([^']*)'", data)}
+        if lang.encode() not in words or b'uz' not in words: return data
+        (page, say), (new_page, new_say) = words[b'uz'], words[lang.encode()]
+        return data.replace(b'<html lang="uz">', b'<html lang="%s">' % lang.encode(), 1).replace('Momiq · '.encode() + page, 'Momiq · '.encode() + new_page).replace(b'content="' + say, b'content="' + new_say)
+    def get(self, target, lang=None):
         """(type, extension, etag, date, plain bytes, gzip bytes or None, brotli bytes or None, headers of a page); runs in a worker thread, cached until the file changes."""
         full = self.path(target)
         if not full: return None
         try: s = os.stat(full)
         except OSError: return None
         if not stat.S_ISREG(s.st_mode): return None
-        hit = self.cache.get(full); mark = (s.st_mtime_ns, s.st_size)
+        hit = self.cache.get((full, lang)); mark = (s.st_mtime_ns, s.st_size)
         if hit and hit[0] == mark: return hit[1]
         with open(full, 'rb') as f: data = f.read()
         ext = os.path.splitext(full)[1].lower(); packed = small = None
+        if lang: data = self.said(data, lang)
         if ext == '.html' and self.address:                                # chats want the whole address of the picture beside a link
             data = re.sub(rb'(<meta property="og:image" content=")([^"]*)', lambda m: m[1] + html.escape(urljoin(self.address, m[2].decode())).encode(), data)
         if ext == '.html' and self.bot: data = data.replace(b'<meta name="bot" content="">', b'<meta name="bot" content="%s">' % self.bot.encode())      # t.html must know it at once
@@ -691,7 +701,7 @@ class Files:
         out = (TYPES[ext], ext, '"' + tag + '"', formatdate(s.st_mtime, usegmt=True), data, packed, small, page_headers(data) if ext == '.html' else '')
         if len(data) < 16 << 20:
             if len(self.cache) > 600: self.cache.clear()
-            self.cache[full] = (mark, out)
+            self.cache[full, lang] = (mark, out)
         return out
 
 # ---------------------------------------------------------------- HTTP
@@ -706,6 +716,8 @@ def page_headers(data):
     return (f"Content-Security-Policy: default-src 'self' {CDN} data: blob:; script-src 'self'{prints} 'wasm-unsafe-eval' {CDN} https://telegram.org/js/ blob:; "
             "style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://web.telegram.org https://*.telegram.org\r\n"
             "Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()\r\n")
+BUSY = '''<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Momiq</title><body bgcolor="#0b080e" text="#f3e6cf"><center><br><br><br><h2>Momiq</h2>
+<p>Hozir juda gavjum. Sahifa o‘zi ochiladi.<p>Сейчас очень много гостей. Страница откроется сама.<p>It is very busy right now. This page opens by itself.</center><script>setTimeout(() => location.reload(), WAIT)</script>'''.encode()      # not the header Refresh: with a # in the address, as in Telegram, it only jumps inside the page
 COMMON = 'X-Content-Type-Options: nosniff\r\nReferrer-Policy: same-origin\r\n'
 
 class Request:
@@ -800,18 +812,21 @@ class App:
             n = int(n)
         except ApiError as e: await self.send(writer, e.status, json.dumps({'error': e.code}).encode(), 'application/json', keep=False); return False
         # who asks is known now: his limits come before his body, and what he keeps open is counted
-        r.ip = self.caller(r, writer); here = self.busy.get(r.ip, 0); api = r.path.startswith('/api/')
-        wait = 20 if here >= self.c.max_open_ip > 0 else (self.by_ip if api and r.path != '/api/hello' else self.by_file).take(r.ip)      # hello is a constant: refusing it would send the page into its trial mode
+        r.ip = self.caller(r, writer); here = self.busy.get(r.ip, 0); api = r.path.startswith('/api/'); asks = r.ip + ' asks' if api and r.path not in ('/api/news', '/api/hello') else None
+        wait = 20 if here >= self.c.max_open_ip > 0 else 3 if asks and self.busy.get(asks, 0) >= self.c.max_api_ip > 0 else (self.by_ip if api and r.path != '/api/hello' else self.by_file).take(r.ip)      # hello is a constant: refusing it would send the page into its trial mode
         if wait:
             if n:
                 try: await asyncio.wait_for(reader.readexactly(min(n, self.c.max_body)), 1)      # mostly here already; otherwise the browser may see a broken line instead of the answer
                 except (asyncio.TimeoutError, asyncio.IncompleteReadError): pass
-            keep = keep and not n; await self.send(writer, 429, json.dumps({'error': 'too_fast', 'retry': wait}).encode(), 'application/json', f'Retry-After: {wait}\r\nCache-Control: no-store\r\n', keep, r.method == 'HEAD'); return keep
-        self.busy[r.ip] = here + 1
+            page = not api and 'text/html' in r.headers.get('accept', '')      # somebody who opens the game sees words, and the page comes by itself
+            keep = keep and not n; await self.send(writer, 429, BUSY.replace(b'WAIT', b'%d' % (wait * 1000)) if page else json.dumps({'error': 'too_fast', 'retry': wait}).encode(), 'text/html; charset=utf-8' if page else 'application/json', f'Retry-After: {wait}\r\nCache-Control: no-store\r\n', keep, r.method == 'HEAD'); return keep
+        held = [r.ip, asks] if asks else [r.ip]
+        for k in held: self.busy[k] = self.busy.get(k, 0) + 1
         try: return await self.answer(r, n, keep, reader, writer)
         finally:
-            self.busy[r.ip] -= 1
-            if not self.busy[r.ip]: del self.busy[r.ip]
+            for k in held:
+                self.busy[k] -= 1
+                if not self.busy[k]: del self.busy[k]
 
     async def answer(self, r, n, keep, reader, writer):
         t = time.perf_counter(); route = '-'
@@ -865,7 +880,7 @@ class App:
                 tb = e.__traceback__
                 while tb.tb_next: tb = tb.tb_next
                 status, out = 500, {'error': 'server'}; print(f'error in {route}: {type(e).__name__} line {tb.tb_lineno}', file=sys.stderr)
-            data = json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'replace')
+            data = json.dumps(out, ensure_ascii=False, separators=(',', ':')).encode('utf-8', 'replace'); out = None      # let go of it: a slow line may take a minute
             if len(data) > 1400 and 'gzip' in r.headers.get('accept-encoding', ''): data = gzip.compress(data, 5, mtime=0); extra += 'Content-Encoding: gzip\r\n'
             await self.send(writer, status, data, 'application/json; charset=utf-8', extra + 'Cache-Control: no-store\r\nVary: Accept-Encoding\r\n', keep)
         elif r.path.startswith('/card/'): status = await self.picture(r, writer, keep); route = 'picture'
@@ -891,7 +906,8 @@ class App:
     async def static(self, r, writer, keep):
         if r.method not in ('GET', 'HEAD'): await self.send(writer, 405, b'', extra='Allow: GET, HEAD\r\n', keep=keep); return 405
         m = re.fullmatch(r'/v/([0-9a-f]{10})(/.+)', r.path); path, fresh = (m[2], m[1] == self.files.version) if m else (r.path, False)      # a page opened before the present version gets the present file, but must not keep it under the old name
-        f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, '/t.html' if re.fullmatch(r'/t(/[\w-]{6,60})?/?', path) else path)      # /t/<room>: the link of a story
+        door = re.fullmatch(r'/t(/[\w-]{6,60})?/?', path); lang = re.search(r'(?:^|&)l=(ru|en)(?:&|$)', r.query or '') if door else None
+        f = await asyncio.get_running_loop().run_in_executor(self.disk, self.files.get, '/t.html' if door else path, lang and lang[1])      # /t/<room>: the link of a story
         if m and f and f[1] == '.html': f = None                                 # a page has one address
         if not f: await self.send(writer, 404, 'Bunday sahifa yo‘q · Такой страницы нет · No such page'.encode(), keep=keep, bodyless=r.method == 'HEAD'); return 404
         kind, ext, tag, date, data, packed, small, page = f

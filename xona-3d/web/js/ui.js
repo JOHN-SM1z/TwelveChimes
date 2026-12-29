@@ -134,9 +134,9 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     if (!go) return off(); go.disabled = false; go.addEventListener('click', off, { once: true }); go.focus({ preventScroll: true });
   }
   const how = (words, back) => show('how', h('div', null, strip(words), main(T.menuItems.resume, back)), { back, label: T.menuItems.how });
-  function error(text, buttons) {
+  function error(text, buttons, title = T.errorTitle) {
     if (load) { load.el.remove(); load = null; } stage.inert = false;
-    show('error', h('div', null, h('div.panel', null, head(T.errorTitle), h('p.text', null, text), h('div.pair', null, buttons.map(([t, f], i) => i ? quiet(t, f) : main(t, f))))), { label: T.errorTitle });
+    show('error', h('div', null, h('div.panel', null, head(title), h('p.text', null, text), h('div.pair', null, buttons.map(([t, f], i) => i ? quiet(t, f) : main(t, f))))), { label: title });
   }
 
   // ---- words over the picture, like the game's subtitles ----
@@ -411,13 +411,13 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     const words = h('p.words', null, answer), more = () => words.classList.toggle('more', words.scrollHeight - words.clientHeight - words.scrollTop > 8); if (answer) { words.addEventListener('scroll', more, { passive: true }); new ResizeObserver(more).observe(words); }
     const since = performance.now(), calm = f => () => { if (performance.now() - since > 500) f(); }; // the second half of a double tap on "send" chooses nothing here
     return show('written', h('div', null, shape(figure), fit(h('h2', null, title), title), text && h('p.text', null, text), answer && h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), words),
-      why && h('p.own', null, why), h('button.btn.main.go-own', { onclick: calm(onOwn) }, icon('home'), h('span', null, ownText)), h('div.pair', null, quiet(T.anotherLetter, calm(onAgain)), quiet(T.walk, calm(onWalk)))), { label: title, tall: true });
+      why && h('p.own', null, why), h('button.btn.main.go-own', { onclick: calm(onOwn) }, icon('home'), h('span', null, ownText)), h('div.pair', null, onAgain && quiet(T.anotherLetter, calm(onAgain)), quiet(T.walk, calm(onWalk)))), { label: title, tall: true });
   }
   /** Only in a browser: over his room his friends will read his name. */
-  function who({ doneText, onDone, back }) {
+  function who({ text, doneText, onDone, back }) {
     const err = h('p.err', { role: 'alert' }), i = h('input', { type: 'text', maxlength: 24, placeholder: T.namePlaceholder, 'aria-label': T.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' }), go = main(doneText, () => { const v = i.value.trim(); if (isName(v)) return onDone(v); err.textContent = T.nameMissing; i.focus({ preventScroll: true }); });
     i.addEventListener('input', () => { err.textContent = ''; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
-    return show('who', h('div', null, h('h2', null, T.name), h('p.text', null, T.whoText), h('label.sign-here', null, i), err, go, quiet(T.back, back)), { back, label: T.name, tall: true, focus: i });
+    return show('who', h('div', null, h('h2', null, T.name), h('p.text', null, text), h('label.sign-here', null, i), err, go, quiet(T.back, back)), { back, label: T.name, tall: true, focus: i });
   }
   /** Small signs at the bottom while the room stays visible and walkable (aiming, last question). */
   function bar(name, title, text, buttons, back) { return show(name, h('div', null, title && h('h2.plate', null, title), text && h('p.italic.plate.tip', null, text), h('div.pair', null, buttons)), { back, label: title || text }); }

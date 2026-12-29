@@ -5,7 +5,7 @@
 //
 // me      { id, name, avatar|null, roomId|null /* my room of the present theme */, rooms, lang /* 'uz' | 'ru' | 'en', '' not chosen yet */, telegram, canWrite /* the bot may write to him */, replyWaits /* ms: when the newest answer to a letter of his was written that the bot may not bring him; 0: none */ }
 //         rooms: all of mine, one for each theme, newest first: [{ id, theme:'yangi-yil-2027', title, made /* ms */, hidden /* letters not found yet, as of the last answer */ }]
-// room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, onlyTelegram, guests:[{id,name,avatar,at}], nameless:{letters, at}|null, letters:[...] }
+// room    { id, title, note, theme, owner:{name, avatar}, mine, hidden, canLeave, full, onlyTelegram, guests:[{id,name,avatar,at}], nameless:{letters, at}|null, letters:[...] }
 //         guests: for the owner everybody who left a letter; for others only the writers of found open letters, with at:null and an id good in this room only
 //         nameless: how many letters without a name there are (for guests: found open ones); whose they are, or whether of one person, nobody is told
 // letter  { id, pos, normal, color, from:{id,name,avatar}, at /* ms */, opened, open, mine /* I wrote it */, anon } + { sign, text } when it may be read, + reply { text, at } when the owner of the room has answered: only for him and for the writer
@@ -52,9 +52,11 @@ async function ask(path, { method = 'GET', body, limit = 12000, signal, file } =
 }
 /** Once more after a lost line. Only for requests that may safely arrive twice (reading, saving, opening, a letter with its own number). */
 async function sure(path, options) {
-  for (let i = 0; ; i++) try { return await ask(path, options); } catch (e) { if (i >= 2 || (e.code !== 'offline' && e.code !== 'busy')) throw e; await sleep(600 * 3 ** i); }
+  for (let i = 0; ; i++) try { return await ask(path, options); } catch (e) { if (i >= 2 || !(e.code === 'offline' || e.code === 'busy' || e.code === 'too_fast' && e.retry <= 5)) throw e; await sleep(Math.max(e.retry * 1000, 600 * 3 ** i)); } // too_fast: many people share the address of a mobile operator, he himself did nothing
+
 }
 
+const fullOf = all => all.length >= 400 || all.filter(l => !l.opened).length >= 200;
 /** true: our server; false: certainly none; throws 'offline' when nobody answers although there should be one. */
 async function find() {
   if (!/^https?:$/.test(location.protocol)) return false; if (hello = written()) { store.set('xona.server', '1'); return true; }
@@ -168,7 +170,7 @@ const local = {
     if (blocked(who) || blocked(who + ' anon')) fail('blocked');
     for (const l of all) if (mine || (l.opened && l.open)) { if (l.anon) nameless.push(l.at); else if (l.by !== r.owner && !blocked(l.by)) guests[l.by] = mine ? l.at : null; }
     const { name, avatar } = person(d, r.owner);
-    return { id, title: r.title, note: r.note, theme: r.theme, owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, canLeave: true, onlyTelegram: false, news: 0,
+    return { id, title: r.title, note: r.note, theme: r.theme, owner: { name, avatar }, mine, hidden: all.filter(l => !l.opened).length, full: fullOf(all), canLeave: true, onlyTelegram: false, news: 0,
       guests: Object.entries(guests).sort((a, b) => b[1] - a[1]).map(([g, at]) => ({ ...person(d, g), at })), nameless: nameless.length ? { letters: nameless.length, at: mine ? Math.max(...nameless) : null } : null,
       letters: all.filter(l => mine || l.by === who || (l.opened && l.open)).map(l => ({ ...view(d, l, !mine || l.opened || l.by === who, l.by === who), home: homeOf(d, l, r.owner) })) };
   },
@@ -176,7 +178,7 @@ const local = {
     const d = load(), r = room(d, id), by = myId(), text = tidy(l.text, 300, 'text_long', true) || fail('text_empty'), anon = l.anon === true && r.owner !== by, sign = l.anon === true ? '' : tidy(l.sign, 24, 'sign_long'), pos = plain(l.pos), normal = plain(l.normal) || [0, 1, 0];
     if (![pos, normal].every(v => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite))) fail('bad_place');
     if (d.blocks.includes(id + ' ' + by) || d.blocks.includes(id + ' ' + by + ' anon')) fail('blocked');
-    const all = d.letters.filter(x => x.room === id); if (all.length >= 200) fail('room_full'); if (by !== r.owner && all.filter(x => x.by === by).length >= 10) fail('guest_full');
+    const all = d.letters.filter(x => x.room === id); if (fullOf(all)) fail('room_full'); if (by !== r.owner && all.filter(x => x.by === by).length >= 10) fail('guest_full');
     d.users[by] ||= { name: sign, avatar: null };
     const one = { id: token(9), room: id, by, pos, normal, color: l.color ?? null, sign: anon ? '' : sign || d.users[by].name, anon, text, open: l.open === true, at: Date.now(), opened: 0 }; d.letters.push(one); save(d); return view(d, one, true, true);
   },

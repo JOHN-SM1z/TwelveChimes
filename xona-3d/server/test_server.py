@@ -93,7 +93,11 @@ class Rules(unittest.TestCase):
         for i in range(2): r = s.person(f'egasi3{i}', room=True); got = [s.leave('mehmon3', r) for _ in range(10)]
         self.assertEqual(got[-1][1]['error'], 'guest_full' if got[-1][0] == 409 else 'too_many_letters'); r = s.person('egasi3z', room=True); st, e = s.leave('mehmon3', r); self.assertEqual((st, e['error']), (429, 'too_many_letters'))       # 20 an hour in all rooms
         with server.Write(s.app.store.db) as db: db.executemany("INSERT INTO letters SELECT ?||'000000',?,writer,?,pos,normal,color,sign,text,open,1,NULL,0,0,0 FROM letters LIMIT 1", [(f'f{i}', r, f'c{i}aaaa') for i in range(200)])
-        s.person('mehmon3b'); self.assertEqual(s.leave('mehmon3b', r), (409, {'error': 'room_full'}))
+        s.person('mehmon3b'); self.assertEqual(s.leave('mehmon3b', r), (409, {'error': 'room_full'})); full = lambda who: s.api(who, 'GET', f'rooms/{r}')[1]['full']; self.assertEqual((full('mehmon3b'), full('egasi3z')), (True, True))      # he reads it before he writes, and the owner hears of it
+        with server.Write(s.app.store.db) as db: db.execute('UPDATE letters SET opened=2 WHERE room=? AND id IN (SELECT id FROM letters WHERE room=? LIMIT 5)', (r, r))
+        self.assertEqual(full('mehmon3b'), False); self.assertEqual(s.leave('mehmon3b', r)[0], 200)                    # what is found makes place for new ones
+        with server.Write(s.app.store.db) as db: db.execute('UPDATE letters SET opened=2 WHERE room=?', (r,)); db.executemany("INSERT INTO letters SELECT ?||'000000',?,writer,?,pos,normal,color,sign,text,open,1,2,0,0,0 FROM letters LIMIT 1", [(f'g{i}', r, f'd{i}aaaa') for i in range(200)])
+        self.assertEqual((full('mehmon3b'), s.leave('mehmon3b', r)), (True, (409, {'error': 'room_full'})))               # but not without end: every one of them is drawn
 
     def test_text_is_cleaned(self):
         s = self.s; room = s.person('egasi4', room=True); st, l = s.leave('mehmon4', room, 'a\u202eb\x00c\x1b[31m\r\n\r\n\r\n\r\nd\ud800e\u2066f\u200b', sign='  A\n\tB\u202e ')
@@ -253,6 +257,17 @@ class Modes(unittest.TestCase):
                 self.assertIn(base64.b64encode(hashlib.sha256(b'let a = 1;').digest()).decode(), h['content-security-policy'])
                 for path in ('/t/abc', '/t/a%22b%22c%22d', '/t/../t/' + room + '/x', '/tt/' + room, '/t/' + 'a' * 61): self.assertEqual(s.raw('GET', path)[0], 404, path)
                 self.assertEqual(s.raw('POST', '/t/' + room, b'x')[0], 405)
+    def test_what_a_chat_shows_of_the_link(self):
+        """Beside a copied link stand the words of its own language: chats do not run the page's script. Taken from the real web/t.html."""
+        with open(os.path.join(HERE, '..', 'web', 't.html'), 'rb') as f: real = f.read()
+        with Running(APP_URL='https://oyin.example/') as s:
+            with open(os.path.join(s.config.web, 't.html'), 'wb') as f: f.write(real)
+            room = s.person('egasi', room=True); get = lambda q: s.raw('GET', f'/t/{room}{q}'); seen = {}
+            for q, lang, title, say in (('', 'uz', 'Yangi yil xonasi', 'Xatga yozib'), ('?l=ru', 'ru', 'Новогодняя комната', 'Напишите письмо'), ('?l=en&fbclid=x', 'en', 'New Year room', 'Write it in a letter'), ('?l=de', 'uz', 'Yangi yil xonasi', 'Xatga yozib'), ('?xl=ru', 'uz', 'Yangi yil xonasi', 'Xatga yozib')):
+                st, h, d = get(q); d = d.decode(); head = d[:d.index('<style')] if '<style' in d else d[:3000]; self.assertEqual(st, 200)
+                for x in (f'<html lang="{lang}">', f'<title>Momiq · {title}</title>', f'og:title" content="Momiq · {title}"', f'og:description" content="{say}', 'content="https://oyin.example/icons/share.jpg"'): self.assertIn(x, head, q)
+                seen[lang] = h['etag'], h['content-security-policy']
+            self.assertEqual((len({e for e, _ in seen.values()}), len({c for _, c in seen.values()})), (3, 1)); self.assertEqual(s.raw('GET', f'/t/{room}?l=ru', None, {'If-None-Match': seen['ru'][0]})[0], 304); self.assertEqual(s.raw('GET', f'/t/{room}', None, {'If-None-Match': seen['ru'][0]})[0], 200)
     def test_without_token(self):
         with Running(BOT_TOKEN='') as s:
             h = json.loads(s.raw('GET', '/api/hello')[2]); self.assertEqual((h['app'], h['bot'], h['telegram']), ('yangi-yil-xonasi', None, False)); self.assertEqual(s.api({'tg': init_data(1)}, 'GET', 'me'), (401, {'error': 'telegram_off'})); room = s.person('a', room=True); self.assertEqual(s.leave('b', room)[0], 200)
@@ -614,12 +629,18 @@ class Strangers(unittest.TestCase):
         with Running(TRUST_PROXY='1', MAX_OPEN_IP='3') as s:
             s.config.body_seconds = 1.5; slow = [line(s, '10.0.5.1') for _ in range(3)]; time.sleep(.2); more = line(s, '10.0.5.1'); self.assertEqual(answer(more), b'429'); self.assertEqual(s.api('halol', 'GET', 'me', ip='10.0.5.2')[0], 200)          # the fourth is refused, others are not
             self.assertEqual([answer(c) for c in slow], [b''] * 3); self.assertEqual(s.api('halol', 'GET', 'me', ip='10.0.5.1')[0], 200); time.sleep(.1); self.assertEqual(s.app.busy, {}); [c.close() for c in slow + [more]]               # soon cut off, and forgotten
+        with Running(TRUST_PROXY='1', MAX_API_IP='2') as s:                                                                                                  # questions of one address that are being answered; waiting for news does not count
+            s.config.body_seconds = 1.5; slow = [line(s, '10.0.6.1') for _ in range(2)]; time.sleep(.2); st, h, d = s.raw('GET', '/api/me', None, {'X-Guest': secret('a'), 'X-Forwarded-For': '10.0.6.1'}); self.assertEqual((st, json.loads(d)), (429, {'error': 'too_fast', 'retry': 3}))
+            self.assertEqual([s.raw('GET', x, None, {'X-Guest': secret('a'), 'X-Forwarded-For': '10.0.6.1'})[0] for x in ('/', '/api/hello', '/api/news?wait=0')], [200, 200, 200]); self.assertEqual(s.api('halol', 'GET', 'me', ip='10.0.6.2')[0], 200)
+            self.assertEqual([answer(c) for c in slow], [b''] * 2); self.assertEqual(s.api('halol', 'GET', 'me', ip='10.0.6.1')[0], 200); time.sleep(.1); self.assertEqual(s.app.busy, {}); [c.close() for c in slow]
         with Running(TRUST_PROXY='1', IP_RATE='0.1') as s:                                                                                                   # the limit comes before the body
             self.assertEqual([s.raw('POST', '/api/me', b'{}', {'X-Forwarded-For': '10.0.5.3'})[0] for _ in range(2)], [401, 429]); c = line(s, '10.0.5.3'); self.assertEqual(answer(c), b'429'); c.close()
     def test_files_and_hello_limits(self):
         with Running(IP_RATE='1') as s:
             self.assertEqual({s.raw('GET', '/api/me', None, {'X-Guest': secret('a')})[0] for _ in range(15)}, {200, 429}); self.assertEqual({s.raw('GET', '/api/hello')[0] for _ in range(20)}, {200})         # refused hello would send the page into its trial mode
             got = [s.raw('GET', '/') for _ in range(300)]; self.assertEqual((got[0][0], got[-1][0]), (200, 429)); self.assertIn('retry-after', got[-1][1])
+            for _ in range(5): st, h, d = s.raw('GET', '/', None, {'Accept': 'text/html,*/*'})
+            self.assertEqual((st, 'refresh' in h), (429, False)); self.assertIn('text/html', h['content-type']); self.assertIn('Hozir juda gavjum'.encode(), d); self.assertIn(b'location.reload(), %d000)' % int(h['retry-after']), d); self.assertNotIn('content-security-policy', h)      # a person sees words, and the page comes by itself, also with a # in its address
     def test_page_runs_only_its_own_scripts(self):
         with Running() as s:
             code = '{"imports":{}}', 'var a = 1;\n// o‘zim'
@@ -722,13 +743,13 @@ class Pictures(unittest.TestCase):
         self.assertEqual(self.send(self.owner), (404, {'error': 'no_letter'})); self.assertEqual(self.send(self.guest)[0], 404); self.assertEqual(self.tg.other, [])      # not found yet: he would give away what is hidden
         self.find(); st, got = self.send(self.owner); self.assertEqual((st, got['sent'], set(got)), (200, True, {'sent', 'id'})); photo, = self.said('sendPhoto'); ready, = self.said('savePreparedInlineMessage'); self.assertTrue(got['id'].startswith('ready'))
         self.assertEqual((photo['chat_id'], photo['photo'], photo['disable_notification']), ('1', self.JPEG, 'true')); r = ready['result']; self.assertEqual((ready['user_id'], r['type'], r['photo_file_id'], ready['allow_channel_chats']), (1, 'photo', 'P1', True))        # the largest one
-        button = {'inline_keyboard': [[{'text': 'Tabrik yashirish', 'url': f'https://t.me/xona_test_bot?startapp=r_{self.room}'}]]}; self.assertEqual((json.loads(photo['reply_markup']), r['reply_markup'], r['caption']), (button, button, photo['caption'])); self.assertIn('Xonamdan tabrik topdim', r['caption'])
+        button = {'inline_keyboard': [[{'text': 'Xat yashirish', 'url': f'https://t.me/xona_test_bot?startapp=r_{self.room}'}]]}; self.assertEqual((json.loads(photo['reply_markup']), r['reply_markup'], r['caption']), (button, button, photo['caption'])); self.assertIn('Xonamdan xat topdim', r['caption'])
         for x in ('Sirli', 'Malika', 'malika_uz', self.l): self.assertNotIn(x, json.dumps(ready) + photo['caption'] + photo['reply_markup'])
         self.send(self.owner); self.assertEqual((len(self.said('sendPhoto')), len(self.said('savePreparedInlineMessage'))), (1, 2))       # pressed again: his chat does not fill up
     def test_the_channel_goes_along(self):
         """The game's own channel stands under every picture that goes into a chat, whoever sends it; without one nothing changes (test_into_a_channel)."""
         c = self.s.app.c; self.addCleanup(setattr, c, 'channel', c.channel); self.find(); c.channel = 'momiq_games'; hello = self.s.api(None, 'GET', 'hello')[1]; self.assertEqual(hello['channel'], 'momiq_games')
-        for n, (who, lang, first, second) in enumerate(((self.owner, 'uz', 'Tabrik yashirish', 'Momiq kanali'), (self.owner, 'ru', 'Спрятать поздравление', 'Канал Momiq'), (self.guest, 'en', None, 'Momiq channel'))):
+        for n, (who, lang, first, second) in enumerate(((self.owner, 'uz', 'Xat yashirish', 'Momiq kanali'), (self.owner, 'ru', 'Спрятать письмо', 'Канал Momiq'), (self.guest, 'en', None, 'Momiq channel'))):
             self.s.api(who, 'POST', 'me/lang', {'lang': lang}); self.assertEqual(self.send(who)[0], 200); r = self.said('savePreparedInlineMessage')[n]['result']; rows = r['reply_markup']['inline_keyboard']
             self.assertEqual(rows[1:], [[{'text': second, 'url': 'https://t.me/momiq_games'}]]); self.assertEqual(json.loads(self.said('sendPhoto')[n]['reply_markup']), r['reply_markup']); self.assertIn('t.me/xona_test_bot', rows[0][0]['url'])
             if first: self.assertEqual(rows[0][0]['text'], first)
@@ -739,7 +760,7 @@ class Pictures(unittest.TestCase):
         for bad in ('https://t.me/+AbCdEfGh', 'momiq games', 'https://example.com/x', '1abc', 'abc', '<b>momiq'):
             with self.assertRaisesRegex(SystemExit, 'CHANNEL looks wrong'): server.Config({'CHANNEL': bad})
     def test_whoever_wrote_it(self):
-        self.find(); self.s.api(self.guest, 'POST', 'me/lang', {'lang': 'ru'}); st, got = self.send(self.guest); photo, = self.said('sendPhoto'); self.assertEqual((st, photo['chat_id']), (200, '2')); self.assertIn('Моё поздравление нашли', photo['caption'])
+        self.find(); self.s.api(self.guest, 'POST', 'me/lang', {'lang': 'ru'}); st, got = self.send(self.guest); photo, = self.said('sendPhoto'); self.assertEqual((st, photo['chat_id']), (200, '2')); self.assertIn('Моё письмо нашли', photo['caption'])
         self.assertNotIn(self.room, json.dumps(got) + photo['caption'] + photo['reply_markup']); self.assertIn('https://t.me/xona_test_bot"', photo['reply_markup'])         # another person's room is not advertised by him, and he has none yet
         own = self.s.api(self.guest, 'POST', 'rooms', {'title': 'x', 'note': 'y'})[1]['id']; self.send(self.guest, data=self.JPEG[:-2] + b'x\xff\xd9'); self.assertIn('r_' + own, self.said('sendPhoto')[-1]['reply_markup'])
     def test_nobody_else(self):

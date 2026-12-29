@@ -272,7 +272,8 @@ Brauzerdan kirgan odam o‘ziga istagancha yangi «kimlik» ochishi mumkin, shun
 | `IP_ROOM_LETTERS_HOUR` | 30 | bitta manzildan bitta xonaga bir soatda, brauzer mehmonlari |
 | `ROOM_LETTERS_HOUR` | 60 | bitta xonaga bir soatda, hamma brauzer mehmonlari birga |
 | `IP_PEOPLE_HOUR` | 300 | bitta manzildan bir soatda yangi brauzer odamlari |
-| `MAX_OPEN_IP` | 500 | bitta manzildan bir vaqtda ochiq so‘rovlar |
+| `MAX_OPEN_IP` | 1200 | bitta manzildan bir vaqtda ochiq so‘rovlar |
+| `MAX_API_IP` | 100 | shulardan bir vaqtda javob berilayotganlari (yangilik kutayotganlar hisobga kirmaydi) |
 
 Mobil operatorlar yuzlab telefonni bitta manzil orqali chiqaradi, shuning uchun sonlarni juda kichraytirmang. Telegram orqali kirganlarga birinchi uchtasi tegishli emas.
 
