@@ -89,6 +89,7 @@ const remote = {
   async forgetMe() { await sure('me', { method: 'DELETE' }); return forgotten(); },
   getRoom: id => ID.test(id) ? sure('rooms/' + id) : fail('no_room'),
   /** cid: the letter's own number. Sent twice with the same one it is one letter, as it arrived first (then with again: true). */
+  /** Without a place (pos) the server hides it. */
   leaveLetter: (room, l) => sure(`rooms/${room}/letters`, { method: 'POST', body: { ...l, pos: plain(l.pos), normal: plain(l.normal), cid: l.cid || token(12) } }),
   openLetter: (room, letter) => sure(`rooms/${room}/letters/${letter}/open`, { method: 'POST' }),
   /** The owner's answer to a letter he has found, one for each. -> { reply }. The same words may arrive twice. */
@@ -243,8 +244,8 @@ export const api = {
     return () => { callbacks.delete(f); if (!callbacks.size && stopNews) { stopNews(); stopNews = null; } };
   },
 
-  /** The picture of a letter on its way out (server/cards.py). kind: 'post' for a chat or a channel, 'story' into his own chat with the bot, 'file' for his phone. Not twice by itself: it is large, and he sees when it has failed. */
-  sendCard: (room, letter, kind, file) => ask(`rooms/${room}/letters/${letter}/card/${kind}`, { method: 'POST', file, limit: 45000 }),
+  /** The picture of a letter on its way out (server/cards.py). kind: 'post' for a chat or a channel, 'story' into his own chat with the bot, 'file' for his phone. Without a letter: the invitation into his own room (only 'story' and 'file'). Not twice by itself: it is large, and he sees when it has failed. */
+  sendCard: (room, letter, kind, file) => ask(`rooms/${room}${letter ? '/letters/' + letter : ''}/card/${kind}`, { method: 'POST', file, limit: 45000 }),
   get bot() { return hello?.bot || null; },
   /** The address to share. */
   link(id) {

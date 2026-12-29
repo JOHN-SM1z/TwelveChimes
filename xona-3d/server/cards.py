@@ -1,4 +1,4 @@
-"""The picture of a letter on its way out: into a chat or a channel of whoever shows it, or onto his phone for a story. Used by server.py; Python 3.9+, standard library only.
+"""The picture of a letter, or the invitation into a room, on its way out: into a chat or a channel of whoever shows it, or onto his phone for a story. Used by server.py; Python 3.9+, standard library only.
 
 The picture is drawn in the page (web/js/card.js). Here it is never looked into and never written to the disk or the database: Telegram gets it for the person who sent it, nobody else;
 and a picture for his phone lies in memory for some minutes under an address that nobody can guess."""

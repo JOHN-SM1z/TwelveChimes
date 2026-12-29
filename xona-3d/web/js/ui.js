@@ -67,7 +67,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   function typing({ label, value, max, look, err = '', make, onText }) {
     pen?.(); const area = make(), left = h('small'), warn = h('p.err', { role: 'alert' }, err), under = open?.el; area.value = value;
     const count = () => { const n = max - [...area.value].length; left.textContent = max >= 60 && n <= 80 ? T.left(Math.max(0, n)) : ''; };
-    const done = pen = () => { if (pen !== done) return; pen = null; clearTimeout(timer); onText(area.value); area.blur(); el.remove(); if (under) under.inert = false; screen.upright(false); };
+    const done = pen = () => { if (pen !== done) return; pen = null; clearTimeout(timer); onText(area.value); area.blur(); el.remove(); if (under) under.inert = false; screen.upright(!!open?.tall); };
     const el = h('div.typing', { role: 'dialog', 'aria-modal': 'true', 'aria-label': label }, h('div.desk', null, h('div.page.' + look, null, h('span.label', null, label), area), h('div.ready', null, warn, left, main(T.done, done))));
     let timer = 0; area.addEventListener('input', () => { warn.textContent = ''; count(); onText(area.value); }); area.addEventListener('keydown', e => { if (e.key === 'Enter' && area.tagName === 'INPUT') { e.preventDefault(); done(); } });
     area.addEventListener('blur', () => { timer = setTimeout(() => { if (document.activeElement !== area) done(); }, 350); }); area.addEventListener('focus', () => clearTimeout(timer)); // the keyboard's own "done"
@@ -75,15 +75,17 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   }
 
   // ---- one screen at a time ----
-  function show(name, el, { back = null, label = '', focus = null } = {}) {
+  /** tall: a page to be read and written on, upright on a phone held upright, as before the game begins. */
+  function show(name, el, { back = null, label = '', focus = null, tall = false } = {}) {
     pen?.(); hide(true); before = document.activeElement;
     el.classList.add('screen', 's-' + name); el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); if (label) el.setAttribute('aria-label', label);
-    el.tabIndex = -1; stage.append(el); open = { name, el }; onBack = back; hudEl.inert = true; root.dataset.screen = name;
+    el.tabIndex = -1; stage.append(el); open = { name, el, tall }; screen.upright(tall); onBack = back; hudEl.inert = true; root.dataset.screen = name;
     tellNews(); (focus || el).focus({ preventScroll: true }); return el;
   }
   function hide(at_once) {
     pen?.(); if (!open) return; const { el } = open; open = null; onBack = null; hudEl.inert = false; delete root.dataset.screen; if (!at_once) tellNews();
     if (at_once || !smooth) el.remove(); else { el.inert = true; el.classList.add('leaving'); setTimeout(() => el.remove(), 260); }
+    if (!at_once) screen.upright(false);
     if (before && before.isConnected) before.focus?.({ preventScroll: true });
   }
   const back = () => (pen ? pen() : onBack?.());
@@ -110,6 +112,10 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     }
     load.el.style.setProperty('--p', p); load.bar.setAttribute('aria-valuenow', String(Math.round(p * 100)));
   }
+  /** The first pages of a guest need no room: the picture of loading goes away until loading() is called again. */
+  function bare() { load?.el.remove(); load = null; stage.inert = false; }
+  /** Something that may take long on a slow line: the page stays where it is, and says so. -> off() */
+  function wait(text) { const e = h('div.waiting', { role: 'status' }, h('p.plate', null, h('i.star'), text)); root.append(e); stage.inert = hudEl.inert = true; return () => { e.remove(); stage.inert = false; hudEl.inert = !!open; }; }
   /** The first question of all, asked on the loading page: the room goes on loading behind it. -> 'uz' | 'ru' | 'en' */
   const tongue = () => new Promise(done => {
     const box = h('div.tongues', { role: 'group', 'aria-label': ASK.join(' · ') }, LANGS.map(([l, name], i) => h('button.tongue', { lang: l, onclick: () => { box.remove(); load?.el.classList.remove('asks'); done(l); } }, h('small', null, ASK[i]), h('span', null, name))));
@@ -186,6 +192,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     else if (k === 'count') { H.count.hidden = !v; H.n.textContent = v; H.count.setAttribute('aria-label', H.owner ? T.hiddenCount(v) : `${T.lettersTitle}: ${v}`); }
     else if (k === 'temp') { H.temp.hidden = v < 0; if (H.owner) H.hide.hidden = v >= 0; if (v >= 0) { H.temp.dataset.t = v; H.word.textContent = T.temp[v]; } }
     else if (k === 'near') H.star.style.setProperty('--x', v);               // 0..1 in steps
+    else if (k === 'next') H.hide.replaceChildren(icon(v === 'hide' ? 'letter' : 'home'), h('span', null, v === 'hide' ? T.hide : v === 'home' ? T.menuItems.home : T.openOwn)); // a guest: his letter, then his own room
     else if (k === 'act') { H.act.hidden = !v; if (v) H.act.lastChild.textContent = v; H.hide.classList.toggle('away', !!v); }
     else if (k === 'hidden') hudEl.classList.toggle('away', v);
   }
@@ -270,7 +277,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   }
 
   // ---- name and avatar ----
-  function maker({ parts, name, avatar, title, brief, doneText = T.done, onChange, onName, onRandom, onDone, back }) {
+  function maker({ parts, name, avatar, title, doneText = T.done, onChange, onName, onRandom, onDone, back }) {
     let a = { ...avatar }, at = 0; const err = h('p.err', { role: 'alert' }), who = field({ label: T.name, value: name || '', max: 24, hint: T.namePlaceholder, words: 'words', onText: v => { err.textContent = ''; onName?.(v); } });
     const tabs = h('div.tabs', { role: 'tablist' }), opts = h('div.opts', { role: 'radiogroup' });
     const fits = p => !p.only || Object.keys(p.only).every(k => p.only[k] === a[k]);
@@ -283,21 +290,21 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
       paintOpts();
     }
     parts.forEach((p, i) => tabs.append(h('button.tab', { role: 'tab', onclick: () => { at = i; paintTabs(); fill(); } }, p.name)));
-    paintTabs(); fill(); const dress = brief && quiet(T.dress, () => { tabs.hidden = false; dress.remove(); }); tabs.hidden = !!brief; // a guest came to leave a letter: his figure is ready, the wardrobe is one tap away
+    paintTabs(); fill();
     const finish = async e => {
       const n = who.value.replace(/\s+/g, ' ').trim(); if (!n) { err.textContent = T.nameMissing; who.ask(T.nameMissing); return; }
       const b = e.currentTarget; b.disabled = true; try { await onDone(n, a); } catch (x) { err.textContent = plainly(x); } b.disabled = false;
     };
     const again = () => { a = onRandom(); if (parts[at] && !fits(parts[at])) at = 0; paintTabs(); fill(); }, name1 = title || T.makerTitle;
-    const el = h('div', null, h('div.panel', null, h('header', null, back && round('back', T.cancel, back), fit(h('h2', null, name1), name1)), divider(), h('label.name', null, h('span', null, T.name), who.el), tabs, opts, dress),
+    const el = h('div', null, h('div.panel', null, h('header', null, back && round('back', T.cancel, back), fit(h('h2', null, name1), name1)), divider(), h('label.name', null, h('span', null, T.name), who.el), tabs, opts),
       parts.length > 0 && h('button.btn.quiet.dice', { onclick: again, 'aria-label': T.random }, icon('dice'), h('span', null, T.random)), h('div.corner', null, err, main(doneText, finish)));
     return show('maker', el, { back, label: title || T.makerTitle });
   }
 
   /** sent: the link is on its way, now he waits. bot: it will write to him. */
-  function ready({ note, local, sent, bot, onShare, onLook, onNote }) {
-    let said = note || '', later = 0; const words = field({ label: T.noteLabel, value: said, max: 60, lines: 2, hint: T.noteDefault, onText: v => { clearTimeout(later); later = setTimeout(() => save(v), 900); } }); 
-    const save = v => { v = v.trim(); if (v !== said) onNote(said = v); }, leave = f => () => { clearTimeout(later); if (onNote) save(words.value); f(); };
+  function ready({ note, saved = note, local, sent, bot, onShare, onLook, onNote }) { // note: what he typed last; saved: what the server has
+    let said = saved || '', later = 0; const words = field({ label: T.noteLabel, value: note || '', max: 60, lines: 2, hint: T.noteDefault, onText: v => { clearTimeout(later); later = setTimeout(() => save(v), 900); } }); 
+    const save = v => { v = v.trim(); if (v === said) return; const was = said; said = v; Promise.resolve(onNote(v)).then(ok => { if (ok === false && said === v) said = was; }); /* refused: the next press sends it again */ }, leave = f => () => { clearTimeout(later); if (onNote) save(words.value); f(); };
     return show('ready', h('div', null, h('div.panel', null, head(sent ? T.waitTitle : T.readyTitle), h('p.text', null, sent ? T.wait(bot) : T.readyText), !sent && onNote && h('label.note', null, h('span', null, T.noteLabel), words.el),
       h('div.pair', null, sent ? main(T.stay, onLook) : main(T.share, leave(onShare)), sent ? quiet(T.share, onShare) : quiet(T.stay, leave(onLook))), local && h('p.tiny', null, T.localNote))), { back: leave(onLook), label: T.readyTitle });
   }
@@ -307,16 +314,16 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   }
 
   // ---- somebody else's room ----
-  function guest({ title, note, onHide, onWalk }) {
-    return show('guest', h('div', null, h('div.panel', null, head(title), h('p.italic.says', null, note), h('div.pair', null, main(T.hide, onHide), quiet(T.walk, onWalk)))), { back: onWalk, label: title });
+  function guest({ title, note, hint, onHide, onWalk }) {
+    return show('guest', h('div', null, h('div.panel', null, head(title), h('p.italic.says', null, note), h('div.pair', null, main(T.hide, onHide), quiet(T.walk, onWalk)), hint && h('p.tiny', null, hint))), { back: onWalk, label: title });
   }
 
   // ---- paper ----
   const paper = (...kids) => h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), ...kids);
   /** Somebody without Telegram in a room for Telegram's guests only. */
-  function telegram({ host, link }, back) {
+  function telegram({ host, link, first }, back) { // first: nothing is loaded yet, it is the first page of a guest
     return show('telegram', h('div', null, h('div.panel', null, head(T.telegramTitle), h('div.speech', null, face(host, 50), h('p.text', null, T.telegramText(host.name))), !link && h('p.text', null, T.telegramAsk),
-      h('div.pair', null, link && main(T.openTelegram, () => window.open(link, '_blank', 'noopener')), (link ? quiet : main)(T.stay, back)))), { back, label: T.telegramTitle });
+      h('div.pair', null, link && main(T.openTelegram, () => window.open(link, '_blank', 'noopener')), (link ? quiet : main)(first ? T.walk : T.stay, back)))), { back, label: T.telegramTitle, tall: !!first });
   }
   /** answer: { by, text, at, sent }, what the owner of the room has answered (sent: he himself reads it). onReply: he may answer now. onVisit: to the room of whoever wrote it. */
   function letter({ who, at, text, sign, anon, answer }, { more, canManage, canTake, onNext, nextText, onReply, onVisit, onDelete, onBlock, onAccount, onShow, peek }) {
@@ -338,17 +345,20 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     const since = performance.now(), img = h('img', { alt: '' }), b = h('button.show', { onclick: () => { if (performance.now() - since > 400) onclick(); } }, h('span.peek', null, img), h('span.btn.main', null, h('i.star'), h('span', null, T.show)));
     peek?.().then(src => { img.src = src; img.onload = () => b.classList.add('in'); }, () => {}); return b;
   }
-  /** The picture of a letter, large, and where it may go. ways: [{ icon, text, hint, run }]; run() says what came of it: { text, button: [text, f], again } or nothing. Nothing goes out by itself. */
-  function showCard({ picture, ways, back }) {
-    const img = h('img', { alt: T.showAlt }), frame = h('figure.whole', null, img), told = h('div.outcome', { role: 'status' }, h('p', null, T.showText)), since = performance.now(), paint = () => picture().then(src => { img.src = src; img.onload = () => frame.classList.add('in'); }); paint().catch(e => { told.replaceChildren(h('p.err', null, plainly(e))); });
-    const home = h('button.btn.quiet.back', { onclick: back }, h('span', null, T.back)), feet = h('div.feet', null, home);
-    const press = async (b, word, text, run, note = T.showText) => { // one at a time; what came of it stands below
-      const all = [...el.querySelectorAll('.outs .btn:not(.back)')]; for (const x of all) x.disabled = true; word.textContent = T.showMaking; told.replaceChildren(h('p', null, note)); let out; if (b.parentNode !== feet) feet.replaceChildren(home); try { out = await run(); } catch (x) { out = { text: plainly(x), bad: true }; }
+  /** A picture, large, and where it may go: of a letter, or the invitation into his room. ways: [{ icon, text, hint, run }]; run() says what came of it: { text, button: [text, f], again } or nothing. Nothing goes out by itself. */
+  function showCard({ picture, ways, back, turn, title = T.showTitle, alt = T.showAlt, say: words = T.showText, home: homeText = T.back, tall = false }) { // turn(): another picture, please; words: what stands below at first
+    const img = h('img', { alt }), frame = h('figure.whole', null, img), told = h('div.outcome', { role: 'status' }, h('p', null, words)), paint = () => { const me = ++painted; return picture().then(src => { if (me !== painted) return; img.src = src; img.onload = () => frame.classList.add('in'); }); }, first = () => paint().catch(e => { told.replaceChildren(h('p.err', null, plainly(e))); }); let painted = 0; first();
+    if (turn) frame.append(h('button.btn.quiet.turn', { onclick: () => { const now = performance.now(); if (now - last < (pressed ? 300 : 600)) return; pressed ||= frame; last = now; plain(); const undo = turn(); paint().catch(e => { undo?.(); told.replaceChildren(h('p.err', null, plainly(e))); }); } }, icon('dice'), h('span', null, T.otherHook)));
+    const home = h('button.btn.quiet.back', { onclick: back }, h('span', null, homeText || T.back)), feet = h('div.feet', null, home);
+    let last = performance.now(), pressed = null; // the second half of a double tap chooses nothing, neither on the way in here nor on the same button
+    const press = async (b, word, text, run, note = words) => { if (performance.now() - last < 600 && (!pressed || pressed === b)) return; pressed = b; last = performance.now(); // one at a time; what came of it stands below
+      const all = [...el.querySelectorAll('.outs .btn:not(.back), .turn')]; for (const x of all) x.disabled = true; word.textContent = T.showMaking; told.replaceChildren(h('p', null, note)); let out; if (b.parentNode !== feet) feet.replaceChildren(home); try { out = await run(); } catch (x) { out = { text: plainly(x), bad: true }; }
       for (const x of all) x.disabled = false; if (!img.src) paint().catch(() => {}); word.textContent = out?.again || text; b.classList.toggle('once-more', !!out?.again); if (!out?.text || open?.el !== el) return;
       const more = out.button && quiet(out.button[0], () => press(more, more.lastChild, ...out.button)); told.replaceChildren(h(out.bad ? 'p.err' : 'p', null, out.text)); feet.replaceChildren(...[more, home].filter(Boolean));
     };
-    const buttons = ways.map(w => { const word = h('small', null, w.hint), b = h('button.btn.main.way-out', { onclick: () => { if (performance.now() - since > 500) press(b, word, w.hint, w.run, w.note); /* the second half of a double tap on the button that led here chooses nothing */ } }, icon(w.icon), h('span', null, h('b', null, w.text), word)); return b; });
-    const el = h('div', null, frame, h('div.outs', null, fit(h('h2', null, T.showTitle), T.showTitle), ...buttons, told, feet)); return show('card', el, { back, label: T.showTitle });
+    const plain = () => { told.replaceChildren(h('p', null, words)); feet.replaceChildren(home); buttons.forEach((b, i) => { b.classList.remove('once-more'); b.querySelector('small').textContent = ways[i].hint; }); }; // another picture: nothing is ready yet
+    const buttons = ways.map(w => { const word = h('small', null, w.hint), b = h('button.btn.main.way-out', { onclick: () => press(b, word, w.hint, w.run, w.note) }, icon(w.icon), h('span', null, h('b', null, w.text), word)); return b; });
+    const el = h('div', null, frame, h(ways.length > 2 ? 'div.outs.many' : 'div.outs', null, fit(h('h2', null, title), title), ...buttons, told, feet)); return show('card', el, { back, label: title, tall });
   }
   /** The owner answers a letter he has found. d.text: what he writes, kept by app.js until it has gone. While it is on its way everything waits. */
   function reply({ who, text }, d, { onSend, back }) {
@@ -366,7 +376,7 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
   /** choose: he says whether the owner shall know who wrote it, and reads beside it what exactly will be seen. Nothing is chosen for him. account: his own in Telegram, or null. */
   function write(d, { onNext, back, choose, account, via }) {
     const err = h('p.err', { role: 'alert' }), left = h('small.left'), count = () => { const n = 300 - area.value.length; left.textContent = n <= 80 ? T.left(n) : ''; err.textContent = ''; };
-    const area = field({ label: T.writeTitle, value: d.text, max: 300, lines: 6, hint: T.writePlaceholder, look: 'letter', cls: '.area', onText: v => { d.text = v; count(); } });
+    const area = field({ label: T.writeTitle, value: d.text, max: 300, lines: 6, hint: choose ? T.writeHook : T.writePlaceholder, look: 'letter', cls: '.area', onText: v => { d.text = v; count(); } });
     const sign = field({ label: T.sign, value: d.sign, max: 24, words: 'words', onText: v => { d.sign = v; whole(); } }), whole = () => sign.el.style.setProperty('--len', Math.max(8, [...d.sign].length + 1)); whole(); // a long name in smaller letters, never cut
     const openBox = h('button.switch', { role: 'switch', 'aria-checked': String(!!d.open), onclick: () => { d.open = !d.open; openBox.setAttribute('aria-checked', String(d.open)); } }, h('span.words', null, h('b', null, T.everybody)), h('i.knob'));
     const signing = h('label.signing', null, h('span', null, T.sign), sign.el), told = h('small.told', { role: 'status' }), ways = choose && h('div.ways', { role: 'radiogroup', 'aria-label': T.whoAsk }), pick = [[false, T.byName], [true, T.anon]];
@@ -375,6 +385,38 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     const el = h('div', null, paper(area.el, h(choose ? 'div.under.asked' : 'div.under', null, ways, signing, choose ? h('div.last', null, told, left) : left)),
       h('div.beside', null, envelopes(d.color, c => { d.color = c; }), openBox, err, main(T.next, () => { if (!area.value.trim()) { err.textContent = T.textMissing; area.ask(T.textMissing); return; } if (choose && d.anon === undefined) { err.textContent = T.whoMissing; told.classList.add('open'); ways.children[0].focus({ preventScroll: true }); return; } onNext(); }), quiet(T.back, back)));
     count(); show('write', el, { back, label: T.writeTitle }); if (!d.text) area.ask(''); return el; // he pressed "Xat yashirish": the paper is ready to write on
+  }
+  // ---- somebody from a link: these pages are upright on a phone, like the link itself, and need no room ----
+  const shape = figure => { const i = h('img.shape', { alt: '' }); figure?.then(src => { i.onload = () => i.classList.add('in'); i.src = src; }, () => {}); return i; };
+  const choice2 = (id, title, sub, onclick) => h('button.btn.main.way-out', { onclick }, icon(id), h('span', null, h('b', null, title), h('small', null, sub)));
+  /** The whole of it on one page: the question, the paper, and two ways to send. Which of them he presses says whether his name goes along; what the owner will see stands on the button.
+      d.text: kept by app.js. name: '' in a browser, then he is asked for it when he wants to sign. figure: a promise of the owner's picture. */
+  function brief(d, { host, note, name, account, via, figure, onText, onSend, onSelf, onLang }) {
+    let busy = false; const err = h('p.err', { role: 'alert' }), left = h('small.left'), area = h('textarea', { maxlength: 300, rows: 4, placeholder: T.writeHook, 'aria-label': T.writeTitle, autocomplete: 'off', spellcheck: 'false' });
+    const count = () => { const n = 300 - area.value.length; left.textContent = n <= 80 ? T.left(n) : ''; }; area.value = d.text; count(); area.addEventListener('input', () => { d.text = area.value; count(); err.textContent = ''; onText(); });
+    const send = async (b, anon, who = name) => {
+      if (busy) return; if (!area.value.trim()) { err.textContent = T.textMissing; area.focus({ preventScroll: true }); return; } if (!anon && !who) return sign();
+      busy = true; const all = [...el.querySelectorAll('button, textarea, input')], word = b.querySelector('small') || b.lastChild, was = word.textContent; for (const x of all) x.disabled = true; err.textContent = ''; word.textContent = T.sending; b.classList.add('once-more');
+      try { await onSend(anon, who); } catch (x) { for (const y of all) y.disabled = false; word.textContent = was; b.classList.remove('once-more'); err.textContent = plainly(x); } busy = false;
+    };
+    const both = () => ways.replaceChildren(choice2('mask', T.sendAnon, T.sendAnonHint(host.name), e => send(e.currentTarget, true)), choice2('user', T.sendNamed, name ? T.sendNamedHint(account?.username ? `${name}, @${account.username}` : account?.name || name) : T.sendNamedAsk, e => send(e.currentTarget, false)));
+    const sign = () => { const i = h('input', { type: 'text', maxlength: 24, placeholder: T.namePlaceholder, 'aria-label': T.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'send' }), go = main(T.send, () => { const who = i.value.trim(); if (!who) { err.textContent = T.nameMissing; i.focus({ preventScroll: true }); return; } send(go, false, who); });
+      i.addEventListener('input', () => { err.textContent = ''; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); }); ways.replaceChildren(h('label.sign-here', null, h('span', null, T.name), i), h('div.pair', null, quiet(T.back, both), go)); i.focus({ preventScroll: true }); };
+    const ways = h('div.ways2'), el = h('div', null, h('div.lang', { role: 'group', 'aria-label': ASK.join(' · ') }, LANGS.map(([l, words]) => h('button', { lang: l, 'aria-label': words, 'aria-pressed': String(l === lang), onclick: () => { if (l !== lang) onLang(l); } }, l.toUpperCase()))),
+      h('div.asker', null, shape(figure), h('div.bubble', null, named(host.name), h('p', null, note))), h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), area, left), h('div.send', null, err, ways, h('p.tiny', null, T.briefHow(host.name) + (via ? ' ' + T.guessTold : ''))), quiet(T.hideSelf, onSelf));
+    both(); return show('brief', el, { label: T.writeTitle, tall: true, focus: screen.touch ? null : area });
+  }
+  /** It is hidden. One large button leads on: to his own room. */
+  function written({ title, text, answer, figure, why, ownText, onOwn, onAgain, onWalk }) {
+    const since = performance.now(), calm = f => () => { if (performance.now() - since > 500) f(); }; // the second half of a double tap on "send" chooses nothing here
+    return show('written', h('div', null, shape(figure), fit(h('h2', null, title), title), text && h('p.text', null, text), answer && h('div.paper', null, h('i.corners', { 'aria-hidden': 'true' }), h('p.words', null, answer)),
+      why && h('p.own', null, why), h('button.btn.main.go-own', { onclick: calm(onOwn) }, icon('home'), h('span', null, ownText)), h('div.pair', null, quiet(T.anotherLetter, calm(onAgain)), quiet(T.walk, calm(onWalk)))), { label: title, tall: true });
+  }
+  /** Only in a browser: over his room his friends will read his name. */
+  function who({ doneText, onDone, back }) {
+    const err = h('p.err', { role: 'alert' }), i = h('input', { type: 'text', maxlength: 24, placeholder: T.namePlaceholder, 'aria-label': T.name, autocomplete: 'off', autocapitalize: 'words', enterkeyhint: 'done' }), go = main(doneText, () => { const v = i.value.trim(); if (v) return onDone(v); err.textContent = T.nameMissing; i.focus({ preventScroll: true }); });
+    i.addEventListener('input', () => { err.textContent = ''; }); i.addEventListener('keydown', e => { if (e.key === 'Enter') go.click(); });
+    return show('who', h('div', null, h('h2', null, T.name), h('label.sign-here', null, i), err, go, quiet(T.back, back)), { back, label: T.name, tall: true, focus: i });
   }
   /** Small signs at the bottom while the room stays visible and walkable (aiming, last question). */
   function bar(name, title, text, buttons, back) { return show(name, h('div', null, title && h('h2.plate', null, title), text && h('p.italic.plate.tip', null, text), h('div.pair', null, buttons)), { back, label: title || text }); }
@@ -424,5 +466,5 @@ export function createUI(root, { portrait, plainly, haptic = () => {} }) {
     }
     return { left: left / W, right: right / W, top: s.top / H, bottom: bottom / H };
   }
-  return { room, loading, tongue, spoken, story, loaded, how, turnMe, teach, get told() { return !!load?.go; }, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, showCard, reply, write, aim, confirm, question, sent, news, newsLeft, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
+  return { room, loading, bare, wait, brief, written, who, tongue, spoken, story, loaded, how, turnMe, teach, get told() { return !!load?.go; }, error, say, hush, hud, set, hudVisible: v => { hudEl.classList.toggle('on', v); tellNews(); }, menu, places, letters, guests, settings, maker, ready, link, guest, telegram, letter, showCard, reply, write, aim, confirm, question, sent, news, newsLeft, veil, hide, get open() { return open?.name || null; }, get writing() { return !!pen; }, back, get hasBack() { return !!onBack; } };
 }

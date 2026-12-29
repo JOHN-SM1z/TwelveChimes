@@ -25,4 +25,4 @@ export function when(at) {
 }
 
 /** The greeting at the door. As long as the owner has not written his own, everybody reads the usual one in his own language. (A room is called after its owner: T.roomTitle.) */
-export const noteOf = note => Object.values(WORDS).some(w => w.noteDefault === note) ? T.noteDefault : note;
+export const noteOf = note => Object.values(WORDS).some(w => w.noteDefault === note || w.noteOld === note) ? T.noteDefault : note;

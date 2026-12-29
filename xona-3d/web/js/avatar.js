@@ -1013,6 +1013,8 @@ export function avatarThumb(config, size = 128) {
 }
 /** The same small studio: he has thrown up his mittens for joy, down to the belt, without a background. For the picture of a letter (card.js). */
 export function avatarJoy(config, size = 640) { const c = cleanAvatar(config); return studied(c, 'joy' + JSON.stringify(c) + size, size, a => { a.emote('cheer'); for (let i = 0; i < 52; i++) a.update(1 / 60); }, .06, 1.42, 4.15, 1.44); }
+/** And with a mitten at his lips: "nobody knows but us". For the invitation to say what one could not say aloud. */
+export function avatarHush(config, size = 640, frames = 60, turn = .1) { const c = cleanAvatar(config); return studied(c, 'hush' + JSON.stringify(c) + [size, frames, turn], size, a => { a.emote('hush'); for (let i = 0; i < frames; i++) a.update(1 / 60); }, turn, 1.42, 3.7, 1.36); }
 function studied(c, key, size, move, turn, eye, far, at) {
   if (portraits.has(key)) return portraits.get(key);
   const job = queue.then(() => new Promise(r => setTimeout(r, 0))).then(() => {

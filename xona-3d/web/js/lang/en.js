@@ -25,20 +25,19 @@ export default {
   failed: 'That did not work. Please try again.',
 
   makerTitle: 'Create your character',
-  makerGuest: 'This is you', dress: 'Dress up', enter: 'Enter the room',
+  dress: 'Dress up',
   makerEdit: 'Your character',
   name: 'Your name', namePlaceholder: 'Type your name', nameMissing: 'Type your name first',
   random: 'Random', done: 'Done', save: 'Save', cancel: 'Cancel',
   turn: 'Swipe to turn',
 
   roomTitle: name => `${s(name)} room`,
-  noteDefault: 'Welcome! Hide a letter for me.',
+  noteDefault: 'Welcome! Write what you never dared to tell me and hide it.', noteOld: 'Welcome! Hide a letter for me.', // the usual one until December 29: rooms that still have it say the new one
   readyTitle: 'Now invite your friends', invite: 'Invite friends',
-  readyText: 'They hide letters in your room, and you find them.',
+  readyText: 'Your friends hide the things they never dared to say. You go and find them.',
   waitTitle: 'Now we wait!', wait: bot => bot ? 'When someone hides a letter, the bot will tell you.' : 'When someone hides a letter, you will see it here.',
   noteLabel: 'Welcome message',
   share: 'Share the link', look: 'See the room',
-  shareText: 'Hide a letter in my New Year room, and I will find it!',
   copied: 'Link copied. Send it to your friends.', copy: 'Copy', copyFailed: 'Could not copy. Press and hold the link to copy it yourself.',
   copyByHand: 'Copy the link and send it to your friends:',
   localNote: 'Trial mode: the room and the letters are kept on this device only.',
@@ -95,15 +94,15 @@ export default {
   forget: 'Delete everything', forgetHint: room => room ? 'Character, room and all letters' : 'Your character and the letters you hid',
   forgetAsk: room => room ? 'This will delete your character, your room with all its letters, and the letters you hid for friends. Your anonymous letters will disappear too, so people may guess they were yours. You cannot get any of this back. Delete everything?' : 'This will delete your character and all the letters you hid. Your anonymous letters will disappear too, so people may guess they were yours. You cannot get any of this back. Delete everything?', forgetYes: 'Yes, delete everything',
 
-  hide: 'Hide a letter', walk: 'Walk around',
+  hide: 'Hide a letter', guestHint: 'You choose whether to show your name', walk: 'Walk around',
   aim: 'Tap where you want to hide it.', aimFar: 'Too far away. Go closer.', aimNot: 'It will not stay. Tap nearby.',
-  writeTitle: 'Your letter', writePlaceholder: 'Write your New Year wishes…', sign: 'Signature', color: 'Envelope colour',
+  writeTitle: 'Your letter', writePlaceholder: 'Write your New Year wishes…', writeHook: 'I have always wanted to tell you…', sign: 'Signature', color: 'Envelope colour',
   colors: ['Red', 'Green', 'Blue', 'Gold', 'Pink', 'White'],
   everybody: 'Let others read it', next: 'Now hide it', otherPlace: 'Another place',
   textMissing: 'Write your letter first', left: n => `${n} left`,
   confirmTitle: 'Hide it here?', confirmYes: 'Hide', sending: 'Sending…', editText: 'Edit the letter',
   sentTitle: 'Sent!', sentText: (host, bot) => `Now ${host} is looking for your letter.` + (bot ? ' If you get a reply, the bot will bring it.' : ''), sentLocal: 'The letter is hidden.',
-  makeOwn: 'I want letters too', another: 'Hide another one', stay: 'Stay in the room',
+  another: 'Hide another one', stay: 'Stay in the room',
 
   newsTitle: 'A new letter is hidden for you', newsFrom: name => `From ${name}`, search: 'Go and look', newsMany: n => n > 1 ? `${n} new letters are hidden for you` : 'A new letter is hidden for you',
   leaveAsk: 'Hide your letter first?', leaveText: 'The letter you are writing is not hidden yet. If you go to your room, it will be lost.', leaveNo: 'Back to the letter', leaveYes: 'Go to my room',
@@ -114,14 +113,19 @@ export default {
   momiq: 'Momiq',
   welcome: name => `Hi, ${name}!\nI am Momiq, an old toy from this tree. You found your first letter!\n\nFind your friends’ letters the same way: when the star at the top of the screen moves right, you are getting closer.\n\nHappy New Year!`,
   someone: 'Someone',
+  // the short way of a guest (app.js, writeHere): write, send, his own room
+  sendAnon: 'Send anonymously', sendAnonHint: host => `${host} will not see who wrote it`, sendNamed: 'Send with my name', sendNamedHint: me => `They will see: ${me}`, sendNamedAsk: 'You will type your name',
+  briefHow: host => `We hide the letter in the room for you. ${host} will look for it and can show it to friends.`, guessTold: 'They may also guess who you are: you came here from their letter.', hideSelf: 'Choose the place myself',
+  waitsTitle: 'Your letter is not found yet', ownWhy: 'Now it is your turn: let your friends write to you too.', openOwn: 'Open my own room', opening: 'Opening…', anotherLetter: 'Write another letter',
+  mineTitle: 'Your room is ready!', enterOwn: 'Enter my room', yours: 'This is your own room.',
   // letters with a name and without
   byName: 'With my name', anon: 'Anonymous', anonLetter: 'Anonymous letter', anonMark: 'anonymous', letterCount: n => `Letters: ${n}`,
   whoAsk: 'Show who the letter is from?', whoMissing: 'Choose: with your name or anonymous?',
   nameTold: a => !a ? 'The owner of the room will see your name and character, can show the letter to friends and hide one in your room.' : `The owner of the room will see your name, character and Telegram (${a.username ? '@' + a.username : a.name}), can show the letter to friends and hide one in your room.`,
-  anonTold: via => 'The owner of the room and the guests will not see who wrote it.' + (via ? ' But the owner may guess: you came here from their letter.' : ''),
+  anonTold: via => 'The owner of the room and the guests will not see who wrote it. But the owner can show the letter itself to friends.' + (via ? ' But the owner may guess: you came here from their letter.' : ''),
   accountOf: username => `Message @${username} on Telegram`, inTelegram: name => `Telegram: ${name}`,
   sentBefore: anon => `Your letter was already sent last time, ${anon ? 'anonymously' : 'with your name'}. Your later changes are not in it. You can take it back in “Letters” and write a new one.`,
-  sentAnon: host => `Now ${host} is looking for your letter and will not see who wrote it.`,
+  sentAnon: (host, bot) => `Now ${host} is looking for your letter and will not see who wrote it.` + (bot ? ' If you get a reply, the bot will bring it.' : ''),
   delAnonAsk: 'Delete the anonymous letter without reading it? You cannot get it back.',
   blockAnonAsk: 'Block the writer of this letter? Their anonymous letters will be deleted, and they will not be able to enter your room again. You will not be told who it is.', blockedAnon: 'The writer of the letter is blocked.',
   // avatar.js: what can be chosen
@@ -140,12 +144,17 @@ export default {
   // api.js: what may go wrong, by its code
   // the picture of a letter, for a story or a channel
   show: 'Share', showTitle: 'Show it to your friends', showAlt: 'A picture of the letter',
+  // the way into his room: a picture for a story, a chat in Telegram, the bare link
+  inviteAlt: 'A picture with an invitation', inviteText: 'Write it in a letter and hide it here. No name needed.', inviteTell: 'Put it in a letter, hide it in my New Year room and I will find it. No name needed.', inviteCall: 'Hide your letter here', otherHook: 'Another question',
+  hooks: ['What could you never say to my face?', 'Trust me with one secret…', 'Never got to say thank you or sorry?', 'What am I really like? Be honest!'], // the first is the idea itself; the dice on the picture turns to the others
+ 
+  friendsHint: 'a friend, a group or a channel', copyLink: 'Copy the link', copyHint: 'for any other app',
   showText: 'Add the “Link” sticker to your story: your link will be copied for you.', showMaking: 'getting ready…', showReady: 'The picture is ready, tap the button once more.',
   showNow: 'tap once more', showLater: m => `Too many pictures in a row. Try again in ${m} min.`,
   showSafe: 'The picture goes only where you send it.', storyReady: 'with a ready picture', storyHint: 'choose Instagram, then Story', toChannel: 'Telegram channel',
   channelHint: 'or a group, friends', openBot: 'Open the bot', storyOpened: 'In the browser press “Post on Instagram”. Did not open? Get the picture from the bot.', toBot: 'Get it from the bot', linkCopied: 'The link is copied, add it with the “Link” sticker.', addLink: link => `Add the link to your story too: ${link}`,
   storySaved: 'The picture is saved, post it as a story.', storyInChat: 'The picture and the link are in your chat with the bot. Save the picture and post it as a story.', postSent: 'Sent! The button takes your friends to your room.', postSentBot: 'Sent! The button opens the game for your friends.',
-  postInChat: 'The picture is in your chat with the bot. You can forward it to any channel of yours.', cardFound: 'I found a greeting in my room!', cardMine: 'They found my greeting!',
+  postInChat: 'The picture is in your chat with the bot. You can forward it to any channel of yours.', cardFound: 'Look what I found in my room!', cardMine: 'They found my letter!',
   cardCall: 'Come and play too!',
 
   errors: {

@@ -75,6 +75,7 @@ class Config:
 
 # The room with its hall behind the east wall, web coordinates, a little margin (window niche, tops of things)
 ROOM_MIN, ROOM_MAX = (-160., -3., -196.), (276., 176., 194.)
+with open(os.path.join(HERE, 'spots.json'), encoding='utf8') as f: SPOTS = json.load(f)       # by theme: [x, y, z, and the side it lies on]; a new room needs its own
 
 class ApiError(Exception):
     def __init__(self, status, code, **extra): super().__init__(code); self.status, self.code, self.extra = status, code, extra
@@ -452,7 +453,9 @@ class Store:
     # -- letters
     def leave(self, auth, room, body):
         c = self.c
-        pos = clean_vector(body.get('pos'), ROOM_MIN, ROOM_MAX); normal = clean_normal(body.get('normal') or [0, 1, 0]); color = clean_color(body.get('color'))
+        any_place = body.get('pos') is None                                       # he has only written: the game hides it for him
+        if not any_place: pos = clean_vector(body.get('pos'), ROOM_MIN, ROOM_MAX); normal = clean_normal(body.get('normal') or [0, 1, 0])
+        color = clean_color(body.get('color'))
         text = clean_text(body.get('text'), c.max_text, 'text_long', lines=True); sign = clean_text(body.get('sign'), c.max_sign, 'sign_long'); anon = body.get('anon')       # True: without a name. False: with it, and he has read that his Telegram account goes along. Left out: a page of before, which knew nothing of accounts
         if not text: raise ApiError(400, 'text_empty')
         if anon is not None and not isinstance(anon, bool): raise ApiError(400, 'bad_request')
@@ -474,6 +477,7 @@ class Store:
             own = uid == r['owner']
             if browser and not own: self._slow(self.ip_room.take((room, auth[2])) or self.whole_room.take(room), 'room_busy')       # a new secret is a new person, the address stays
             self._slow(self.writer.take(auth[1] if browser else auth[1]['id']), 'too_many_letters')      # also when he takes letters back and writes again
+            if any_place: pos, normal = self._place(r)
             lid = new_id(12); anon = bool(anon) and not own; account = body.get('anon') is False and not own and not browser and any(official(auth[1]))      # in his own room everybody knows him
             if account and (u['tg_name'], u['tg_username']) != official(auth[1]): self.db.execute('UPDATE users SET tg_name=?, tg_username=? WHERE id=?', (*official(auth[1]), uid))
             self.db.execute('INSERT INTO letters(id,room,writer,cid,pos,normal,color,sign,text,open,at,told,anon,account) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
@@ -485,6 +489,14 @@ class Store:
                     self.db.execute("INSERT INTO outbox(room,owner,due,at) VALUES(?,?,?,?) ON CONFLICT(room) WHERE state='new' DO UPDATE SET due=MIN(outbox.due, excluded.due) WHERE outbox.tries=0", (room, r['owner'], self._due(r, now / 1000), now))
             l = q('SELECT * FROM letters WHERE id=?', lid)
         return self._letter(l, self._writer(l, u, 'writer'), True, True), wake
+
+    def _place(self, r):
+        """A hiding place the writer leaves to the game: one of those in spots.json, each of them walked to and looked at, and not beside another letter as long as there is room."""
+        spots = SPOTS.get(r['theme'])
+        if not spots: raise ApiError(400, 'bad_place')
+        taken = [json.loads(l['pos']) for l in self.db.execute('SELECT pos FROM letters WHERE room=?', (r['id'],))]
+        free = sorted(random.sample(spots, len(spots)), key=lambda s: -min((math.dist(s[:3], t) for t in taken), default=0))
+        s = random.choice(free[:max(1, len(free) // 3)] if taken else free); return s[:3], s[3:]
 
     def _due(self, r, now):
         """When the bot may write about a new letter: at once (join_seconds). While the owner does not come to see, a minute after the last message about this room, and from the fifth on ten minutes; after messages_day in a day, about all his rooms and with those that already wait, only every hour."""
@@ -531,7 +543,9 @@ class Store:
 
     def card(self, auth, room, letter):
         """May he show the picture of this letter? The owner of the room when he has found it, whoever wrote it when it has been found, but not when he left out his name: showing it would tell. For everybody else it does not exist.
+        letter None: the invitation into the room, which only its owner sends out.
         -> his number at Telegram, his language, his own room of this holiday (for the button; None when he has none), and whether he wrote it"""
+        if letter is None: r = self._owner_only(auth, room); return {'tg': auth[1]['id'], 'lang': self.find(auth)['lang'], 'room': r['id'], 'mine': False}
         r = self._room(room); u = self.find(auth); l = self._one(room, letter)
         if not u or l['opened'] is None or u['id'] not in (r['owner'], None if l['anon'] else l['writer']) or self._blocked(room, u['id']): raise ApiError(404, 'no_letter')
         home = self.db.execute('SELECT id FROM rooms WHERE owner=? AND theme=?', (u['id'], self.c.theme)).fetchone(); return {'tg': auth[1]['id'], 'lang': u['lang'], 'room': home['id'] if home else None, 'mine': u['id'] != r['owner']}
@@ -674,7 +688,7 @@ class Connection(asyncio.StreamReaderProtocol):
     def eof_received(self): self._gone(); return super().eof_received()
     def connection_lost(self, exc): self._gone(); super().connection_lost(exc)
 
-CARD = r'/api/rooms/([\w-]{6,60})/letters/([\w-]{6,60})/card/(post|story|file)'
+CARD = r'/api/rooms/([\w-]{6,60})(?:/letters/([\w-]{6,60})/card/(post|story|file)|/card/(story|file))'      # of a letter, or the invitation into the room
 
 class App:
     def __init__(self, config):
@@ -905,11 +919,11 @@ class App:
         auth = self.who(r)
         if auth[0] != 'tg': raise ApiError(403, 'only_telegram')
         return auth
-    async def card(self, r, w, room, letter, kind):
-        """The picture of a letter, drawn by the page: post = for a chat or a channel, story = into his own chat, file = for his phone."""
+    async def card(self, r, w, room, letter, kind, plain=None):
+        """The picture of a letter, or (plain: its kind) the invitation into the room, drawn by the page: post = for a chat or a channel, story = into his own chat, file = for his phone."""
         auth = self.telegram_only(r)
         if picture_kind(r.body) != 'jpeg' or r.body[-2:] != b'\xff\xd9': raise ApiError(400, 'bad_request')
-        who = await self.db(self.store.card, auth, room, letter); wait = self.by_card.take(who['tg'])
+        kind = kind or plain; who = await self.db(self.store.card, auth, room, letter); wait = self.by_card.take(who['tg'])
         if wait: raise ApiError(429, 'too_fast', retry=wait)
         from bot import Failed; loop = asyncio.get_running_loop()
         if not self.cards: import cards; self.cards = cards.Cards(self.c)

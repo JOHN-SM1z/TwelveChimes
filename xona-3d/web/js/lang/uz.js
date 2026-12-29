@@ -30,20 +30,19 @@ export default {
   failed: 'Hozircha bo‘lmadi. Yana bir marta urinib ko‘ring.',
 
   makerTitle: 'Qahramoningizni yasang',
-  makerGuest: 'Bu siz', dress: 'Kiyintirish', enter: 'Xonaga kirish',
+  dress: 'Kiyintirish',
   makerEdit: 'Ism va qahramon',
   name: 'Ismingiz', namePlaceholder: 'Ismingizni yozing', nameMissing: 'Avval ismingizni yozing',
   random: 'Tasodifiy', done: 'Tayyor', save: 'Saqlash', cancel: 'Bekor qilish',
   turn: 'Aylantirib ko‘rish uchun suring',
 
   roomTitle: name => `${ning(name)} xonasi`,
-  noteDefault: 'Xush kelibsiz! Menga xat yashirib keting.',
+  noteDefault: 'Xush kelibsiz! Aytolmagan gapingizni shu yerga yashiring.', noteOld: 'Xush kelibsiz! Menga xat yashirib keting.', // the usual one until December 29: rooms that still have it say the new one
   readyTitle: 'Endi do‘stlaringizni chaqiring', invite: 'Do‘stlarni chaqirish',
-  readyText: 'Ular xonangizga xat yashiradi, siz qidirib topasiz.',
+  readyText: 'Do‘stlaringiz yuzingizga aytolmagan gapini yashiradi, siz qidirib topasiz.',
   waitTitle: 'Endi kutamiz!', wait: bot => bot ? 'Kimdir xat yashirsa, bot sizga yozadi.' : 'Kimdir xat yashirsa, shu yerda aytamiz.',
   noteLabel: 'Mehmonlarga so‘zingiz',
   share: 'Havolani ulashish', look: 'Xonani ko‘rish',
-  shareText: 'Yangi yil xonamga xat yashiring, men uni qidirib topaman!',
   copied: 'Havola nusxalandi. Do‘stlaringizga yuboring.', copy: 'Nusxalash', copyFailed: 'Nusxalab bo‘lmadi. Havolani bosib turib, o‘zingiz nusxalang.',
   copyByHand: 'Havolani nusxalab, do‘stlaringizga yuboring:',
   localNote: 'Sinov rejimi: xona va xatlar faqat shu qurilmada saqlanadi.',
@@ -100,15 +99,15 @@ export default {
   forget: 'Hammasini o‘chirish', forgetHint: room => room ? 'Qahramon, xona va hamma xatlar' : 'Qahramon va yashirgan xatlaringiz',
   forgetAsk: room => room ? 'Qahramoningiz, xonangiz va undagi hamma xatlar, do‘stlaringizga yashirgan xatlaringiz ham butunlay o‘chadi. Anonim xatingiz ham yo‘qoladi, shundan uni kim yozgani bilinib qolishi mumkin. Ularni hech qachon qaytarib bo‘lmaydi. Hammasi o‘chirilsinmi?' : 'Qahramoningiz va siz yashirgan hamma xatlar butunlay o‘chadi. Anonim xatingiz ham yo‘qoladi, shundan uni kim yozgani bilinib qolishi mumkin. Ularni hech qachon qaytarib bo‘lmaydi. Hammasi o‘chirilsinmi?', forgetYes: 'Ha, hammasi o‘chsin',
 
-  hide: 'Xat yashirish', walk: 'Xonani aylanish',
+  hide: 'Xat yashirish', guestHint: 'Ismingizni ko‘rsatmasangiz ham bo‘ladi', walk: 'Xonani aylanish',
   aim: 'Qayerga yashiramiz? O‘sha joyga bosing.', aimFar: 'Juda uzoq. Yaqinroq boring.', aimNot: 'Bu yerda turmaydi. Yoniga bosing.',
-  writeTitle: 'Xatingiz', writePlaceholder: 'Yangi yil tilaklaringizni yozing…', sign: 'Imzo', color: 'Konvert rangi',
+  writeTitle: 'Xatingiz', writePlaceholder: 'Yangi yil tilaklaringizni yozing…', writeHook: 'Ko‘pdan beri aytmoqchi edimki…', sign: 'Imzo', color: 'Konvert rangi',
   colors: ['Qizil', 'Yashil', 'Ko‘k', 'Tilla', 'Pushti', 'Oq'],
   everybody: 'Boshqalar ham o‘qisin', next: 'Endi yashiramiz', otherPlace: 'Boshqa joy',
   textMissing: 'Avval xat yozing', left: n => `Yana ${n} ta belgi`,
   confirmTitle: 'Shu yerga yashiramizmi?', confirmYes: 'Yashirish', sending: 'Yuborilmoqda…', editText: 'Xatni tuzatish',
   sentTitle: 'Yuborildi!', sentText: (host, bot) => `Endi ${host} xatingizni qidiradi.` + (bot ? ' Javob yozsa, bot sizga yetkazadi.' : ''), sentLocal: 'Xat yashirildi.',
-  makeOwn: 'Menga ham xat yashirishsin', another: 'Yana bitta yashirish', stay: 'Xonada qolish',
+  another: 'Yana bitta yashirish', stay: 'Xonada qolish',
 
   newsTitle: 'Sizga yangi xat yashirildi', newsFrom: name => `Mehmon: ${name}`, search: 'Qidirish', newsMany: n => n > 1 ? `Sizga ${n} ta yangi xat yashirildi` : 'Sizga yangi xat yashirildi',
   leaveAsk: 'Avval xatingizni yashirasizmi?', leaveText: 'Yozayotgan xatingiz hali yashirilmadi. O‘z xonangizga o‘tsangiz, u yo‘qoladi.', leaveNo: 'Xatga qaytish', leaveYes: 'Xonamga o‘tish',
@@ -119,14 +118,19 @@ export default {
   momiq: 'Momiq',
   welcome: name => `Salom, ${name}!\nMen Momiqman, shu archadagi eski o‘yinchoqman. Birinchi xatni topdingiz!\n\nDo‘stlaringiz yashirgan xatlarni ham shunday topasiz: ekran tepasidagi yulduz o‘ngga siljisa, xatga yaqinlashyapsiz.\n\nYangi yilingiz muborak!`,
   someone: 'Mehmon',
+  // the short way of a guest (app.js, writeHere): write, send, his own room
+  sendAnon: 'Anonim yuborish', sendAnonHint: host => `${host} kim yozganini ko‘rmaydi`, sendNamed: 'Ismim bilan yuborish', sendNamedHint: me => `Ko‘rinadi: ${me}`, sendNamedAsk: 'Ismingizni yozasiz',
+  briefHow: host => `Xatni xonaga o‘zimiz yashiramiz. ${host} uni qidirib topadi va do‘stlariga ko‘rsatishi mumkin.`, guessTold: 'Kimligingizni taxmin qilishi ham mumkin: siz uning xatidan keldingiz.', hideSelf: 'Joyini o‘zim tanlayman',
+  waitsTitle: 'Xatingiz hali topilmadi', ownWhy: 'Endi navbat sizniki: do‘stlaringiz sizga ham yozsin.', openOwn: 'O‘z xonamni ochish', opening: 'Ochilyapti…', anotherLetter: 'Yana xat yozish',
+  mineTitle: 'Xonangiz tayyor!', enterOwn: 'Xonamga kirish', yours: 'Bu sizning xonangiz.',
   // letters with a name and without
   byName: 'Ismim bilan', anon: 'Anonim', anonLetter: 'Anonim xat', anonMark: 'anonim', letterCount: n => `${n} ta xat`,
   whoAsk: 'Xat kimdan ekani ko‘rinsinmi?', whoMissing: 'Tanlang: ismingiz bilanmi yoki anonimmi?',
   nameTold: a => !a ? 'Xona egasi ismingiz va qahramoningizni ko‘radi, xatni do‘stlariga ko‘rsata oladi, xonangizga xat yashira oladi.' : `Xona egasi ismingiz, qahramoningiz va Telegramingizni (${a.username ? '@' + a.username : a.name}) ko‘radi, xatni do‘stlariga ko‘rsata oladi, xonangizga xat yashira oladi.`,
-  anonTold: via => 'Xona egasi ham, mehmonlar ham kim yozganini ko‘rmaydi.' + (via ? ' Lekin egasi taxmin qilishi mumkin: siz uning xatidan keldingiz.' : ''),
+  anonTold: via => 'Xona egasi ham, mehmonlar ham kim yozganini ko‘rmaydi. Xatning o‘zini esa egasi do‘stlariga ko‘rsata oladi.' + (via ? ' Lekin egasi taxmin qilishi mumkin: siz uning xatidan keldingiz.' : ''),
   accountOf: username => `Telegramda yozish: @${username}`, inTelegram: name => `Telegramda: ${name}`,
   sentBefore: anon => `Xat oldingi urinishdayoq yetib borgan ekan, ${anon ? 'anonim holda' : 'ismingiz bilan'}. Keyingi o‘zgarishlar unga kirmadi. Uni «Xatlar» ro‘yxatidan qaytarib olib, yangisini yozishingiz mumkin.`,
-  sentAnon: host => `Endi ${host} xatingizni qidiradi. Kim yozganini u ko‘rmaydi.`,
+  sentAnon: (host, bot) => `Endi ${host} xatingizni qidiradi. Kim yozganini u ko‘rmaydi.` + (bot ? ' Javob yozsa, bot sizga yetkazadi.' : ''),
   delAnonAsk: 'Anonim xat o‘qilmasdan o‘chirilsinmi? Uni qaytarib bo‘lmaydi.',
   blockAnonAsk: 'Bu xatni yozgan odam bloklansinmi? Uning anonim xatlari o‘chadi va u xonangizga boshqa kira olmaydi. Kimligi ko‘rsatilmaydi.', blockedAnon: 'Xatni yozgan odam bloklandi.',
 
@@ -146,12 +150,17 @@ export default {
   // api.js: what may go wrong, by its code
   // the picture of a letter, for a story or a channel
   show: 'Ulashish', showTitle: 'Do‘stlaringizga ko‘rsating', showAlt: 'Xat rasmi',
+  // the way into his room: a picture for a story, a chat in Telegram, the bare link
+  inviteAlt: 'Taklif rasmi', inviteText: 'Xatga yozib, xonamga yashiring. Ismsiz ham mayli.', inviteTell: 'Xatga yozib, Yangi yil xonamga yashiring, qidirib topaman. Ismsiz ham mayli.', inviteCall: 'Xatni shu yerga yashiring', otherHook: 'Boshqa savol',
+  hooks: ['Yuzimga aytolmagan gapingiz bormi?', 'Menga bitta sir aytib keting…', 'Menga aytolmagan rahmat yoki uzringiz bormi?', 'Men qanaqaman? Rostini ayting!'], // the first is the idea itself; the dice on the picture turns to the others
+ 
+  friendsHint: 'do‘st, guruh yoki kanal', copyLink: 'Havolani nusxalash', copyHint: 'boshqa ilovalar uchun',
   showText: 'Story’ga «Ссылка» (Link) stikerini ham qo‘ying: havolangiz o‘zi nusxalanadi.', showMaking: 'tayyorlanmoqda…', showReady: 'Rasm tayyor, tugmani yana bir marta bosing.',
   showNow: 'yana bir marta bosing', showLater: m => `Ko‘p rasm yubordingiz. ${m} daqiqadan keyin yana urinib ko‘ring.`,
   showSafe: 'Rasm faqat siz tanlagan joyga ketadi.', storyReady: 'tayyor rasm bilan', storyHint: 'Instagram’ni, keyin Story’ni tanlang', toChannel: 'Telegram kanali',
   channelHint: 'yoki guruh, do‘stlar', openBot: 'Botni ochish', storyOpened: 'Brauzerda «Instagram’ga joylash»ni bosing. Ochilmasa, rasmni botdan oling.', toBot: 'Botdan olish', linkCopied: 'Havola nusxalandi, uni «Ссылка» (Link) stikeriga qo‘ying.', addLink: link => `Story’ga havolani ham qo‘shing: ${link}`,
   storySaved: 'Rasm saqlandi, Instagram’da story qiling.', storyInChat: 'Rasm va havola botdagi chatingizda. Rasmni saqlab, story qiling.', postSent: 'Yuborildi! Do‘stlaringiz tugma orqali xonangizga kira oladi.', postSentBot: 'Yuborildi! Do‘stlaringiz tugma orqali o‘yinni ochadi.',
-  postInChat: 'Rasm botdagi chatingizda turibdi. Uni xohlagan kanalingizga uzatishingiz mumkin.', cardFound: 'Xonamdan tabrik topdim!', cardMine: 'Tabrigimni topishdi!',
+  postInChat: 'Rasm botdagi chatingizda turibdi. Uni xohlagan kanalingizga uzatishingiz mumkin.', cardFound: 'Xonamga mana buni yashirishibdi!', cardMine: 'Xatimni topishdi!',
   cardCall: 'Siz ham o‘ynab ko‘ring!',
 
   errors: {

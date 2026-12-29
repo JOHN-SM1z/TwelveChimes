@@ -63,16 +63,23 @@ function look(pos, at, { long = .9, up = 0, left = 0, fov = 0 } = {}) {
 
 // ---------------------------------------------------------------- start
 async function boot() {
-  const kept = mem.get('lang'), own = [...navigator.languages || [navigator.language]]; speak(speaks(kept) ? kept : guess(own));
+  const kept = mem.get('lang'), own = [query.get('l'), ...navigator.languages || [navigator.language]]; speak(speaks(kept) ? kept : guess(own));
   ui = createUI(document.getElementById('ui'), { portrait, plainly, haptic: k => tg?.haptic(k === 'tap' ? 'light' : k) }); window.__game = game;
-  let p = 0, over = false; const step = x => { if (over) return; p = Math.max(p, x); ui.loading(p); }; step(.02);
+  let p = 0, over = false, quiet = false, wish = null, loads = null; const step = x => { p = Math.max(p, x); if (!over && !quiet) ui.loading(p); }; step(.02);
   try {
-    [{ tg }, { api }] = await Promise.all([load('tg'), load('api')]); tg.ready(); screen.fullOnTap(); if (!speaks(kept) && tg.user?.lang) { speak(guess([tg.user.lang, ...own])); ui.spoken(); step(p); }
-    const spoke = api.init().then(me => { S.me = me; return language(); }).then(() => { step(p); if (!S.me.avatar || !S.me.name) visit().then(r => { if (!over) ui.story(r && !r.mine ? T.storyGuest(r.owner.name) : T.storyOwner); }, () => {}); /* a link that leads nowhere: the error page says it */ }); spoke.catch(() => {}); // one is asked while the room is loading
-    const got = await Promise.all([
-      api.init(), load('world').then(m => m.createWorld(document.getElementById('view'), { quality: settings.quality, onProgress: x => step(.05 + x * .8) })),
+    [{ tg }, { api }] = await Promise.all([load('tg'), load('api')]); tg.ready(); screen.fullOnTap(); if (!speaks(kept) && tg.user?.lang) { speak(guess([query.get('l'), tg.user.lang, ...own])); ui.spoken(); step(p); }
+    const knows = api.init().then(me => { S.me = me; }), things = () => loads ||= Promise.all([
+      knows, load('world').then(m => m.createWorld(document.getElementById('view'), { quality: settings.quality, onProgress: x => step(.05 + x * .8) })),
       load('player'), load('controls').catch(warn), load('camera'), load('avatar').catch(warn), load('letters'),
     ]);
+    // Somebody who follows a link has come to write: that is his first page, before the room is loaded (it would make a slow phone stumble while he types), and nothing is asked before it.
+    const guest = linked() ? await knows.then(visit).then(r => r && !r.mine ? r : null).catch(() => null) /* a link that leads nowhere: arrive() says it */ : null;
+    if (guest) {
+      come(guest); await language(false); step(p);
+      if (api.mode === 'server') { quiet = true; ui.bare(); load('avatar').then(m => { avatarMod = m; }).catch(warn); wish = await new Promise(done => { ways = { ready: () => { things().catch(() => {}); }, walk: () => done(() => enter(guest, false, toRoom)), self: () => done(() => enter(guest, false, () => startHide())), mine: (room, first) => done(() => enter(room, first)) }; mode('guest'); short() ? writeHere() : notHere(); }); ways = inside; ui.hide(); quiet = false; step(p); }
+    }
+    const spoke = guest ? null : knows.then(() => language()).then(() => { step(p); if (!S.me.avatar || !S.me.name) ui.story(T.storyOwner); }); spoke?.catch(() => {}); // one is asked while the room is loading
+    const got = await things();
     world = got[1]; const [, , { Player }, control, { FollowCamera }] = got; avatarMod = got[5]; world.resize();
     letters = got[6].createLetters(world); world.scene.add(letters.group);
     const hangs = world.tree?.group?.userData.toys, hard = hangs ? withoutToys(world.colliders, hangs.rows) : world.colliders; // the toys swing (toys.js): nothing hard stands in their place any more
@@ -83,14 +90,14 @@ async function boot() {
     if (avatarMod) { avatar = avatarMod.createAvatar(avatarMod.cleanAvatar(S.me.avatar || avatarMod.defaultAvatar())); world.scene.add(avatar.group); }
     step(.9);
     Promise.all([load('people'), load('world')]).then(([m, w]) => m.createPeople({ loadGltf: w.loadGltf, makeMaterials: w.makeMaterials })).then(x => { people = x; world.scene.add(x.group); }).catch(warn); // the cat may come a little later
-    listen(); await spoke; await arrive(); step(1);
+    listen(); await spoke; await (wish ? wish() : arrive()); step(1);
     requestAnimationFrame(t => { last = t; frame(t); }); setTimeout(() => ui.loaded(() => { screen.begin(); if (screen.turned) ui.turnMe(); }), 250); const waits = S.me.replyWaits; if (waits > mem.get('waits', 0)) setTimeout(() => { if (!tg.canAsk) return; mem.set('waits', waits); say(T.replyWaits, 6); mayWrite(); }, 1800); // once for each new answer
   } catch (e) { over = true; console.error(e); failed(e); }
 }
 /** Which language? What he last said on this device, or (another device, the bot) what the server knows; otherwise he is asked, once. */
-async function language() {
+async function language(ask = true) { // ask: false = a guest: his Telegram's language, and the others stand on the page itself
   const here = !S.me.telegram || mem.get('langOf', S.me.id) === S.me.id ? mem.get('lang') : null /* another account of the same telephone */, there = S.me.lang, l = speaks(here) && here !== mem.get('langTold') ? here : speaks(there) ? there : speaks(here) ? here : null;
-  if (l) return speakTo(l); await speakTo(await ui.tongue()); tg.haptic('select');
+  if (l) return speakTo(l); if (!ask) return ui.spoken(); await speakTo(await ui.tongue()); tg.haptic('select');
 }
 /** From now on in this language: every word of the page, here at the next visit, and what the bot writes to him. */
 function speakTo(l) {
@@ -121,9 +128,8 @@ function startAnew() { S.mode = 'gone'; forgetLink(); history.replaceState(null,
 let visited = null; const visit = () => visited ||= (id => id && id !== S.me.roomId ? api.getRoom(id) : Promise.resolve(null))(linked());
 /** Where does this person belong now? */
 async function arrive() {
-  const other = await visit();
-  if (!S.me.avatar || !S.me.name) return makeAvatar({ guestOf: other && !other.mine ? other : null, done: () => (other ? enter(other) : ownRoom()) });
-  return other ? enter(other) : ownRoom();
+  const other = await visit(); if (other && !other.mine) return enter(other);
+  return S.me.avatar && S.me.name ? ownRoom() : makeAvatar({ done: ownRoom });
 }
 async function ownRoom() {
   history.replaceState(history.state, '', address());
@@ -145,11 +151,11 @@ function portraitOf(pos, yaw, tall, long = 0, rise = .28) {
   v2.copy(pos); v2.y += tall * .45; v.set(Math.sin(yaw) * d, d * rise, Math.cos(yaw) * d).add(v2); look(v, v2, { long, up: .5 - (r.top + r.bottom) / 2, left: .5 - (r.left + r.right) / 2, fov: CLOSE_UP });
 }
 let shown = null;
-function makeAvatar({ guestOf, done, edit }) {
+function makeAvatar({ done, edit }) {
   mode('maker'); onStage(); const begun = !edit && tab.get('maker') || {}, note = x => { if (!edit) tab.set('maker', Object.assign(begun, x)); }; let config = avatarMod ? avatarMod.cleanAvatar(S.me.avatar || begun.avatar || avatarMod.randomAvatar()) : { kind: 'bobo' }; avatar?.setConfig(config);
   const set = c => { config = avatarMod ? avatarMod.cleanAvatar(c) : c; note({ avatar: config }); avatar?.setConfig(config); stage.spin = false; stage.back = 1; return config; };
   ui.maker({
-    parts: (avatarMod?.AVATAR_PARTS || []).map(p => { const [name, of] = T.parts[p.key] || [p.key, {}]; return { ...p, name, options: p.options.map(o => ({ ...o, name: of[o.id] || o.id })) }; }), name: S.me.name || begun.name || tg.user?.name || '', avatar: config, title: edit ? T.makerEdit : guestOf ? T.makerGuest : T.makerTitle, brief: !!guestOf, doneText: edit ? T.save : guestOf ? T.enter : T.done,
+    parts: (avatarMod?.AVATAR_PARTS || []).map(p => { const [name, of] = T.parts[p.key] || [p.key, {}]; return { ...p, name, options: p.options.map(o => ({ ...o, name: of[o.id] || o.id })) }; }), name: S.me.name || begun.name || tg.user?.name || '', avatar: config, title: edit ? T.makerEdit : T.makerTitle, doneText: edit ? T.save : T.done,
     onChange: set, onName: name => note({ name }), onRandom: () => { tg.haptic('select'); avatar?.emote('wave'); /* a jump would take his hat out of the picture */ return set(avatarMod ? avatarMod.randomAvatar() : config); }, back: edit ? () => { avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar)); done(false); } : null,
     onDone: async (name, a) => { S.me = { ...S.me, ...await api.saveAvatar(name, a, lang) }; tab.set('maker', null); tg.haptic('success'); avatar?.emote('wave'); await done(true); },
   });
@@ -163,31 +169,42 @@ function editMe() {
   } });
 }
 
+let typed = null; // his greeting as he typed it, until the server has it
 function ready(sent = false) {
   mode('ready'); if (!cine.on) onStage(); stage.spin = false; stage.back = 1; avatar?.emote('cheer');
-  ui.ready({ sent, bot: willWrite(), note: noteOf(S.room.note), local: !!localNote(), onNote: note => api.createRoom({ title: S.room.title, note }).then(r => { S.room.note = r.note; }).catch(say), onShare: share, onLook: () => enter(S.room, true) }); portraitOf(stage.pos, stage.yaw, 2.2, cine.on ? .8 : 0); tg.back(null);
+  ui.ready({ sent, bot: willWrite(), note: typed ?? noteOf(S.room.note), saved: noteOf(S.room.note), local: !!localNote(), onNote: note => { typed = note; return api.createRoom({ title: S.room.title, note }).then(r => { S.room.note = r.note; if (typed === note) typed = null; }).catch(e => { say(e); return false; }); }, onShare: () => { share(() => ready(sent), () => { sent = true; }); tg.back(ui.back); }, onLook: () => enter(S.room, true) }); portraitOf(stage.pos, stage.yaw, 2.2, cine.on ? .8 : 0); tg.back(null);
 }
-async function share() {
-  const was = S.mode, url = api.link(S.me.roomId), how = await tg.share(url, T.shareText);
-  if (how === 'copied') say(T.copied); else if (how === 'failed' || how === false) ui.link(url, () => (was === 'ready' ? ready() : toRoom()), tg.copy); else if (how !== 'cancelled') { if (was === 'ready') ready(true); else say(T.wait(willWrite()), 5); }
-  setTimeout(mayWrite, 1600); // first he reads why
+/** The way into his room, for everybody he wants to call: an invitation for a story, a chat in Telegram, or the bare link for any other place. back: where he came from; done: called once it has gone somewhere. */
+function share(back = toRoom, done, first = false) {
+  const room = S.me.roomId, door = api.door(room, lang), o = waysOut(inviteCard, { send: (kind, file) => api.sendCard(room, null, kind, file).catch(moved), link: door, shown: door.replace(/^https?:\/\//, '') });
+  const went = () => { done?.(); if (!refused) setTimeout(mayWrite, 1600); /* first he reads why */ }, gone = f => async () => { const out = await f(); if (out && !out.bad && !out.again) went(); return out; };
+  o.show({ title: first ? T.mineTitle : T.invite, alt: T.inviteAlt, say: T.readyText, back, home: first && T.enterOwn, tall: first, turn: () => { const was = hook(); turned = was + 1; mem.set('hook', hook()); return () => { turned = was; mem.set('hook', was); }; }, ways: [{ ...o.story, note: T.showText, run: gone(o.story.run) },
+    { icon: 'plane', text: 'Telegram', hint: T.friendsHint, run: gone(async () => { tg.tell(api.link(room), T.hooks[hook()] + ' ' + T.inviteTell); return { text: T.wait(willWrite()) }; }) },
+    { icon: 'link', text: T.copyLink, hint: T.copyHint, run: gone(async () => { if (await tg.copy(door)) return { text: T.copied }; ui.link(door, () => share(back, done, first), async x => { const ok = await tg.copy(x); if (ok) went(); return ok; }); tg.back(ui.back); }) }] });
 }
+/** From a menu or the room: he steps aside. From the page of the new room (ready) everything stays as it is behind the picture. */
+const shareFrom = (back, done) => paused(() => share(back, done))();
 
 // ---------------------------------------------------------------- entering a room
-function enter(room, first = false) {
-  S.room = room; S.owner = !!room.mine; S.near = S.act = null; walked = cold = 0; S.draft = drafts.has(room.id) ? { ...drafts.get(room.id), pos: [0, 0, 0], normal: [0, 1, 0] } : null; const key = 'place.' + room.id, saved = mem.get(key), start = startPlace();
+/** This is the room now. */
+function come(room) { S.room = room; S.owner = !!room.mine; S.near = S.act = null; walked = cold = 0; S.draft = drafts.has(room.id) ? { ...drafts.get(room.id), pos: [0, 0, 0], normal: [0, 1, 0] } : null; }
+/** first: a new room of his own. then: what comes at once, instead of the page for guests. */
+function enter(room, first = false, then = null) {
+  come(room); const key = 'place.' + room.id, saved = mem.get(key), start = startPlace();
   if (S.owner) welcomeLetter(start); showLetters();
-  const again = !first && saved?.pos?.length === 3 && !firstLetter(); /* the first letter hangs straight before the start */ if (!again || !player.resume(v.fromArray(saved.pos), saved.yaw || 0)) player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player); placeHost(); avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar));
+  const again = !first && saved?.pos?.length === 3 && !firstLetter(); /* the first letter hangs straight before the start */ if (!again || !player.resume(v.fromArray(saved.pos), saved.yaw || 0)) player.teleport(v.fromArray(start.pos), start.yaw || 0); camera.behind(player); placeHost(); avatar?.setConfig(avatarMod.cleanAvatar(S.me.avatar || given()));
   signsOf(); mem.set('visits', mem.get('visits', 0) + 1);
-  if (!S.owner) return guestArrives();
-  toRoom();
+  if (then) return then(); if (!S.owner) return guestArrives();
+  toRoom(); if (first) ui.say(T.yours, 4, { next: true });
 }
 const roomName = () => T.roomTitle(S.room.owner.name);
-function signsOf() { ui.hud({ title: roomName(), owner: S.owner, onMenu: menu, onLetters: lettersList, onPlaces: placesList, onAct: act, onHide: () => startHide(), onShare: share }); ui.set('count', hiddenCount()); }
+function signsOf() { ui.hud({ title: roomName(), owner: S.owner, onMenu: menu, onLetters: lettersList, onPlaces: placesList, onAct: act, onHide: () => (wrote() ? goHome() : startHide()), onShare: () => shareFrom(toRoom) }); ui.set('count', hiddenCount()); }
+/** Has he hidden a letter here already? Then the next step is his own room. */
+const wrote = () => S.room.letters.some(l => l.mine);
 /** An owner: the letters he has to find. A guest: those he can read here, his own and the open ones; how many others there are is not his to look for. */
 const hiddenCount = () => S.owner ? unopened().length : S.room.letters.filter(l => l.mine || l.opened && l.open && l.text).length;
 const cameByLetter = () => !S.owner && !!S.me.roomId && tab.get('via') === S.room.id;
-function toRoom() { ui.hide(); mode('room'); tg.back(cameByLetter() ? goHome : null); document.title = tabName(); }
+function toRoom() { ui.hide(); mode('room'); if (!S.owner) ui.set('next', !wrote() ? 'hide' : S.me.roomId ? 'home' : 'own'); tg.back(cameByLetter() ? goHome : null); document.title = tabName(); }
 const showLetters = () => letters.setLetters(S.room.letters.filter(l => !(l.local && l.opened)).map( // the first one, once read, is in the list only: open on its old place it would look like a new letter
   l => ({ id: l.id, pos: l.pos, normal: l.normal, color: l.color || COLORS[0], opened: l.opened || (!S.owner && !l.mine) })));
 
@@ -217,36 +234,76 @@ function placeHost() {
   host.group.rotation.y = y + Math.PI; host.setState('idle', 0); host.next = S.t + .8;
 }
 function guestArrives() {
+  if (short()) { ways = inside; mode('guest'); return writeHere(); } if (api.mode === 'server') { ways = inside; mode('guest'); return notHere(); }
   mode('guest'); v.fromArray(startPlace().pos); player.teleport(v, startPlace().yaw || 0); camera.behind(player);
-  ui.guest({ title: S.room.owner.name, note: noteOf(S.room.note) || T.noteDefault, onHide: () => startHide(guestArrives), onWalk: toRoom }); if (host) { if (avatar) avatar.group.visible = false; portraitOf(host.group.position, host.group.rotation.y, 2.1, 0, .16); } tg.back(cameByLetter() ? goHome : null);
+  ui.guest({ title: S.room.owner.name, note: noteOf(S.room.note) || T.noteDefault, hint: S.room.canLeave !== false && T.guestHint, onHide: () => startHide(guestArrives), onWalk: toRoom }); if (host) { if (avatar) avatar.group.visible = false; portraitOf(host.group.position, host.group.rotation.y, 2.1, 0, .16); } tg.back(cameByLetter() ? goHome : null);
 }
 
 // ---------------------------------------------------------------- menus
 const paused = f => (...a) => { ui.hush(); f(...a); mode('menu'); if (!cine.on) lens(0, screen.width < 640 ? -.44 : screen.width < screen.height * 1.5 ? -.41 : -.32, true); }; // he steps aside, out of the words
 const menu = paused(() => {
   const m = T.menuItems, items = [[m.resume, toRoom]];
-  if (S.owner) items.push([m.letters, lettersList, hiddenCount() || null], [m.guests, guestsList, S.room.guests.length || null], [m.share, share]);
+  if (S.owner) items.push([m.letters, lettersList, hiddenCount() || null], [m.guests, guestsList, S.room.guests.length || null], [m.share, () => shareFrom(menu)]);
   else items.push([m.hide, () => { toRoom(); startHide(); }], [m.letters, lettersList], [m.guests, guestsList, S.room.guests.length || null], [S.me.roomId ? m.home : m.make, goHome]);
-  items.push([m.how, howTo], [m.settings, settingsList]); if (screen.full.can && (!screen.full.on || !screen.touch)) items.push([screen.full.on ? m.window : m.full, () => { screen.toggleFull(); toRoom(); }]); if (S.owner && api.mode === 'local') items.push([T.tryGuest, () => window.open(tryLink(), '_blank', 'noopener')]);
+  if (S.me.avatar && JSON.stringify(S.me.avatar) === JSON.stringify(mem.get('hero'))) items.push([T.dress, editMe]); /* the hero he was given: he may want another */ items.push([m.how, howTo], [m.settings, settingsList]); if (screen.full.can && (!screen.full.on || !screen.touch)) items.push([screen.full.on ? m.window : m.full, () => { screen.toggleFull(); toRoom(); }]); if (S.owner && api.mode === 'local') items.push([T.tryGuest, () => window.open(tryLink(), '_blank', 'noopener')]);
   ui.menu(roomName(), items, toRoom);
 });
 const tryLink = () => api.link(S.me.roomId) + '&as=guest' + (stubs ? '&stub=' + encodeURIComponent(stubs) : '');
-const goHome = () => { ui.hide(); ownRoom().catch(e => { if (e?.code === 'no_room') return startAnew(); if (S.room && !ui.open) toRoom(); say(e); }); }; // my link was changed on another device
+let homing = null;
+/** To his own room. The page he is on stays until that room is there. A new one shows its link first: it looks like the room he has just left, and without friends it stays empty. */
+const goHome = () => { if (!named() && !S.me.roomId) return whoAreYou(goHome); homing ||= (async () => {
+  const off = ui.wait(T.opening), first = !S.me.roomId;
+  try {
+    if (first) await settle(); const room = first ? await api.createRoom({ title: T.roomTitle(S.me.name), note: T.noteDefault }) : await api.getRoom(S.me.roomId); if (first && !S.me.lang) speakTo(lang); S.me.roomId = room.id; history.replaceState(history.state, '', address());
+    if (!first) return ways.mine(room, false); come(room); mode('guest'); tg.haptic('success'); share(() => ways.mine(S.room, true), null, true); tg.back(ui.back);
+  } catch (e) { if (e?.code === 'no_room') return startAnew(); /* my link was changed on another device */ if (S.room && !ui.open) toRoom(); say(e); } finally { off(); homing = null; }
+})(); };
+
+// ---------------------------------------------------------------- somebody from a link: write, send, done
+/** The first page of a guest is the letter itself, and the server hides it (spots.json). Not where he may not write, and not without a server. */
+const short = () => api.mode === 'server' && S.room.canLeave !== false;
+/** Where these pages lead: into the room that is there already. While it is not, boot() has its own: they end its waiting. */
+const inside = { ready() {}, walk: () => toRoom(), self: () => { toRoom(); startHide(); }, mine: (room, first) => { ui.hide(); enter(room, first); } }; let ways = inside;
+const named = () => S.me.name || tg.user?.name || '';
+/** Nobody asks a guest to dress a hero: he gets one, always the same, until he dresses one himself. */
+function given() { let a = mem.get('hero'); if (!a && avatarMod) mem.set('hero', a = { ...avatarMod.randomAvatar(), kind: 'bobo' }); return a; }
+/** Others are going to see him: from now on the server knows his name and his hero. */
+async function settle() { if (S.me.avatar && S.me.name) return; avatarMod ||= await load('avatar').catch(warn); S.me = { ...S.me, ...await api.saveAvatar(named(), S.me.avatar || given(), lang) }; }
+const figureOf = async a => { avatarMod ||= await load('avatar'); return avatarMod.avatarHush(a || avatarMod.defaultAvatar(), 480); };
+function writeHere(more = false) {
+  const host = S.room.owner; if (!more && wrote() && !S.draft?.text?.trim()) return written();
+  S.draft ||= { text: '', sign: named(), color: COLORS[Math.random() * COLORS.length | 0], open: false, pos: [0, 0, 0], normal: [0, 1, 0] };
+  ui.brief(S.draft, { host, note: noteOf(S.room.note) || T.noteDefault, name: named(), account: account(), via: cameByLetter(), figure: figureOf(host.avatar), onText: keepDraft, onSend: post, onLang: l => { speakTo(l); writeHere(more); }, onSelf: () => { if (S.draft.text.trim()) return ways.self(); S.draft = null; ways.walk(); } }); tg.back(cameByLetter() ? goHome : null);
+}
+/** The room is for Telegram's guests only, and he is in a browser: his first page is the way there. */
+function notHere() { ui.telegram({ host: S.room.owner, link: inTelegram(), first: true }, () => ways.walk()); tg.back(ui.back); }
+async function post(anon, name) {
+  const d = S.draft; d.anon = anon; d.sign = anon ? '' : name; d.open = false; d.text = d.text.trim(); if (!anon) S.me.name ||= name;
+  const { l, changed } = await deliver(d).catch(e => { if (e?.code !== 'only_telegram') throw e; S.room.canLeave = false; notHere(); return {}; }); if (!l) return; if (!S.me.lang) speakTo(lang); mine(l); keepDraft(); if (!anon) settle().catch(() => {}); tg.haptic('success'); written(l, changed); ways.ready(); if (!askedOnce) setTimeout(mayWrite, 1600); // the owner may answer him
+}
+/** How his letter in this room stands (just: he has sent it this moment), and the way to his own. */
+function written(just = null, changed = false) {
+  const l = just || S.room.letters.filter(x => x.mine).sort((a, b) => (b.reply?.at || 0) - (a.reply?.at || 0) || b.at - a.at)[0], host = S.room.owner.name;
+  ui.written({ title: just ? T.sentTitle : l.reply ? T.newsReply(host) : l.opened ? T.newsOpened(host) : T.waitsTitle, text: changed ? T.sentBefore(!!l.anon) : l.opened ? '' : (l.anon ? T.sentAnon : T.sentText)(host, willWrite()), answer: l.reply?.text || '', figure: figureOf(S.room.owner.avatar),
+    why: S.me.roomId ? '' : T.ownWhy, ownText: S.me.roomId ? T.menuItems.home : T.openOwn, onOwn: goHome, onAgain: () => writeHere(true), onWalk: () => ways.walk() }); tg.back(cameByLetter() ? goHome : null);
+}
+/** A browser knows no name, and his friends will see it over his room. */
+function whoAreYou(next) { const was = ui.open; ui.who({ doneText: T.openOwn, onDone: name => { S.me.name = name; next(); }, back: () => (was === 'written' ? written() : toRoom()) }); tg.back(ui.back); }
 /** The three pictures once more; and the hand shows the walking again. */
 const howTo = paused(() => ui.how(S.owner ? T.storyOwner : T.storyGuest(S.room.owner.name), () => { can.walk = 0; walked = 0; toRoom(); }));
 const placesList = paused(() => learned('places') || ui.places((world.places || []).map(p => ({ ...p, name: T.placeNames[p.id] || p.name })), p => { toRoom(); jump(p); }, toRoom));
-const guestsList = paused(() => ui.guests(S.room.guests, S.owner, menu, fill(), S.room.nameless, tg.chat));
-const fill = () => S.owner ? [T.share, share] : [T.hide, () => { toRoom(); startHide(); }]; // the button of an empty list
+const guestsList = paused(() => ui.guests(S.room.guests, S.owner, menu, fill(() => guestsList()), S.room.nameless, tg.chat));
+const fill = back => S.owner ? [T.share, () => shareFrom(back)] : [T.hide, () => { toRoom(); startHide(); }]; // the button of an empty list
 const lettersList = paused(() => {
   const all = S.room.letters.slice().sort((a, b) => (b.at || 0) - (a.at || 0)).map(l => ({ l, who: person(l), at: l.at }));
   const found = S.owner ? all.filter(x => x.l.opened) : all.filter(x => x.l.opened && x.l.text && x.l.open), hidden = all.filter(x => !found.includes(x)); // a guest's own private letter is never among the open ones
-  ui.letters({ found, hidden, guest: !S.owner, onRead: x => read(x.l, lettersList), act: fill(), canBlock: x => canBlock(x.l),
+  ui.letters({ found, hidden, guest: !S.owner, onRead: x => read(x.l, lettersList), act: fill(() => lettersList()), canBlock: x => canBlock(x.l),
     onDelete: async x => { const said = await removeLetter(x.l); lettersList(); say(said); }, onBlock: async x => { const said = await block(x.l); lettersList(); say(said); } }, menu);
 });
 const settingsList = paused(() => ui.settings({ quality: world.quality || settings.quality, camSpeed: settings.camSpeed, notify: tg.inside || !('Notification' in window) || api.mode === 'local' ? null : Notification.permission === 'granted' ? 'on' : Notification.permission === 'denied' ? 'no' : 'ask' }, {
   quality: x => { settings.quality = x; saveSettings(); world.setQuality(x); people?.setQuality?.(x); }, camSpeed: x => { settings.camSpeed = x; saveSettings(); }, lang: l => { if (l === lang) return; speakTo(l); if (inOwn()) welcomeLetter(startPlace()); signsOf(); settingsList(); },
   notify: async () => await Notification.requestPermission() === 'granted', edit: editMe,
-  owner: S.owner && { onlyTelegram: api.telegram || S.room.onlyTelegram ? !!S.room.onlyTelegram : null, setOnlyTelegram, newLink, share, clean },
+  owner: S.owner && { onlyTelegram: api.telegram || S.room.onlyTelegram ? !!S.room.onlyTelegram : null, setOnlyTelegram, newLink, share: () => shareFrom(() => settingsList()), clean },
   known: api.mode !== 'local', hasRoom: !!S.me.roomId, forget: async () => { await api.forgetMe(); S.draft = null; drafts.clear(); startAnew(); await new Promise(() => {}); /* until the page is new */ },
 }, menu));
 function jump(p) { ui.veil(() => { player.teleport(v.fromArray(p.pos), p.yaw || 0); camera.behind(player); }); }
@@ -287,7 +344,8 @@ async function newLink() {
   if (linked() === old) forgetLink(); S.me.roomId = r.id; take(r); return T.newLinkDone;
 }
 /** Only guests from Telegram may hide letters here, and this one came with a browser: a kind word and the way in. */
-const telegramOnly = paused(() => { refresh().then(() => { if (S.room.canLeave && ui.open === 'telegram') { toRoom(); startHide(); } }); /* open for everybody again? */ const url = api.link(S.room.id); ui.telegram({ host: S.room.owner, link: /^https:\/\/t\.me\//.test(url) ? url : null }, toRoom); });
+const inTelegram = () => { const url = api.link(S.room.id); return /^https:\/\/t\.me\//.test(url) ? url : null; };
+const telegramOnly = paused(() => { refresh().then(() => { if (S.room.canLeave && ui.open === 'telegram') { toRoom(); startHide(); } }); /* open for everybody again? */ ui.telegram({ host: S.room.owner, link: inTelegram() }, toRoom); });
 
 // ---------------------------------------------------------------- finding and reading
 async function act() { if (free() && S.act) { const l = S.room.letters.find(x => x.id === S.act.id); if (l) await openLetter(l); } }
@@ -316,36 +374,48 @@ async function visitWriter(l, still) { // still(): he has not gone on meanwhile,
 }
 /** To show a letter to others: whoever has found it, and whoever wrote it once it is found (earlier he would give away what is hidden), but not without his name: showing it would tell. */
 const canShow = l => !l.local && !!l.text && !!l.opened && (S.owner ? !l.mine : !!l.mine && !l.anon);
-let lastCard = null; // the pictures of the last letter, so that they are not made twice: { key, story, post(), url }
-function cardOf(l) {
-  const key = [l.id, lang, l.anon, JSON.stringify(S.me.avatar)].join(' '); if (lastCard?.key === key) return lastCard; if (lastCard?.url) URL.revokeObjectURL(lastCard.url);
-  const who = l.anon ? { name: T.anon, avatar: null } : person(l), d = new Date(l.at), two = n => String(n).padStart(2, '0'); // of a letter without a name nothing is said
-  const words = { text: l.text, who: who.name, mark: l.anon ? '?' : who.name.trim().slice(0, 1).toUpperCase(), sub: `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`, sign: l.anon || !l.sign || l.sign.trim() === who.name.trim() ? '' : l.sign, title: S.owner ? T.cardFound : T.cardMine, call: T.cardCall, link: api.bot ? 't.me/' + api.bot : location.host };
-  const draw = async kind => { const [{ drawCard }, figure, face] = await Promise.all([import('./card.js'), avatarMod.avatarJoy(S.me.avatar).catch(() => null), who.avatar ? avatarMod.avatarThumb(who.avatar, 128).catch(() => null) : null]); return new File([await drawCard(kind, { ...words, figure, face })], 'momiq.jpg', { type: 'image/jpeg' }); };
+let lastCard = null; // the pictures made last, so that they are not made twice: { key, story, post(), url }
+function cardFrom(key, make) { // make(kind): the picture as a blob
+  if (lastCard?.key === key) return lastCard; if (lastCard?.url) URL.revokeObjectURL(lastCard.url);
+  const draw = async kind => new File([await make(kind)], 'momiq.jpg', { type: 'image/jpeg' });
   const c = lastCard = { key, url: '', story: () => c.tall ||= draw('story').then(f => { c.url = URL.createObjectURL(f); if (lastCard !== c) sleep(6e4).then(() => URL.revokeObjectURL(c.url)); return f; }).catch(e => { c.tall = null; throw e; }), post: () => c.wide ||= draw('post').catch(e => { c.wide = null; throw e; }) }; return c; // what could not be drawn is drawn anew when it is asked for again
 }
-/** The picture, large, and its ways out. Nothing leaves this device before he presses one of them, and then only to himself: where it is shown he decides in Telegram or Instagram. */
-function showLetter(l, back) {
-  const c = cardOf(l), room = S.room.id, own = tg.inside && api.mode === 'server', link = api.door(S.me.roomId, lang), withLink = ok => ok ? T.linkCopied : T.addLink(api.bot ? 't.me/' + api.bot : location.host), chat = [T.openBot, () => tg.chat(api.bot)], inChat = text => ({ text, button: chat });
-  const send = (kind, file) => api.sendCard(room, l.id, kind, file).catch(moved), within = (p, s) => Promise.race([p, sleep(s * 1000).then(() => 'late')]);
+const letterOf = name => ([...name.trim()][0] || '').toUpperCase(), gameAt = () => api.bot ? 't.me/' + api.bot : location.host;
+function cardOf(l) {
+  const who = l.anon ? { name: T.anon, avatar: null } : person(l), d = new Date(l.at), two = n => String(n).padStart(2, '0'); // of a letter without a name nothing is said
+  const words = { text: l.text, who: who.name, mark: l.anon ? '?' : letterOf(who.name), sub: `${two(d.getDate())}.${two(d.getMonth() + 1)}.${d.getFullYear()}`, sign: l.anon || !l.sign || l.sign.trim() === who.name.trim() ? '' : l.sign, title: S.owner ? T.cardFound : T.cardMine, call: T.cardCall, link: gameAt() };
+  return cardFrom([l.id, lang, l.anon, JSON.stringify(S.me.avatar)].join(' '), async kind => { const [{ drawCard }, figure, face] = await Promise.all([import('./card.js'), avatarMod.avatarJoy(S.me.avatar).catch(() => null), who.avatar ? avatarMod.avatarThumb(who.avatar, 128).catch(() => null) : null]); return drawCard(kind, { ...words, figure, face }); });
+}
+/** The invitation asks one question: what they could never tell him to his face, or another one when he turns to it. */
+let turned = null; /* also where nothing can be stored */ const hook = () => ((turned ?? mem.get('hook', 0)) >>> 0) % T.hooks.length, inviteCard = () => { const i = hook(); return cardFrom(['invite', i, S.me.name, lang, JSON.stringify(S.me.avatar)].join(' '), async () => {
+  const [{ drawInvite }, figure] = await Promise.all([import('./invite.js'), (avatarMod ? Promise.resolve(avatarMod) : load('avatar')).then(m => (avatarMod = m).avatarHush(S.me.avatar, 1280)).catch(() => null)]); return drawInvite({ hook: T.hooks[i], text: T.inviteText, call: T.inviteCall, link: gameAt(), who: S.me.name, mark: letterOf(S.me.name), figure, lang, seed: i }); }); };
+/** The ways of a picture out of here. Nothing leaves this device before he presses one of them, and then only to himself: where it is shown he decides in Telegram or Instagram.
+    card(): the picture as it is now (cardFrom); send(kind, file): to our server; link: what he puts on the story; shown: the same to read, when it could not be copied. */
+function waysOut(card, { send, link, shown }) {
+  const own = tg.inside && api.mode === 'server', withLink = ok => ok ? T.linkCopied : T.addLink(shown), chat = [T.openBot, () => tg.chat(api.bot)], inChat = text => ({ text, button: chat }), within = (p, s) => Promise.race([p, sleep(s * 1000).then(() => 'late')]);
   let page = null; const left = () => !page?.isConnected || page.inert; // he has gone back meanwhile: no window opens over another page
   /** Android's Telegram does nothing, and says nothing, when it is asked more than ten seconds after the last touch. After a slow line the picture waits for one more tap. */
   const soon = (prepare, hand) => { let kept = null; return async since => { // since: the tap, when something else was waited for before
-    const t = since || performance.now(), x = kept && t - kept.at < 6e5 ? kept.x : await prepare(); kept = null; if (left()) return null; if (performance.now() - t > 7000) { kept = { x, at: performance.now() }; return { text: T.showReady, again: T.showNow }; } return hand(x); }; };
+    const t = since || performance.now(), c = card(), x = kept && kept.c === c && t - kept.at < 6e5 ? kept.x : await prepare(); kept = null; if (left()) return null; if (performance.now() - t > 7000) { kept = { x, c, at: performance.now() }; return { text: T.showReady, again: T.showNow }; } return hand(x); }; };
   /** The bot may not write to him yet: Telegram asks him, and it goes on. */
   const allowed = f => async () => { try { return await f(); } catch (e) { if (e?.code !== 'no_chat' || left()) throw e; if (tg.canAsk && await tg.askToWrite()) { S.me.canWrite = true; if (left()) return null; return await f(); } throw e; } };
   const told = f => async () => { try { return await f(); } catch (e) { if (e?.code === 'too_fast' && e.retry > 20) return { text: T.showLater(Math.ceil(e.retry / 60)), bad: true }; if (e?.code === 'no_chat') return { ...inChat(plainly(e)), bad: true }; throw e; } };
-  const intoChat = async () => { if (left()) return null; await allowed(async () => send('story', await c.story()))(); return inChat(T.storyInChat); };
+  const intoChat = async () => { if (left()) return null; await allowed(async () => send('story', await card().story()))(); return inChat(T.storyInChat); };
   let copied = null; // whether the link is in his clipboard: a promise, because nobody may wait for it before the picture is handed over
-  const save = soon(async () => new URL((await send('file', await c.story())).url, location.origin).href, async url => { const how = await within(tg.save(url, 'momiq.jpg'), 90); return how === true ? { text: T.storySaved + ' ' + withLink(await copied) } : how ? null : intoChat(); });
-  const toBot = [T.toBot, told(intoChat)], leave = soon(async () => (await send('file', await c.story())).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${S.me.roomId ? '&r=' + S.me.roomId : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
+  const save = soon(async () => new URL((await send('file', await card().story())).url, location.origin).href, async url => { const how = await within(tg.save(url, 'momiq.jpg'), 90); return how === true ? { text: T.storySaved + ' ' + withLink(await copied) } : how ? null : intoChat(); });
+  const toBot = [T.toBot, told(intoChat)], leave = soon(async () => (await send('file', await card().story())).url.match(/([\w-]{32})\.jpg$/)[1], async id => tg.leave(new URL(`story.html#c=${id}&l=${lang}${S.me.roomId ? '&r=' + S.me.roomId : ''}`, location.href).href) ? { text: T.storyOpened, button: toBot } : save());
   const story = async () => {
-    const at = performance.now(); copied = tg.copy(link).catch(() => false); const f = await c.story(), waited = performance.now() - at; if (left()) return null; if (!(own && tg.canLeave) && tg.canPass(f)) { const how = await within(tg.pass(f), 60); if (how) return how === true ? { text: withLink(await copied) } : null; if (waited > 1000) return { text: T.showReady, again: T.showNow }; /* the tap was too old by then: the next one hands it over at once */ } // the link goes along: he puts it on the story himself. An old iPhone may never answer
+    const at = performance.now(); copied = tg.copy(link).catch(() => false); const c = card(), f = await c.story(), waited = performance.now() - at; if (left()) return null; if (!(own && tg.canLeave) && tg.canPass(f)) { const how = await within(tg.pass(f), 60); if (how) return how === true ? { text: withLink(await copied) } : null; if (waited > 1000) return { text: T.showReady, again: T.showNow }; /* the tap was too old by then: the next one hands it over at once */ } // the link goes along: he puts it on the story himself. An old iPhone may never answer
     if (own) return tg.canLeave ? leave(at) : tg.canSave ? save() : intoChat(); const a = document.createElement('a'); a.href = c.url; a.download = 'momiq.jpg'; a.click(); return { text: T.storySaved + ' ' + withLink(await copied) };
   };
-  const post = soon(allowed(async () => send('post', await c.post())), async got => { const how = got.id && tg.canSend ? await within(tg.send(got.id), 90) : false; return how === true ? { text: S.me.roomId ? T.postSent : T.postSentBot } : inChat(T.postInChat); });
   const sheet = own && tg.canLeave || tg.canPass(new File([new Uint8Array(9)], 'momiq.jpg', { type: 'image/jpeg' })); // whether a list with Instagram will come
-  page = ui.showCard({ picture: () => c.story().then(() => c.url), ways: [{ icon: 'insta', text: 'Instagram story', hint: sheet ? T.storyHint : T.storyReady, run: told(story) }, ...(own ? [{ icon: 'plane', text: T.toChannel, hint: T.channelHint, note: T.showSafe, run: told(post) }] : [])], back }); S.mode = 'letter'; tg.back(ui.back); if (own) c.story().then(c.post).catch(() => {});
+  return { own, soon, allowed, told, within, inChat, story: { icon: 'insta', text: 'Instagram story', hint: sheet ? T.storyHint : T.storyReady, run: told(story) }, show: o => { page = ui.showCard({ picture: () => { const c = card(); return c.story().then(() => c.url); }, ...o }); } };
+}
+/** The picture of a letter, large, and its ways out. */
+function showLetter(l, back) {
+  const c = cardOf(l), room = S.room.id, send = (kind, file) => api.sendCard(room, l.id, kind, file).catch(moved), o = waysOut(() => c, { send, link: api.door(S.me.roomId, lang), shown: gameAt() });
+  const post = o.soon(o.allowed(async () => send('post', await c.post())), async got => { const how = got.id && tg.canSend ? await o.within(tg.send(got.id), 90) : false; return how === true ? { text: S.me.roomId ? T.postSent : T.postSentBot } : o.inChat(T.postInChat); });
+  o.show({ ways: [o.story, ...(o.own ? [{ icon: 'plane', text: T.toChannel, hint: T.channelHint, note: T.showSafe, run: o.told(post) }] : [])], back }); S.mode = 'letter'; tg.back(ui.back); if (o.own) c.story().then(c.post).catch(() => {});
 }
 const canReply = l => S.owner && !!l.opened && !l.local && !l.mine && !l.reply, answers = new Map(tab.get('answers') || []); // answers: { text } he has begun to write, by letter, until it has gone; it outlives a reload
 function reply(l, next) {
@@ -358,7 +428,7 @@ function reply(l, next) {
 /** So that the bot may tell him about new letters and answers. Telegram itself asks him; for the sake of answers once a visit. */
 let askedOnce = false, refused = false; const mayWrite = () => { if (!tg.inside || S.me.canWrite) return; askedOnce = true; tg.askToWrite().then(ok => { if (ok) S.me.canWrite = true; else { refused = true; unsay(); } }); };
 /** He has said no: a page that has just promised the bot's message says what is true now. */
-function unsay() { const now = new Map([[T.wait(true), T.wait(false)], ...(S.room ? [[T.sentText(S.room.owner.name, true), T.sentText(S.room.owner.name, false)]] : [])]); for (const p of document.querySelectorAll('.screen p')) if (now.has(p.textContent)) p.textContent = now.get(p.textContent); }
+function unsay() { const now = new Map([[T.wait(true), T.wait(false)], ...(S.room ? [T.sentText, T.sentAnon].map(f => [f(S.room.owner.name, true), f(S.room.owner.name, false)]) : [])]); for (const p of document.querySelectorAll('.screen p')) if (now.has(p.textContent)) p.textContent = now.get(p.textContent); }
 const willWrite = () => tg.inside && api.mode !== 'local' && !!(S.me.canWrite || tg.canAsk && !refused); // only what is true is promised
 async function refresh() { const { id } = S.room; try { const r = await api.getRoom(id); if (r.id !== S.room.id) return; take(r); } catch (e) { if (e?.code === 'no_room' && inOwn() && S.room.id === id) startAnew(); /* my link was changed on another device; anything else: next time */ return e; } }
 function take(r) { for (const l of r.letters) l.reply ||= S.room.letters.find(x => x.id === l.id)?.reply; /* asked for before his answer had arrived */ S.room = r; if (inOwn()) welcomeLetter(startPlace()); showLetters(); ui.set('count', hiddenCount()); }
@@ -394,16 +464,21 @@ function question() {
   const p = picture({ world, solids: player.solids, place, normal: V().fromArray(d.normal).normalize(), player, eye: world.camera.position, fov: world.camera.fov, aspect: screen.width / H, free: { top: screen.insets.top / H + .02, bottom: (screen.rect(title).top - 8) / H }, others: host ? [host.group.position] : [] });
   S.stand = p.hold || (p.stand ? { pos: p.stand, yaw: p.yaw } : player.grounded ? { pos: player.pos, yaw: p.yaw } : null); S.held = 'again'; if (avatar) avatar.group.visible = p.seen; look(p.from, p.at, { up: p.up });
 }
+/** To the server. place: where he has hidden it himself; without it the game finds one. */
+async function deliver(d, place) {
+  const now = JSON.stringify([d.text, !!d.anon, !!d.open, d.color, place ? d.pos : 0]); if (!d.cid) { d.cid = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); d.first = now; keepDraft(); } // its number stays with it: when the answer was lost and he sends once more, perhaps changed, it must not become two letters, one of them with his name
+  const l = await api.leaveLetter(S.room.id, { cid: d.cid, ...place, color: d.color, sign: d.anon ? '' : d.sign.trim() || S.me.name, text: d.text, open: d.open, anon: S.owner ? undefined : !!d.anon }); return { l, changed: l.again && d.first !== now };
+}
+/** It is in the room now, and his. */
+function mine(l) { S.draft = null; const i = S.room.letters.findIndex(x => x.id === l.id), x = { from: { id: S.me.id, name: S.me.name, avatar: S.me.avatar }, ...l, mine: true }; if (i < 0) { S.room.letters.push(x); S.room.hidden = (S.room.hidden || 0) + 1; } else { S.room.letters[i] = x; letters?.remove(l.id); } /* it had arrived before */ }
 async function send() {
-  const d = S.draft, now = JSON.stringify([d.text, !!d.anon, !!d.open, d.color, d.pos]); if (!d.cid) { d.cid = [...crypto.getRandomValues(new Uint8Array(12))].map(b => b.toString(16).padStart(2, '0')).join(''); d.first = now; keepDraft(); } // its number stays with it: when the answer was lost and he sends once more, perhaps changed, it must not become two letters, one of them with his name
-  const l = await api.leaveLetter(S.room.id, { cid: d.cid, pos: d.pos, normal: d.normal, color: d.color, sign: d.anon ? '' : d.sign.trim() || S.me.name, text: d.text, open: d.open, anon: S.owner ? undefined : !!d.anon }).catch(e => { if (e?.code !== 'only_telegram') throw e; }); // the owner has just closed the room for browsers
+  const d = S.draft, { l, changed } = await deliver(d, { pos: d.pos, normal: d.normal }).catch(e => { if (e?.code !== 'only_telegram') throw e; return {}; }); // the owner has just closed the room for browsers
   if (!l) { S.room.canLeave = false; letters.ghost(null); follow(); return telegramOnly(); }
-  if (l.again) { Object.assign(d, { pos: l.pos, normal: l.normal, color: l.color }); without(x => x.id === l.id); }
-  const thing = avatar?.holding, stand = S.stand, place = letters.now(d.pos, V()), changed = l.again && d.first !== now;
-  S.draft = null; S.room.letters.push({ from: { id: S.me.id, name: S.me.name, avatar: S.me.avatar }, ...l, mine: true }); S.room.hidden = (S.room.hidden || 0) + 1; ui.set('count', hiddenCount()); letters.ghost(null); ui.hide(); S.mode = 'plant'; tg.back(null); lens(0, 0, true); tg.haptic('success'); // the camera stays: one sees how the letter leaves his hand, how he pats the place, and then his face with a mitten at his lips
+  if (!l.anon && !S.owner) settle().catch(() => {}); if (l.again) Object.assign(d, { pos: l.pos, normal: l.normal, color: l.color });
+  const thing = avatar?.holding, stand = S.stand, place = letters.now(d.pos, V()); mine(l); ui.set('count', hiddenCount()); letters.ghost(null); ui.hide(); S.mode = 'plant'; tg.back(null); lens(0, 0, true); tg.haptic('success'); // the camera stays: one sees how the letter leaves his hand, how he pats the place, and then his face with a mitten at his lips
   if (stand) { if (stand.state) cling(player, stand); else player.teleport(stand.pos, stand.yaw); S.stand = null; } const home = player.yaw, flight = letters.plant({ id: l.id, pos: d.pos, normal: d.normal, color: d.color, opened: false }, thing || chest.copy(player.pos).setY(player.pos.y + 1.1)); avatar?.hold?.(null, { reach: place }); await flight;
   avatar?.hold?.(null, { reach: place, pat: true }); S.held = null; await new Promise(r => setTimeout(r, 820)); mode('sent'); const own = !!S.me.roomId, stay = () => { player.yaw = home; camera.behind(player); toRoom(); };
-  ui.sent({ text: changed ? T.sentBefore(!!l.anon) : S.owner || api.mode === 'local' ? T.sentLocal : (l.anon ? T.sentAnon : T.sentText)(S.room.owner.name, willWrite()), note: localNote(), ownText: own ? T.menuItems.home : T.makeOwn, onOwn: goHome, onAgain: () => { stay(); startHide(); }, onStay: stay }); tg.back(stay); faceMe(); if (!S.owner && !askedOnce) setTimeout(mayWrite, 1600); // the owner may answer him
+  ui.sent({ text: changed ? T.sentBefore(!!l.anon) : S.owner || api.mode === 'local' ? T.sentLocal : (l.anon ? T.sentAnon : T.sentText)(S.room.owner.name, willWrite()), note: localNote(), ownText: own ? T.menuItems.home : T.openOwn, onOwn: goHome, onAgain: () => { stay(); startHide(); }, onStay: stay }); tg.back(stay); faceMe(); if (!S.owner && !askedOnce) setTimeout(mayWrite, 1600); // the owner may answer him
 }
 /** He turns round to the player, the camera comes before his face. */
 function faceMe() {
@@ -505,6 +580,6 @@ function resized() { if (screen.lie === 'upright') return; world.resize(); world
 /** For tests and the console. */
 const game = window.__game = {
   get state() { return S; }, get world() { return world; }, get player() { return player; }, get letters() { return letters; }, get api() { return api; }, get camera() { return camera; }, get people() { return people; }, get ui() { return ui; }, get avatar() { return avatar; }, get host() { return host; }, settings, stageYaw: undefined,
-  go(name) { const f = { room: toRoom, menu, letters: lettersList, guests: guestsList, places: placesList, settings: settingsList, how: howTo, maker: editMe, ready, share, hide: () => startHide(), write, place: aim, confirm, home: goHome, open: () => { const l = unopened()[0]; return l && openLetter(l); }, read: () => { const l = S.room.letters.find(x => x.text); if (l) read(l, toRoom); }, news: () => ui.news(() => 'Zilola', toNews), guest: guestArrives }[name]; return f?.(); },
+  go(name) { const f = { room: toRoom, menu, letters: lettersList, guests: guestsList, places: placesList, settings: settingsList, how: howTo, maker: editMe, ready, share: () => shareFrom(toRoom), hide: () => startHide(), write, place: aim, confirm, home: goHome, open: () => { const l = unopened()[0]; return l && openLetter(l); }, read: () => { const l = S.room.letters.find(x => x.text); if (l) read(l, toRoom); }, news: () => ui.news(() => 'Zilola', toNews), guest: guestArrives }[name]; return f?.(); },
 };
 boot();

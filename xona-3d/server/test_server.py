@@ -4,7 +4,7 @@
   python3 server/test_server.py            all tests
   python3 server/test_server.py --load     1000 waiting browsers + writing guests for half a minute: memory and delays
 """
-import asyncio, base64, collections, concurrent.futures, contextlib, gzip, hashlib, hmac, http.client, http.server, io, json, os, re, shutil, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time, unittest
+import math, asyncio, base64, collections, concurrent.futures, contextlib, gzip, hashlib, hmac, http.client, http.server, io, json, os, re, shutil, signal, socket, sqlite3, subprocess, sys, tempfile, threading, time, unittest
 from urllib.parse import urlencode
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE); sys.dont_write_bytecode = True
@@ -83,7 +83,7 @@ class Rules(unittest.TestCase):
             st, e = s.leave('mehmon3', room, text); self.assertIn(st, (400, 413)); self.assertEqual(e['error'], code or 'too_big')
         self.assertEqual(s.leave('mehmon3', room, 'Bir' * 100)[0], 200); self.assertEqual(s.leave('mehmon3', room, sign='x' * 25)[1]['error'], 'sign_long')
         self.assertEqual(s.api('mehmon3', 'POST', 'me', {'name': 'x' * 25})[1]['error'], 'name_long'); self.assertEqual(s.api('mehmon3', 'POST', 'me', {'name': ' '})[1]['error'], 'name_empty'); self.assertEqual(s.api('egasi3', 'POST', 'rooms', {'note': 'x' * 61})[1]['error'], 'note_long')
-        for pos in ([1, 2], [1, 2, 9999], [1, -50, 1], ['1', 2, 3], None, [True, 1, 1], {'x': 1}): self.assertEqual(s.leave('mehmon3', room, pos=pos)[1].get('error'), 'bad_place', pos)
+        for pos in ([1, 2], [1, 2, 9999], [1, -50, 1], ['1', 2, 3], [], '', False, [True, 1, 1], {'x': 1}): self.assertEqual(s.leave('mehmon3', room, pos=pos)[1].get('error'), 'bad_place', pos)
         for word in ('NaN', 'Infinity', '-Infinity', '1e999', '9' * 400):
             st, _, d = s.raw('POST', f'/api/rooms/{room}/letters', ('{"text":"a","normal":[0,1,0],"pos":[1,1,%s]}' % word).encode(), {'X-Guest': secret('mehmon3')}); self.assertEqual((st, json.loads(d)['error']), (400, 'bad_place'), word)
         self.assertEqual(s.leave('mehmon3', room, normal=[0, 0, 0])[1]['error'], 'bad_place')
@@ -114,6 +114,21 @@ class Rules(unittest.TestCase):
         for _ in range(2): path = server.backup(s.config, folder)
         with contextlib.closing(sqlite3.connect(path)) as d: self.assertEqual(d.execute('SELECT COUNT(*) FROM letters WHERE room=?', (room,)).fetchone()[0], 1)
         self.assertEqual((len(os.listdir(folder)), os.stat(path).st_mode & 0o777), (1, 0o600))
+
+    def test_the_game_hides_it(self):
+        """Without a place the letter lies in one of the places of spots.json: not beside another one, sent twice it stays where it is, and the owner cannot see who has chosen."""
+        s = self.s; room = s.person('egasi7', room=True); spots = server.SPOTS[NEW_YEAR]; self.assertGreaterEqual(len(spots), 60)
+        for x in spots: self.assertEqual((server.clean_vector(x[:3], server.ROOM_MIN, server.ROOM_MAX), len(x)), (x[:3], 6)); self.assertAlmostEqual(math.hypot(*x[3:]), 1, 2)
+        put = lambda who, **more: s.api(who, 'POST', f'rooms/{room}/letters', {'text': 'Salom', **more}, '10.0.7.%d' % (sum(map(ord, who)) % 250))
+        st, a = put('m70', cid='abcdef7654321', anon=True); self.assertEqual(st, 200, a); self.assertIn(a['pos'] + a['normal'], spots); b = put('m70', cid='abcdef7654321', anon=True)[1]; self.assertEqual((b['id'], b['pos'], b['again']), (a['id'], a['pos'], True))
+        self.assertEqual(put('m70', pos=None)[0], 200); places = []
+        for k in range(1, 12): st, l = put(f'm7{k}'); self.assertEqual(st, 200, l); places.append(l['pos'])
+        self.assertGreater(min(math.dist(x, y) for i, x in enumerate(places) for y in places[:i]), 1); self.assertEqual(len({tuple(x) for x in places}), 11)
+        seen = s.api('egasi7', 'GET', f'rooms/{room}')[1]['letters']; own = s.leave('m79', room)[1]['id']; other = [l for l in s.api('egasi7', 'GET', f'rooms/{room}')[1]['letters'] if l['id'] == own][0]; self.assertEqual({frozenset(l) for l in seen}, {frozenset(other)})
+        self.assertEqual(put('m70', text='')[1]['error'], 'text_empty')
+    def test_no_places_in_an_unknown_room(self):
+        with Running() as s:
+            s.config.theme = NAVROZ; room = s.person('egasi8', room=True); self.assertEqual(s.api('m8', 'POST', f'rooms/{room}/letters', {'text': 'Salom'})[1]['error'], 'bad_place'); self.assertEqual(s.leave('m8', room)[0], 200)
 
     def test_same_letter_twice(self):
         s = self.s; room = s.person('egasi6', room=True); a = s.leave('mehmon6', room, cid='abcdef123456')[1]; b = s.leave('mehmon6', room, cid='abcdef123456')[1]; self.assertEqual(a['id'], b['id']); self.assertEqual(s.api('egasi6', 'GET', f'rooms/{room}')[1]['hidden'], 1)
@@ -672,6 +687,15 @@ class Pictures(unittest.TestCase):
         self.assertEqual(self.send(self.owner, letter=secret_one)[0], 200); all_ = json.dumps([{k: v for k, v in b.items() if k != 'photo'} for _, b in self.tg.other]); [self.assertNotIn(x, all_) for x in ('Begona', 'Anonim gap', secret_one)]
         self.assertEqual(self.send(self.other, letter=secret_one), (404, {'error': 'no_letter'}))                # his own, but without a name: showing it would tell whose it was
         self.s.api(self.owner, 'POST', f'rooms/{self.room}/block', {'letterId': self.l}); self.assertEqual(self.send(self.guest)[0], 404)
+    def test_the_way_into_his_room(self):
+        """The invitation: a picture without a letter, for a story. Only the owner of the room sends it out, and nothing of anybody's letter goes along."""
+        def go(who, kind='file', room=None, data=None):
+            st, _, d = self.s.raw('POST', f'/api/rooms/{room or self.room}/card/{kind}', data or self.JPEG, {'Content-Type': 'image/jpeg', **({'X-Guest': secret(who)} if isinstance(who, str) else {'Authorization': 'tma ' + who['tg']} if who else {})}); return st, json.loads(d or b'{}')
+        st, got = go(self.owner); self.assertEqual(st, 200); self.assertRegex(got['url'], r'^/card/[A-Za-z0-9_-]{32}\.jpg$'); self.assertEqual(self.s.raw('GET', got['url'])[2], self.JPEG); self.assertEqual(self.tg.other, [])      # nobody needs to have found anything
+        st, got = go(self.owner, 'story'); photo, = self.said('sendPhoto'); self.assertEqual((st, got, photo['chat_id'], photo['photo']), (200, {'sent': True}, '1', self.JPEG)); self.assertIn(self.room, photo['caption']); [self.assertNotIn(x, photo['caption']) for x in ('Sirli', 'Malika', self.l)]
+        for who in (self.guest, self.other): self.assertEqual(go(who), (403, {'error': 'not_owner'}))
+        self.assertEqual(go('mehmon'), (403, {'error': 'only_telegram'})); self.assertEqual(go(None)[0], 401); self.assertEqual(go(self.owner, room='A' * 22)[0], 404); self.assertEqual(go(self.owner, 'post')[0], 413); self.assertEqual(go(self.owner, data=b'<html>')[0], 400)
+        self.assertEqual(len(self.tg.other), 1)
     def test_only_pictures(self):
         self.find()
         for data in (b'', b'<html>', b'\x89PNG\r\n\x1a\n' + b'0' * 500, self.JPEG[:-2], b'{"a":1}'): self.assertEqual(self.send(self.owner, data=data), (400, {'error': 'bad_request'}))
@@ -697,7 +721,9 @@ class Pictures(unittest.TestCase):
                 c = socket.create_connection(('127.0.0.1', self.s.port), 5); c.sendall(head(key, 1 << 20)); lines.append(c)          # large pictures are announced and never come
             time.sleep(.3); self.assertEqual(self.s.app.large, {2: 2}); self.assertEqual(self.send(self.owner)[0], 200); self.assertEqual(self.send(self.guest), (503, {'error': 'busy', 'retry': 5}))        # only his own two are in his way
         finally: [c.close() for c in lines]
-        time.sleep(.2); self.assertEqual(self.s.app.large, {}); self.assertEqual(self.send(self.guest)[0], 200)
+        until = time.time() + 5
+        while self.s.app.large and time.time() < until: time.sleep(.05)      # a busy computer notices a closed line later
+        self.assertEqual(self.s.app.large, {}); self.assertEqual(self.send(self.guest)[0], 200)
     def test_pressed_twice(self):
         self.find(); self.tg.slow = .4; got = []; T = [threading.Thread(target=lambda: got.append(self.send(self.owner))) for _ in range(2)]; [t.start() for t in T]; [t.join() for t in T]; self.assertEqual([g[0] for g in got], [200, 200]); self.assertEqual(len(self.said('sendPhoto')), 1)
         self.tg.slow = 0; self.room = self.s.api(self.owner, 'POST', f'rooms/{self.room}/newlink')[1]['id']; self.assertEqual(self.send(self.owner)[0], 200); photo = self.said('sendPhoto'); self.assertEqual(len(photo), 2); self.assertIn('r_' + self.room, photo[1]['reply_markup'])       # the copy in his chat must not lead to the old link

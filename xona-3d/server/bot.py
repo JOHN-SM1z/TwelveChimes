@@ -86,11 +86,11 @@ def web_picture(url, timeout=8):
 # Russian: whether a name is a man's or a woman's nobody knows, so nothing is said that would need it ("спрятал" or "спрятала").
 WORDS = {
     'uz': {'guest': 'Bir mehmon', 'someone': 'Kimdir', 'letter': '{} xat yashirdi. Topasizmi?', 'letters': '{} ta xat yashirildi. Topasizmi?', 'room': 'Xona: {}', 'answer': 'Mana bu xatingizga javob keldi:', 'answers': '{} javob yozdi:', 'owner': 'Xona egasi',
-           'start': 'Do‘stlaringiz xonangizga xat yashiradi.\nSiz qidirib topasiz.', 'visit': 'Do‘stingiz xonasiga kiring.\nXat yashiring.', 'mine': 'Xonamga kirish', 'enter': 'Xonaga kirish', 'open': 'O‘yinni ochish', 'play': 'O‘yinga kirish'},
+           'start': 'Do‘stlaringiz xonangizga xat yashiradi.\nSiz qidirib topasiz.', 'visit': 'Do‘stingiz xonasida xat kutyapti.\nUnga aytolmagan gapingizni yozib, yashirib keting.', 'mine': 'Xonamga kirish', 'enter': 'Xonaga kirish', 'open': 'O‘yinni ochish', 'play': 'O‘yinga kirish'},
     'ru': {'guest': 'Гость', 'someone': None, 'letter': 'Для вас спрятали письмо. Найдёте?\nОт кого: {}', 'secret': 'Для вас спрятали анонимное письмо. Найдёте?', 'letters': 'Для вас спрятали письма: {}. Найдёте?', 'room': 'Комната: {}', 'answer': 'Вам ответили на это письмо:', 'answers': '{} отвечает:', 'owner': 'Хозяин комнаты',
-           'start': 'Друзья прячут письма в вашей комнате,\nа вы их находите.', 'visit': 'Зайдите в комнату друга.\nСпрячьте письмо.', 'mine': 'В мою комнату', 'enter': 'Войти в комнату', 'open': 'Открыть игру', 'play': 'Войти в игру'},
+           'start': 'Друзья прячут письма в вашей комнате,\nа вы их находите.', 'visit': 'Друг ждёт вашего письма.\nНапишите то, что не решались сказать, и спрячьте в комнате.', 'mine': 'В мою комнату', 'enter': 'Войти в комнату', 'open': 'Открыть игру', 'play': 'Войти в игру'},
     'en': {'guest': 'A guest', 'someone': 'Someone', 'letter': '{} hid a letter for you. Can you find it?', 'letters': 'Friends hid {} letters for you. Can you find them?', 'room': 'Room: {}', 'answer': 'You have a reply to this letter:', 'answers': '{} replied:', 'owner': 'The owner of the room',
-           'start': 'Friends hide letters in your room.\nYou find them.', 'visit': 'Visit your friend’s room.\nHide a letter there.', 'mine': 'Go to my room', 'enter': 'Enter the room', 'open': 'Open the game', 'play': 'Enter the game'},
+           'start': 'Friends hide letters in your room.\nYou find them.', 'visit': 'Your friend is waiting for a letter.\nWrite what you never dared to say and hide it in their room.', 'mine': 'Go to my room', 'enter': 'Enter the room', 'open': 'Open the game', 'play': 'Enter the game'},
 }
 HOLIDAYS = {'ru': {'yangi-yil': 'Новый год'}, 'en': {'yangi-yil': 'New Year'}}      # by theme (server.py, THEME) without its year; in Uzbek a theme is called what it is called
 ASK, NAMES = 'Tilni tanlang\nВыберите язык\nChoose your language', {'uz': 'O‘zbekcha', 'ru': 'Русский', 'en': 'English'}

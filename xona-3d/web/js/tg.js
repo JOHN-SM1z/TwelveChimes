@@ -104,6 +104,7 @@ if (!inside) screen.onLost = () => { if (lists || performance.now() - listAt < 1
 /** navigator.share, and the page knows that the list is open. (A second tap is refused at once while the first list still stands: so they are counted.) */
 async function handOver(what) { lists++; try { return await navigator.share(what); } finally { lists--; listAt = performance.now(); } }
 
+let asked = null; // his answer, while the question stands
 export const tg = {
   inside,
   startParam: /^[\w-]{1,64}$/.test(L.start) ? L.start : '',
@@ -127,15 +128,8 @@ export const tg = {
     else if (!inside && navigator.userActivation?.hasBeenActive) attempt(() => navigator.vibrate?.(BUZZ[kind] || 8));
   },
 
-  /** Shares a link. Resolves to 'telegram' | 'shared' | 'copied' | 'cancelled' | 'failed' (then show the link to copy by hand). Call it straight from a tap. */
-  async share(url, text = '') {
-    const chat = 'https://t.me/share/url?url=' + encodeURIComponent(url) + (text ? '&text=' + encodeURIComponent(text) : '');
-    if (W && has('6.1') && attempt(() => { W.openTelegramLink(chat); return true; })) return 'telegram';
-    if (navigator.share && matchMedia('(pointer: coarse)').matches) {
-      try { await handOver({ title: document.title, text, url }); return 'shared'; } catch (e) { if (e?.name === 'AbortError') return 'cancelled'; }
-    }
-    return await copy(text ? text + '\n' + url : url) ? 'copied' : 'failed';
-  },
+  /** Telegram lets him choose a friend, a group or a channel for a link: inside Telegram there, from a browser in a new tab (or in Telegram's app). Straight from a tap. */
+  tell(url, text = '') { const to = 'https://t.me/share/url?url=' + encodeURIComponent(url) + (text ? '&text=' + encodeURIComponent(text) : ''); if (!(W && has('6.1') && attempt(() => { W.openTelegramLink(to); return true; }))) window.open(to, '_blank', 'noopener'); },
   copy,
   /** Can the phone itself hand a picture to another app (its own sheet with Instagram and the others)? */
   canPass: file => matchMedia('(pointer: coarse)').matches && !!attempt(() => navigator.canShare({ files: [file] })),
@@ -168,13 +162,13 @@ export const tg = {
 
   /** Can this Telegram ask him at all? */
   get canAsk() { return has('6.9'); },
-  /** May the bot write to this person? Telegram asks him; api.js tells the server through tg.onWrite. */
+  /** May the bot write to this person? Telegram asks him; api.js tells the server through tg.onWrite. One question at a time: Telegram refuses a second one while the first is open, and that is not his no. */
   askToWrite() {
     if (!has('6.9')) return Promise.resolve(false);
-    return new Promise(done => {
+    return asked ||= new Promise(done => {
       const t = setTimeout(() => done(false), 120000), end = ok => { clearTimeout(t); ok = !!ok; if (ok) attempt(() => tg.onWrite?.(ok)); done(ok); };
       if (!attempt(() => { W.requestWriteAccess(end); return true; })) end(false);
-    });
+    }).finally(() => { asked = null; });
   },
   onWrite: null,
 
